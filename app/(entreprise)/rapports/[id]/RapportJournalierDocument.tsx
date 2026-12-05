@@ -53,8 +53,7 @@ import {
   SectionDocument,
   TableauDocument,
 } from "../document";
-import { useGenerationDocumentPdf } from "../GenerationDocumentPdf";
-import { contenuRapportPdf } from "./contenuRapportPdf";
+import { usePdfRapportServeur } from "../GenerationDocumentPdf";
 import { SignatureRapport } from "./SignatureRapport";
 
 /**
@@ -147,15 +146,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
     VALIDATION: tCircuit("role.VALIDATION"),
     APPROBATION: tCircuit("role.APPROBATION"),
   };
-  const tJournal = useTranslations("journal");
-  const { pdf, indicateur } = useGenerationDocumentPdf(t("titre"), (source) =>
-    contenuRapportPdf((cle, valeurs) => tJournal(cle, valeurs), {
-      ...source,
-      rapport,
-      jour,
-      modeExecution: (lot) => libelleModeLot(lot, tMode),
-    }),
-  );
+  const { pdf, indicateur } = usePdfRapportServeur(rapport.id, t("titre"), rapport.reference);
 
   return (
     <div className="flex flex-col gap-4">

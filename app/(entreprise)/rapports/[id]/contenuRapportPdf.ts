@@ -769,6 +769,7 @@ export function contenuRapportPdf(t: Traduire, donnees: DonneesRapportPdf): Docu
   const { emetteur, pied } = emetteurDocument(entreprise, marque);
 
   const document: DocumentPdf = {
+    variante: "journal",
     nomFichier: r("pdf.nomFichier", { reference: reference || rapport.id }),
     entete: {
       emetteur,

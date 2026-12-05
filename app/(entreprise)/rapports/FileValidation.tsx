@@ -17,7 +17,7 @@ import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { BLOC, BLOC_CORPS, BLOC_ENTETE, BLOC_SOUS_TITRE, BLOC_TITRE } from "./classes";
-import { BadgeSituation, BoutonRelance, CircuitCompact } from "./composants";
+import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact } from "./composants";
 
 export function FileValidation({ journal, maintenant }: { journal: Journal; maintenant: Date }) {
   const t = useTranslations("journal.validations");
@@ -123,6 +123,7 @@ function LigneValidation({
           libelle={t("relancer", { role: tCircuit(`court.${etape.role}`) })}
           aujourdhui={aujourdhui}
         />
+        <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
         <Button variant="outline" size="sm" asChild>
           <Link href={`/rapports/${entree.id}`}>
             <Eye aria-hidden="true" />

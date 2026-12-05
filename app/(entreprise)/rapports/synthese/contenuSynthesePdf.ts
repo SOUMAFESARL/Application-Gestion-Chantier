@@ -230,6 +230,7 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
               cellule(t(`situation.${entree.situation}`), {
                 gras: true,
                 ton: TON_SITUATION[entree.situation],
+                badge: true,
               }),
               cellule(
                 absent || entree.effectifPresent === null
@@ -416,6 +417,7 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
               : cellule(alerte ? t("rapport.materiaux.alerte") : t("rapport.materiaux.ok"), {
                   gras: true,
                   ton: alerte ? "erreur" : "succes",
+                  badge: true,
                 }),
           ];
         }),
@@ -444,13 +446,14 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
               ? cellule(t(`enumerations.gravite.${incident.gravite}`), {
                   gras: true,
                   ton: TON_GRAVITE[incident.gravite],
+                  badge: true,
                 })
               : cellule(neant),
             cellule(
               incident.resolu
                 ? s("incidents.resolu", { action: incident.action || neant })
                 : s("incidents.enCours", { action: incident.action || neant }),
-              { ton: incident.resolu ? "succes" : "avertissement" },
+              { ton: incident.resolu ? "succes" : "avertissement", badge: true },
             ),
           ]),
           ...(synthese.incidents.length
@@ -538,6 +541,7 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
   const { emetteur, pied } = emetteurDocument(entreprise, marque);
 
   const document: DocumentPdf = {
+    variante: "journal",
     nomFichier: s("pdf.nomFichier", { reference: synthese.reference }),
     entete: {
       emetteur,

@@ -5602,6 +5602,9 @@
       "actions": "Actions",
       "imprimer": "Imprimer",
       "telecharger": "Télécharger le PDF",
+      "telechargerCourt": "PDF",
+      "telechargerRapport": "Télécharger le PDF du rapport {reference}",
+      "telechargerRapportSansRef": "Télécharger le PDF du rapport",
       "generation": {
         "enCours": "Génération du PDF en cours… Le téléchargement démarrera automatiquement.",
         "enCoursImpression": "Préparation du document à imprimer… La fenêtre d'impression s'ouvrira automatiquement.",

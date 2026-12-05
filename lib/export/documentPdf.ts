@@ -62,6 +62,8 @@ export interface CellulePdf {
   texte: string;
   ton?: TonPdf;
   gras?: boolean;
+  /** Dessine une pastille sémantique arrondie (variante `journal`). */
+  badge?: boolean;
   /** Une mini-jauge devant le texte, de 0 à 100. */
   jauge?: number | null;
 }
@@ -108,6 +110,8 @@ export interface ImagePdf {
 }
 
 export interface DocumentPdf {
+  /** `"fiche"` (défaut : Fiche Projet sombre) ou `"journal"` (charte orange/pierre du journal). */
+  variante?: "fiche" | "journal";
   nomFichier: string;
   entete: {
     /** L'entreprise émettrice : son logo, ou son nom à défaut. */
@@ -181,6 +185,8 @@ interface Palette {
   sombre: Rvb;
   accent: Rvb;
   accentFond: Rvb;
+  accentBordure: Rvb;
+  accentFonce: Rvb;
   tons: Record<TonPdf, { encre: Rvb; fond: Rvb }>;
 }
 
@@ -195,6 +201,8 @@ function lirePalette(): Palette {
     sombre: jeton("secondary-800"),
     accent: jeton("primary-600"),
     accentFond: jeton("primary-50"),
+    accentBordure: jeton("primary-200"),
+    accentFonce: jeton("primary-900"),
     tons: {
       primaire: { encre: jeton("primary-700"), fond: jeton("primary-50") },
       secondaire: { encre: jeton("secondary-800"), fond: jeton("secondary-100") },
@@ -298,15 +306,21 @@ export async function genererDocumentPdf(contenu: DocumentPdf): Promise<Blob> {
 /** Le délai avant de libérer le PDF imprimé : la boîte d'impression doit l'avoir lu. */
 const DELAI_LIBERATION_MS = 60_000;
 
-/**
- * Imprime **le même document** que le téléchargement : le PDF est chargé
- * dans un cadre invisible et c'est lui que le navigateur imprime, pas la
- * page. Imprimer l'écran donnait un autre papier — ni l'en-tête, ni le pied
- * paginé, et des tableaux rognés.
- */
-export async function imprimerDocumentPdf(contenu: DocumentPdf): Promise<void> {
-  const doc = await dessinerDocumentPdf(contenu);
-  const url = URL.createObjectURL(doc.output("blob"));
+/** Déclenche le téléchargement navigateur d'un Blob PDF existant. */
+export function telechargerBlobPdf(blob: Blob, nomFichier: string): void {
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = nomFichier;
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), DELAI_LIBERATION_MS);
+}
+
+/** Ouvre la boîte d'impression navigateur directement sur un Blob PDF (serveur ou client). */
+export async function imprimerBlobPdf(blob: Blob): Promise<void> {
+  const url = URL.createObjectURL(blob);
   const cadre = document.createElement("iframe");
   cadre.setAttribute("aria-hidden", "true");
   Object.assign(cadre.style, { position: "fixed", width: "0", height: "0", border: "0", right: "0", bottom: "0" });
@@ -327,6 +341,17 @@ export async function imprimerDocumentPdf(contenu: DocumentPdf): Promise<void> {
     cadre.remove();
     URL.revokeObjectURL(url);
   }, DELAI_LIBERATION_MS);
+}
+
+/**
+ * Imprime **le même document** que le téléchargement : le PDF est chargé
+ * dans un cadre invisible et c'est lui que le navigateur imprime, pas la
+ * page. Imprimer l'écran donnait un autre papier — ni l'en-tête, ni le pied
+ * paginé, et des tableaux rognés.
+ */
+export async function imprimerDocumentPdf(contenu: DocumentPdf): Promise<void> {
+  const doc = await dessinerDocumentPdf(contenu);
+  await imprimerBlobPdf(doc.output("blob"));
 }
 
 async function dessinerDocumentPdf(contenu: DocumentPdf) {
@@ -402,42 +427,132 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
 
   /* --- L'en-tête --- */
 
+  const estJournal = contenu.variante === "journal";
+
   function dessinerEntete() {
-    const { entete } = contenu;
+    const { entete, objet } = contenu;
+    if (estJournal) {
+      // Cartouche unifié fidèle à `EnTeteDocument` (#FFF7ED + bordure #E6E3DC)
+      const haut = y;
+      const lignesObjet = couper(objet.titre, objet.indicateur ? LARGEUR - 56 : LARGEUR - 10);
+      const hauteurLogo = entete.logo ? 14 : 12;
+      const hauteurMentions = mentionsEntete.length * LIGNE_MENTION;
+      const hauteurTitreObj = lignesObjet.length * interligne(13) + 10;
+      const hauteurCartouche = Math.max(hauteurLogo, 10) + hauteurMentions + hauteurTitreObj + 16;
+
+      remplir(palette.accentFond);
+      tracer(palette.filet, 0.35);
+      doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "FD");
+
+      if (entete.logo) {
+        const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
+        doc.addImage(
+          entete.logo.donnees,
+          "PNG",
+          MARGE + 4,
+          haut + 4,
+          entete.logo.largeur * echelle,
+          entete.logo.hauteur * echelle,
+        );
+      } else {
+        police(9, "bold", palette.texte);
+        ecrire(couper(entete.emetteur, LARGEUR * 0.55)[0], MARGE + 4, haut + 8);
+      }
+
+      if (entete.marque) {
+        police(7.5, "bold", palette.accentFonce);
+        ecrire(entete.marque, DROITE - 4, haut + 7.5, { align: "right" });
+      }
+      police(7, "bold", palette.accent);
+      ecrire(entete.titre, DROITE - 4, haut + 12, { align: "right" });
+
+      let yCourant = haut + 4 + hauteurLogo;
+      if (mentionsEntete.length > 0) {
+        police(6.5, "normal", palette.attenue);
+        mentionsEntete.forEach((ligne, rang) => {
+          ecrire(couper(ligne, LARGEUR - 8)[0], MARGE + 4, yCourant + rang * LIGNE_MENTION);
+        });
+        yCourant += hauteurMentions;
+      }
+
+      yCourant += 2;
+      tracer(palette.filet, 0.3);
+      doc.line(MARGE + 4, yCourant, DROITE - 4, yCourant);
+      yCourant += 5.5;
+
+      const largeurTitre = objet.indicateur ? LARGEUR - 54 : LARGEUR - 8;
+      police(13, "bold", palette.texte);
+      const lignes = couper(objet.titre, largeurTitre);
+      ecrire(lignes, MARGE + 4, yCourant);
+      let bas = yCourant + (lignes.length - 1) * interligne(13) + 4;
+      police(7.5, "normal", palette.attenue);
+      ecrire(entete.sousTitre, MARGE + 4, bas);
+      bas += 4;
+
+      let x = MARGE + 4;
+      for (const element of objet.pastilles) {
+        x += pastille(element, x, bas) + 2;
+      }
+      if (entete.reference) {
+        pastille({ texte: entete.reference, ton: "neutre" }, x, bas);
+      }
+
+      if (objet.indicateur) {
+        const { libelle, valeur, detail, ton } = objet.indicateur;
+        const gauche = DROITE - 46;
+        const yTuile = yCourant - 3;
+        remplir(palette.tons[ton].fond);
+        tracer(palette.filet, 0.25);
+        doc.roundedRect(gauche, yTuile, 42, 18, 1.5, 1.5, "FD");
+        police(6.5, "bold", palette.attenue);
+        ecrire(libelle.toUpperCase(), gauche + 21, yTuile + 4, { align: "center" });
+        police(13, "bold", palette.tons[ton].encre);
+        ecrire(valeur, gauche + 21, yTuile + 11, { align: "center" });
+        if (detail) {
+          police(6.8, "bold", palette.tons[ton].encre);
+          ecrire(couper(detail, 38)[0], gauche + 21, yTuile + 15.5, { align: "center" });
+        }
+      }
+
+      y = haut + hauteurCartouche + 5;
+      return;
+    }
+
+    const { entete: ent } = contenu;
     const haut = y;
 
     // Le logo de l'entreprise, ou son nom dans un cartouche à sa place.
-    if (entete.logo) {
-      const echelle = Math.min(34 / entete.logo.largeur, 16 / entete.logo.hauteur);
-      const largeur = entete.logo.largeur * echelle;
-      const hauteur = entete.logo.hauteur * echelle;
-      doc.addImage(entete.logo.donnees, "PNG", MARGE, haut + (16 - hauteur) / 2, largeur, hauteur);
+    if (ent.logo) {
+      const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
+      const largeur = ent.logo.largeur * echelle;
+      const hauteur = ent.logo.hauteur * echelle;
+      doc.addImage(ent.logo.donnees, "PNG", MARGE, haut + (16 - hauteur) / 2, largeur, hauteur);
     } else {
       remplir(palette.accent);
       doc.roundedRect(MARGE, haut + 1, 34, 14, 1.5, 1.5, "F");
       police(8, "bold", palette.blanc);
-      const lignes = couper(entete.emetteur, 30).slice(0, 2);
+      const lignes = couper(ent.emetteur, 30).slice(0, 2);
       const debut = haut + 8 - ((lignes.length - 1) * interligne(8)) / 2 + 1;
       ecrire(lignes, MARGE + 17, debut, { align: "center" });
     }
 
     const centre = PAGE_LARGEUR / 2;
     police(13, "bold", palette.sombre);
-    ecrire(entete.titre.toUpperCase(), centre, haut + 5, { align: "center" });
+    ecrire(ent.titre.toUpperCase(), centre, haut + 5, { align: "center" });
     police(7.5, "normal", palette.attenue);
-    ecrire(entete.sousTitre, centre, haut + 9.5, { align: "center" });
+    ecrire(ent.sousTitre, centre, haut + 9.5, { align: "center" });
 
-    if (entete.reference) {
+    if (ent.reference) {
       police(8, "bold", palette.blanc);
-      const largeurReference = doc.getTextWidth(propre(entete.reference)) + 6;
+      const largeurReference = doc.getTextWidth(propre(ent.reference)) + 6;
       remplir(palette.sombre);
       doc.roundedRect(centre - largeurReference / 2, haut + 11.5, largeurReference, 5, 1, 1, "F");
-      ecrire(entete.reference, centre, haut + 15, { align: "center" });
+      ecrire(ent.reference, centre, haut + 15, { align: "center" });
     }
 
-    if (entete.marque) {
+    if (ent.marque) {
       police(10, "bold", palette.accent);
-      ecrire(entete.marque, DROITE, haut + 7, { align: "right" });
+      ecrire(ent.marque, DROITE, haut + 7, { align: "right" });
     }
 
     // Les mentions de l'entreprise, sous le logo ou le cartouche du nom.
@@ -455,6 +570,7 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   /* --- L'objet du document --- */
 
   function dessinerObjet() {
+    if (estJournal) return;
     const { objet } = contenu;
     const haut = y;
     const largeurTitre = objet.indicateur ? LARGEUR - 48 : LARGEUR;
@@ -493,6 +609,25 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   function titreSection(titre: string, accent: boolean) {
     // Un titre ne reste jamais seul en bas de page.
     assurer(26);
+    if (estJournal) {
+      const m = /^(\d+)\.\s+(.+)$/.exec(titre);
+      let decalageX = MARGE;
+      let libelle = titre;
+      if (m) {
+        remplir(palette.accent);
+        doc.roundedRect(MARGE, y, 5.5, 5.2, 1, 1, "F");
+        police(7.5, "bold", palette.blanc);
+        ecrire(m[1], MARGE + 2.75, y + 3.8, { align: "center" });
+        decalageX = MARGE + 7.5;
+        libelle = m[2];
+      }
+      police(9.5, "bold", palette.texte);
+      ecrire(libelle, decalageX, y + 4);
+      tracer(palette.filet, 0.35);
+      doc.line(MARGE, y + 6.5, DROITE, y + 6.5);
+      y += 9;
+      return;
+    }
     remplir(accent ? palette.accent : palette.sombre);
     doc.rect(MARGE, y, LARGEUR, 6, "F");
     police(8.5, "bold", palette.blanc);
@@ -599,13 +734,46 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       body: corps,
       startY: y,
       margin: { left: MARGE, right: MARGE, top: MARGE, bottom: PAGE_HAUTEUR - limiteBas },
-      theme: "plain",
-      styles: { fontSize: 7.5, cellPadding: 1.6, textColor: palette.texte, valign: "middle" },
-      headStyles: { fillColor: palette.sombre, textColor: palette.blanc, fontStyle: "bold" },
+      theme: estJournal ? "grid" : "plain",
+      styles: estJournal
+        ? {
+            fontSize: 7.5,
+            cellPadding: 1.8,
+            textColor: palette.texte,
+            lineColor: palette.filet,
+            lineWidth: 0.2,
+            valign: "middle",
+          }
+        : { fontSize: 7.5, cellPadding: 1.6, textColor: palette.texte, valign: "middle" },
+      headStyles: estJournal
+        ? {
+            fillColor: palette.fondLigne,
+            textColor: palette.attenue,
+            fontStyle: "bold",
+            lineColor: palette.filet,
+            lineWidth: 0.25,
+          }
+        : { fillColor: palette.sombre, textColor: palette.blanc, fontStyle: "bold" },
       alternateRowStyles: { fillColor: palette.fondLigne },
       columnStyles: Object.fromEntries(
         (largeurs ?? []).map((part, rang) => [rang, { cellWidth: part * LARGEUR }]),
       ),
+      willDrawCell: (donnees: CellHookData) => {
+        if (!estJournal || donnees.section !== "body") return;
+        const cellule = lignes[donnees.row.index]?.[donnees.column.index];
+        if (!cellule?.badge || !cellule.ton) return;
+        const { fond } = palette.tons[cellule.ton];
+        doc.setFillColor(...fond);
+        doc.roundedRect(
+          donnees.cell.x + 1,
+          donnees.cell.y + 1,
+          Math.max(donnees.cell.width - 2, 4),
+          Math.max(donnees.cell.height - 2, 3),
+          1,
+          1,
+          "F",
+        );
+      },
       didDrawCell: (donnees: CellHookData) => {
         if (donnees.section !== "body") return;
         const cellule = lignes[donnees.row.index]?.[donnees.column.index];
@@ -697,6 +865,25 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     cases.forEach((element, rang) => {
       const x = MARGE + rang * (largeur + ecart);
       const centre = x + largeur / 2;
+      if (estJournal) {
+        remplir(element.accent ? palette.tons.succes.fond : palette.fondLigne);
+        doc.roundedRect(x, y, largeur, 7.5, 1.5, 1.5, "F");
+        tracer(element.accent ? palette.tons.succes.encre : palette.filet, 0.3);
+        doc.roundedRect(x, y, largeur, hauteur, 1.5, 1.5, "S");
+        police(7.5, "bold", element.accent ? palette.tons.succes.encre : palette.texte);
+        ecrire(couper(element.role, largeur - 4)[0], centre, y + 5, { align: "center" });
+        police(7, "italic", element.accent ? palette.tons.succes.encre : palette.attenue);
+        ecrire(couper(element.mention, largeur - 4)[0], centre, y + 12.5, { align: "center" });
+        tracer(palette.filet, 0.25);
+        doc.line(x + 4, y + 20, x + largeur - 4, y + 20);
+        police(8, "bold", palette.texte);
+        ecrire(couper(element.nom, largeur - 4)[0], centre, y + 24.5, { align: "center" });
+        if (element.detail) {
+          police(6.5, "normal", palette.attenue);
+          ecrire(couper(element.detail, largeur - 4)[0], centre, y + 28, { align: "center" });
+        }
+        return;
+      }
       tracer(element.accent ? palette.accent : palette.filet, element.accent ? 0.4 : 0.2);
       doc.roundedRect(x, y, largeur, hauteur, 1.5, 1.5, "S");
       police(7.5, "bold", element.accent ? palette.accent : palette.attenue);

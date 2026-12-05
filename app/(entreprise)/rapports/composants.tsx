@@ -1,15 +1,17 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Check, Clock, X } from "lucide-react";
+import { BellRing, Check, Clock, FileDown, LoaderCircle, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Badge, Bouton } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { jourDe } from "@/features/chantier";
 import type { EntreeJournal, EtapeCircuit, SituationRapport } from "@/features/chantier";
-import { relancer } from "@/features/chantier/adaptateur";
+import { relancer, telechargerPdfRapport } from "@/features/chantier/adaptateur";
 import { peutRelancerJournal, useDroits } from "@/features/habilitations";
 import { CLE_JOURNAL } from "@/features/chantier/cles";
+import { telechargerBlobPdf } from "@/lib/export/documentPdf";
 import { formaterHeure, formaterJourMoisNumerique } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -134,5 +136,69 @@ export function BoutonRelance({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Télécharge directement le PDF serveur du rapport depuis n'importe quel onglet
+ * du journal de chantier (Historique, Situation du jour, File de validation).
+ */
+export function BoutonTelechargerRapport({
+  id,
+  reference,
+  taille = "icone",
+}: {
+  id: string;
+  reference?: string | null;
+  taille?: "icone" | "sm";
+}) {
+  const tDoc = useTranslations("journal.document");
+  const tPdf = useTranslations("journal.rapport.pdf");
+  const libelleAria = reference
+    ? tDoc("telechargerRapport", { reference })
+    : tDoc("telechargerRapportSansRef");
+
+  const telechargement = useMutation({
+    mutationFn: async () => {
+      const blob = await telechargerPdfRapport(id);
+      telechargerBlobPdf(blob, tPdf("nomFichier", { reference: reference || id }));
+    },
+  });
+
+  const icone = telechargement.isPending ? (
+    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+  ) : (
+    <FileDown className="size-4" aria-hidden="true" />
+  );
+
+  if (taille === "sm") {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={libelleAria}
+        title={libelleAria}
+        disabled={telechargement.isPending}
+        onClick={() => telechargement.mutate()}
+      >
+        {icone}
+        {tDoc("telechargerCourt")}
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={libelleAria}
+      title={libelleAria}
+      disabled={telechargement.isPending}
+      onClick={() => telechargement.mutate()}
+    >
+      {icone}
+    </Button>
   );
 }

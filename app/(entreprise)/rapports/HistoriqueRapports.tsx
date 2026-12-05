@@ -32,7 +32,7 @@ import type {
 import { ABSENT, formaterDate, formaterJourMoisNumerique } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { BadgeSituation } from "./composants";
+import { BadgeSituation, BoutonTelechargerRapport } from "./composants";
 
 const colonne = aideColonnes<EntreeJournal>();
 
@@ -170,15 +170,18 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
           meta: { classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) =>
             aUnDocument(row.original) ? (
-              <Button variant="ghost" size="icon-sm" asChild>
-                <Link
-                  href={`/rapports/${row.original.id}`}
-                  aria-label={t("voir", { reference: row.original.reference ?? "" })}
-                  title={t("voir", { reference: row.original.reference ?? "" })}
-                >
-                  <Eye />
-                </Link>
-              </Button>
+              <div className="flex items-center justify-end gap-1">
+                <BoutonTelechargerRapport id={row.original.id} reference={row.original.reference} />
+                <Button variant="ghost" size="icon-sm" asChild>
+                  <Link
+                    href={`/rapports/${row.original.id}`}
+                    aria-label={t("voir", { reference: row.original.reference ?? "" })}
+                    title={t("voir", { reference: row.original.reference ?? "" })}
+                  >
+                    <Eye />
+                  </Link>
+                </Button>
+              </div>
             ) : null,
         }),
       ]),

@@ -14,13 +14,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { telechargerPdfRapport } from "@/features/chantier/adaptateur";
 import type { DonneesEntreprise } from "@/features/configuration/api";
 import { lireEntreprise } from "@/features/configuration/api";
 import type { DocumentsResolus } from "@/features/documents";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { useIdentitePlateforme } from "@/features/plateforme/hooks";
 import type { DocumentPdf, ImagePdf } from "@/lib/export/documentPdf";
-import { chargerImagePdf, imprimerDocumentPdf, telechargerDocumentPdf } from "@/lib/export/documentPdf";
+import {
+  chargerImagePdf,
+  imprimerBlobPdf,
+  imprimerDocumentPdf,
+  telechargerBlobPdf,
+  telechargerDocumentPdf,
+} from "@/lib/export/documentPdf";
 
 type Sortie = "telecharger" | "imprimer";
 
@@ -64,6 +71,74 @@ export function useGenerationDocumentPdf(titre: string, construire: (source: Sou
       await sortir(
         construire({ entreprise, logo, documents, marque: identite?.nom || tMarque("nom"), maintenant }),
       );
+    },
+  });
+
+  function lancer(sortie: Sortie) {
+    if (!generation.isPending) generation.mutate(sortie);
+  }
+
+  const ouverte = generation.isPending || generation.isError;
+
+  const indicateur = (
+    <Dialog open={ouverte} onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}>
+      <DialogContent className="sm:max-w-[420px]" showCloseButton={generation.isError}>
+        <DialogHeader>
+          <DialogTitle>{titre}</DialogTitle>
+          <DialogDescription>
+            {generation.isPending
+              ? t(generation.variables === "imprimer" ? "enCoursImpression" : "enCours")
+              : t("echec")}
+          </DialogDescription>
+        </DialogHeader>
+
+        {generation.isPending ? (
+          <div className="flex justify-center py-4" role="status" aria-live="polite">
+            <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
+          </div>
+        ) : (
+          <>
+            <Alert variant="erreur">
+              <CircleX />
+              <AlertDescription>{t("erreur")}</AlertDescription>
+            </Alert>
+            <DialogFooter className="gap-3">
+              <Button type="button" variant="outline" onClick={() => generation.reset()}>
+                {t("fermer")}
+              </Button>
+              <Button type="button" onClick={() => generation.variables && lancer(generation.variables)}>
+                {t("reessayer")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+
+  return {
+    pdf: { telecharger: () => lancer("telecharger"), imprimer: () => lancer("imprimer"), enCours: generation.isPending },
+    indicateur,
+  };
+}
+
+/**
+ * Télécharge et imprime le PDF officiel du rapport journalier généré côté
+ * serveur (image exacte de la vue détaillée du journal de chantier), avec le
+ * même dialogue de progression et de reprise que `useGenerationDocumentPdf`.
+ */
+export function usePdfRapportServeur(id: string, titre: string, reference?: string | null) {
+  const t = useTranslations("journal.document.generation");
+  const tPdf = useTranslations("journal.rapport.pdf");
+
+  const generation = useMutation({
+    mutationFn: async (sortie: Sortie) => {
+      const blob = await telechargerPdfRapport(id);
+      if (sortie === "imprimer") {
+        await imprimerBlobPdf(blob);
+      } else {
+        telechargerBlobPdf(blob, tPdf("nomFichier", { reference: reference || id }));
+      }
     },
   });
 

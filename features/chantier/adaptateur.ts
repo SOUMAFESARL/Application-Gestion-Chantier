@@ -1514,3 +1514,8 @@ export async function envoyerAlerte(
   });
   return { envoyeeLe: charge.envoyee_le };
 }
+
+/** Télécharge le PDF officiel généré côté serveur (image exacte du journal de chantier). */
+export async function telechargerPdfRapport(id: string, signal?: AbortSignal): Promise<Blob> {
+  return api.telecharger(`/chantier/rapports/${id}/pdf/`, undefined, signal);
+}

@@ -26,7 +26,7 @@ import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { BLOC } from "./classes";
-import { BadgeSituation, BoutonRelance, CircuitCompact, horodatageCourt } from "./composants";
+import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact, horodatageCourt } from "./composants";
 import { CircuitSignatures } from "./document";
 
 export function SituationDuJour({ journal, peutRediger }: { journal: Journal; peutRediger: boolean }) {
@@ -192,13 +192,16 @@ function CarteChantier({ entree, aujourdhui }: { entree: EntreeJournal; aujourdh
           <span className="text-xs text-neutral-500">{entree.reference}</span>
         )}
         {aUnDocument(entree) && (
-          <Link
-            href={`/rapports/${entree.id}`}
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
-          >
-            {t("voirRapport")}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
+            <Link
+              href={`/rapports/${entree.id}`}
+              className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
+            >
+              {t("voirRapport")}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </footer>
     </article>
@@ -339,7 +342,10 @@ function RecapRapport({ entree, aujourdhui }: { entree: EntreeJournal; aujourdhu
         </section>
       </div>
 
-      <footer className="flex justify-end border-t border-neutral-100 px-4 py-2">
+      <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-neutral-100 px-4 py-2">
+        {aUnDocument(entree) && (
+          <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
+        )}
         <Link
           href={`/rapports/${entree.id}`}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
