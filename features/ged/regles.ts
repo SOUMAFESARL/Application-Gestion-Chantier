@@ -19,11 +19,12 @@ import type {
   StatutLienPartageGed,
 } from "./types";
 
-/** Les 6 catégories documentaires dans l'ordre du registre backend. */
+/** Les 7 catégories documentaires dans l'ordre du registre backend. */
 export const CATEGORIES_GED: readonly CategorieDocumentGed[] = [
   "PLANS",
   "CONTRATS",
   "RAPPORTS",
+  "PV",
   "ADMINISTRATIF",
   "PHOTOS",
   "DIVERS",
@@ -49,11 +50,29 @@ export const EXTENSIONS_AUTORISEES_GED = [
   ".xlsx",
 ] as const;
 
+/** Extensions autorisées sur la catégorie `PLANS` (inclut AutoCAD `.dwg`). */
+export const EXTENSIONS_AUTORISEES_PLANS_GED = [
+  ...EXTENSIONS_AUTORISEES_GED,
+  ".dwg",
+] as const;
+
+/** Retourne les extensions autorisées selon la catégorie GED ciblée. */
+export function extensionsAutoriseesPourCategorie(
+  categorie?: CategorieDocumentGed | "",
+): readonly string[] {
+  return categorie === "PLANS" ? EXTENSIONS_AUTORISEES_PLANS_GED : EXTENSIONS_AUTORISEES_GED;
+}
+
 /** Valeur prête pour l'attribut HTML `accept` de `<input type="file">`. */
 export const ACCEPT_FICHIERS_GED = EXTENSIONS_AUTORISEES_GED.join(",");
 
-/** Taille maximale par fichier : 50 Mo. */
-export const TAILLE_MAX_DOCUMENT_GED = 50 * 1024 * 1024;
+/** Valeur `accept` adaptée à la catégorie sélectionnée (inclut `.dwg` sur `PLANS`). */
+export function acceptFichiersPourCategorie(categorie?: CategorieDocumentGed | ""): string {
+  return extensionsAutoriseesPourCategorie(categorie).join(",");
+}
+
+/** Taille maximale par fichier : 200 Mo. */
+export const TAILLE_MAX_DOCUMENT_GED = 200 * 1024 * 1024;
 
 /** Durée de validité d'un lien de partage externe : 72 heures. */
 export const DUREE_PARTAGE_HEURES = 72;
@@ -70,21 +89,29 @@ export const CRITERES_DOCUMENTS_GED_VIDES: CriteresDocumentsGed = {
 };
 
 /** Code d'erreur retourné lors de la validation d'un fichier GED. */
-export type ErreurFichierGed = "extension" | "taille" | "vide";
+export type ErreurFichierGed = "extension" | "extensionDwgHorsPlans" | "taille" | "vide";
 
 /**
  * Valide un fichier avant dépôt ou nouvelle version :
  * - fichier non vide (> 0 octet) ;
- * - extension dans `.pdf`, `.jpg`, `.jpeg`, `.png`, `.doc`, `.docx`, `.xls`, `.xlsx` ;
- * - taille <= 50 Mo.
+ * - extension dans `.pdf`, `.jpg`, `.jpeg`, `.png`, `.doc`, `.docx`, `.xls`, `.xlsx`,
+ *   plus `.dwg` uniquement si `categorie === "PLANS"` ;
+ * - taille <= 200 Mo.
  */
-export function validerFichierGed(fichier: File): ErreurFichierGed | null {
+export function validerFichierGed(
+  fichier: File,
+  categorie?: CategorieDocumentGed | "",
+): ErreurFichierGed | null {
   if (fichier.size <= 0) return "vide";
 
   const nom = fichier.name.trim().toLowerCase();
   const dernierPoint = nom.lastIndexOf(".");
   const extension = dernierPoint >= 0 ? nom.slice(dernierPoint) : "";
-  if (!(EXTENSIONS_AUTORISEES_GED as readonly string[]).includes(extension)) {
+  if (extension === ".dwg") {
+    if (categorie !== "PLANS") {
+      return "extensionDwgHorsPlans";
+    }
+  } else if (!(EXTENSIONS_AUTORISEES_GED as readonly string[]).includes(extension)) {
     return "extension";
   }
 
@@ -329,6 +356,7 @@ export function compterParCategorieGed(
     PLANS: 0,
     CONTRATS: 0,
     RAPPORTS: 0,
+    PV: 0,
     ADMINISTRATIF: 0,
     PHOTOS: 0,
     DIVERS: 0,

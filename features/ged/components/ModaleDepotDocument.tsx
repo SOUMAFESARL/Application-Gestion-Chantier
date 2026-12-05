@@ -24,7 +24,7 @@ import { ErreurApi } from "@/lib/api";
 import { deposerDocumentGed } from "../adaptateur";
 import { CLE_TOUTES_LISTES_DOCUMENTS_GED } from "../cles";
 import {
-  ACCEPT_FICHIERS_GED,
+  acceptFichiersPourCategorie,
   nomDocumentDepuisFichier,
   validerFichierGed,
 } from "../regles";
@@ -50,8 +50,8 @@ interface Props {
 /**
  * Modale de dépôt d'un nouveau document GED (version initiale v1).
  *
- * Vérifie localement les contraintes F6 (formats PDF/JPG/PNG/DOCX/XLSX, 50 Mo max)
- * avant l'envoi `multipart/form-data` sur `POST /api/v1/ged/documents/`.
+ * Vérifie localement les contraintes F6 (formats PDF/JPG/PNG/DOCX/XLSX + DWG sur Plans,
+ * 200 Mo max) avant l'envoi `multipart/form-data` sur `POST /api/v1/ged/documents/`.
  */
 export function ModaleDepotDocument({
   ouverte,
@@ -122,7 +122,7 @@ export function ModaleDepotDocument({
   }
 
   function refuserFichier(fichier: File): string | null {
-    const code = validerFichierGed(fichier);
+    const code = validerFichierGed(fichier, categorie);
     if (!code) return null;
     return t(`validation.fichier.${code}`);
   }
@@ -167,7 +167,7 @@ export function ModaleDepotDocument({
     if (!fichier) {
       nouvellesErreurs.fichier = t("validation.fichierRequis");
     } else {
-      const erreurFichier = validerFichierGed(fichier);
+      const erreurFichier = validerFichierGed(fichier, analyse.success ? analyse.data.categorie : categorie);
       if (erreurFichier) {
         nouvellesErreurs.fichier = t(`validation.fichier.${erreurFichier}`);
       }
@@ -191,11 +191,12 @@ export function ModaleDepotDocument({
   }
 
   const idFormulaire = "formulaire-depot-document-ged";
+  const estModePv = categorie === "PV";
 
   return (
     <Modale
       ouverte={ouverte}
-      titre={t("depot.titre")}
+      titre={estModePv ? t("depot.titrePv") : t("depot.titre")}
       taille="large"
       libelleFermeture={t("actions.fermer")}
       onFermer={mutation.isPending ? undefined : onFermer}
@@ -217,7 +218,7 @@ export function ModaleDepotDocument({
             enCours={mutation.isPending}
             iconeGauche={<Upload size={16} aria-hidden="true" />}
           >
-            {t("depot.soumettre")}
+            {estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
           </Bouton>
         </>
       }
@@ -272,8 +273,17 @@ export function ModaleDepotDocument({
           <Select
             value={categorie}
             onValueChange={(valeur) => {
-              setCategorie(valeur as CategorieDocumentGed);
-              setErreursChamps((p) => ({ ...p, categorie: "" }));
+              const nouvelleCat = valeur as CategorieDocumentGed;
+              setCategorie(nouvelleCat);
+              setErreursChamps((p) => {
+                const suivant: Record<string, string> = { ...p, categorie: "" };
+                const fichierSelectionne = fichiers[0];
+                if (fichierSelectionne) {
+                  const err = validerFichierGed(fichierSelectionne, nouvelleCat);
+                  suivant.fichier = err ? t(`validation.fichier.${err}`) : "";
+                }
+                return suivant;
+              });
             }}
             disabled={mutation.isPending}
           >
@@ -309,9 +319,11 @@ export function ModaleDepotDocument({
             fichiers={fichiers}
             onChange={gererSelectionFichiers}
             multiple={false}
-            accept={ACCEPT_FICHIERS_GED}
+            accept={acceptFichiersPourCategorie(categorie)}
             refuser={refuserFichier}
-            consigne={t("depot.consigneFichier")}
+            consigne={
+              categorie === "PLANS" ? t("depot.consigneFichierPlans") : t("depot.consigneFichier")
+            }
             disabled={mutation.isPending}
             aria-invalid={Boolean(erreursChamps.fichier)}
           />
@@ -329,7 +341,7 @@ export function ModaleDepotDocument({
             setNom(e.target.value);
             if (erreursChamps.nom) setErreursChamps((p) => ({ ...p, nom: "" }));
           }}
-          placeholder={t("depot.placeholderNom")}
+          placeholder={estModePv ? t("depot.placeholderNomPv") : t("depot.placeholderNom")}
           erreur={erreursChamps.nom}
           disabled={mutation.isPending}
           className="mb-0"
@@ -341,7 +353,9 @@ export function ModaleDepotDocument({
             id="ged-depot-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={t("depot.placeholderDescription")}
+            placeholder={
+              estModePv ? t("depot.placeholderDescriptionPv") : t("depot.placeholderDescription")
+            }
             disabled={mutation.isPending}
             aria-invalid={Boolean(erreursChamps.description)}
           />
@@ -355,7 +369,9 @@ export function ModaleDepotDocument({
           taille="md"
           value={commentaire}
           onChange={(e) => setCommentaire(e.target.value)}
-          placeholder={t("depot.placeholderCommentaire")}
+          placeholder={
+            estModePv ? t("depot.placeholderCommentairePv") : t("depot.placeholderCommentaire")
+          }
           erreur={erreursChamps.commentaire}
           disabled={mutation.isPending}
           className="mb-0"

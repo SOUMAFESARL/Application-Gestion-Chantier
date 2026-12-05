@@ -3960,7 +3960,8 @@
         "categories": {
           "plans": "Plans & études techniques",
           "contrats": "Contrats & marchés",
-          "rapports": "Rapports & PV",
+          "rapports": "Rapports",
+          "pv": "Procès-verbaux (PV)",
           "administratif": "Documents administratifs",
           "photos": "Photos de chantier",
           "divers": "Divers & bons de livraison"
@@ -7793,9 +7794,15 @@
       "PLANS": "Plans",
       "CONTRATS": "Contrats",
       "RAPPORTS": "Rapports",
+      "PV": "Procès-verbaux (PV)",
       "ADMINISTRATIF": "Administratif",
       "PHOTOS": "Photos",
       "DIVERS": "Divers"
+    },
+    "pv": {
+      "titre": "Espace d’importation des procès-verbaux (PV)",
+      "description": "Importez et archivez les PV de réunion de chantier, de réception provisoire ou définitive et de constat (PDF, Word, Excel, images · jusqu’à 200 Mo).",
+      "vide": "Aucun procès-verbal importé dans cette vue. Cliquez sur « Importer un PV » pour déposer votre premier PV."
     },
     "origines": {
       "MANUEL": "Manuel",
@@ -7827,6 +7834,7 @@
     },
     "actions": {
       "deposer": "Déposer un document",
+      "importerPv": "Importer un PV",
       "fermer": "Fermer",
       "annuler": "Annuler",
       "reessayer": "Réessayer",
@@ -7877,20 +7885,26 @@
     },
     "depot": {
       "titre": "Déposer un document",
+      "titrePv": "Importer un procès-verbal (PV)",
       "soumettre": "Déposer le document",
+      "soumettrePv": "Importer le PV",
       "succes": "Le document « {nom} » a été déposé.",
       "champProjet": "Projet",
       "placeholderProjet": "Sélectionner un projet",
       "champCategorie": "Catégorie documentaire",
       "placeholderCategorie": "Sélectionner une catégorie",
       "champFichier": "Fichier",
-      "consigneFichier": "PDF, JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX · 50 Mo maximum",
+      "consigneFichier": "PDF, JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX · 200 Mo maximum",
+      "consigneFichierPlans": "PDF, DWG (AutoCAD), JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX · 200 Mo maximum",
       "champNom": "Titre du document",
       "placeholderNom": "Ex. : Plan de masse — Bâtiment administratif",
+      "placeholderNomPv": "Ex. : PV de réunion de chantier n°12",
       "champDescription": "Description (optionnel)",
       "placeholderDescription": "Objet, zone concernée ou précisions utiles…",
+      "placeholderDescriptionPv": "Date de la réunion ou de la réception, intervenants présents…",
       "champCommentaire": "Note de version v1 (optionnel)",
       "placeholderCommentaire": "Ex. : Dépôt initial validé pour exécution",
+      "placeholderCommentairePv": "Ex. : PV signé contradictoirement",
       "champReference": "Épingler comme document de référence",
       "aideReference": "Les documents de référence restent affichés en tête de liste."
     },
@@ -8020,8 +8034,9 @@
       "champTropLong": "Ce champ ne doit pas dépasser {max} caractères.",
       "fichier": {
         "vide": "Le fichier sélectionné est vide.",
-        "extension": "Format non autorisé. Formats acceptés : PDF, JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX.",
-        "taille": "Le fichier dépasse la taille maximale autorisée de 50 Mo."
+        "extension": "Format non autorisé. Formats acceptés : PDF, JPG, JPEG, PNG, DOC, DOCX, XLS, XLSX (et DWG dans la catégorie Plans).",
+        "extensionDwgHorsPlans": "Les fichiers AutoCAD (.dwg) sont uniquement autorisés dans la catégorie Plans.",
+        "taille": "Le fichier dépasse la taille maximale autorisée de 200 Mo."
       }
     },
     "erreurs": {

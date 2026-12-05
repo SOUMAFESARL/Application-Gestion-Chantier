@@ -20,7 +20,7 @@ import {
   cleHistoriqueDocumentGed,
   cleVersionsDocumentGed,
 } from "../cles";
-import { ACCEPT_FICHIERS_GED, validerFichierGed } from "../regles";
+import { acceptFichiersPourCategorie, validerFichierGed } from "../regles";
 import type { DocumentGed, VersionDocumentGed } from "../types";
 import { LONGUEUR_MAX_COMMENTAIRE_VERSION, schemaNouvelleVersion } from "../validations";
 
@@ -86,8 +86,10 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
   const prochainNumero = `v${numeroCourant + 1}`;
   const idFormulaire = "formulaire-nouvelle-version-ged";
 
+  const categorieDoc = document.categorie;
+
   function refuserFichier(fichier: File): string | null {
-    const code = validerFichierGed(fichier);
+    const code = validerFichierGed(fichier, categorieDoc);
     if (!code) return null;
     return t(`validation.fichier.${code}`);
   }
@@ -119,7 +121,7 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
     if (!fichier) {
       nouvellesErreurs.fichier = t("validation.fichierRequis");
     } else {
-      const erreurFichier = validerFichierGed(fichier);
+      const erreurFichier = validerFichierGed(fichier, categorieDoc);
       if (erreurFichier) {
         nouvellesErreurs.fichier = t(`validation.fichier.${erreurFichier}`);
       }
@@ -201,9 +203,11 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
               }
             }}
             multiple={false}
-            accept={ACCEPT_FICHIERS_GED}
+            accept={acceptFichiersPourCategorie(categorieDoc)}
             refuser={refuserFichier}
-            consigne={t("depot.consigneFichier")}
+            consigne={
+              categorieDoc === "PLANS" ? t("depot.consigneFichierPlans") : t("depot.consigneFichier")
+            }
             disabled={mutation.isPending}
             aria-invalid={Boolean(erreursChamps.fichier)}
           />

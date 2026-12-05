@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Download,
   Eye,
+  FileCheck2,
   FolderClock,
   Lock,
   RotateCw,
@@ -58,6 +59,7 @@ import {
   extraireExtensionFichier,
   filtrerDocumentsGed,
   motifRefusSuppressionDocument,
+  peutDeposerCategorie,
   peutEpinglerDocument,
   peutPartagerDocument,
   peutSupprimerDocument,
@@ -103,7 +105,10 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
     projetId: projetIdFixe ?? "",
   }));
 
-  const [modaleDepotOuverte, setModaleDepotOuverte] = useState(false);
+  const [etatModaleDepot, setEtatModaleDepot] = useState<{
+    ouverte: boolean;
+    categorieInitiale?: CategorieDocumentGed;
+  }>({ ouverte: false });
   const [detailEtat, setDetailEtat] = useState<{
     document: DocumentGed;
     onglet: OngletDetailGed;
@@ -117,6 +122,8 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
   const categoriesVisibles = useMemo(() => categoriesVisiblesGed(droits), [droits]);
   const categoriesDeposables = useMemo(() => categoriesDeposablesGed(droits), [droits]);
   const autoriseTelecharger = peutTelechargerGed(droits);
+  const peutDeposerPv = peutDeposerCategorie(droits, "PV");
+  const surOngletPv = criteres.categorie === "PV";
   const projets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
 
   const requeteDocuments = useQuery({
@@ -588,6 +595,10 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
     }));
   }
 
+  function ouvrirModaleDepot(categorieInitiale?: CategorieDocumentGed) {
+    setEtatModaleDepot({ ouverte: true, categorieInitiale });
+  }
+
   if (!connus) {
     return <EtatChargement message={t("chargement")} />;
   }
@@ -729,16 +740,47 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
           )}
         </Carte>
       ) : (
-        <TableauListe
-          colonnes={colonnes}
-          donnees={documentsFiltres}
-          cleLigne={(doc) => doc.id}
-          cleCriteres={cleCriteres}
-          messageVide={filtresActifs ? t("vide.aucunResultat") : t("vide.aucunDocument")}
-          exporter={configurationExport}
-          filtresActifs={filtresActifs}
-          onReinitialiser={reinitialiserFiltres}
-          outils={
+        <>
+          {surOngletPv && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50/70 px-4 py-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                  <FileCheck2 className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-sm font-semibold text-neutral-900">{t("pv.titre")}</h2>
+                  <p className="m-0 mt-0.5 text-xs text-neutral-600">{t("pv.description")}</p>
+                </div>
+              </div>
+              {peutDeposerPv && (
+                <Bouton
+                  variante="primaire"
+                  taille="sm"
+                  iconeGauche={<Upload size={16} aria-hidden="true" />}
+                  onClick={() => ouvrirModaleDepot("PV")}
+                >
+                  {t("actions.importerPv")}
+                </Bouton>
+              )}
+            </div>
+          )}
+
+          <TableauListe
+            colonnes={colonnes}
+            donnees={documentsFiltres}
+            cleLigne={(doc) => doc.id}
+            cleCriteres={cleCriteres}
+            messageVide={
+              filtresActifs
+                ? t("vide.aucunResultat")
+                : surOngletPv
+                  ? t("pv.vide")
+                  : t("vide.aucunDocument")
+            }
+            exporter={configurationExport}
+            filtresActifs={filtresActifs}
+            onReinitialiser={reinitialiserFiltres}
+            outils={
             <>
               <RechercheTableau
                 valeur={criteres.recherche}
@@ -831,30 +873,49 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
               </button>
             </>
           }
-          actions={
-            categoriesDeposables.length > 0 ? (
-              <Bouton
-                variante="primaire"
-                taille="sm"
-                iconeGauche={<Upload size={16} aria-hidden="true" />}
-                onClick={() => setModaleDepotOuverte(true)}
-              >
-                {t("actions.deposer")}
-              </Bouton>
-            ) : undefined
-          }
-        />
+            actions={
+              categoriesDeposables.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {peutDeposerPv && (
+                    <Bouton
+                      variante={surOngletPv ? "primaire" : "secondaire"}
+                      taille="sm"
+                      iconeGauche={<FileCheck2 size={16} aria-hidden="true" />}
+                      onClick={() => ouvrirModaleDepot("PV")}
+                    >
+                      {t("actions.importerPv")}
+                    </Bouton>
+                  )}
+                  {!surOngletPv && (
+                    <Bouton
+                      variante="primaire"
+                      taille="sm"
+                      iconeGauche={<Upload size={16} aria-hidden="true" />}
+                      onClick={() => ouvrirModaleDepot()}
+                    >
+                      {t("actions.deposer")}
+                    </Bouton>
+                  )}
+                </div>
+              ) : undefined
+            }
+          />
+        </>
       )}
 
-      {modaleDepotOuverte && (
+      {etatModaleDepot.ouverte && (
         <ModaleDepotDocument
-          ouverte={modaleDepotOuverte}
-          onFermer={() => setModaleDepotOuverte(false)}
+          key={etatModaleDepot.categorieInitiale ?? (criteres.categorie || "defaut")}
+          ouverte={etatModaleDepot.ouverte}
+          onFermer={() => setEtatModaleDepot({ ouverte: false })}
           projets={projets}
           projetIdFixe={projetIdFixe}
           projetIdDefaut={criteres.projetId || undefined}
           categoriesDeposables={categoriesDeposables}
-          categorieDefaut={(criteres.categorie || undefined) as CategorieDocumentGed | undefined}
+          categorieDefaut={
+            etatModaleDepot.categorieInitiale ??
+            ((criteres.categorie || undefined) as CategorieDocumentGed | undefined)
+          }
         />
       )}
 

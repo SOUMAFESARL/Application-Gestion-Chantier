@@ -179,6 +179,7 @@ export const CATEGORIES_GED = [
   "plans",
   "contrats",
   "rapports",
+  "pv",
   "administratif",
   "photos",
   "divers",

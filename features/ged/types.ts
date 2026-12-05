@@ -5,11 +5,12 @@
  * toute traduction depuis le contrat REST vit dans `adaptateur.ts`.
  */
 
-/** Les 6 catégories documentaires BTP validées (F6). */
+/** Les 7 catégories documentaires BTP validées (F6). */
 export type CategorieDocumentGed =
   | "PLANS"
   | "CONTRATS"
   | "RAPPORTS"
+  | "PV"
   | "ADMINISTRATIF"
   | "PHOTOS"
   | "DIVERS";

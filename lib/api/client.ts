@@ -31,10 +31,10 @@ import type { EspaceSession } from "./jetons";
 const PREFIXE = "/api/v1";
 
 /**
- * Délai maximal accordé côté client au traitement d'un fichier lourd (import Excel de modèle,
- * de découpage ou de liste de valeurs) : 5 minutes par défaut.
+ * Délai maximal accordé côté client au traitement d'un fichier lourd (upload GED jusqu'à
+ * 200 Mo, contrats F1 ou import Excel) : 10 minutes par défaut.
  */
-export const DELAI_TRAITEMENT_FICHIER_MS = 5 * 60 * 1000;
+export const DELAI_TRAITEMENT_FICHIER_MS = 10 * 60 * 1000;
 
 /** La connexion du back-office : un 401 y est un refus d'identifiants, pas un jeton périmé. */
 const CHEMIN_CONNEXION_ADMIN = "/admins/connexion/";
