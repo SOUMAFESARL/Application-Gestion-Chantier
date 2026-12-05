@@ -14,12 +14,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { useDroits } from "@/features/habilitations";
 import type { ModificationRolePayload } from "../api";
-import { codesDuRole, codesHorsCatalogue, peutChangerPortee } from "../regles";
-import type { ModuleCatalogue, PorteeRole, RoleItem } from "../types";
+import { codesDuRole, codesHorsCatalogue } from "../regles";
+import type { ModuleCatalogue, RoleItem } from "../types";
 import { EditeurPermissions } from "./EditeurPermissions";
 
 /** Ascenseur fin, dans le ton du contenu qu'il défile — même recette que `sidebar.tsx`. */
@@ -42,14 +40,6 @@ interface Props {
   onEnregistrer: (roleId: string, data: ModificationRolePayload) => Promise<void>;
   onFermer: () => void;
   enCours?: boolean;
-  /**
-   * Le serveur demande de confirmer un changement de portée (409). La confirmation se fait
-   * **dans** le tiroir : une `Modale` ouverte par-dessus restait sous lui, et le tiroir rend le
-   * reste de la page inerte — personne ne pouvait ni confirmer ni annuler.
-   */
-  confirmationPortee?: { personnes: number; versEntreprise: boolean } | null;
-  onConfirmerPortee?: () => void;
-  onAnnulerPortee?: () => void;
 }
 
 /** L'astérisque des champs obligatoires. */
@@ -70,24 +60,17 @@ export function ModalModificationRole({
   onEnregistrer,
   onFermer,
   enCours = false,
-  confirmationPortee = null,
-  onConfirmerPortee,
-  onAnnulerPortee,
 }: Props) {
   const t = useTranslations("roles");
-  const { estDirection } = useDroits();
   const [libelle, setLibelle] = useState(role?.libelle ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
-  const [portee, setPortee] = useState<PorteeRole>(() => role?.portee ?? "PROJET");
   const [unique, setUnique] = useState(() => role?.unique_par_projet ?? false);
   const [codes, setCodes] = useState<string[]>(() => (role ? codesDuRole(role) : []));
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
 
   if (!role) return null;
 
-  const autoriseChangerPortee = peutChangerPortee(role, { estDirection });
-  // La saisie se fige pendant l'enregistrement et pendant la confirmation de portée.
-  const fige = enCours || confirmationPortee !== null;
+  const fige = enCours;
   const codesHors = codesHorsCatalogue(codesDuRole(role), catalogue);
   const permsHorsPerimetre = role.modules
     .flatMap((m) => m.permissions)
@@ -124,10 +107,6 @@ export function ModalModificationRole({
 
     if (gestes.matriceModifiable) {
       payload.permissions = codes;
-    }
-
-    if (portee !== role.portee) {
-      payload.portee = portee;
     }
 
     if (unique !== role.unique_par_projet) {
@@ -213,46 +192,7 @@ export function ModalModificationRole({
             />
           </div>
 
-          {autoriseChangerPortee ? (
-            <div className="flex flex-col gap-2">
-              <Label className="font-normal">{t("champPortee")}</Label>
-              <RadioGroup
-                value={portee}
-                onValueChange={(val) => setPortee(val as PorteeRole)}
-                disabled={fige}
-                className="gap-2"
-              >
-                <div className="flex items-start gap-2">
-                  <RadioGroupItem value="PROJET" id="modif-role-portee-projet" className="mt-0.5" />
-                  <div className="flex flex-col">
-                    <Label htmlFor="modif-role-portee-projet" className="font-medium cursor-pointer">
-                      {t("portee.PROJET")}
-                    </Label>
-                    <span className="text-xs text-neutral-500">{t("portee.aide.PROJET")}</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <RadioGroupItem value="ENTREPRISE" id="modif-role-portee-entreprise" className="mt-0.5" />
-                  <div className="flex flex-col">
-                    <Label htmlFor="modif-role-portee-entreprise" className="font-medium cursor-pointer">
-                      {t("portee.ENTREPRISE")}
-                    </Label>
-                    <span className="text-xs text-neutral-500">{t("portee.aide.ENTREPRISE")}</span>
-                  </div>
-                </div>
-              </RadioGroup>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <Label className="font-normal">{t("champPortee")}</Label>
-              <div className="flex flex-col gap-0.5 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
-                <span className="text-sm font-medium text-neutral-900">{t(`portee.${role.portee}`)}</span>
-                <span className="text-xs text-neutral-500">{t(`portee.aide.${role.portee}`)}</span>
-              </div>
-            </div>
-          )}
-
-          {portee === "PROJET" && (
+          {role.code.toUpperCase() !== "DG" && (
             <label className="flex cursor-pointer items-start gap-2 text-sm text-neutral-800">
               <Checkbox
                 checked={unique}
@@ -293,44 +233,16 @@ export function ModalModificationRole({
           )}
         </div>
 
-        {confirmationPortee ? (
-          <SheetFooter className="flex-col gap-3 border-t border-neutral-200 px-6 py-4">
-            <p className="m-0 text-sm font-semibold text-neutral-900">
-              {t("confirmationPortee.titre", { role: libelle.trim() || role.libelle })}
-            </p>
-            <p className="m-0 text-sm text-neutral-700">
-              {t("confirmationPortee.personnes", { n: confirmationPortee.personnes })}
-            </p>
-            {confirmationPortee.versEntreprise ? (
-              <Alerte type="avertissement">{t("confirmationPortee.avertissementEntreprise")}</Alerte>
-            ) : (
-              <Alerte type="information">{t("confirmationPortee.infoProjet")}</Alerte>
-            )}
-            <div className="flex flex-row justify-end gap-3">
-              <Bouton variante="secondaire" onClick={onAnnulerPortee} disabled={enCours}>
-                {t("annuler")}
-              </Bouton>
-              <Bouton
-                variante={confirmationPortee.versEntreprise ? "danger" : "primaire"}
-                onClick={onConfirmerPortee}
-                enCours={enCours}
-              >
-                {t("confirmationPortee.bouton")}
-              </Bouton>
-            </div>
-          </SheetFooter>
-        ) : (
-          <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-            <Bouton variante="secondaire" onClick={onFermer} disabled={enCours}>
-              {t("annuler")}
+        <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
+          <Bouton variante="secondaire" onClick={onFermer} disabled={enCours}>
+            {t("annuler")}
+          </Bouton>
+          {gestes.modifiable && (
+            <Bouton variante="primaire" onClick={valider} enCours={enCours}>
+              {t("enregistrer")}
             </Bouton>
-            {gestes.modifiable && (
-              <Bouton variante="primaire" onClick={valider} enCours={enCours}>
-                {t("enregistrer")}
-              </Bouton>
-            )}
-          </SheetFooter>
-        )}
+          )}
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

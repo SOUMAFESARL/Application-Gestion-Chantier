@@ -38,6 +38,8 @@ export interface Droits {
    * l'entreprise : c'est par elles qu'un module désactivé disparaît aussi de son menu.
    */
   codes: readonly string[];
+  /** Permissions résolues par le serveur selon le rôle de chaque affectation projet active. */
+  permissionsParProjet?: Readonly<Record<string, readonly string[]>>;
   portee: PorteeProjets;
 }
 
@@ -45,6 +47,7 @@ export interface Droits {
 export type ConditionAcces =
   | { type: "TOUS" }
   | { type: "DIRECTION" }
+  | { type: "REDACTION_JOURNAL" }
   | { type: "PERMISSION"; code: string }
   | { type: "PERMISSIONS"; codes: readonly string[] }
   /** Au moins une permission sur ce module : la règle des entrées du menu. */

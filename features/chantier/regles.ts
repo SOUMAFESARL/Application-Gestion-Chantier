@@ -928,18 +928,17 @@ export function depassePrevu(activite: ActivitePreparee, quantiteJour: number | 
 }
 
 /**
- * Un élément du découpage n'est ouvert à la sélection / saisie du journal que s'il est daté pour ce jour :
- * dateDebut et dateFin sont renseignées ET dateDebut <= dateJournal <= dateFin (incluses).
+ * Un élément du découpage est ouvert à la sélection / saisie du journal sauf s'il est
+ * strictement futur (dateDebut renseignée et postérieure à la date du journal).
  */
 export function estElementDatePourJour(
   element: { dateDebut?: string | null; dateFin?: string | null },
   dateJournal: string,
 ): boolean {
-  if (!element.dateDebut || !element.dateFin) return false;
+  if (!element.dateDebut) return true;
   const jour = dateJournal.slice(0, 10);
   const debut = element.dateDebut.slice(0, 10);
-  const fin = element.dateFin.slice(0, 10);
-  return debut <= jour && jour <= fin;
+  return debut <= jour;
 }
 
 /** Les groupes (lots) portant au moins une feuille ouverte dans l'arbre du projet. */

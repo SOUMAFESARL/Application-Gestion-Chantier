@@ -18,7 +18,6 @@ import {
   ModalNouveauRole,
   ModalReassignationRole,
   modifierRole,
-  personnesTouchees,
   supprimerRole,
 } from "@/features/roles";
 import type {
@@ -28,13 +27,6 @@ import type {
   RoleItem,
 } from "@/features/roles";
 import { ErreurApi } from "@/lib/api";
-
-interface ConfirmationPortee {
-  roleId: string;
-  payload: ModificationRolePayload;
-  personnes: number;
-  versEntreprise: boolean;
-}
 
 export default function ParametresRolesPage() {
   const t = useTranslations("roles");
@@ -48,7 +40,6 @@ export default function ParametresRolesPage() {
   const [roleAEditer, setRoleAEditer] = useState<RoleItem | null>(null);
   const [roleASupprimer, setRoleASupprimer] = useState<RoleItem | null>(null);
   const [actionEnCours, setActionEnCours] = useState(false);
-  const [confirmationPortee, setConfirmationPortee] = useState<ConfirmationPortee | null>(null);
 
   const chargerDonnees = useCallback(async () => {
     try {
@@ -120,37 +111,6 @@ export default function ParametresRolesPage() {
           }),
         );
       }
-      await chargerDonnees();
-    } catch (err: unknown) {
-      const touches = personnesTouchees(err);
-      if (touches !== null) {
-        setConfirmationPortee({
-          roleId,
-          payload,
-          personnes: touches,
-          versEntreprise: payload.portee === "ENTREPRISE",
-        });
-        return;
-      }
-      toast.error(err instanceof ErreurApi && err.message ? err.message : t("erreurAction"));
-    } finally {
-      setActionEnCours(false);
-    }
-  }
-
-  async function handleConfirmerChangementPortee() {
-    if (!confirmationPortee) return;
-    setActionEnCours(true);
-    try {
-      await modifierRole(confirmationPortee.roleId, {
-        ...confirmationPortee.payload,
-        confirmer: true,
-      });
-      setConfirmationPortee(null);
-      setRoleAEditer(null);
-      toast.success(
-        t("succesModification", { role: confirmationPortee.payload.libelle ?? "" }),
-      );
       await chargerDonnees();
     } catch (err: unknown) {
       toast.error(err instanceof ErreurApi && err.message ? err.message : t("erreurAction"));
@@ -261,13 +221,7 @@ export default function ParametresRolesPage() {
         gestes={gestesSurRole(roleAEditer, { estDirection }, catalogue)}
         enCours={actionEnCours}
         onEnregistrer={handleModificationRole}
-        onFermer={() => {
-          setConfirmationPortee(null);
-          setRoleAEditer(null);
-        }}
-        confirmationPortee={confirmationPortee}
-        onConfirmerPortee={handleConfirmerChangementPortee}
-        onAnnulerPortee={() => setConfirmationPortee(null)}
+        onFermer={() => setRoleAEditer(null)}
       />
 
       <ModalReassignationRole

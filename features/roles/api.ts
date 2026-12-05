@@ -18,7 +18,7 @@ export interface CreationRolePayload {
   code: string;
   libelle: string;
   description: string;
-  portee: PorteeRole;
+  portee?: PorteeRole;
   unique_par_projet?: boolean;
   permissions: string[];
 }

@@ -7,6 +7,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Bouton, EtatVide } from "@/components/ui";
+import { lireProfilLocal } from "@/features/auth/api";
+import { personneQuiSigne, useDroits } from "@/features/habilitations";
 import {
   aUnDocument,
   codesLots,
@@ -214,8 +216,13 @@ function JourDuRedacteur({
 }) {
   const t = useTranslations("journal.jour.redacteur");
   const router = useRouter();
-  const deposes = duJour.filter((entree) => estDepose(entree.situation));
-  const restants = duJour.length - deposes.length;
+  const { droits } = useDroits();
+  const moi = personneQuiSigne(droits, lireProfilLocal());
+  const mesEntrees = moi
+    ? duJour.filter((entree) => !entree.chantier.redacteurId || entree.chantier.redacteurId === moi)
+    : duJour;
+  const deposes = mesEntrees.filter((entree) => estDepose(entree.situation));
+  const restants = mesEntrees.length - deposes.length;
 
   const boutonRediger = (
     <Bouton

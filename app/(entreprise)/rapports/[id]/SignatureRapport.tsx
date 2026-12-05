@@ -26,7 +26,7 @@ import { CLE_JOURNAL, CLE_SUIVI_SYNTHESES, cleRapport, cleRapportsProjet } from 
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { CLE_LISTE_PROJETS, cleProjet } from "@/features/projets/cles";
 import { CLE_TABLEAU_DE_BORD } from "@/features/tableauDeBord";
-import { etapeASigner, peutRedigerJournal, personneQuiSigne, useDroits } from "@/features/habilitations";
+import { etapeASigner, personneQuiSigne, peutRedigerSurProjet, useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 
 type Geste = "signer" | "rejeter";
@@ -86,7 +86,12 @@ export function SignatureRapport({ rapport }: { rapport: RapportJournalier }) {
       etapeRejetee?.signataire ||
       "";
     const motif = etapeRejetee?.commentaire ?? "";
-    const peutCorriger = peutRedigerJournal(droits);
+    const estAuteur = Boolean(
+      moi && rapport.chantier.redacteurId && rapport.chantier.redacteurId === moi,
+    );
+    const peutCorriger =
+      peutRedigerSurProjet(droits, rapport.chantier.projetId) &&
+      (!rapport.chantier.redacteurId || estAuteur);
 
     return (
       <section

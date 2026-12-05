@@ -25,7 +25,13 @@ import { brouillonsEnCours, jourSaisissable, joursSaisissables, rapportsEnAttent
 import type { RapportDuJour, StatutRapport } from "@/features/chantier";
 import { lireRapportsProjet } from "@/features/chantier/adaptateur";
 import { cleRapportsProjet } from "@/features/chantier/cles";
-import { AccesNonAutorise, peutRedigerJournal, useDroits, useProjetsVisibles } from "@/features/habilitations";
+import {
+  AccesNonAutorise,
+  peutRedigerJournal,
+  projetsRedigeables,
+  useDroits,
+  useProjetsVisibles,
+} from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +71,11 @@ export function ChoixRapportSaisie({
   const [affiches, setAffiches] = useState(PAR_PAGE);
 
   const projets = useProjetsVisibles();
-  const projet = projets.data?.find((candidat) => candidat.id === projetDemande) ?? projets.data?.[0] ?? null;
+  const projetsPourSaisie = projetsRedigeables(projets.data ?? [], droits);
+  const projet =
+    projetsPourSaisie.find((candidat) => candidat.id === projetDemande) ??
+    projetsPourSaisie[0] ??
+    null;
 
   const rapports = useQuery({
     queryKey: cleRapportsProjet(projet?.id ?? ""),
@@ -164,7 +174,7 @@ export function ChoixRapportSaisie({
                 <SelectValue placeholder={t("choix.projetPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
-                {(projets.data ?? []).map((candidat) => (
+                {projetsPourSaisie.map((candidat) => (
                   <SelectItem key={candidat.id} value={candidat.id}>
                     {t("choix.projetValeur", {
                       reference: candidat.reference,
@@ -255,7 +265,7 @@ export function ChoixRapportSaisie({
         )}
       </div>
 
-      <PanneauBrouillons projets={projets.data ?? []} />
+      <PanneauBrouillons projets={projetsPourSaisie} />
     </div>
   );
 }

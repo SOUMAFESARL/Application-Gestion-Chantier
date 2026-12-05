@@ -65,6 +65,8 @@ export interface ProfilUtilisateur {
    * applique.
    */
   permissions?: string[];
+  /** Permissions effectives du rôle d'affectation par projet actif. */
+  permissions_projets?: Record<string, string[]>;
   /** `ENTREPRISE` : tous les chantiers de l'entreprise ; `PROJET` : ceux où la personne est affectée. */
   portee?: "ENTREPRISE" | "PROJET";
   derniere_connexion?: string | null;

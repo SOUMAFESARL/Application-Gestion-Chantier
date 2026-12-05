@@ -130,6 +130,7 @@ interface ChargeChantier {
   projet_nom: string;
   projet_reference: string;
   redacteur_nom?: string;
+  redacteur_id?: string | null;
   chef_chantier_nom?: string;
 }
 
@@ -458,6 +459,7 @@ function versEntree(charge: ChargeEntree): EntreeJournal {
       projetNom: charge.chantier.projet_nom,
       projetReference: charge.chantier.projet_reference,
       redacteur: charge.chantier.redacteur_nom ?? charge.chantier.chef_chantier_nom ?? "",
+      redacteurId: charge.chantier.redacteur_id ?? null,
     },
     lots: charge.lots.map(versLot),
     situation: versSituation(charge.statut),

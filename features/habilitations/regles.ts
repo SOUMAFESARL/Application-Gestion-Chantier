@@ -33,7 +33,11 @@ export function moduleDuCode(code: string): string {
 export function voitModule(droits: Droits | null, module: string): boolean {
   if (!droits) return false;
   const prefixe = `${module.toLowerCase()}.`;
-  return droits.codes.some((code) => code.startsWith(prefixe));
+  if (droits.codes.some((code) => code.startsWith(prefixe))) return true;
+  if (!droits.permissionsParProjet) return false;
+  return Object.values(droits.permissionsParProjet).some((liste) =>
+    liste.some((code) => code.startsWith(prefixe)),
+  );
 }
 
 /**
@@ -47,13 +51,23 @@ export function peutCode(droits: Droits | null, code: string): boolean {
   return droits.codes.includes(code.toLowerCase());
 }
 
+function codesEffectifsProjet(droits: Droits, projetId: string): readonly string[] | null {
+  if (droits.permissionsParProjet === undefined) return null;
+  return droits.permissionsParProjet[projetId] ?? [];
+}
+
 /**
- * Ce geste sur ce chantier : le code, **et** une portée « entreprise » ou une fonction tenue sur
- * le chantier. Recopie `GardePermissionProjet` (`apps/core/permissions.py`, règle D-08).
+ * Ce geste sur ce chantier : vérifie le code sur le rôle de l'affectation à CE chantier
+ * quand le serveur fournit `permissionsParProjet`, sinon retombe sur le rôle plateforme.
  */
 export function peutSurProjet(droits: Droits | null, code: string, projet: Projet): boolean {
   if (!droits) return false;
   if (droits.estDirection) return true;
+  const cible = code.toLowerCase();
+  const permsProjet = codesEffectifsProjet(droits, projet.id);
+  if (permsProjet !== null) {
+    return permsProjet.includes(cible);
+  }
   if (!peutCode(droits, code)) return false;
   if (droits.portee.type === "TOUS") return true;
   return fonctionsSurProjet(projet, droits).length > 0;
@@ -65,6 +79,8 @@ export function satisfait(droits: Droits | null, condition: ConditionAcces): boo
       return droits !== null;
     case "DIRECTION":
       return droits?.estDirection ?? false;
+    case "REDACTION_JOURNAL":
+      return peutRedigerJournal(droits);
     case "PERMISSION":
       return peutCode(droits, condition.code);
     case "PERMISSIONS":
@@ -107,8 +123,8 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
   ["/projets/main-oeuvre", permission("projets.lire")],
   ["/planning", accesModule("projets")],
   ["/rapports", accesModule("chantier")],
-  // Rédiger le rapport journalier : le chef de chantier (SFD F2 §3.2).
-  ["/rapports/saisie", permission("chantier.rediger")],
+  // Rédiger le rapport journalier : au moins un chantier avec `chantier.rediger` (hors DG).
+  ["/rapports/saisie", { type: "REDACTION_JOURNAL" }],
   ["/finance", accesModule("finance")],
   ["/achats", accesModule("achats")],
   ["/stocks", accesModule("stocks")],
@@ -169,7 +185,11 @@ export function projetsVisibles(projets: Projet[], droits: Droits | null): Proje
   if (!droits) return [];
   if (droits.portee.type === "TOUS") return projets;
   const portee = droits.portee;
-  return projets.filter((projet) => fonctionsDuCompte(projet, portee).length > 0);
+  return projets.filter(
+    (projet) =>
+      fonctionsDuCompte(projet, portee).length > 0 ||
+      Boolean(droits.permissionsParProjet && Object.hasOwn(droits.permissionsParProjet, projet.id)),
+  );
 }
 
 /** Les fonctions du compte sur ce chantier : celles des données, plus les simulées. */
@@ -205,27 +225,54 @@ export function estChefDuProjet(projet: Projet, droits: Droits | null): boolean 
   return fonctionsSurProjet(projet, droits).includes("CHEF_PROJET");
 }
 
-/**
- * Rédiger le rapport journalier : `chantier.rediger` (`PeutRedigerRapports`).
- * La direction, qui a tous les droits, y entre aussi : le formulaire lui est
- * montré (demande du 05/10, pour que le backend voie l'écran de saisie).
- */
-export function peutRedigerJournal(droits: Droits | null): boolean {
+/** Rédiger le rapport journalier sur un projet précis (`affectation.role_projet`). Le DG ne rédige jamais. */
+export function peutRedigerSurProjet(droits: Droits | null, projetId: string): boolean {
+  if (!droits || droits.estDirection) return false;
+  if (droits.permissionsParProjet !== undefined) {
+    return (droits.permissionsParProjet[projetId] ?? []).includes("chantier.rediger");
+  }
   return peutCode(droits, "chantier.rediger");
 }
 
-/** Relancer un chef de chantier en retard : `chantier.valider` (`JournalRelancerView`). */
+/** Rédiger le rapport journalier : vrai si le compte détient `chantier.rediger` sur au moins un projet (hors DG). */
+export function peutRedigerJournal(droits: Droits | null): boolean {
+  if (!droits || droits.estDirection) return false;
+  if (droits.permissionsParProjet !== undefined) {
+    return Object.values(droits.permissionsParProjet).some((liste) =>
+      liste.includes("chantier.rediger"),
+    );
+  }
+  return peutCode(droits, "chantier.rediger");
+}
+
+/** Les projets sur lesquels ce compte détient effectivement le droit de rédiger le journal. */
+export function projetsRedigeables(projets: Projet[], droits: Droits | null): Projet[] {
+  return projets.filter((projet) => peutRedigerSurProjet(droits, projet.id));
+}
+
+function detientCodeDansUnProjet(droits: Droits | null, code: string): boolean {
+  if (!droits) return false;
+  if (peutCode(droits, code)) return true;
+  if (!droits.permissionsParProjet) return false;
+  const cible = code.toLowerCase();
+  return Object.values(droits.permissionsParProjet).some((liste) => liste.includes(cible));
+}
+
+/** Relancer ou superviser le journal : `chantier.valider` ou `chantier.approuver` (`JournalRelancerView`). */
 export function peutRelancerJournal(droits: Droits | null): boolean {
-  return peutCode(droits, "chantier.valider");
+  return (
+    Boolean(droits?.estDirection) ||
+    detientCodeDansUnProjet(droits, "chantier.valider") ||
+    detientCodeDansUnProjet(droits, "chantier.approuver")
+  );
 }
 
 /**
- * Le journal vu de celui qui le tient — le chef de chantier. Le DG **consulte**
- * le journal sans le tenir (SFD F2 §3.1) : même s'il peut ouvrir le
- * formulaire, son onglet « Aujourd'hui » reste celui du suivi et de la relance.
+ * Vue dédiée rédacteur pour l'onglet « Aujourd'hui » : uniquement quand la personne rédige
+ * sans assumer de rôle de supervision/validation sur ses chantiers.
  */
 export function estRedacteurJournal(droits: Droits | null): boolean {
-  return !(droits?.estDirection ?? false) && peutRedigerJournal(droits);
+  return peutRedigerJournal(droits) && !peutRelancerJournal(droits);
 }
 
 /**
@@ -274,14 +321,17 @@ export function personneQuiSigne(
 }
 
 /**
- * Désigner (ou remplacer) le chef de projet : acte de portée entreprise (décision du 14/10/2026).
- * Recopie la règle serveur (`projets.affecter_membres` et portée entreprise, le CP ne se désigne pas un successeur).
+ * Désigner (ou remplacer) le chef de projet : DG ou profil habilité sur le projet et dans
+ * l'administration/création de projets (`peut_gerer_chef_projet` côté serveur).
  */
 export function peutDesignerChefProjet(projet: Projet, droits: Droits | null): boolean {
   if (!droits) return false;
   return (
     projetModifiable(projet) &&
-    (droits.estDirection || (peutCode(droits, "projets.affecter_membres") && droits.portee.type === "TOUS"))
+    (droits.estDirection ||
+      (peutSurProjet(droits, "projets.affecter_membres", projet) &&
+        (peutCode(droits, "administration.collaborateurs_gerer") ||
+          peutCode(droits, "projets.creer"))))
   );
 }
 

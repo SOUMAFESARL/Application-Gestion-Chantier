@@ -276,12 +276,15 @@ function messageErreur(erreur: unknown, repli: string): string {
   return repli;
 }
 
-/** Les rôles de portée Projet de l'entreprise : ceux qu'on tient sur un chantier. */
+/** Les rôles de l'entreprise affectables sur un chantier (tous hors Directeur Général). */
 function useRolesProjet() {
   return useQuery({
     queryKey: CLE_ROLES,
     queryFn: listerRoles,
-    select: (roles) => roles.filter((role) => role.portee === "PROJET" && role.est_actif),
+    select: (roles) =>
+      roles.filter(
+        (role) => role.est_actif && role.code.toUpperCase() !== ROLE_DIRECTEUR_GENERAL,
+      ),
   });
 }
 

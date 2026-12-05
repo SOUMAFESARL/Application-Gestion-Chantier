@@ -34,25 +34,28 @@ export function versDroits(profil: ProfilUtilisateur): Droits | null {
   const codes = profil.permissions.map((c) => c.toLowerCase());
   if (profil.is_dg || profil.role_global === "DG") return droitsDirection(codes);
 
-  const portee: PorteeProjets =
-    profil.portee === "ENTREPRISE"
-      ? { type: "TOUS" }
-      : { type: "PERSONNE", collaborateurId: profil.id };
+  let permissionsParProjet: Record<string, readonly string[]> | undefined;
+  if (profil.permissions_projets !== undefined) {
+    permissionsParProjet = {};
+    for (const [projetId, liste] of Object.entries(profil.permissions_projets)) {
+      permissionsParProjet[projetId] = liste.map((c) => c.toLowerCase());
+    }
+  }
 
   return {
     estDirection: false,
     codes,
-    portee,
+    permissionsParProjet,
+    portee: { type: "PERSONNE", collaborateurId: profil.id },
   };
 }
 
 /** Les droits d'un rôle, portés par une personne donnée (ses chantiers). */
 export function droitsDuRole(role: RoleItem, collaborateurId: string | null): Droits {
-  const portee: PorteeProjets =
-    role.portee === "ENTREPRISE"
-      ? { type: "TOUS" }
-      : // Sans personne, aucun chantier : la portée ne s'accorde pas par défaut.
-        { type: "PERSONNE", collaborateurId: collaborateurId ?? "" };
+  const portee: PorteeProjets = {
+    type: "PERSONNE",
+    collaborateurId: collaborateurId ?? "",
+  };
 
   return { estDirection: false, codes: codesDuRole(role), portee };
 }

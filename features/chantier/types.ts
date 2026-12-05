@@ -63,6 +63,7 @@ export interface ChantierJournal {
   projetNom: string;
   projetReference: string;
   redacteur: string;
+  redacteurId?: string | null;
 }
 
 export interface LotJournal {

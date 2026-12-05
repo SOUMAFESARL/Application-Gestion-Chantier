@@ -128,11 +128,6 @@ export function ListeRolesSysteme() {
             </div>
           ),
         }),
-        colonne.accessor("portee", {
-          id: "portee",
-          header: t("colonnePortee"),
-          cell: ({ row }) => t(`portee.${row.original.portee}`),
-        }),
         colonne.display({
           id: "actions",
           header: "",
@@ -176,7 +171,6 @@ export function ListeRolesSysteme() {
       colonnes: [
         { entete: t("colonneRole"), valeur: (r) => r.libelle },
         { entete: t("code"), valeur: (r) => r.code },
-        { entete: t("colonnePortee"), valeur: (r) => t(`portee.${r.portee}`) },
       ],
     }),
     [t],

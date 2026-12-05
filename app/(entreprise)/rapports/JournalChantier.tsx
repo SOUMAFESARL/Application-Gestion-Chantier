@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FolderPlus } from "lucide-react";
+import { FilePen, FolderPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -11,7 +11,12 @@ import { Bouton, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { situationDuJour, tauxSoumission, validationsEnAttente } from "@/features/chantier";
 import { lireJournal, SYNTHESE_DISPONIBLE } from "@/features/chantier/adaptateur";
 import { CLE_JOURNAL } from "@/features/chantier/cles";
-import { estRedacteurJournal, useDroits, useProjetsVisibles } from "@/features/habilitations";
+import {
+  estRedacteurJournal,
+  peutRedigerJournal,
+  useDroits,
+  useProjetsVisibles,
+} from "@/features/habilitations";
 
 import { Indicateur, Onglets } from "../projets/EnteteChantier";
 import { fondSiAlerte } from "./classes";
@@ -52,8 +57,9 @@ export function JournalChantier() {
   const format = useFormatter();
   const router = useRouter();
   const [onglet, setOnglet] = useState<Onglet>("jour");
-  // Le chef de chantier rédige ; le DG, lui, n'a que la lecture et la relance.
-  const peutRediger = estRedacteurJournal(useDroits().droits);
+  const { droits } = useDroits();
+  const peutRediger = peutRedigerJournal(droits);
+  const vueRedacteur = estRedacteurJournal(droits);
 
   // Pas de projet, pas de journal : sans chantier ouvert, aucun rapport ne
   // peut exister. La liste (même cache que l'écran Projets) est lue d'abord,
@@ -137,6 +143,17 @@ export function JournalChantier() {
           date: dateDuJour,
           heure: format.dateTime(maintenant, { hour: "2-digit", minute: "2-digit" }),
         })}
+        actions={
+          peutRediger ? (
+            <Bouton
+              variante="primaire"
+              iconeGauche={<FilePen size={16} aria-hidden="true" />}
+              onClick={() => router.push("/rapports/saisie")}
+            >
+              {t("jour.redacteur.rediger")}
+            </Bouton>
+          ) : undefined
+        }
       />
 
       <section
@@ -196,7 +213,7 @@ export function JournalChantier() {
         </div>
 
         <div role="tabpanel" id={`panneau-${onglet}`} aria-labelledby={`onglet-${onglet}`}>
-          {onglet === "jour" && <SituationDuJour journal={journal} peutRediger={peutRediger} />}
+          {onglet === "jour" && <SituationDuJour journal={journal} peutRediger={vueRedacteur} />}
           {onglet === "validations" && <FileValidation journal={journal} maintenant={maintenant} />}
           {onglet === "historique" && <HistoriqueRapports journal={journal} />}
           {onglet === "syntheses" && <SynthesesPeriodiques journal={journal} />}
