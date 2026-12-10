@@ -9,9 +9,8 @@ import { useMemo } from "react";
 import { Badge } from "@/components/ui";
 import { useDroits, useProjetsVisibles } from "@/features/habilitations";
 import {
-  chiffresStock,
   demandeACommander,
-  filtrerParProjet,
+  filtrerStockParProjet,
   indexer,
   restreindreStock,
 } from "@/features/stocks";
@@ -20,24 +19,22 @@ import { CLE_STOCK } from "@/features/stocks/cles";
 import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { BLOC, BLOC_CORPS, BLOC_ENTETE, BLOC_SOUS_TITRE, BLOC_TITRE, BLOC_VIDE, LIGNE_LISTE } from "./classes";
+import {
+  BLOC,
+  BLOC_CORPS,
+  BLOC_ENTETE,
+  BLOC_SOUS_TITRE,
+  BLOC_TITRE,
+  BLOC_VIDE,
+  LIGNE_LISTE,
+} from "./classes";
 
-/** Cinq DA suffisent au tableau de bord : la file entière est dans « Stock ». */
 const DEMANDES_AFFICHEES = 5;
 
-/**
- * Ce que le stock (F9 → F4, §7) met sur le tableau de bord :
- *
- * - **la file des DA en attente** pour qui émet les BC — la direction (DO, DG) ;
- * - **l'état du stock de ses chantiers** pour l'encadrement : articles en
- *   alerte, livraisons attendues, BRV en attente de validation.
- *
- * Rien pour qui n'a ni l'un ni l'autre : le bloc ne se lit même pas.
- */
 export function BlocsStock() {
   const { estDirection, peutCode } = useDroits();
-  const commande = peutCode("achats.valider");
-  const encadrement = !estDirection && peutCode("stocks.lire");
+  const commande = peutCode("stock.bc_emettre");
+  const encadrement = !estDirection && peutCode("stock.lire");
   if (!commande && !encadrement) return null;
   return <Contenu commande={commande} encadrement={encadrement} />;
 }
@@ -45,15 +42,21 @@ export function BlocsStock() {
 function Contenu({ commande, encadrement }: { commande: boolean; encadrement: boolean }) {
   const t = useTranslations("stocks.tableauDeBord");
   const projets = useProjetsVisibles();
-  const requete = useQuery({ queryKey: CLE_STOCK, queryFn: ({ signal }) => lireStock(signal) });
+  const requete = useQuery({
+    queryKey: CLE_STOCK,
+    queryFn: ({ signal }) => lireStock(signal),
+  });
 
   const donnees = useMemo(
-    () => (requete.data && projets.data ? restreindreStock(requete.data, new Set(projets.data.map((p) => p.id))) : null),
+    () =>
+      requete.data && projets.data
+        ? restreindreStock(requete.data, new Set(projets.data.map((p) => p.id)))
+        : null,
     [requete.data, projets.data],
   );
   if (!donnees || !projets.data) return null;
-  const lots = indexer(donnees.lots);
-  const materiaux = indexer(donnees.materiaux);
+
+  const articles = indexer(donnees.articles);
   const file = donnees.demandes
     .filter(demandeACommander)
     .sort((a, b) => a.dateSouhaitee.localeCompare(b.dateSouhaitee));
@@ -78,36 +81,38 @@ function Contenu({ commande, encadrement }: { commande: boolean; encadrement: bo
             ) : (
               <ul className="m-0 list-none p-0">
                 {file.slice(0, DEMANDES_AFFICHEES).map((demande) => {
-                  const lot = lots.get(demande.lotId);
-                  const urgente = demande.dateSouhaitee <= aujourdhui;
+                  const urgente =
+                    Boolean(demande.dateSouhaitee) && demande.dateSouhaitee <= aujourdhui;
                   return (
                     <li key={demande.id} className={LIGNE_LISTE}>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-sm font-medium text-neutral-900">
                           {t("demande", {
                             reference: demande.reference,
-                            article: materiaux.get(demande.lignes[0]?.materiauId ?? "")?.designation ?? "",
-                            autres: demande.lignes.length - 1,
+                            article:
+                              articles.get(demande.lignes[0]?.articleId ?? "")?.designation ?? "",
+                            autres: Math.max(0, demande.lignes.length - 1),
                           })}
                         </span>
                         <span className="text-xs text-neutral-500">
                           {t("demandeDetail", {
-                            projet: lot?.projetNom ?? "",
-                            lot: lot?.nom ?? "",
-                            emetteur: demande.emetteur.nom,
+                            projet: demande.projetNom,
+                            emetteur: demande.emetteur?.nom ?? "",
                           })}
                         </span>
                       </span>
-                      <Badge variante={urgente ? "erreur" : "information"}>
-                        {t("pour", { date: formaterDate(demande.dateSouhaitee) })}
-                      </Badge>
+                      {demande.dateSouhaitee && (
+                        <Badge variante={urgente ? "erreur" : "information"}>
+                          {t("pour", { date: formaterDate(demande.dateSouhaitee) })}
+                        </Badge>
+                      )}
                     </li>
                   );
                 })}
               </ul>
             )}
             <Link
-              href="/stocks?onglet=demandes"
+              href="/stocks?onglet=appros"
               className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
             >
               {t("voirFile")}
@@ -134,19 +139,50 @@ function Contenu({ commande, encadrement }: { commande: boolean; encadrement: bo
             ) : (
               <ul className="m-0 list-none p-0">
                 {projets.data.map((projet) => {
-                  const c = chiffresStock(filtrerParProjet(donnees, projet.id));
-                  const alerte = c.enAlerte + c.enRupture;
+                  const s = filtrerStockParProjet(donnees, projet.id);
+                  const enRupture = s.soldes.filter((x) => x.enRupture).length;
+                  const enAlerte = s.soldes.filter((x) => x.enAlerte || x.enRupture).length;
+                  const livraisonsAttendues = s.commandes.filter(
+                    (c) =>
+                      c.statut === "EN_ATTENTE_LIVRAISON" ||
+                      c.statut === "RECU_PARTIELLEMENT",
+                  ).length;
+                  const enValidation = s.receptions.filter(
+                    (r) =>
+                      r.statut === "EN_ATTENTE_VALIDATION_CT" ||
+                      r.statut === "EN_ATTENTE_VALIDATION_CP",
+                  ).length;
+                  const sansJustificatif = s.receptions.filter(
+                    (r) => !r.justificatifPresent && r.statut !== "REJETE",
+                  ).length;
                   return (
                     <li key={projet.id} className={LIGNE_LISTE}>
-                      <Link href={`/stocks?projet=${projet.id}`} className="group flex w-full flex-col gap-1 no-underline">
-                        <span className="text-sm font-medium text-neutral-900 group-hover:text-primary-600">{projet.nom}</span>
+                      <Link
+                        href={`/stocks?projet=${projet.id}`}
+                        className="group flex w-full flex-col gap-1 no-underline"
+                      >
+                        <span className="text-sm font-medium text-neutral-900 group-hover:text-primary-600">
+                          {projet.nom}
+                        </span>
                         <span className="flex flex-wrap gap-1.5">
-                          <Badge variante={c.enRupture > 0 ? "erreur" : alerte > 0 ? "avertissement" : "succes"}>
-                            {t("enAlerte", { n: alerte })}
+                          <Badge
+                            variante={
+                              enRupture > 0 ? "erreur" : enAlerte > 0 ? "avertissement" : "succes"
+                            }
+                          >
+                            {t("enAlerte", { n: enAlerte })}
                           </Badge>
-                          <Badge variante="information">{t("attendues", { n: c.livraisonsAttendues })}</Badge>
-                          <Badge variante={c.enValidation > 0 ? "primaire" : "neutre"}>{t("aValider", { n: c.enValidation })}</Badge>
-                          {c.sansJustificatif > 0 && <Badge variante="avertissement">{t("sansBl", { n: c.sansJustificatif })}</Badge>}
+                          <Badge variante="information">
+                            {t("attendues", { n: livraisonsAttendues })}
+                          </Badge>
+                          <Badge variante={enValidation > 0 ? "primaire" : "neutre"}>
+                            {t("aValider", { n: enValidation })}
+                          </Badge>
+                          {sansJustificatif > 0 && (
+                            <Badge variante="avertissement">
+                              {t("sansBl", { n: sansJustificatif })}
+                            </Badge>
+                          )}
                         </span>
                       </Link>
                     </li>

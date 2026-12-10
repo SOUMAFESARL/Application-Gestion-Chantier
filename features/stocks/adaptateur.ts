@@ -1,635 +1,851 @@
-/**
- * L'accès aux données du stock de chantier (F9) — couche 4.
- *
- * Même contrat que les autres adaptateurs : les charges utiles sont privées,
- * rien au-dessus ne connaît la forme HTTP.
- *
- * **Les routes ne sont pas encore fournies.** Celles-ci sont proposées au
- * backend (`backend/apps/stocks/`), d'après le modèle de données du cahier
- * F9 v1.2 §8 :
- *
- * - `GET   /stocks/etat/` — référentiel, lots, DA, BC, livraisons,
- *   mouvements, transferts, inventaires et seuils des chantiers du compte ;
- * - `POST  /stocks/demandes/`, `PATCH /stocks/demandes/{id}/` (422 hors
- *   EN_ATTENTE), `POST /stocks/demandes/{id}/annuler/` ;
- * - `POST  /stocks/commandes/` (403 hors DO/DG), `…/{id}/transmettre/`,
- *   `…/{id}/annuler/`, `…/{id}/cloturer/` (DA résiduelle) ;
- * - `POST  /stocks/livraisons/` (multipart : photos, BL), `…/{id}/justificatif/`
- *   (multipart, hash SHA-256 serveur), `…/{id}/valider/`, `…/{id}/rejeter/` ;
- * - `POST  /stocks/mouvements/` (jamais de PATCH ni de DELETE), `POST
- *   /stocks/transferts/` (multipart) ;
- * - `POST  /stocks/inventaires/`, `PATCH /stocks/inventaires/{id}/`,
- *   `POST …/{id}/valider/` ;
- * - `PUT   /stocks/seuils/`, `POST /stocks/materiaux/`, `PATCH /stocks/materiaux/{id}/`,
- *   `DELETE /stocks/materiaux/{id}/` (409 `materiau_utilise` dès qu'une pièce le cite).
- *
- * Tant que Django ne les sert pas, `STOCK_SIMULE` aiguille vers
- * `simulationStock`. Les noms de champs sont **à confirmer** : c'est ici, et
- * seulement ici, qu'il faudra les corriger.
- */
+import { api, appeler } from "@/lib/api";
 
-import { api } from "@/lib/api";
-import { routesSimulees } from "@/lib/api/simulation";
-
-import { simulationStock } from "./simulationStock";
 import type {
+  AchatDirectTerrain,
+  ArticleCatalogue,
+  ArticleFournisseurStock,
   BonCommande,
-  DecisionValidation,
   DemandeAppro,
   DonneesStock,
-  Justificatif,
-  Livraison,
-  Materiau,
   MouvementStock,
-  NatureArticle,
   Personne,
+  ReceptionChantier,
+  RupturePrevisionnelle,
+  SaisieAchatDirect,
+  SaisieArticle,
   SaisieCommande,
   SaisieDemande,
-  SaisieMateriau,
-  SaisieMouvement,
   SaisieReception,
+  SaisieSortieManuelle,
+  SaisieStockInitial,
   SaisieTransfert,
   SessionInventaire,
-  SeuilLot,
-  SourceMouvement,
-  StatutCommande,
-  StatutDemande,
-  StatutInventaire,
-  StatutLivraison,
-  Transfert,
-  TypeMouvement,
+  SoldeChantier,
+  TransfertStock,
 } from "./types";
-
-export const STOCK_SIMULE = routesSimulees(false);
-
-/* ------------------------------------------------------------------ *
- * Les charges utiles du serveur.
- * ------------------------------------------------------------------ */
 
 interface ChargePersonne {
   id: string;
-  nom_complet: string;
-}
-
-interface ChargeMotive {
-  motif: string;
-  par: ChargePersonne;
-  le: string;
-}
-
-interface ChargeMateriau {
-  id: string;
-  code: string;
-  designation: string;
-  categorie: Materiau["categorie"];
-  nature: Materiau["nature"];
-  unite: string;
-  seuil_defaut: number;
-  actif: boolean;
-}
-
-interface ChargeDemande {
-  id: string;
-  reference: string;
-  projet_id: string;
-  lot_id: string;
-  emetteur: ChargePersonne;
-  emise_le: string;
-  date_souhaitee: string;
-  observation: string;
-  statut: StatutDemande;
-  lignes: { materiau_id: string; quantite_demandee: number; quantite_commandee: number }[];
-  modifications: { le: string; par: ChargePersonne; champs: DemandeAppro["modifications"][number]["champs"] }[];
-  annulation: ChargeMotive | null;
-  residuelle_de: string | null;
-}
-
-interface ChargeCommande {
-  id: string;
-  reference: string;
-  origine: BonCommande["origine"];
-  demande_id: string | null;
-  demande_reference: string | null;
-  projet_id: string;
-  lot_id: string;
-  fournisseur: string;
-  emetteur: ChargePersonne;
-  emis_le: string;
-  date_livraison_prevue: string;
-  statut: StatutCommande;
-  lignes: { materiau_id: string; quantite_commandee: number; quantite_livree: number }[];
-  transmis_le: string | null;
-  annulation: ChargeMotive | null;
-  cloture: (ChargeMotive & { demande_residuelle: string }) | null;
-}
-
-interface ChargeJustificatif {
   nom: string;
-  taille: number;
-  type: string;
-  hash_sha256: string;
-  depose_le: string;
-  depose_par: ChargePersonne;
-  url: string | null;
 }
 
-interface ChargeValidation {
-  par: ChargePersonne;
-  le: string;
-  commentaire: string;
+function versPersonne(p?: ChargePersonne | null): Personne | null {
+  return p ? { id: p.id, nom: p.nom } : null;
 }
 
-interface ChargeLivraison {
-  id: string;
-  reference: string;
-  bon_commande_id: string;
-  bon_commande_reference: string;
-  projet_id: string;
-  lot_id: string;
-  nature: NatureArticle;
-  magasinier: ChargePersonne;
-  recue_le: string;
-  observation: string;
-  photos: { nom: string; url: string }[];
-  validation_ct: ChargeValidation | null;
-  validation_cp: ChargeValidation | null;
-  flag_workflow_valide: boolean;
-  justificatif: ChargeJustificatif | null;
-  numero_brv: string | null;
-  statut: StatutLivraison;
-  lignes: {
-    materiau_id: string;
-    qte_attendue: number;
-    qte_recue: number;
-    qte_validee: number | null;
-    conforme: boolean;
-    motif: string;
-  }[];
-  rejet: (ChargeMotive & { bon_retour: string }) | null;
-  saisie_hors_ligne: boolean;
-}
-
-interface ChargeMouvement {
-  id: string;
-  projet_id: string;
-  lot_id: string;
-  materiau_id: string;
-  type: TypeMouvement;
-  source: SourceMouvement;
-  quantite: number;
-  reference: string;
-  auteur: ChargePersonne;
-  horodatage: string;
-  motif: string | null;
-  corrige: string | null;
-}
-
-interface ChargeTransfert {
-  id: string;
-  reference: string;
-  portee: Transfert["portee"];
-  materiau_id: string;
-  quantite: number;
-  source: { projet_id: string; lot_id: string };
-  destination: { projet_id: string; lot_id: string };
-  auteur: ChargePersonne;
-  le: string;
-  motif: string;
-  justificatif: ChargeJustificatif;
-}
-
-interface ChargeInventaire {
-  id: string;
-  reference: string;
-  projet_id: string;
-  lot_id: string;
-  magasinier: ChargePersonne;
-  ouverte_le: string;
-  soumise_le: string | null;
-  statut: StatutInventaire;
-  valideur_cp: ChargeValidation | null;
-  lignes: { materiau_id: string; stock_theorique: number; stock_compte: number | null }[];
-}
-
-interface ChargeSeuil {
-  projet_id: string;
-  lot_id: string;
-  materiau_id: string;
-  seuil: number;
-  regle_par: ChargePersonne;
-  regle_le: string;
-}
-
-interface ChargeEtat {
+interface ChargeEtatStock {
   lu_le: string;
-  materiaux: ChargeMateriau[];
-  lots: { id: string; code: string; nom: string; projet_id: string; projet_nom: string }[];
-  demandes: ChargeDemande[];
-  commandes: ChargeCommande[];
-  livraisons: ChargeLivraison[];
-  mouvements: ChargeMouvement[];
-  transferts: ChargeTransfert[];
-  inventaires: ChargeInventaire[];
-  seuils: ChargeSeuil[];
-}
-
-/* ------------------------------------------------------------------ *
- * Serveur → domaine.
- * ------------------------------------------------------------------ */
-
-function versPersonne(charge: ChargePersonne): Personne {
-  return { id: charge.id, nom: charge.nom_complet };
-}
-
-function versMotive(charge: ChargeMotive | null) {
-  return charge ? { motif: charge.motif, par: versPersonne(charge.par), le: charge.le } : null;
-}
-
-function versValidation(charge: ChargeValidation | null) {
-  return charge ? { par: versPersonne(charge.par), le: charge.le, commentaire: charge.commentaire } : null;
-}
-
-function versJustificatif(charge: ChargeJustificatif): Justificatif {
-  return {
-    nom: charge.nom,
-    taille: charge.taille,
-    type: charge.type,
-    hash: charge.hash_sha256,
-    deposeLe: charge.depose_le,
-    deposePar: versPersonne(charge.depose_par),
-    url: charge.url,
+  peut_voir_montants?: boolean;
+  reglages?: {
+    mode_equipe_reduite?: boolean;
+    seuil_achat_direct_centimes?: number;
   };
+  articles?: {
+    id: string;
+    code: string;
+    designation: string;
+    categorie: string;
+    famille: string;
+    unite: string;
+    unite_code: string;
+    seuil_defaut: number;
+    description: string;
+    actif: boolean;
+    prix_unitaire_indicatif_centimes?: number | null;
+  }[];
+  articles_fournisseurs?: {
+    id: string;
+    tiers_id: string;
+    tiers_nom: string;
+    article_id: string;
+    reference_fournisseur: string;
+    delai_livraison_jours: number | null;
+    est_prefere: boolean;
+    prix_indicatif_centimes?: number | null;
+  }[];
+  soldes?: {
+    projet_id: string;
+    projet_nom: string;
+    article_id: string;
+    quantite: number;
+    seuil_minimum: number;
+    seuil_critique: number | null;
+    seuil_personnalise: boolean;
+    en_alerte: boolean;
+    en_rupture: boolean;
+    cout_unitaire_centimes?: number | null;
+    valorisation_centimes?: number | null;
+  }[];
+  ruptures?: {
+    id: string;
+    projet_id: string;
+    projet_nom: string;
+    element_id: string;
+    element_libelle: string;
+    date_debut_tache: string | null;
+    article_id: string;
+    article_code: string;
+    article_libelle: string;
+    unite: string;
+    quantite_prevue: number;
+    quantite_disponible: number;
+    quantite_manquante: number;
+    delai_livraison_jours: number | null;
+    critique: boolean;
+    fournisseur_suggere_id: string | null;
+    fournisseur_suggere_nom: string;
+    prix_indicatif_centimes?: number | null;
+  }[];
+  demandes?: {
+    id: string;
+    reference: string;
+    projet_id: string;
+    projet_nom: string;
+    emetteur: ChargePersonne | null;
+    emise_le: string;
+    date_souhaitee: string;
+    observation: string;
+    statut: DemandeAppro["statut"];
+    lignes: { article_id: string; quantite_demandee: number; quantite_commandee: number }[];
+    annulation: { motif: string; par: ChargePersonne | null; le: string } | null;
+  }[];
+  commandes?: {
+    id: string;
+    reference: string;
+    origine: BonCommande["origine"];
+    demande_id: string | null;
+    demande_reference: string | null;
+    projet_id: string;
+    projet_nom: string;
+    fournisseur_id: string | null;
+    fournisseur_nom: string;
+    emetteur: ChargePersonne | null;
+    emis_le: string;
+    date_livraison_prevue: string;
+    statut: BonCommande["statut"];
+    observation: string;
+    lignes: {
+      id: string;
+      article_id: string;
+      quantite_commandee: number;
+      quantite_livree: number;
+      prix_unitaire_centimes?: number | null;
+    }[];
+    receptions_ids: string[];
+    cloture: {
+      motif: string;
+      par: ChargePersonne | null;
+      le: string;
+      demande_residuelle: string | null;
+    } | null;
+    annulation: { motif: string; par: ChargePersonne | null; le: string } | null;
+    montant_total_centimes?: number | null;
+  }[];
+  receptions?: {
+    id: string;
+    reference: string;
+    numero_brv: string | null;
+    bon_commande_id: string;
+    bon_commande_reference: string;
+    projet_id: string;
+    projet_nom: string;
+    fournisseur_nom: string;
+    est_equipement: boolean;
+    magasinier: ChargePersonne | null;
+    recue_le: string;
+    statut: ReceptionChantier["statut"];
+    flag_workflow_valide: boolean;
+    flag_justificatif_present: boolean;
+    observation: string;
+    photos: { nom?: string; url: string }[];
+    justificatif: { nom: string; url: string | null; hash: string } | null;
+    validation_ct: { par: ChargePersonne | null; le: string; commentaire: string } | null;
+    validation_cp: { par: ChargePersonne | null; le: string; commentaire: string } | null;
+    rejet: { motif: string; par: ChargePersonne | null; le: string } | null;
+    lignes: {
+      article_id: string;
+      quantite_attendue: number;
+      quantite_recue: number;
+      quantite_validee: number;
+      conforme: boolean;
+      motif: string;
+      surplus: boolean;
+    }[];
+  }[];
+  achats_directs?: {
+    id: string;
+    reference: string;
+    projet_id: string;
+    projet_nom: string;
+    article_id: string;
+    fournisseur_id: string | null;
+    fournisseur_nom: string;
+    quantite: number;
+    date_achat: string;
+    acheteur: ChargePersonne | null;
+    observation: string;
+    justificatif_url: string | null;
+    hash_sha256: string;
+    statut_controle: AchatDirectTerrain["statutControle"];
+    controle_par: ChargePersonne | null;
+    date_controle: string | null;
+    commentaire_controle: string;
+    prix_unitaire_centimes?: number | null;
+    montant_total_centimes?: number | null;
+  }[];
+  transferts?: {
+    id: string;
+    reference: string;
+    projet_source_id: string;
+    projet_source_nom: string;
+    projet_destination_id: string;
+    projet_destination_nom: string;
+    article_id: string;
+    quantite_expediee: number;
+    quantite_recue: number | null;
+    statut: TransfertStock["statut"];
+    expedie_par: ChargePersonne | null;
+    date_expedition: string;
+    motif: string;
+    recu_par: ChargePersonne | null;
+    date_reception: string | null;
+    motif_ecart: string;
+    en_transit: boolean;
+  }[];
+  mouvements?: {
+    id: string;
+    horodatage: string;
+    projet_id: string;
+    projet_nom: string;
+    article_id: string;
+    type: MouvementStock["type"];
+    source: string;
+    quantite: number;
+    reference: string;
+    auteur: ChargePersonne | null;
+    motif: string;
+    projet_destination_id: string | null;
+    parent_id: string | null;
+    cout_unitaire_centimes?: number | null;
+  }[];
+  inventaires?: {
+    id: string;
+    reference: string;
+    projet_id: string;
+    projet_nom: string;
+    magasinier: ChargePersonne | null;
+    ouverte_le: string;
+    statut: SessionInventaire["statut"];
+    a_depassement_seuil: boolean;
+    commentaire: string;
+    lignes: {
+      article_id: string;
+      stock_theorique: number;
+      stock_compte: number;
+      ecart: number;
+      ecart_pct: number;
+      statut: SessionInventaire["lignes"][number]["statut"];
+      commentaire: string;
+    }[];
+    validation: { par: ChargePersonne | null; le: string; commentaire: string } | null;
+  }[];
 }
 
-function versMateriau(charge: ChargeMateriau): Materiau {
-  return {
-    id: charge.id,
-    code: charge.code,
-    designation: charge.designation,
-    categorie: charge.categorie,
-    nature: charge.nature,
-    unite: charge.unite,
-    seuilDefaut: charge.seuil_defaut,
-    actif: charge.actif,
-  };
-}
+function versEtat(c: ChargeEtatStock): DonneesStock {
+  const articles: ArticleCatalogue[] = (c.articles ?? []).map((a) => {
+    const item: ArticleCatalogue = {
+      id: a.id,
+      code: a.code,
+      designation: a.designation,
+      categorie: a.categorie,
+      famille: a.famille,
+      unite: a.unite,
+      uniteCode: a.unite_code,
+      seuilDefaut: a.seuil_defaut,
+      description: a.description,
+      actif: a.actif,
+    };
+    if ("prix_unitaire_indicatif_centimes" in a) {
+      item.prixUnitaireIndicatifCentimes = a.prix_unitaire_indicatif_centimes ?? null;
+    }
+    return item;
+  });
 
-function versDemande(charge: ChargeDemande): DemandeAppro {
-  return {
-    id: charge.id,
-    reference: charge.reference,
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    emetteur: versPersonne(charge.emetteur),
-    emiseLe: charge.emise_le,
-    dateSouhaitee: charge.date_souhaitee,
-    observation: charge.observation,
-    statut: charge.statut,
-    lignes: charge.lignes.map((l) => ({
-      materiauId: l.materiau_id,
+  const articlesFournisseurs: ArticleFournisseurStock[] = (
+    c.articles_fournisseurs ?? []
+  ).map((af) => {
+    const item: ArticleFournisseurStock = {
+      id: af.id,
+      tiersId: af.tiers_id,
+      tiersNom: af.tiers_nom,
+      articleId: af.article_id,
+      referenceFournisseur: af.reference_fournisseur,
+      delaiLivraisonJours: af.delai_livraison_jours,
+      estPrefere: af.est_prefere,
+    };
+    if ("prix_indicatif_centimes" in af) {
+      item.prixIndicatifCentimes = af.prix_indicatif_centimes ?? null;
+    }
+    return item;
+  });
+
+  const soldes: SoldeChantier[] = (c.soldes ?? []).map((s) => {
+    const item: SoldeChantier = {
+      projetId: s.projet_id,
+      projetNom: s.projet_nom,
+      articleId: s.article_id,
+      quantite: s.quantite,
+      seuilMinimum: s.seuil_minimum,
+      seuilCritique: s.seuil_critique,
+      seuilPersonnalise: s.seuil_personnalise,
+      enAlerte: s.en_alerte,
+      enRupture: s.en_rupture,
+    };
+    if ("cout_unitaire_centimes" in s) {
+      item.coutUnitaireCentimes = s.cout_unitaire_centimes ?? null;
+    }
+    if ("valorisation_centimes" in s) {
+      item.valorisationCentimes = s.valorisation_centimes ?? null;
+    }
+    return item;
+  });
+
+  const ruptures: RupturePrevisionnelle[] = (c.ruptures ?? []).map((r) => {
+    const item: RupturePrevisionnelle = {
+      id: r.id,
+      projetId: r.projet_id,
+      projetNom: r.projet_nom,
+      elementId: r.element_id,
+      elementLibelle: r.element_libelle,
+      dateDebutTache: r.date_debut_tache,
+      articleId: r.article_id,
+      articleCode: r.article_code,
+      articleLibelle: r.article_libelle,
+      unite: r.unite,
+      quantitePrevue: r.quantite_prevue,
+      quantiteDisponible: r.quantite_disponible,
+      quantiteManquante: r.quantite_manquante,
+      delaiLivraisonJours: r.delai_livraison_jours,
+      critique: r.critique,
+      fournisseurSuggereId: r.fournisseur_suggere_id,
+      fournisseurSuggereNom: r.fournisseur_suggere_nom,
+    };
+    if ("prix_indicatif_centimes" in r) {
+      item.prixIndicatifCentimes = r.prix_indicatif_centimes ?? null;
+    }
+    return item;
+  });
+
+  const demandes: DemandeAppro[] = (c.demandes ?? []).map((d) => ({
+    id: d.id,
+    reference: d.reference,
+    projetId: d.projet_id,
+    projetNom: d.projet_nom,
+    emetteur: versPersonne(d.emetteur),
+    emiseLe: d.emise_le,
+    dateSouhaitee: d.date_souhaitee,
+    observation: d.observation,
+    statut: d.statut,
+    lignes: d.lignes.map((l) => ({
+      articleId: l.article_id,
       quantiteDemandee: l.quantite_demandee,
       quantiteCommandee: l.quantite_commandee,
     })),
-    modifications: charge.modifications.map((m) => ({ le: m.le, par: versPersonne(m.par), champs: m.champs })),
-    annulation: versMotive(charge.annulation),
-    residuelleDe: charge.residuelle_de,
-  };
-}
-
-function versCommande(charge: ChargeCommande): BonCommande {
-  return {
-    id: charge.id,
-    reference: charge.reference,
-    origine: charge.origine,
-    demandeId: charge.demande_id,
-    demandeReference: charge.demande_reference,
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    fournisseur: charge.fournisseur,
-    emetteur: versPersonne(charge.emetteur),
-    emisLe: charge.emis_le,
-    dateLivraisonPrevue: charge.date_livraison_prevue,
-    statut: charge.statut,
-    lignes: charge.lignes.map((l) => ({
-      materiauId: l.materiau_id,
-      quantiteCommandee: l.quantite_commandee,
-      quantiteLivree: l.quantite_livree,
-    })),
-    transmisLe: charge.transmis_le,
-    annulation: versMotive(charge.annulation),
-    cloture: charge.cloture
-      ? { ...(versMotive(charge.cloture) as NonNullable<ReturnType<typeof versMotive>>), demandeResiduelle: charge.cloture.demande_residuelle }
+    annulation: d.annulation
+      ? {
+          motif: d.annulation.motif,
+          par: versPersonne(d.annulation.par),
+          le: d.annulation.le,
+        }
       : null,
-  };
-}
+  }));
 
-function versLivraison(charge: ChargeLivraison): Livraison {
-  return {
-    id: charge.id,
-    reference: charge.reference,
-    bonCommandeId: charge.bon_commande_id,
-    bonCommandeReference: charge.bon_commande_reference,
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    nature: charge.nature,
-    magasinier: versPersonne(charge.magasinier),
-    recueLe: charge.recue_le,
-    observation: charge.observation,
-    photos: charge.photos,
-    validationCT: versValidation(charge.validation_ct),
-    validationCP: versValidation(charge.validation_cp),
-    workflowValide: charge.flag_workflow_valide,
-    justificatif: charge.justificatif ? versJustificatif(charge.justificatif) : null,
-    numeroBrv: charge.numero_brv,
-    statut: charge.statut,
-    lignes: charge.lignes.map((l) => ({
-      materiauId: l.materiau_id,
-      quantiteAttendue: l.qte_attendue,
-      quantiteRecue: l.qte_recue,
-      quantiteValidee: l.qte_validee,
+  const commandes: BonCommande[] = (c.commandes ?? []).map((bc) => {
+    const item: BonCommande = {
+      id: bc.id,
+      reference: bc.reference,
+      origine: bc.origine,
+      demandeId: bc.demande_id,
+      demandeReference: bc.demande_reference,
+      projetId: bc.projet_id,
+      projetNom: bc.projet_nom,
+      fournisseurId: bc.fournisseur_id,
+      fournisseurNom: bc.fournisseur_nom,
+      emetteur: versPersonne(bc.emetteur),
+      emisLe: bc.emis_le,
+      dateLivraisonPrevue: bc.date_livraison_prevue,
+      statut: bc.statut,
+      observation: bc.observation,
+      lignes: bc.lignes.map((lb) => {
+        const ligne: BonCommande["lignes"][number] = {
+          id: lb.id,
+          articleId: lb.article_id,
+          quantiteCommandee: lb.quantite_commandee,
+          quantiteLivree: lb.quantite_livree,
+        };
+        if ("prix_unitaire_centimes" in lb) {
+          ligne.prixUnitaireCentimes = lb.prix_unitaire_centimes ?? null;
+        }
+        return ligne;
+      }),
+      receptionsIds: bc.receptions_ids,
+      cloture: bc.cloture
+        ? {
+            motif: bc.cloture.motif,
+            par: versPersonne(bc.cloture.par),
+            le: bc.cloture.le,
+            demandeResiduelle: bc.cloture.demande_residuelle,
+          }
+        : null,
+      annulation: bc.annulation
+        ? {
+            motif: bc.annulation.motif,
+            par: versPersonne(bc.annulation.par),
+            le: bc.annulation.le,
+          }
+        : null,
+    };
+    if ("montant_total_centimes" in bc) {
+      item.montantTotalCentimes = bc.montant_total_centimes ?? null;
+    }
+    return item;
+  });
+
+  const receptions: ReceptionChantier[] = (c.receptions ?? []).map((r) => ({
+    id: r.id,
+    reference: r.reference,
+    numeroBrv: r.numero_brv,
+    bonCommandeId: r.bon_commande_id,
+    bonCommandeReference: r.bon_commande_reference,
+    projetId: r.projet_id,
+    projetNom: r.projet_nom,
+    fournisseurNom: r.fournisseur_nom,
+    estEquipement: r.est_equipement,
+    magasinier: versPersonne(r.magasinier),
+    recueLe: r.recue_le,
+    statut: r.statut,
+    workflowValide: r.flag_workflow_valide,
+    justificatifPresent: r.flag_justificatif_present,
+    observation: r.observation,
+    photos: r.photos ?? [],
+    justificatif: r.justificatif,
+    validationCT: r.validation_ct
+      ? {
+          par: versPersonne(r.validation_ct.par),
+          le: r.validation_ct.le,
+          commentaire: r.validation_ct.commentaire,
+        }
+      : null,
+    validationCP: r.validation_cp
+      ? {
+          par: versPersonne(r.validation_cp.par),
+          le: r.validation_cp.le,
+          commentaire: r.validation_cp.commentaire,
+        }
+      : null,
+    rejet: r.rejet
+      ? {
+          motif: r.rejet.motif,
+          par: versPersonne(r.rejet.par),
+          le: r.rejet.le,
+        }
+      : null,
+    lignes: r.lignes.map((l) => ({
+      articleId: l.article_id,
+      quantiteAttendue: l.quantite_attendue,
+      quantiteRecue: l.quantite_recue,
+      quantiteValidee: l.quantite_validee,
       conforme: l.conforme,
       motif: l.motif,
+      surplus: l.surplus,
     })),
-    rejet: charge.rejet
-      ? { ...(versMotive(charge.rejet) as NonNullable<ReturnType<typeof versMotive>>), bonRetour: charge.rejet.bon_retour }
-      : null,
-    saisieHorsLigne: charge.saisie_hors_ligne,
-  };
-}
+  }));
 
-function versMouvement(charge: ChargeMouvement): MouvementStock {
-  return {
-    id: charge.id,
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    materiauId: charge.materiau_id,
-    type: charge.type,
-    source: charge.source,
-    quantite: charge.quantite,
-    reference: charge.reference,
-    auteur: versPersonne(charge.auteur),
-    horodatage: charge.horodatage,
-    motif: charge.motif,
-    corrige: charge.corrige,
-  };
-}
+  const achatsDirects: AchatDirectTerrain[] = (c.achats_directs ?? []).map((ad) => {
+    const item: AchatDirectTerrain = {
+      id: ad.id,
+      reference: ad.reference,
+      projetId: ad.projet_id,
+      projetNom: ad.projet_nom,
+      articleId: ad.article_id,
+      fournisseurId: ad.fournisseur_id,
+      fournisseurNom: ad.fournisseur_nom,
+      quantite: ad.quantite,
+      dateAchat: ad.date_achat,
+      acheteur: versPersonne(ad.acheteur),
+      observation: ad.observation,
+      justificatifUrl: ad.justificatif_url,
+      hashSha256: ad.hash_sha256,
+      statutControle: ad.statut_controle,
+      controlePar: versPersonne(ad.controle_par),
+      dateControle: ad.date_controle,
+      commentaireControle: ad.commentaire_controle,
+    };
+    if ("prix_unitaire_centimes" in ad) {
+      item.prixUnitaireCentimes = ad.prix_unitaire_centimes ?? null;
+    }
+    if ("montant_total_centimes" in ad) {
+      item.montantTotalCentimes = ad.montant_total_centimes ?? null;
+    }
+    return item;
+  });
 
-function versTransfert(charge: ChargeTransfert): Transfert {
-  return {
-    id: charge.id,
-    reference: charge.reference,
-    portee: charge.portee,
-    materiauId: charge.materiau_id,
-    quantite: charge.quantite,
-    source: { projetId: charge.source.projet_id, lotId: charge.source.lot_id },
-    destination: { projetId: charge.destination.projet_id, lotId: charge.destination.lot_id },
-    auteur: versPersonne(charge.auteur),
-    le: charge.le,
-    motif: charge.motif,
-    justificatif: versJustificatif(charge.justificatif),
-  };
-}
+  const transferts: TransfertStock[] = (c.transferts ?? []).map((tr) => ({
+    id: tr.id,
+    reference: tr.reference,
+    projetSourceId: tr.projet_source_id,
+    projetSourceNom: tr.projet_source_nom,
+    projetDestinationId: tr.projet_destination_id,
+    projetDestinationNom: tr.projet_destination_nom,
+    articleId: tr.article_id,
+    quantiteExpediee: tr.quantite_expediee,
+    quantiteRecue: tr.quantite_recue,
+    statut: tr.statut,
+    expediePar: versPersonne(tr.expedie_par),
+    dateExpedition: tr.date_expedition,
+    motif: tr.motif,
+    recuPar: versPersonne(tr.recu_par),
+    dateReception: tr.date_reception,
+    motifEcart: tr.motif_ecart,
+    enTransit: tr.en_transit,
+  }));
 
-function versInventaire(charge: ChargeInventaire): SessionInventaire {
-  return {
-    id: charge.id,
-    reference: charge.reference,
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    magasinier: versPersonne(charge.magasinier),
-    ouverteLe: charge.ouverte_le,
-    soumiseLe: charge.soumise_le,
-    statut: charge.statut,
-    validation: versValidation(charge.valideur_cp),
-    lignes: charge.lignes.map((l) => ({
-      materiauId: l.materiau_id,
+  const mouvements: MouvementStock[] = (c.mouvements ?? []).map((m) => {
+    const item: MouvementStock = {
+      id: m.id,
+      horodatage: m.horodatage,
+      projetId: m.projet_id,
+      projetNom: m.projet_nom,
+      articleId: m.article_id,
+      type: m.type,
+      source: m.source,
+      quantite: m.quantite,
+      reference: m.reference,
+      auteur: versPersonne(m.auteur),
+      motif: m.motif,
+      projetDestinationId: m.projet_destination_id,
+      parentId: m.parent_id,
+    };
+    if ("cout_unitaire_centimes" in m) {
+      item.coutUnitaireCentimes = m.cout_unitaire_centimes ?? null;
+    }
+    return item;
+  });
+
+  const inventaires: SessionInventaire[] = (c.inventaires ?? []).map((inv) => ({
+    id: inv.id,
+    reference: inv.reference,
+    projetId: inv.projet_id,
+    projetNom: inv.projet_nom,
+    magasinier: versPersonne(inv.magasinier),
+    ouverteLe: inv.ouverte_le,
+    statut: inv.statut,
+    aDepassementSeuil: inv.a_depassement_seuil,
+    commentaire: inv.commentaire,
+    lignes: inv.lignes.map((l) => ({
+      articleId: l.article_id,
       stockTheorique: l.stock_theorique,
       stockCompte: l.stock_compte,
+      ecart: l.ecart,
+      ecartPct: l.ecart_pct,
+      statut: l.statut,
+      commentaire: l.commentaire,
     })),
-  };
-}
+    validation: inv.validation
+      ? {
+          par: versPersonne(inv.validation.par),
+          le: inv.validation.le,
+          commentaire: inv.validation.commentaire,
+        }
+      : null,
+  }));
 
-function versSeuil(charge: ChargeSeuil): SeuilLot {
   return {
-    projetId: charge.projet_id,
-    lotId: charge.lot_id,
-    materiauId: charge.materiau_id,
-    seuil: charge.seuil,
-    reglePar: versPersonne(charge.regle_par),
-    regleLe: charge.regle_le,
+    luLe: c.lu_le,
+    peutVoirMontants: Boolean(c.peut_voir_montants),
+    reglages: {
+      modeEquipeReduite: Boolean(c.reglages?.mode_equipe_reduite),
+      ...(c.reglages && "seuil_achat_direct_centimes" in c.reglages
+        ? { seuilAchatDirectCentimes: c.reglages.seuil_achat_direct_centimes }
+        : {}),
+    },
+    articles,
+    articlesFournisseurs,
+    soldes,
+    ruptures,
+    demandes,
+    commandes,
+    receptions,
+    achatsDirects,
+    transferts,
+    mouvements,
+    inventaires,
   };
 }
-
-/* ------------------------------------------------------------------ *
- * Domaine → serveur.
- * ------------------------------------------------------------------ */
-
-function corpsLignes(lignes: { materiauId: string; quantite: number }[]) {
-  return lignes.map((l) => ({ materiau_id: l.materiauId, quantite: l.quantite }));
-}
-
-function corpsDemande(saisie: SaisieDemande) {
-  return {
-    projet_id: saisie.projetId,
-    lot_id: saisie.lotId,
-    date_souhaitee: saisie.dateSouhaitee,
-    observation: saisie.observation,
-    lignes: corpsLignes(saisie.lignes),
-  };
-}
-
-function corpsMateriau(saisie: SaisieMateriau) {
-  return {
-    code: saisie.code,
-    designation: saisie.designation,
-    categorie: saisie.categorie,
-    nature: saisie.nature,
-    unite: saisie.unite,
-    seuil_defaut: saisie.seuilDefaut,
-  };
-}
-
-/* ------------------------------------------------------------------ *
- * Les routes.
- * ------------------------------------------------------------------ */
 
 export async function lireStock(signal?: AbortSignal): Promise<DonneesStock> {
-  if (STOCK_SIMULE) return simulationStock.lire();
-  const charge = await api.lire<ChargeEtat>("/stocks/etat/", undefined, signal);
-  return {
-    luLe: charge.lu_le,
-    materiaux: charge.materiaux.map(versMateriau),
-    lots: charge.lots.map((l) => ({ id: l.id, code: l.code, nom: l.nom, projetId: l.projet_id, projetNom: l.projet_nom })),
-    demandes: charge.demandes.map(versDemande),
-    commandes: charge.commandes.map(versCommande),
-    livraisons: charge.livraisons.map(versLivraison),
-    mouvements: charge.mouvements.map(versMouvement),
-    transferts: charge.transferts.map(versTransfert),
-    inventaires: charge.inventaires.map(versInventaire),
-    seuils: charge.seuils.map(versSeuil),
+  const charge = await api.lire<ChargeEtatStock>("/stocks/etat/", undefined, signal);
+  return versEtat(charge);
+}
+
+export async function creerArticle(saisie: SaisieArticle): Promise<void> {
+  const corps: Record<string, unknown> = {
+    code: saisie.code.trim(),
+    designation: saisie.designation.trim(),
+    categorie: saisie.categorie,
+    famille: saisie.famille.trim(),
+    unite_mesure: saisie.uniteMesure,
+    seuil_alerte_defaut: saisie.seuilDefaut,
+    description: (saisie.description ?? "").trim(),
   };
+  if (saisie.prixUnitaireIndicatifCentimes !== undefined) {
+    corps.prix_unitaire_indicatif_centimes = saisie.prixUnitaireIndicatifCentimes;
+  }
+  await api.creer("/stocks/articles/", corps);
 }
 
-export async function emettreDemande(saisie: SaisieDemande): Promise<DemandeAppro> {
-  if (STOCK_SIMULE) return simulationStock.emettreDemande(saisie);
-  return versDemande(await api.creer<ChargeDemande>("/stocks/demandes/", corpsDemande(saisie)));
+export async function modifierArticle(id: string, saisie: Partial<SaisieArticle> & { estActif?: boolean }): Promise<void> {
+  const corps: Record<string, unknown> = {};
+  if (saisie.code !== undefined) corps.code = saisie.code.trim();
+  if (saisie.designation !== undefined) corps.designation = saisie.designation.trim();
+  if (saisie.categorie !== undefined) corps.categorie = saisie.categorie;
+  if (saisie.famille !== undefined) corps.famille = saisie.famille.trim();
+  if (saisie.uniteMesure !== undefined) corps.unite_mesure = saisie.uniteMesure;
+  if (saisie.seuilDefaut !== undefined) corps.seuil_alerte_defaut = saisie.seuilDefaut;
+  if (saisie.description !== undefined) corps.description = saisie.description.trim();
+  if (saisie.estActif !== undefined) corps.est_actif = saisie.estActif;
+  if (saisie.prixUnitaireIndicatifCentimes !== undefined) {
+    corps.prix_unitaire_indicatif_centimes = saisie.prixUnitaireIndicatifCentimes;
+  }
+  await api.modifier(`/stocks/articles/${id}/`, corps);
 }
 
-export async function modifierDemande(id: string, saisie: SaisieDemande): Promise<DemandeAppro> {
-  if (STOCK_SIMULE) return simulationStock.modifierDemande(id, saisie);
-  return versDemande(await api.modifier<ChargeDemande>(`/stocks/demandes/${id}/`, corpsDemande(saisie)));
+export async function supprimerArticle(id: string): Promise<void> {
+  await api.supprimer(`/stocks/articles/${id}/`);
+}
+
+export async function reglerSeuilChantier(
+  projetId: string,
+  articleId: string,
+  seuilMinimum: number,
+): Promise<void> {
+  await appeler("/stocks/seuils/", {
+    methode: "PUT",
+    corps: {
+      projet_id: projetId,
+      article_id: articleId,
+      seuil_minimum: seuilMinimum,
+    },
+  });
+}
+
+export async function emettreDemande(saisie: SaisieDemande): Promise<void> {
+  await api.creer("/stocks/demandes/", {
+    projet_id: saisie.projetId,
+    date_souhaitee: saisie.dateSouhaitee || null,
+    observation: saisie.observation.trim(),
+    lignes: saisie.lignes.map((l) => ({ article_id: l.articleId, quantite: l.quantite })),
+  });
+}
+
+export async function modifierDemande(id: string, saisie: SaisieDemande): Promise<void> {
+  await api.modifier(`/stocks/demandes/${id}/`, {
+    date_souhaitee: saisie.dateSouhaitee || null,
+    observation: saisie.observation.trim(),
+    lignes: saisie.lignes.map((l) => ({ article_id: l.articleId, quantite: l.quantite })),
+  });
 }
 
 export async function annulerDemande(id: string, motif: string): Promise<void> {
-  if (STOCK_SIMULE) return simulationStock.annulerDemande(id, motif);
-  await api.creer(`/stocks/demandes/${id}/annuler/`, { motif });
+  await api.creer(`/stocks/demandes/${id}/annuler/`, { motif: motif.trim() });
 }
 
-export async function emettreCommande(saisie: SaisieCommande): Promise<BonCommande> {
-  if (STOCK_SIMULE) return simulationStock.emettreCommande(saisie);
-  return versCommande(
-    await api.creer<ChargeCommande>("/stocks/commandes/", {
-      demande_appro_id: saisie.demandeId,
-      projet_id: saisie.projetId,
-      lot_id: saisie.lotId,
-      fournisseur: saisie.fournisseur,
-      date_livraison_prevue: saisie.dateLivraisonPrevue,
-      transmettre: saisie.transmettre,
-      lignes: corpsLignes(saisie.lignes),
-    }),
-  );
+export async function emettreCommande(saisie: SaisieCommande): Promise<void> {
+  await api.creer("/stocks/commandes/", {
+    demande_id: saisie.demandeId,
+    projet_id: saisie.projetId,
+    fournisseur_id: saisie.fournisseurId,
+    date_livraison_prevue: saisie.dateLivraisonPrevue || null,
+    observation: (saisie.observation ?? "").trim(),
+    transmettre: saisie.transmettre,
+    lignes: saisie.lignes.map((l) => ({
+      article_id: l.articleId,
+      quantite: l.quantite,
+      ...(l.prixUnitaireCentimes !== undefined
+        ? { prix_unitaire_centimes: l.prixUnitaireCentimes }
+        : {}),
+    })),
+  });
 }
 
 export async function transmettreCommande(id: string): Promise<void> {
-  if (STOCK_SIMULE) return simulationStock.transmettreCommande(id);
   await api.creer(`/stocks/commandes/${id}/transmettre/`, {});
 }
 
+export async function cloturerCommande(id: string, motif: string): Promise<void> {
+  await api.creer(`/stocks/commandes/${id}/cloturer/`, { motif: motif.trim() });
+}
+
 export async function annulerCommande(id: string, motif: string): Promise<void> {
-  if (STOCK_SIMULE) return simulationStock.annulerCommande(id, motif);
-  await api.creer(`/stocks/commandes/${id}/annuler/`, { motif });
+  await api.creer(`/stocks/commandes/${id}/annuler/`, { motif: motif.trim() });
 }
 
-/** Clôture d'un BC partiel — la réponse est la DA résiduelle engendrée. */
-export async function cloturerCommande(id: string, motif: string): Promise<DemandeAppro> {
-  if (STOCK_SIMULE) return simulationStock.cloturerCommande(id, motif);
-  return versDemande(await api.creer<ChargeDemande>(`/stocks/commandes/${id}/cloturer/`, { motif }));
+export async function enregistrerReception(saisie: SaisieReception): Promise<void> {
+  const lignesPayload = saisie.lignes.map((l) => ({
+    article_id: l.articleId,
+    quantite_recue: l.quantiteRecue,
+    conforme: l.conforme,
+    motif: l.motif.trim(),
+  }));
+  if (saisie.justificatif || saisie.photos.length > 0) {
+    const fd = new FormData();
+    fd.append("bon_commande_id", saisie.bonCommandeId);
+    fd.append("tout_conforme", String(saisie.toutConforme));
+    fd.append("observation", saisie.observation.trim());
+    if (saisie.justificatif) {
+      fd.append("justificatif", saisie.justificatif);
+    }
+    if (saisie.photos.length > 0) {
+      fd.append("photos", JSON.stringify(saisie.photos));
+    }
+    fd.append("lignes", JSON.stringify(lignesPayload));
+    await api.creer("/stocks/receptions/", fd);
+    return;
+  }
+  await api.creer("/stocks/receptions/", {
+    bon_commande_id: saisie.bonCommandeId,
+    tout_conforme: saisie.toutConforme,
+    observation: saisie.observation.trim(),
+    photos: saisie.photos,
+    lignes: lignesPayload,
+  });
 }
 
-export async function receptionner(saisie: SaisieReception, photos: File[]): Promise<Livraison> {
-  if (STOCK_SIMULE) return simulationStock.receptionner(saisie);
-  const formulaire = new FormData();
-  formulaire.append("bon_commande_id", saisie.bonCommandeId);
-  formulaire.append("observation", saisie.observation);
-  formulaire.append(
-    "lignes",
-    JSON.stringify(
-      saisie.lignes.map((l) => ({ materiau_id: l.materiauId, qte_recue: l.quantiteRecue, conforme: l.conforme, motif: l.motif })),
-    ),
-  );
-  for (const photo of photos) formulaire.append("photos", photo);
-  if (saisie.justificatif) formulaire.append("fichier_justificatif", saisie.justificatif);
-  return versLivraison(await api.creer<ChargeLivraison>("/stocks/livraisons/", formulaire));
+export async function deposerJustificatif(receptionId: string, fichier: File): Promise<void> {
+  const fd = new FormData();
+  fd.append("justificatif", fichier);
+  await api.creer(`/stocks/receptions/${receptionId}/justificatif/`, fd);
 }
 
-export async function deposerJustificatif(livraisonId: string, fichier: File): Promise<Livraison> {
-  if (STOCK_SIMULE) return simulationStock.deposerJustificatif(livraisonId, fichier);
-  const formulaire = new FormData();
-  formulaire.append("fichier_justificatif", fichier);
-  return versLivraison(await api.creer<ChargeLivraison>(`/stocks/livraisons/${livraisonId}/justificatif/`, formulaire));
+export async function validerReception(
+  receptionId: string,
+  commentaire = "",
+  lignes?: Record<string, number>,
+): Promise<void> {
+  await api.creer(`/stocks/receptions/${receptionId}/valider/`, {
+    commentaire: commentaire.trim(),
+    ...(lignes ? { lignes } : {}),
+  });
 }
 
-export async function validerLivraison(decision: DecisionValidation): Promise<Livraison> {
-  if (STOCK_SIMULE) return simulationStock.valider(decision);
-  return versLivraison(
-    await api.creer<ChargeLivraison>(`/stocks/livraisons/${decision.livraisonId}/valider/`, {
-      etape: decision.etape,
-      commentaire: decision.commentaire,
-      quantites_validees: decision.quantitesValidees ?? null,
-    }),
-  );
+export async function rejeterReception(receptionId: string, motif: string): Promise<void> {
+  await api.creer(`/stocks/receptions/${receptionId}/rejeter/`, { motif: motif.trim() });
 }
 
-export async function rejeterLivraison(livraisonId: string, etape: "CT" | "CP", motif: string): Promise<Livraison> {
-  if (STOCK_SIMULE) return simulationStock.rejeter(livraisonId, etape, motif);
-  return versLivraison(await api.creer<ChargeLivraison>(`/stocks/livraisons/${livraisonId}/rejeter/`, { etape, motif }));
+export async function creerAchatDirect(saisie: SaisieAchatDirect): Promise<void> {
+  const fd = new FormData();
+  fd.append("projet_id", saisie.projetId);
+  fd.append("article_id", saisie.articleId);
+  if (saisie.fournisseurId) fd.append("fournisseur_id", saisie.fournisseurId);
+  if (saisie.fournisseurNomLibre) fd.append("fournisseur_nom_libre", saisie.fournisseurNomLibre.trim());
+  fd.append("quantite", String(saisie.quantite));
+  if (saisie.prixUnitaireCentimes !== undefined && saisie.prixUnitaireCentimes !== null) {
+    fd.append("prix_unitaire_centimes", String(saisie.prixUnitaireCentimes));
+  }
+  if (saisie.montantTotalCentimes !== undefined && saisie.montantTotalCentimes !== null) {
+    fd.append("montant_total_centimes", String(saisie.montantTotalCentimes));
+  }
+  if (saisie.dateAchat) fd.append("date_achat", saisie.dateAchat);
+  fd.append("observation", (saisie.observation ?? "").trim());
+  fd.append("fichier_justificatif", saisie.fichierJustificatif);
+  await api.creer("/stocks/achats-directs/", fd);
 }
 
-export async function saisirMouvement(saisie: SaisieMouvement): Promise<MouvementStock> {
-  if (STOCK_SIMULE) return simulationStock.saisirMouvement(saisie);
-  return versMouvement(
-    await api.creer<ChargeMouvement>("/stocks/mouvements/", {
-      projet_id: saisie.projetId,
-      lot_id: saisie.lotId,
-      materiau_id: saisie.materiauId,
-      sens: saisie.sens,
-      quantite: saisie.quantite,
-      motif: saisie.motif,
-      corrige: saisie.corrige,
-    }),
-  );
+export async function controlerAchatDirect(
+  id: string,
+  conforme: boolean,
+  commentaire = "",
+): Promise<void> {
+  await api.creer(`/stocks/achats-directs/${id}/controler/`, {
+    conforme,
+    commentaire: commentaire.trim(),
+  });
 }
 
-export async function transferer(saisie: SaisieTransfert): Promise<Transfert> {
-  if (STOCK_SIMULE) return simulationStock.transferer(saisie);
-  const formulaire = new FormData();
-  formulaire.append("materiau_id", saisie.materiauId);
-  formulaire.append("quantite", String(saisie.quantite));
-  formulaire.append("source_lot_id", saisie.source.lotId);
-  formulaire.append("destination_lot_id", saisie.destination.lotId);
-  formulaire.append("motif", saisie.motif);
-  formulaire.append("fichier_justificatif", saisie.justificatif);
-  return versTransfert(await api.creer<ChargeTransfert>("/stocks/transferts/", formulaire));
+export async function enregistrerStockInitial(saisie: SaisieStockInitial): Promise<void> {
+  await api.creer("/stocks/stock-initial/", {
+    projet_id: saisie.projetId,
+    article_id: saisie.articleId,
+    quantite: saisie.quantite,
+    ...(saisie.coutUnitaireCentimes !== undefined && saisie.coutUnitaireCentimes !== null
+      ? { cout_unitaire_centimes: saisie.coutUnitaireCentimes }
+      : {}),
+    motif: saisie.motif.trim(),
+  });
 }
 
-export async function ouvrirInventaire(projetId: string, lotId: string): Promise<SessionInventaire> {
-  if (STOCK_SIMULE) return simulationStock.ouvrirInventaire(projetId, lotId);
-  return versInventaire(await api.creer<ChargeInventaire>("/stocks/inventaires/", { projet_id: projetId, lot_id: lotId }));
+export async function creerSortieManuelle(saisie: SaisieSortieManuelle): Promise<void> {
+  await api.creer("/stocks/mouvements/", {
+    projet_id: saisie.projetId,
+    article_id: saisie.articleId,
+    quantite: saisie.quantite,
+    motif: saisie.motif.trim(),
+  });
+}
+
+export async function expedierTransfert(saisie: SaisieTransfert): Promise<void> {
+  if (saisie.fichierBonExpedition) {
+    const fd = new FormData();
+    fd.append("projet_source_id", saisie.projetSourceId);
+    fd.append("projet_destination_id", saisie.projetDestinationId);
+    fd.append("article_id", saisie.articleId);
+    fd.append("quantite_expediee", String(saisie.quantiteExpediee));
+    fd.append("motif", saisie.motif.trim());
+    fd.append("fichier_bon_expedition", saisie.fichierBonExpedition);
+    await api.creer("/stocks/transferts/", fd);
+    return;
+  }
+  await api.creer("/stocks/transferts/", {
+    projet_source_id: saisie.projetSourceId,
+    projet_destination_id: saisie.projetDestinationId,
+    article_id: saisie.articleId,
+    quantite_expediee: saisie.quantiteExpediee,
+    motif: saisie.motif.trim(),
+  });
+}
+
+export async function confirmerTransfert(
+  id: string,
+  quantiteRecue?: number,
+  motifEcart = "",
+): Promise<void> {
+  await api.creer(`/stocks/transferts/${id}/confirmer/`, {
+    ...(quantiteRecue !== undefined ? { quantite_recue: quantiteRecue } : {}),
+    motif_ecart: motifEcart.trim(),
+  });
+}
+
+export async function ouvrirInventaire(projetId: string): Promise<void> {
+  await api.creer("/stocks/inventaires/", { projet_id: projetId });
 }
 
 export async function enregistrerComptage(
   id: string,
-  comptes: Record<string, number | null>,
-  soumettre: boolean,
-): Promise<SessionInventaire> {
-  if (STOCK_SIMULE) return simulationStock.enregistrerComptage(id, comptes, soumettre);
-  return versInventaire(
-    await api.modifier<ChargeInventaire>(`/stocks/inventaires/${id}/`, {
-      lignes: Object.entries(comptes).map(([materiau, compte]) => ({ materiau_id: materiau, stock_compte: compte })),
-      soumettre,
-    }),
-  );
+  lignes: { articleId: string; stockCompte: number; commentaire?: string }[],
+  commentaire = "",
+): Promise<void> {
+  await api.modifier(`/stocks/inventaires/${id}/`, {
+    commentaire: commentaire.trim(),
+    lignes: lignes.map((l) => ({
+      article_id: l.articleId,
+      stock_compte: l.stockCompte,
+      commentaire: (l.commentaire ?? "").trim(),
+    })),
+  });
 }
 
-export async function validerInventaire(id: string): Promise<SessionInventaire> {
-  if (STOCK_SIMULE) return simulationStock.validerInventaire(id);
-  return versInventaire(await api.creer<ChargeInventaire>(`/stocks/inventaires/${id}/valider/`, {}));
-}
-
-export async function reglerSeuil(projetId: string, lotId: string, materiauId: string, seuil: number): Promise<SeuilLot> {
-  if (STOCK_SIMULE) return simulationStock.reglerSeuil(projetId, lotId, materiauId, seuil);
-  return versSeuil(
-    await api.modifier<ChargeSeuil>("/stocks/seuils/", { projet_id: projetId, lot_id: lotId, materiau_id: materiauId, seuil }),
-  );
-}
-
-export async function creerMateriau(saisie: SaisieMateriau): Promise<Materiau> {
-  if (STOCK_SIMULE) return simulationStock.creerMateriau(saisie);
-  return versMateriau(await api.creer<ChargeMateriau>("/stocks/materiaux/", corpsMateriau(saisie)));
-}
-
-export async function modifierMateriau(id: string, saisie: SaisieMateriau): Promise<Materiau> {
-  if (STOCK_SIMULE) return simulationStock.modifierMateriau(id, saisie);
-  return versMateriau(await api.modifier<ChargeMateriau>(`/stocks/materiaux/${id}/`, corpsMateriau(saisie)));
-}
-
-export async function basculerMateriau(materiau: Materiau): Promise<Materiau> {
-  if (STOCK_SIMULE) return simulationStock.basculerMateriau(materiau.id);
-  return versMateriau(await api.modifier<ChargeMateriau>(`/stocks/materiaux/${materiau.id}/`, { actif: !materiau.actif }));
-}
-
-/** Un article jamais utilisé — sinon le serveur répond 409 et il faut le désactiver. */
-export async function supprimerMateriau(id: string): Promise<void> {
-  if (STOCK_SIMULE) return simulationStock.supprimerMateriau(id);
-  await api.supprimer(`/stocks/materiaux/${id}/`);
+export async function validerInventaire(id: string, commentaire = ""): Promise<void> {
+  await api.creer(`/stocks/inventaires/${id}/valider/`, {
+    commentaire: commentaire.trim(),
+  });
 }

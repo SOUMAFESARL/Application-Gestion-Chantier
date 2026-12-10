@@ -94,6 +94,8 @@ export interface DonneesEntreprise {
    */
   couleur_primaire?: string;
   statut?: string;
+  seuil_achat_direct_centimes?: number;
+  mode_equipe_reduite?: boolean;
   /**
    * Efface le logo. `logo: ""` ne le fait plus : le champ est calculé côté
    * serveur depuis une clé de stockage, il n'est plus inscriptible.

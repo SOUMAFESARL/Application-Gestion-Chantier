@@ -1,168 +1,308 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, CircleCheck, ClipboardList } from "lucide-react";
-import { useTranslations } from "next-intl";
-
-import { Badge } from "@/components/ui";
-import type { AlerteStock, Tache, TypeTache } from "@/features/stocks";
 import {
-  DELAI_INVENTAIRE_JOURS,
-  DELAI_VALIDATION_CP_HEURES,
-  DELAI_VALIDATION_CT_HEURES,
-  SEUIL_ECART_INVENTAIRE,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardCheck,
+  PackagePlus,
+  ShoppingCart,
+  Truck,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { Badge, EtatVide } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import type {
+  AchatDirectTerrain,
+  TacheStock,
+  TransfertStock,
 } from "@/features/stocks";
-import { formaterQuantite } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { controlerAchatDirect } from "@/features/stocks/adaptateur";
+import { formaterDate, formaterMontant, formaterQuantite } from "@/lib/format";
 
-import { BLOC, BLOC_CORPS, BLOC_ENTETE, BLOC_SOUS_TITRE, BLOC_TITRE, BLOC_VIDE, LIGNE_LISTE } from "./classes";
-import { useStock } from "./contexte";
+import { FLECHE, ModaleMotif, SEP } from "./composants";
+import { useEcriture, useStock } from "./contexte";
+import { TiroirDemande } from "./TiroirDemande";
+import { ModaleConfirmationTransfert } from "./TiroirTransfert";
 
-/** L'ordre des familles de tâches : ce qui bloque le stock d'abord. */
-const ORDRE: readonly TypeTache[] = [
-  "VALIDER_CT",
-  "VALIDER_CP",
-  "DEPOSER_BL",
-  "RECEPTIONNER",
-  "COMMANDER",
-  "TRANSMETTRE",
-  "VALIDER_INVENTAIRE",
-  "TERMINER_INVENTAIRE",
-  "LANCER_INVENTAIRE",
-  "REAPPROVISIONNER",
-  "CLOTURER",
-  "REGLER_SEUIL",
-];
-
-/**
- * Ce que le compte doit faire du stock, et ce qui alerte (RG-STK-11).
- *
- * C'est la réponse à « que dois-je faire ou voir ici ? » pour chaque profil :
- * les tâches viennent de `tachesStock`, qui ne propose que les gestes du
- * compte sur chaque chantier. Un clic ouvre la pièce dans son onglet.
- */
-export function OngletAFaire({ taches, alertes }: { taches: Tache[]; alertes: AlerteStock[] }) {
+export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
   const t = useTranslations("stocks.afaire");
-  const { ouvrir, libelleLot, libelleProjet, projets } = useStock();
-  const plusieurs = projets.length > 1;
+  const { donnees, voirMontants, gestesDe, libelleArticle, ouvrir } = useStock();
+  const ecrire = useEcriture();
 
-  const familles = ORDRE.map((type) => ({ type, taches: taches.filter((tache) => tache.type === type) })).filter(
-    (famille) => famille.taches.length > 0,
+  const [daPreremplie, setDaPreremplie] = useState<{
+    projetId: string;
+    articleId: string;
+    quantite: number;
+  } | null>(null);
+  const [achatARejeter, setAchatARejeter] = useState<AchatDirectTerrain | null>(null);
+  const [transfertAConfirmer, setTransfertAConfirmer] = useState<TransfertStock | null>(null);
+
+  const ruptures = donnees.ruptures;
+  const achatsAControler = donnees.achatsDirects.filter(
+    (ad) => ad.statutControle === "A_CONTROLER" && gestesDe(ad.projetId).controlerAchatDirect,
+  );
+  const transfertsEnTransit = donnees.transferts.filter(
+    (tr) => tr.enTransit && gestesDe(tr.projetDestinationId).confirmerTransfert,
+  );
+  const autresTaches = taches.filter(
+    (tc) =>
+      tc.type !== "RUPTURE_PREVISIONNELLE" &&
+      tc.type !== "CONTROLER_ACHAT_DIRECT" &&
+      tc.type !== "CONFIRMER_TRANSFERT",
   );
 
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-5">
-      <section className={cn(BLOC, "lg:col-span-3")} aria-labelledby="titre-taches">
-        <div className={BLOC_ENTETE}>
-          <div>
-            <h2 id="titre-taches" className={BLOC_TITRE}>
-              {t("titre")}
-            </h2>
-            <p className={BLOC_SOUS_TITRE}>{t("sousTitre")}</p>
-          </div>
-          <ClipboardList className="size-5 text-primary-500" aria-hidden="true" />
-        </div>
-        <div className={BLOC_CORPS}>
-          {familles.length === 0 ? (
-            <p className={cn(BLOC_VIDE, "flex flex-col items-center gap-2")}>
-              <CircleCheck className="size-6 text-succes" aria-hidden="true" />
-              {t("rien")}
-            </p>
-          ) : (
-            familles.map((famille) => (
-              <div key={famille.type} className="mt-3 first:mt-1">
-                <h3 className="mb-1 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
-                  {t(`familles.${famille.type}`, { n: famille.taches.length })}
-                </h3>
-                <ul className="m-0 list-none p-0">
-                  {famille.taches.map((tache) => (
-                    <li key={`${tache.type}-${tache.cible}`} className={LIGNE_LISTE}>
-                      <button
-                        type="button"
-                        onClick={() => ouvrir({ onglet: tache.onglet, type: tache.type, cible: tache.cible })}
-                        className="group flex w-full cursor-pointer items-start gap-3 border-0 bg-transparent p-0 text-left"
-                      >
-                        <span
-                          className={cn(
-                            "mt-1.5 size-2 shrink-0 rounded-full",
-                            tache.urgente ? "bg-erreur" : "bg-primary-300",
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="text-sm font-medium text-neutral-900 group-hover:text-primary-600">
-                            {t(`actions.${tache.type}`, { objet: tache.objet })}
-                          </span>
-                          <span className="text-xs text-neutral-500">
-                            {plusieurs
-                              ? t("ouLot", { projet: libelleProjet(tache.projetId), lot: libelleLot(tache.lotId) })
-                              : libelleLot(tache.lotId)}
-                          </span>
-                        </span>
-                        {tache.urgente && <Badge variante="erreur">{t("urgent")}</Badge>}
-                        <ArrowRight
-                          className="mt-0.5 size-4 shrink-0 text-neutral-400 group-hover:text-primary-600"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+  if (
+    ruptures.length === 0 &&
+    achatsAControler.length === 0 &&
+    transfertsEnTransit.length === 0 &&
+    autresTaches.length === 0
+  ) {
+    return (
+      <EtatVide
+        titre={t("vide.titre")}
+        description={t("vide.description")}
+        icone={<CheckCircle2 className="size-8 text-succes" aria-hidden="true" />}
+      />
+    );
+  }
 
-      <section className={cn(BLOC, "lg:col-span-2")} aria-labelledby="titre-alertes">
-        <div className={BLOC_ENTETE}>
-          <div>
-            <h2 id="titre-alertes" className={BLOC_TITRE}>
-              {t("alertes.titre")}
+  return (
+    <div className="flex flex-col gap-6">
+      {ruptures.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 text-erreur" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-neutral-900">
+              {t("ruptures.titre", { n: ruptures.length })}
             </h2>
-            <p className={BLOC_SOUS_TITRE}>{t("alertes.sousTitre")}</p>
           </div>
-          <AlertTriangle className="size-5 text-avertissement" aria-hidden="true" />
-        </div>
-        <div className={BLOC_CORPS}>
-          {alertes.length === 0 ? (
-            <p className={BLOC_VIDE}>{t("alertes.aucune")}</p>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {alertes.map((alerte) => (
-                <li key={`${alerte.type}-${alerte.lotId}-${alerte.objet}`} className={LIGNE_LISTE}>
-                  <span
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-full",
-                      alerte.critique ? "bg-erreur-fond text-erreur" : "bg-avertissement-fond text-avertissement",
-                    )}
+          <div className="grid gap-3 md:grid-cols-2">
+            {ruptures.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-neutral-900">
+                      {r.articleCode} - {r.articleLibelle}
+                    </span>
+                    <Badge variante={r.critique ? "erreur" : "avertissement"}>
+                      {r.critique ? t("ruptures.critique") : t("ruptures.attention")}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-neutral-600">
+                    {[r.projetNom, r.elementLibelle].join(SEP)}
+                  </p>
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    {t("ruptures.manque", {
+                      manque: formaterQuantite(r.quantiteManquante),
+                      unite: r.unite,
+                      dispo: formaterQuantite(r.quantiteDisponible),
+                      prevu: formaterQuantite(r.quantitePrevue),
+                    })}
+                  </p>
+                  {r.dateDebutTache && (
+                    <p className="text-xs text-neutral-500 tabular-nums">
+                      {t("ruptures.echeance", { date: formaterDate(r.dateDebutTache) })}
+                    </p>
+                  )}
+                </div>
+                {gestesDe(r.projetId).emettreDemande && (
+                  <div className="flex justify-end border-t border-neutral-100 pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        setDaPreremplie({
+                          projetId: r.projetId,
+                          articleId: r.articleId,
+                          quantite: r.quantiteManquante,
+                        })
+                      }
+                    >
+                      <PackagePlus aria-hidden="true" />
+                      <span>{t("ruptures.creerDa")}</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {achatsAControler.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <ShoppingCart className="size-4 text-avertissement" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-neutral-900">
+              {t("achatsControler.titre", { n: achatsAControler.length })}
+            </h2>
+          </div>
+          <div className="flex flex-col gap-2">
+            {achatsAControler.map((ad) => (
+              <div
+                key={ad.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-neutral-900 tabular-nums">
+                    {ad.reference} - {libelleArticle(ad.articleId)}
+                  </p>
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    {[
+                      ad.projetNom,
+                      ad.fournisseurNom,
+                      formaterQuantite(ad.quantite),
+                      voirMontants && ad.montantTotalCentimes != null
+                        ? formaterMontant(ad.montantTotalCentimes)
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(SEP)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAchatARejeter(ad)}
                   >
-                    <AlertTriangle className="size-4" aria-hidden="true" />
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-sm font-medium text-neutral-900">
-                      {t(`alertes.types.${alerte.type}`, {
-                        objet: alerte.objet,
-                        valeur: formaterQuantite(alerte.valeur),
-                        delaiCT: DELAI_VALIDATION_CT_HEURES,
-                        delaiCP: DELAI_VALIDATION_CP_HEURES,
-                        seuil: SEUIL_ECART_INVENTAIRE,
-                        jours: DELAI_INVENTAIRE_JOURS,
-                      })}
+                    {t("achatsControler.signaler")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      void ecrire(
+                        () => controlerAchatDirect(ad.id, true),
+                        t("achatsControler.succesConforme"),
+                      )
+                    }
+                  >
+                    <CheckCircle2 aria-hidden="true" />
+                    <span>{t("achatsControler.conforme")}</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {transfertsEnTransit.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Truck className="size-4 text-primary-600" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-neutral-900">
+              {t("transfertsTransit.titre", { n: transfertsEnTransit.length })}
+            </h2>
+          </div>
+          <div className="flex flex-col gap-2">
+            {transfertsEnTransit.map((tr) => (
+              <div
+                key={tr.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-neutral-900 tabular-nums">
+                    {tr.reference} - {libelleArticle(tr.articleId)}
+                  </p>
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    {[
+                      `${tr.projetSourceNom}${FLECHE}${tr.projetDestinationNom}`,
+                      formaterQuantite(tr.quantiteExpediee),
+                    ].join(SEP)}
+                  </p>
+                </div>
+                <Button type="button" size="sm" onClick={() => setTransfertAConfirmer(tr)}>
+                  <ClipboardCheck aria-hidden="true" />
+                  <span>{t("transfertsTransit.confirmerArrivee")}</span>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {autresTaches.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-neutral-900">
+            {t("autresTaches.titre", { n: autresTaches.length })}
+          </h2>
+          <div className="flex flex-col divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-card">
+            {autresTaches.map((tc) => (
+              <div
+                key={tc.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variante={tc.urgente ? "avertissement" : "neutre"}>
+                      {t(`types.${tc.type}`)}
+                    </Badge>
+                    <span className="text-sm font-semibold text-neutral-900 tabular-nums">
+                      {tc.objet}
                     </span>
-                    <span className="text-xs text-neutral-500">
-                      {t("alertes.ouEtQui", {
-                        projet: libelleProjet(alerte.projetId),
-                        lot: libelleLot(alerte.lotId),
-                        qui: t(`alertes.destinataires.${alerte.type}`),
-                      })}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+                  </div>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    {[tc.projetNom, tc.detail].filter(Boolean).join(SEP)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    ouvrir({
+                      onglet: tc.onglet,
+                      type: tc.type,
+                      cibleId: tc.cibleId,
+                    })
+                  }
+                >
+                  <span>{t("autresTaches.ouvrir")}</span>
+                  <ArrowRight aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {daPreremplie && (
+        <TiroirDemande
+          ouverte
+          prerempli={daPreremplie}
+          onFermer={() => setDaPreremplie(null)}
+        />
+      )}
+
+      <ModaleMotif
+        ouverte={achatARejeter !== null}
+        titre={t("achatsControler.titreRejet")}
+        description={t("achatsControler.descRejet")}
+        labelBouton={t("achatsControler.validerRejet")}
+        ton="destructeur"
+        onFermer={() => setAchatARejeter(null)}
+        onValider={async (motif) => {
+          if (!achatARejeter) return;
+          await ecrire(
+            () => controlerAchatDirect(achatARejeter.id, false, motif),
+            t("achatsControler.succesRejet"),
+          );
+        }}
+      />
+
+      <ModaleConfirmationTransfert
+        transfert={transfertAConfirmer}
+        onFermer={() => setTransfertAConfirmer(null)}
+      />
     </div>
   );
 }

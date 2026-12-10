@@ -9,4 +9,7 @@ export const CLES_TIERS = {
     ["tiers", "catalogue", inclureInactifs ? "tous" : "actifs"] as const,
   parRole: (role?: RoleTiers) => ["tiers", role ?? "tous"] as const,
   detail: (id: string) => ["tiers", "detail", id] as const,
+  articles: (id: string) => ["tiers", "articles", id] as const,
+  historiqueAchats: (id: string) => ["tiers", "historique-achats", id] as const,
+  optionsArticles: ["tiers", "options-articles"] as const,
 };

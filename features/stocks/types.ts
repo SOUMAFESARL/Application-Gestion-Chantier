@@ -1,72 +1,67 @@
-/**
- * Les types du domaine Stock de chantier — F9, spécification v1.2.
- *
- * Le cycle : une **demande d'approvisionnement** (DA) exprime un besoin du
- * terrain ; la direction y répond par un ou plusieurs **bons de commande**
- * (BC), un par livraison attendue ; chaque arrivée de camion est une
- * **livraison**, validée (CT, puis CP pour un équipement) et justifiée (BL
- * signé) avant de devenir un **bon de réception validé** (BRV) ; le stock
- * n'est que le cumul de **mouvements** immuables, corrigés au besoin par un
- * **inventaire** physique.
- *
- * F9 ne gère que des **quantités** : ni prix, ni valorisation (§1.3).
- */
-
-/**
- * Matériau consommé, ou équipement — le second suit un circuit à deux niveaux
- * (RG-STK-04). C'est la nature **du circuit** : une livraison est l'une ou
- * l'autre, quelle que soit la nature libre portée par l'article.
- */
-export type NatureArticle = "MATERIAU" | "EQUIPEMENT";
-
-export type CategorieArticle =
-  | "LIANTS"
-  | "GRANULATS"
-  | "ACIERS"
-  | "MACONNERIE"
-  | "BOIS_COFFRAGE"
-  | "PLOMBERIE"
-  | "ELECTRICITE"
-  | "FINITIONS"
-  | "EQUIPEMENT";
-
-/**
- * Un article du référentiel, commun à tous les projets de l'entreprise (F9-1).
- * Catégorie et nature sont **ouvertes** : un code connu (`CategorieArticle`,
- * `NatureArticle`) se traduit, une valeur ajoutée par l'entreprise s'affiche
- * telle quelle. Seule la nature `EQUIPEMENT` change le circuit de réception.
- */
-export interface Materiau {
-  id: string;
-  code: string;
-  designation: string;
-  categorie: CategorieArticle | (string & {});
-  nature: NatureArticle | (string & {});
-  /** L'unité de mesure, telle qu'elle se compte sur le chantier : « sac », « m³ ». */
-  unite: string;
-  /** Proposé au premier approvisionnement d'un lot (RG-STK-09). */
-  seuilDefaut: number;
-  actif: boolean;
-}
-
-/** Une personne citée par un document — le serveur la nomme, l'écran ne la devine pas. */
 export interface Personne {
   id: string;
   nom: string;
 }
 
-/** Un lot, tel que le stock le cite. */
-export interface LotStock {
+export interface ArticleCatalogue {
   id: string;
   code: string;
-  nom: string;
-  projetId: string;
-  projetNom: string;
+  designation: string;
+  categorie: string;
+  famille: string;
+  unite: string;
+  uniteCode: string;
+  seuilDefaut: number;
+  description: string;
+  actif: boolean;
+  prixUnitaireIndicatifCentimes?: number | null;
 }
 
-/* ------------------------------------------------------------------ *
- * F9-2 — La demande d'approvisionnement.
- * ------------------------------------------------------------------ */
+export interface ArticleFournisseurStock {
+  id: string;
+  tiersId: string;
+  tiersNom: string;
+  articleId: string;
+  referenceFournisseur: string;
+  delaiLivraisonJours: number | null;
+  estPrefere: boolean;
+  prixIndicatifCentimes?: number | null;
+}
+
+export interface SoldeChantier {
+  projetId: string;
+  projetNom: string;
+  articleId: string;
+  quantite: number;
+  seuilMinimum: number;
+  seuilCritique: number | null;
+  seuilPersonnalise: boolean;
+  enAlerte: boolean;
+  enRupture: boolean;
+  coutUnitaireCentimes?: number | null;
+  valorisationCentimes?: number | null;
+}
+
+export interface RupturePrevisionnelle {
+  id: string;
+  projetId: string;
+  projetNom: string;
+  elementId: string;
+  elementLibelle: string;
+  dateDebutTache: string | null;
+  articleId: string;
+  articleCode: string;
+  articleLibelle: string;
+  unite: string;
+  quantitePrevue: number;
+  quantiteDisponible: number;
+  quantiteManquante: number;
+  delaiLivraisonJours: number | null;
+  critique: boolean;
+  fournisseurSuggereId: string | null;
+  fournisseurSuggereNom: string;
+  prixIndicatifCentimes?: number | null;
+}
 
 export type StatutDemande =
   | "EN_ATTENTE"
@@ -76,50 +71,30 @@ export type StatutDemande =
   | "ANNULEE";
 
 export interface LigneDemande {
-  materiauId: string;
+  articleId: string;
   quantiteDemandee: number;
-  /** Le cumul des quantités passées en BC — calculé par le serveur. */
   quantiteCommandee: number;
 }
 
-/** Une modification journalisée (RG-STK-08) : qui, quand, quels champs. */
-export interface ModificationDemande {
+export interface Motive {
+  motif: string;
+  par: Personne | null;
   le: string;
-  par: Personne;
-  champs: ChampDemande[];
 }
-
-export type ChampDemande = "lot" | "dateSouhaitee" | "observation" | "lignes";
 
 export interface DemandeAppro {
   id: string;
   reference: string;
   projetId: string;
-  lotId: string;
-  emetteur: Personne;
+  projetNom: string;
+  emetteur: Personne | null;
   emiseLe: string;
-  /** Date ISO courte. */
   dateSouhaitee: string;
   observation: string;
   statut: StatutDemande;
   lignes: LigneDemande[];
-  modifications: ModificationDemande[];
-  /** Obligatoire à l'annulation par la direction. */
   annulation: Motive | null;
-  /** Une DA résiduelle naît de la clôture d'un BC partiel (RG-STK-07). */
-  residuelleDe: string | null;
 }
-
-/** Un geste qui exige un motif : annulation, clôture, rejet. */
-export interface Motive {
-  motif: string;
-  par: Personne;
-  le: string;
-}
-
-/* ------------------------------------------------------------------ *
- * F9-3 — Le bon de commande.
- * ------------------------------------------------------------------ */
 
 export type StatutCommande =
   | "EMIS"
@@ -128,315 +103,284 @@ export type StatutCommande =
   | "LIVRE"
   | "ANNULE";
 
-/** Issu d'une DA (standard), ou passé en urgence sans DA (RG-STK-06). */
-export type OrigineCommande = "DEMANDE" | "COMMANDE_DIRECTE";
-
 export interface LigneCommande {
-  materiauId: string;
+  id: string;
+  articleId: string;
   quantiteCommandee: number;
-  /** Ce qui est entré en stock : la somme des BRV validés. */
   quantiteLivree: number;
-}
-
-export interface ClotureCommande extends Motive {
-  /** La DA résiduelle engendrée pour le reliquat. */
-  demandeResiduelle: string;
+  prixUnitaireCentimes?: number | null;
 }
 
 export interface BonCommande {
   id: string;
   reference: string;
-  origine: OrigineCommande;
+  origine: "STANDARD" | "COMMANDE_DIRECTE";
   demandeId: string | null;
   demandeReference: string | null;
   projetId: string;
-  lotId: string;
-  fournisseur: string;
-  emetteur: Personne;
+  projetNom: string;
+  fournisseurId: string | null;
+  fournisseurNom: string;
+  emetteur: Personne | null;
   emisLe: string;
   dateLivraisonPrevue: string;
   statut: StatutCommande;
+  observation: string;
   lignes: LigneCommande[];
-  /** Transmis au chantier : le magasinier et le CT sont notifiés. */
-  transmisLe: string | null;
+  receptionsIds: string[];
+  cloture: (Motive & { demandeResiduelle: string | null }) | null;
   annulation: Motive | null;
-  cloture: ClotureCommande | null;
+  montantTotalCentimes?: number | null;
 }
 
-/* ------------------------------------------------------------------ *
- * F9-4 — La réception et le BRV.
- * ------------------------------------------------------------------ */
-
-export type StatutLivraison =
+export type StatutReception =
   | "EN_ATTENTE_VALIDATION_CT"
   | "EN_ATTENTE_VALIDATION_CP"
   | "VALIDE_WORKFLOW"
   | "VALIDE_AVEC_JUSTIFICATIF"
   | "REJETE";
 
-export interface LigneLivraison {
-  materiauId: string;
-  /** Le reste à livrer du BC au moment de la réception. */
+export interface LigneReception {
+  articleId: string;
   quantiteAttendue: number;
   quantiteRecue: number;
-  /** Fixée par le CT à la validation ; `null` avant. */
-  quantiteValidee: number | null;
+  quantiteValidee: number;
   conforme: boolean;
-  /** Obligatoire pour une ligne non conforme. */
   motif: string;
+  surplus: boolean;
 }
 
-export interface Validation {
-  par: Personne;
+export interface ValidationPiece {
+  par: Personne | null;
   le: string;
   commentaire: string;
 }
 
-/** Le BL fournisseur signé, photographié et déposé — la condition 2 de RG-STK-01. */
-export interface Justificatif {
+export interface JustificatifReception {
   nom: string;
-  taille: number;
-  type: string;
-  /** SHA-256 calculé à la réception du fichier (RG-STK-13). */
-  hash: string;
-  deposeLe: string;
-  deposePar: Personne;
-  /** Aperçu ; `null` quand le fichier est trop lourd pour être rejoué. */
   url: string | null;
+  hash: string;
 }
 
-export interface PhotoLivraison {
-  nom: string;
-  url: string;
-}
-
-export interface Livraison {
+export interface ReceptionChantier {
   id: string;
   reference: string;
+  numeroBrv: string | null;
   bonCommandeId: string;
   bonCommandeReference: string;
   projetId: string;
-  lotId: string;
-  /** Équipement dès qu'une ligne en porte un : le circuit CT → CP s'impose. */
-  nature: NatureArticle;
-  magasinier: Personne;
+  projetNom: string;
+  fournisseurNom: string;
+  estEquipement: boolean;
+  magasinier: Personne | null;
   recueLe: string;
-  observation: string;
-  /** Cinq au plus. */
-  photos: PhotoLivraison[];
-  validationCT: Validation | null;
-  validationCP: Validation | null;
-  /** Condition 1 de RG-STK-01 : le circuit est allé au bout. */
+  statut: StatutReception;
   workflowValide: boolean;
-  /** Condition 2. */
-  justificatif: Justificatif | null;
-  /** Attribué à l'entrée en stock, séquentiel. */
-  numeroBrv: string | null;
-  statut: StatutLivraison;
-  lignes: LigneLivraison[];
-  /** Rejet par le CT ou le CP — un bon de retour est engendré. */
-  rejet: (Motive & { bonRetour: string }) | null;
-  /** Saisie sans réseau, synchronisée ensuite (RG-STK-12). */
-  saisieHorsLigne: boolean;
+  justificatifPresent: boolean;
+  observation: string;
+  photos: { nom?: string; url: string }[];
+  justificatif: JustificatifReception | null;
+  validationCT: ValidationPiece | null;
+  validationCP: ValidationPiece | null;
+  rejet: Motive | null;
+  lignes: LigneReception[];
 }
 
-/* ------------------------------------------------------------------ *
- * F9-5 — Les mouvements.
- * ------------------------------------------------------------------ */
+export type StatutControleAchatDirect =
+  | "NON_REQUIS"
+  | "A_CONTROLER"
+  | "CONTROLE_OK"
+  | "REJETE";
 
-export type TypeMouvement = "ENTREE" | "SORTIE" | "TRANSFERT" | "INVENTAIRE";
-export type SourceMouvement = "BRV" | "F2" | "MANUEL" | "INVENTAIRE" | "TRANSFERT";
+export interface AchatDirectTerrain {
+  id: string;
+  reference: string;
+  projetId: string;
+  projetNom: string;
+  articleId: string;
+  fournisseurId: string | null;
+  fournisseurNom: string;
+  quantite: number;
+  dateAchat: string;
+  acheteur: Personne | null;
+  observation: string;
+  justificatifUrl: string | null;
+  hashSha256: string;
+  statutControle: StatutControleAchatDirect;
+  controlePar: Personne | null;
+  dateControle: string | null;
+  commentaireControle: string;
+  prixUnitaireCentimes?: number | null;
+  montantTotalCentimes?: number | null;
+}
 
-/** Une écriture du journal du stock — immuable (RG-STK-05). */
+export type StatutTransfert = "EN_TRANSIT" | "RECU" | "ANNULE";
+
+export interface TransfertStock {
+  id: string;
+  reference: string;
+  projetSourceId: string;
+  projetSourceNom: string;
+  projetDestinationId: string;
+  projetDestinationNom: string;
+  articleId: string;
+  quantiteExpediee: number;
+  quantiteRecue: number | null;
+  statut: StatutTransfert;
+  expediePar: Personne | null;
+  dateExpedition: string;
+  motif: string;
+  recuPar: Personne | null;
+  dateReception: string | null;
+  motifEcart: string;
+  enTransit: boolean;
+}
+
 export interface MouvementStock {
   id: string;
-  projetId: string;
-  lotId: string;
-  materiauId: string;
-  type: TypeMouvement;
-  source: SourceMouvement;
-  /** Signée : positive pour ce qui entre dans le lot, négative pour ce qui en sort. */
-  quantite: number;
-  /** La pièce qui le fonde : BRV, rapport F2, transfert, inventaire. */
-  reference: string;
-  auteur: Personne;
   horodatage: string;
-  motif: string | null;
-  /** Le mouvement qu'il corrige, le cas échéant. */
-  corrige: string | null;
-}
-
-export type PorteeTransfert = "INTER_LOTS" | "INTER_CHANTIERS";
-
-export interface Transfert {
-  id: string;
-  reference: string;
-  portee: PorteeTransfert;
-  materiauId: string;
-  quantite: number;
-  source: { projetId: string; lotId: string };
-  destination: { projetId: string; lotId: string };
-  auteur: Personne;
-  le: string;
-  motif: string;
-  justificatif: Justificatif;
-}
-
-/** Le seuil d'alerte d'un matériau sur un lot (RG-STK-09). */
-export interface SeuilLot {
   projetId: string;
-  lotId: string;
-  materiauId: string;
-  seuil: number;
-  reglePar: Personne;
-  regleLe: string;
+  projetNom: string;
+  articleId: string;
+  type: "ENTREE" | "SORTIE" | "TRANSFERT" | "INVENTAIRE";
+  source: string;
+  quantite: number;
+  reference: string;
+  auteur: Personne | null;
+  motif: string;
+  projetDestinationId: string | null;
+  parentId: string | null;
+  coutUnitaireCentimes?: number | null;
 }
 
-/* ------------------------------------------------------------------ *
- * F9-6 — L'inventaire physique.
- * ------------------------------------------------------------------ */
-
-export type StatutInventaire = "EN_COURS" | "SOUMIS" | "VALIDE";
+export type StatutInventaire = "BROUILLON" | "VALIDE" | "ANNULE";
 
 export interface LigneInventaire {
-  materiauId: string;
-  /** Figé à l'ouverture de la session. */
+  articleId: string;
   stockTheorique: number;
-  /** `null` : pas encore compté. */
-  stockCompte: number | null;
+  stockCompte: number;
+  ecart: number;
+  ecartPct: number;
+  statut: "CONFORME" | "ECART_ACCEPTABLE" | "DEPASSEMENT_SEUIL";
+  commentaire: string;
 }
 
 export interface SessionInventaire {
   id: string;
   reference: string;
   projetId: string;
-  lotId: string;
-  magasinier: Personne;
+  projetNom: string;
+  magasinier: Personne | null;
   ouverteLe: string;
-  soumiseLe: string | null;
   statut: StatutInventaire;
-  validation: Validation | null;
+  aDepassementSeuil: boolean;
+  commentaire: string;
   lignes: LigneInventaire[];
+  validation: ValidationPiece | null;
 }
 
-/* ------------------------------------------------------------------ *
- * La lecture d'ensemble.
- * ------------------------------------------------------------------ */
-
-/** Tout ce que lisent les écrans du stock, en une fois. */
 export interface DonneesStock {
-  /** L'instant de la lecture — les délais d'alerte s'y comptent. */
   luLe: string;
-  materiaux: Materiau[];
-  lots: LotStock[];
+  peutVoirMontants: boolean;
+  reglages: {
+    modeEquipeReduite: boolean;
+    seuilAchatDirectCentimes?: number;
+  };
+  articles: ArticleCatalogue[];
+  articlesFournisseurs: ArticleFournisseurStock[];
+  soldes: SoldeChantier[];
+  ruptures: RupturePrevisionnelle[];
   demandes: DemandeAppro[];
   commandes: BonCommande[];
-  livraisons: Livraison[];
+  receptions: ReceptionChantier[];
+  achatsDirects: AchatDirectTerrain[];
+  transferts: TransfertStock[];
   mouvements: MouvementStock[];
-  transferts: Transfert[];
   inventaires: SessionInventaire[];
-  seuils: SeuilLot[];
 }
 
-/** L'état d'un matériau sur un lot, au regard de son seuil. */
-export type EtatStock = "RUPTURE" | "ALERTE" | "OK";
+export type OngletStock =
+  | "afaire"
+  | "stock"
+  | "appros"
+  | "receptions"
+  | "catalogue";
 
-export interface LigneStock {
-  projetId: string;
-  lotId: string;
-  materiau: Materiau;
-  stock: number;
-  seuil: number;
-  /** Le seuil n'est que celui du référentiel, pas encore accepté pour ce lot. */
-  seuilPropose: boolean;
-  etat: EtatStock;
-  dernierMouvement: string | null;
+export interface SaisieArticle {
+  code: string;
+  designation: string;
+  categorie: string;
+  famille: string;
+  uniteMesure: string;
+  seuilDefaut: number;
+  description?: string;
+  prixUnitaireIndicatifCentimes?: number | null;
 }
-
-/** Les alertes automatiques de RG-STK-11, calculées ici à la lecture. */
-export type TypeAlerteStock =
-  | "STOCK_SOUS_SEUIL"
-  | "VALIDATION_CT_EN_RETARD"
-  | "VALIDATION_CP_EN_RETARD"
-  | "ECART_INVENTAIRE"
-  | "INVENTAIRE_EN_RETARD";
-
-export interface AlerteStock {
-  type: TypeAlerteStock;
-  critique: boolean;
-  projetId: string;
-  lotId: string;
-  /** La pièce ou le matériau en cause, déjà nommé. */
-  objet: string;
-  /** Le chiffre qui déclenche : stock restant, heures, écart en %, jours. */
-  valeur: number;
-}
-
-/* ------------------------------------------------------------------ *
- * Les écritures.
- * ------------------------------------------------------------------ */
 
 export interface SaisieDemande {
   projetId: string;
-  lotId: string;
-  dateSouhaitee: string;
+  dateSouhaitee?: string;
   observation: string;
-  lignes: { materiauId: string; quantite: number }[];
+  lignes: { articleId: string; quantite: number }[];
 }
 
 export interface SaisieCommande {
-  /** Absente : commande directe (RG-STK-06). */
   demandeId: string | null;
   projetId: string;
-  lotId: string;
-  fournisseur: string;
-  dateLivraisonPrevue: string;
+  fournisseurId: string;
+  dateLivraisonPrevue?: string;
+  observation?: string;
   transmettre: boolean;
-  lignes: { materiauId: string; quantite: number }[];
+  lignes: { articleId: string; quantite: number; prixUnitaireCentimes?: number | null }[];
 }
 
 export interface SaisieReception {
   bonCommandeId: string;
+  toutConforme: boolean;
   observation: string;
-  photos: PhotoLivraison[];
-  /** Le BL signé peut suivre plus tard : il est la seconde condition, pas la première. */
   justificatif: File | null;
-  lignes: { materiauId: string; quantiteRecue: number; conforme: boolean; motif: string }[];
+  photos: { nom: string; url: string }[];
+  lignes: {
+    articleId: string;
+    quantiteRecue: number;
+    conforme: boolean;
+    motif: string;
+  }[];
 }
 
-export interface DecisionValidation {
-  livraisonId: string;
-  etape: "CT" | "CP";
-  commentaire: string;
-  /** Au CT : la quantité retenue par ligne (≤ reçue). */
-  quantitesValidees?: Record<string, number>;
-}
-
-export interface SaisieMouvement {
+export interface SaisieAchatDirect {
   projetId: string;
-  lotId: string;
-  materiauId: string;
-  /** Une consommation hors rapport, ou une correction d'erreur (RG-STK-05). */
-  sens: "SORTIE" | "CORRECTION_ENTREE" | "CORRECTION_SORTIE";
+  articleId: string;
+  fournisseurId?: string | null;
+  fournisseurNomLibre?: string;
+  quantite: number;
+  prixUnitaireCentimes?: number | null;
+  montantTotalCentimes?: number | null;
+  dateAchat?: string;
+  observation?: string;
+  fichierJustificatif: File;
+}
+
+export interface SaisieStockInitial {
+  projetId: string;
+  articleId: string;
+  quantite: number;
+  coutUnitaireCentimes?: number | null;
+  motif: string;
+}
+
+export interface SaisieSortieManuelle {
+  projetId: string;
+  articleId: string;
   quantite: number;
   motif: string;
-  corrige: string | null;
 }
 
 export interface SaisieTransfert {
-  materiauId: string;
-  quantite: number;
-  source: { projetId: string; lotId: string };
-  destination: { projetId: string; lotId: string };
+  projetSourceId: string;
+  projetDestinationId: string;
+  articleId: string;
+  quantiteExpediee: number;
   motif: string;
-  justificatif: File;
-}
-
-export interface SaisieMateriau {
-  code: string;
-  designation: string;
-  categorie: Materiau["categorie"];
-  nature: Materiau["nature"];
-  unite: string;
-  seuilDefaut: number;
+  fichierBonExpedition?: File | null;
 }

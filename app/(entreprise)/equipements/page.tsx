@@ -1,11 +1,27 @@
-import { useTranslations } from "next-intl";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
-import { EnTetePage } from "@/components/layout/EnTetePage";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { GestionEquipements } from "./GestionEquipements";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("equipements.meta");
+  return { title: t("titre") };
+}
 
 export default function EquipementsPage() {
-  const t = useTranslations("squelettes");
-
   return (
-    <EnTetePage titre={t("equipements.titre")} description={t("aConstruire", { motif: t("equipements.motif") })} />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      }
+    >
+      <GestionEquipements />
+    </Suspense>
   );
 }

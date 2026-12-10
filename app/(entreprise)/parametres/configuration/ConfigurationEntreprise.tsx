@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Check, MapPin, Plus, Trash2, Upload, X } from "lucide-react";
+import { Building2, Check, MapPin, PackageCheck, Plus, Trash2, Upload, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -210,7 +211,10 @@ export function ConfigurationEntreprise() {
     };
   }, []);
 
-  function modifier(champ: keyof DonneesEntreprise, valeur: string | string[] | boolean) {
+  function modifier(
+    champ: keyof DonneesEntreprise,
+    valeur: string | string[] | boolean | number,
+  ) {
     setDonnees((precedent) => ({ ...precedent, [champ]: valeur }));
     effacerErreur(champ);
   }
@@ -730,6 +734,49 @@ export function ConfigurationEntreprise() {
                   <p className="text-xs font-medium text-erreur">{erreurs.telephones}</p>
                 )}
               </div>
+            </div>
+          </div>
+        </SectionCarte>
+
+        <SectionCarte
+          icone={PackageCheck}
+          titre={t("sectionStock")}
+          aide={t("sectionStockAide")}
+        >
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="seuil-achat-direct">{t("seuilAchatDirectLabel")}</Label>
+              <Input
+                id="seuil-achat-direct"
+                type="number"
+                min={0}
+                step={1000}
+                disabled={envoi}
+                value={String(Math.round((donnees.seuil_achat_direct_centimes ?? 25_000_000) / 100))}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  modifier(
+                    "seuil_achat_direct_centimes",
+                    Number.isNaN(val) || val < 0 ? 0 : Math.round(val) * 100,
+                  );
+                }}
+              />
+              <p className="text-xs text-muted-foreground">{t("seuilAchatDirectAide")}</p>
+            </div>
+
+            <div className="flex items-start justify-between gap-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="mode-equipe-reduite" className="text-sm font-medium text-neutral-900">
+                  {t("modeEquipeReduiteLabel")}
+                </Label>
+                <p className="text-xs text-muted-foreground">{t("modeEquipeReduiteAide")}</p>
+              </div>
+              <Switch
+                id="mode-equipe-reduite"
+                checked={Boolean(donnees.mode_equipe_reduite)}
+                disabled={envoi}
+                onCheckedChange={(v) => modifier("mode_equipe_reduite", v)}
+              />
             </div>
           </div>
         </SectionCarte>
