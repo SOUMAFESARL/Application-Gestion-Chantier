@@ -8,42 +8,40 @@ import { toast } from "sonner";
 
 import type { Droits } from "@/features/habilitations/types";
 import type { Projet } from "@/features/projets/types";
-import { AUCUN_GESTE, gestesCumules, gestesStock, indexer } from "@/features/stocks";
-import type { DonneesStock, GestesStock, Materiau, OngletStock, TypeTache } from "@/features/stocks";
+import {
+  AUCUN_GESTE,
+  gestesCumules,
+  gestesStock,
+  indexer,
+  type ArticleCatalogue,
+  type DonneesStock,
+  type GestesStock,
+  type OngletStock,
+  type TypeTacheStock,
+} from "@/features/stocks";
 import { CLE_STOCK } from "@/features/stocks/cles";
 import { ErreurApi } from "@/lib/api";
 import { formaterQuantite } from "@/lib/format";
 
-/**
- * Ce que tous les onglets du stock lisent : les données déjà réduites aux
- * chantiers du compte (et au chantier choisi), les gestes permis sur chacun,
- * et les libellés des références croisées. Un contexte plutôt que dix props
- * répétées dans huit onglets et autant de tiroirs.
- */
-
-/** Ce que « À faire » demande d'ouvrir : un onglet, et la pièce à y ouvrir. */
 export interface Intention {
   onglet: OngletStock;
-  type: TypeTache;
-  cible: string;
+  type: TypeTacheStock;
+  cibleId: string;
 }
 
 interface ValeurContexteStock {
   donnees: DonneesStock;
-  /** Les chantiers du compte, réduits au chantier choisi s'il y en a un. */
   projets: Projet[];
-  /** Tous les chantiers du compte — un transfert inter-chantiers peut viser l'un d'eux. */
   tousProjets: Projet[];
   droits: Droits | null;
   gestes: GestesStock;
   gestesDe: (projetId: string) => GestesStock;
-  materiau: (id: string) => Materiau | undefined;
-  libelleMateriau: (id: string) => string;
-  libelleLot: (lotId: string) => string;
+  voirMontants: boolean;
+  article: (id: string) => ArticleCatalogue | undefined;
+  libelleArticle: (id: string) => string;
   libelleProjet: (projetId: string) => string;
-  quantite: (valeur: number, materiauId: string) => string;
+  quantite: (valeur: number, articleId: string) => string;
   actualiser: () => Promise<void>;
-  /** Le message d'un échec d'écriture, en toast (jamais de bandeau dans la page). */
   signalerEchec: (erreur: unknown) => void;
   ouvrir: (intention: Intention) => void;
 }
@@ -69,32 +67,38 @@ export function FournisseurStock({
   const clientRequetes = useQueryClient();
 
   const valeur = useMemo<ValeurContexteStock>(() => {
-    const materiaux = indexer(donnees.materiaux);
-    const lots = indexer(donnees.lots);
+    const articles = indexer(donnees.articles);
     const projetsParId = indexer(tousProjets);
     const gestesParProjet = new Map(tousProjets.map((p) => [p.id, gestesStock(droits, p)]));
+    const gestes = gestesCumules(droits, projets);
     return {
       donnees,
       projets,
       tousProjets,
       droits,
-      gestes: gestesCumules(droits, projets),
+      gestes,
       gestesDe: (projetId) => gestesParProjet.get(projetId) ?? AUCUN_GESTE,
-      materiau: (id) => materiaux.get(id),
-      libelleMateriau: (id) => materiaux.get(id)?.designation ?? t("articleInconnu"),
-      libelleLot: (lotId) => {
-        const lot = lots.get(lotId);
-        return lot ? t("libelleLot", { code: lot.code, nom: lot.nom }) : t("lotInconnu");
-      },
+      voirMontants: donnees.peutVoirMontants && gestes.voirMontants,
+      article: (id) => articles.get(id),
+      libelleArticle: (id) => articles.get(id)?.designation ?? t("articleInconnu"),
       libelleProjet: (projetId) =>
-        projetsParId.get(projetId)?.nom ?? donnees.lots.find((l) => l.projetId === projetId)?.projetNom ?? t("projetInconnu"),
-      quantite: (valeur, materiauId) =>
-        t("quantiteUnite", { quantite: formaterQuantite(valeur), unite: materiaux.get(materiauId)?.unite ?? "" }),
+        projetsParId.get(projetId)?.nom ??
+        donnees.soldes.find((s) => s.projetId === projetId)?.projetNom ??
+        t("projetInconnu"),
+      quantite: (val, articleId) =>
+        t("quantiteUnite", {
+          quantite: formaterQuantite(val),
+          unite: articles.get(articleId)?.unite ?? "",
+        }),
       actualiser: async () => {
         await clientRequetes.invalidateQueries({ queryKey: CLE_STOCK });
       },
       signalerEchec: (erreur) =>
-        toast.error(erreur instanceof ErreurApi && erreur.message ? erreur.message : t("erreurGenerique")),
+        toast.error(
+          erreur instanceof ErreurApi && erreur.message
+            ? erreur.message
+            : t("erreurGenerique"),
+        ),
       ouvrir,
     };
   }, [donnees, projets, tousProjets, droits, ouvrir, t, clientRequetes]);
@@ -108,7 +112,6 @@ export function useStock(): ValeurContexteStock {
   return valeur;
 }
 
-/** Une écriture : l'appel, le toast de succès, la relecture. L'échec part en toast. */
 export function useEcriture() {
   const { actualiser, signalerEchec } = useStock();
   return useCallback(

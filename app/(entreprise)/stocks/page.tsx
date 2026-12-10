@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { ONGLETS_STOCK } from "@/features/stocks";
 import type { OngletStock } from "@/features/stocks";
 
 import { GestionStock } from "./GestionStock";
@@ -10,32 +13,27 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("titre") };
 }
 
-const ONGLETS: readonly OngletStock[] = [
-  "afaire",
-  "stock",
-  // Sous-modules F9-1 à F9-6, dans l'ordre du cahier.
-  "referentiel",
-  "demandes",
-  "commandes",
-  "receptions",
-  "mouvements",
-  "inventaires",
-];
-
-/**
- * Écran « Stock de chantier » — module F9 (cahier v1.2).
- *
- * Motif d'interface : Liste filtrable à onglets
- *
- * `?onglet=` ouvre un onglet (le tableau de bord y renvoie la file des DA),
- * `?projet=` un chantier. Tout le reste se lit côté navigateur.
- */
-export default async function Page({
+export default async function StocksPage({
   searchParams,
 }: {
   searchParams: Promise<{ onglet?: string; projet?: string }>;
 }) {
   const { onglet, projet } = await searchParams;
-  const ongletInitial = ONGLETS.find((cle) => cle === onglet) ?? null;
-  return <GestionStock ongletInitial={ongletInitial} projetInitial={projet ?? ""} />;
+  const ongletInitial =
+    onglet && ONGLETS_STOCK.includes(onglet as OngletStock)
+      ? (onglet as OngletStock)
+      : "afaire";
+
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      }
+    >
+      <GestionStock ongletInitial={ongletInitial} projetInitial={projet ?? ""} />
+    </Suspense>
+  );
 }

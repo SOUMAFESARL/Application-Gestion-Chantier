@@ -1,0 +1,507 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  Eye,
+  Pencil,
+  Plus,
+  Truck,
+  Wrench,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { EnTetePage } from "@/components/layout/EnTetePage";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { aideColonnes } from "@/components/ui/data-table";
+import type { ExportTableau } from "@/components/ui/export-tableau";
+import {
+  BORD_DROIT_TABLEAU,
+  FiltreTableau,
+  RechercheTableau,
+  TableauListe,
+} from "@/components/ui/tableau-liste";
+import { paysEntreprise } from "@/features/configuration/api";
+import {
+  calculerIndicateursParc,
+  CLE_EQUIPEMENTS,
+  criteresEquipementsActifs,
+  filtrerEquipements,
+  PERMISSIONS_GESTION_PARC,
+  STATUTS_EQUIPEMENT_PARC,
+  TYPES_DETENTION_EQUIPEMENT,
+  type CriteresEquipements,
+  type EquipementParc,
+  type StatutEquipementParc,
+  type TypeDetentionEquipement,
+} from "@/features/equipements";
+import { listerEquipements } from "@/features/equipements/adaptateur";
+import { PERMISSIONS, peutCode, useDroits } from "@/features/habilitations";
+import { listerProjets } from "@/features/projets/adaptateur";
+import { CLE_LISTE_PROJETS } from "@/features/projets/cles";
+import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
+import { formaterMontant } from "@/lib/format";
+
+import { TiroirDetailEquipement } from "./TiroirDetailEquipement";
+import { TiroirEquipement } from "./TiroirEquipement";
+
+const SEP = " \u00b7 ";
+const colonne = aideColonnes<EquipementParc>();
+
+function badgeStatutVariante(statut: StatutEquipementParc) {
+  switch (statut) {
+    case "DISPONIBLE":
+      return "succes" as const;
+    case "AFFECTE":
+      return "information" as const;
+    case "MAINTENANCE":
+      return "avertissement" as const;
+    case "EN_PANNE":
+      return "erreur" as const;
+  }
+}
+
+export function GestionEquipements() {
+  const t = useTranslations("equipements");
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { droits } = useDroits();
+
+  const peutGerer = PERMISSIONS_GESTION_PARC.some((code) => peutCode(droits, code));
+  const peutVoirMontantsDroit = peutCode(droits, PERMISSIONS.VOIR_MONTANTS);
+
+  const [pays, setPays] = useState("");
+  const [equipementDetailId, setEquipementDetailId] = useState<string | null>(null);
+  const [tiroirForm, setTiroirForm] = useState<
+    { mode: "creer" } | { mode: "modifier"; equipement: EquipementParc } | null
+  >(null);
+
+  useEffect(() => {
+    let vivant = true;
+    paysEntreprise().then((code) => {
+      if (vivant) setPays(code);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, []);
+
+  const criteres: CriteresEquipements = useMemo(
+    () => ({
+      recherche: params.get("q") ?? "",
+      statut: (params.get("statut") as StatutEquipementParc | "") ?? "",
+      detention: (params.get("detention") as TypeDetentionEquipement | "") ?? "",
+      projetId: params.get("projet") ?? "",
+    }),
+    [params],
+  );
+
+  const majCriteres = useCallback(
+    (patch: Partial<CriteresEquipements>) => {
+      const next = { ...criteres, ...patch };
+      const nextParams = new URLSearchParams(params.toString());
+      if (next.recherche) nextParams.set("q", next.recherche);
+      else nextParams.delete("q");
+      if (next.statut) nextParams.set("statut", next.statut);
+      else nextParams.delete("statut");
+      if (next.detention) nextParams.set("detention", next.detention);
+      else nextParams.delete("detention");
+      if (next.projetId) nextParams.set("projet", next.projetId);
+      else nextParams.delete("projet");
+      const query = nextParams.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [criteres, params, pathname, router],
+  );
+
+  const requeteParc = useQuery({
+    queryKey: CLE_EQUIPEMENTS,
+    queryFn: ({ signal }) => listerEquipements(signal),
+  });
+
+  const requeteProjets = useQuery({
+    queryKey: CLE_LISTE_PROJETS,
+    queryFn: ({ signal }) => listerProjets(signal),
+  });
+
+  const voirMontants = Boolean(requeteParc.data?.peutVoirMontants) && peutVoirMontantsDroit;
+  const tous = useMemo(() => requeteParc.data?.equipements ?? [], [requeteParc.data]);
+  const filtres = useMemo(() => filtrerEquipements(tous, criteres), [tous, criteres]);
+  const filtresActifs = criteresEquipementsActifs(criteres);
+  const kpis = useMemo(() => calculerIndicateursParc(tous), [tous]);
+  const detailCourant = useMemo(
+    () => tous.find((e) => e.id === equipementDetailId) ?? null,
+    [tous, equipementDetailId],
+  );
+
+  const paysEffectif = pays || PAYS_TELEPHONE_DEFAUT;
+  const projets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
+
+  const colonnes = useMemo(
+    () =>
+      colonne.columns([
+        colonne.accessor("code", {
+          id: "engin",
+          header: t("colonnes.engin"),
+          cell: ({ row }) => {
+            const item = row.original;
+            return (
+              <div className="flex min-w-0 flex-col">
+                <button
+                  type="button"
+                  onClick={() => setEquipementDetailId(item.id)}
+                  className="cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                >
+                  {item.designation}
+                </button>
+                <span className="text-xs text-neutral-500 tabular-nums">
+                  {[item.code, item.categorie, item.immatriculationSerie]
+                    .filter(Boolean)
+                    .join(SEP)}
+                </span>
+              </div>
+            );
+          },
+        }),
+        colonne.accessor("typeDetention", {
+          id: "detention",
+          header: t("colonnes.detention"),
+          cell: ({ row }) => {
+            const item = row.original;
+            return (
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium text-neutral-900">
+                  {t(`detention.${item.typeDetention}`)}
+                </span>
+                {item.typeDetention === "LOCATION" && item.loueurNom && (
+                  <span className="truncate text-xs text-neutral-500">{item.loueurNom}</span>
+                )}
+              </div>
+            );
+          },
+        }),
+        colonne.accessor("statut", {
+          id: "statut",
+          header: t("colonnes.statut"),
+          cell: ({ row }) => (
+            <Badge variante={badgeStatutVariante(row.original.statut)}>
+              {t(`statuts.${row.original.statut}`)}
+            </Badge>
+          ),
+        }),
+        colonne.accessor("projetActuelNom", {
+          id: "chantier",
+          header: t("colonnes.chantier"),
+          cell: ({ row }) =>
+            row.original.projetActuelNom || (
+              <span className="text-neutral-400">{t("sansDonnee")}</span>
+            ),
+        }),
+        ...(voirMontants
+          ? [
+              colonne.display({
+                id: "tarif",
+                header: t("colonnes.tarifJour"),
+                meta: { classe: "tabular-nums whitespace-nowrap" },
+                cell: ({ row }) =>
+                  row.original.tarifJournalierCentimes !== undefined &&
+                  row.original.tarifJournalierCentimes !== null ? (
+                    <span className="font-medium text-neutral-900">
+                      {formaterMontant(row.original.tarifJournalierCentimes)}
+                    </span>
+                  ) : (
+                    <span className="text-neutral-400">{t("sansDonnee")}</span>
+                  ),
+              }),
+            ]
+          : []),
+        colonne.display({
+          id: "actions",
+          header: t("colonnes.actions"),
+          meta: { classe: BORD_DROIT_TABLEAU },
+          cell: ({ row }) => {
+            const item = row.original;
+            return (
+              <span className="inline-flex items-center justify-end gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("actions.consulter", { nom: item.designation })}
+                  onClick={() => setEquipementDetailId(item.id)}
+                >
+                  <Eye />
+                </Button>
+                {peutGerer && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("actions.modifier", { nom: item.designation })}
+                    onClick={() => setTiroirForm({ mode: "modifier", equipement: item })}
+                  >
+                    <Pencil />
+                  </Button>
+                )}
+              </span>
+            );
+          },
+        }),
+      ]),
+    [t, voirMontants, peutGerer],
+  );
+
+  const exporter = useMemo<ExportTableau<EquipementParc>>(
+    () => ({
+      nomFichier: t("export.nomFichier"),
+      titre: t("titre"),
+      colonnes: [
+        { entete: t("export.code"), valeur: (e) => e.code },
+        { entete: t("export.designation"), valeur: (e) => e.designation },
+        { entete: t("export.categorie"), valeur: (e) => e.categorie },
+        { entete: t("export.detention"), valeur: (e) => t(`detention.${e.typeDetention}`) },
+        { entete: t("export.loueur"), valeur: (e) => e.loueurNom },
+        { entete: t("export.statut"), valeur: (e) => t(`statuts.${e.statut}`) },
+        { entete: t("export.chantier"), valeur: (e) => e.projetActuelNom },
+        ...(voirMontants
+          ? [
+              {
+                entete: t("export.tarifJour"),
+                valeur: (e: EquipementParc) =>
+                  e.tarifJournalierCentimes !== undefined && e.tarifJournalierCentimes !== null
+                    ? Math.round(e.tarifJournalierCentimes / 100)
+                    : "",
+              },
+            ]
+          : []),
+      ],
+    }),
+    [t, voirMontants],
+  );
+
+  const outilsFiltres = (
+    <>
+      <RechercheTableau
+        valeur={criteres.recherche}
+        onChangement={(recherche) => majCriteres({ recherche })}
+        libelle={t("filtres.rechercheLabel")}
+        placeholder={t("filtres.recherchePlaceholder")}
+      />
+      <FiltreTableau<StatutEquipementParc>
+        valeur={criteres.statut}
+        onChangement={(statut) => majCriteres({ statut })}
+        libelle={t("filtres.statutLabel")}
+        libelleTous={t("filtres.statutTous")}
+        options={STATUTS_EQUIPEMENT_PARC.map((s) => ({
+          valeur: s,
+          libelle: t(`statuts.${s}`),
+        }))}
+      />
+      <FiltreTableau<TypeDetentionEquipement>
+        valeur={criteres.detention}
+        onChangement={(detention) => majCriteres({ detention })}
+        libelle={t("filtres.detentionLabel")}
+        libelleTous={t("filtres.detentionTous")}
+        options={TYPES_DETENTION_EQUIPEMENT.map((d) => ({
+          valeur: d,
+          libelle: t(`detention.${d}`),
+        }))}
+      />
+      {projets.length > 0 && (
+        <FiltreTableau<string>
+          valeur={criteres.projetId}
+          onChangement={(projetId) => majCriteres({ projetId })}
+          libelle={t("filtres.chantierLabel")}
+          libelleTous={t("filtres.chantierTous")}
+          options={projets.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <EnTetePage titre={t("titre")} description={t("sousTitre")} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span>{t("kpi.total")}</span>
+            <Truck className="size-4 text-neutral-400" aria-hidden="true" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-neutral-900 tabular-nums">{kpis.total}</p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span>{t("kpi.disponibles")}</span>
+            <CheckCircle2 className="size-4 text-succes" aria-hidden="true" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-succes tabular-nums">{kpis.disponibles}</p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span>{t("kpi.affectes")}</span>
+            <Truck className="size-4 text-primary-600" aria-hidden="true" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-primary-700 tabular-nums">{kpis.affectes}</p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span>{t("kpi.maintenance")}</span>
+            <Wrench className="size-4 text-avertissement" aria-hidden="true" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-avertissement tabular-nums">
+            {kpis.maintenanceOuPanne}
+          </p>
+        </div>
+      </div>
+
+      {requeteParc.isPending ? (
+        <EtatChargement message={t("chargement")} />
+      ) : requeteParc.isError ? (
+        <EtatErreur onReessayer={() => void requeteParc.refetch()} />
+      ) : (
+        <>
+          <div className="hidden md:block">
+            <TableauListe
+              colonnes={colonnes}
+              donnees={filtres}
+              cleLigne={(item) => item.id}
+              messageVide={filtresActifs ? t("aucunResultatFiltre") : t("aucunEquipement")}
+              exporter={exporter}
+              filtresActifs={filtresActifs}
+              onReinitialiser={() =>
+                majCriteres({ recherche: "", statut: "", detention: "", projetId: "" })
+              }
+              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.detention}|${criteres.projetId}`}
+              outils={outilsFiltres}
+              actions={
+                peutGerer && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setTiroirForm({ mode: "creer" })}
+                  >
+                    <Plus aria-hidden="true" />
+                    <span>{t("boutonAjouter")}</span>
+                  </Button>
+                )
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 md:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              {outilsFiltres}
+              {peutGerer && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-[44px] w-full"
+                  onClick={() => setTiroirForm({ mode: "creer" })}
+                >
+                  <Plus aria-hidden="true" />
+                  <span>{t("boutonAjouter")}</span>
+                </Button>
+              )}
+            </div>
+
+            {filtres.length === 0 ? (
+              <p className="rounded-xl border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
+                {filtresActifs ? t("aucunResultatFiltre") : t("aucunEquipement")}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {filtres.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-card p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEquipementDetailId(item.id)}
+                        className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
+                      >
+                        <p className="truncate text-sm font-semibold text-neutral-900">
+                          {item.designation}
+                        </p>
+                        <p className="text-xs text-neutral-500 tabular-nums">
+                          {[item.code, t(`detention.${item.typeDetention}`), item.loueurNom]
+                            .filter(Boolean)
+                            .join(SEP)}
+                        </p>
+                      </button>
+                      <Badge variante={badgeStatutVariante(item.statut)}>
+                        {t(`statuts.${item.statut}`)}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+                      <span>{item.projetActuelNom || t("nonAffecte")}</span>
+                      {voirMontants &&
+                        item.tarifJournalierCentimes !== undefined &&
+                        item.tarifJournalierCentimes !== null && (
+                          <span className="font-semibold text-neutral-900 tabular-nums">
+                            {formaterMontant(item.tarifJournalierCentimes)}
+                          </span>
+                        )}
+                    </div>
+                    <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-[44px]"
+                        onClick={() => setEquipementDetailId(item.id)}
+                      >
+                        <Eye aria-hidden="true" />
+                        <span>{t("actions.ouvrirFiche")}</span>
+                      </Button>
+                      {peutGerer && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("actions.modifier", { nom: item.designation })}
+                          onClick={() => setTiroirForm({ mode: "modifier", equipement: item })}
+                        >
+                          <Pencil />
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+
+      {tiroirForm && (
+        <TiroirEquipement
+          equipement={tiroirForm.mode === "modifier" ? tiroirForm.equipement : null}
+          paysDefaut={paysEffectif}
+          voirMontants={voirMontants}
+          onFermer={() => setTiroirForm(null)}
+        />
+      )}
+
+      {detailCourant && (
+        <TiroirDetailEquipement
+          equipement={detailCourant}
+          peutGerer={peutGerer}
+          voirMontants={voirMontants}
+          onModifier={(cible) => {
+            setEquipementDetailId(null);
+            setTiroirForm({ mode: "modifier", equipement: cible });
+          }}
+          onFermer={() => setEquipementDetailId(null)}
+        />
+      )}
+    </div>
+  );
+}

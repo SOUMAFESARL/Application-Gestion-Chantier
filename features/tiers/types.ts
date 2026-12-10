@@ -14,6 +14,7 @@ export type TypeTiers = (typeof TYPES_TIERS)[number];
 export const ROLES_TIERS = [
   "CLIENT_MOA",
   "MAITRE_OEUVRE",
+  "BUREAU_ETUDE",
   "FOURNISSEUR",
   "SOUS_TRAITANT",
   "TACHERON",
@@ -79,4 +80,45 @@ export interface CriteresTiers {
   role: RoleTiers | "";
   typeTiers: TypeTiers | "";
   statut: FiltreStatutTiers;
+}
+
+/** Article du catalogue associe a un fournisseur (tarif indicatif et delai). */
+export interface ArticleFournisseur {
+  id: string;
+  tiersId: string;
+  tiersNom: string;
+  articleId: string;
+  articleCode: string;
+  articleLibelle: string;
+  unite: string;
+  referenceFournisseur: string;
+  delaiLivraisonJours: number | null;
+  prixIndicatifCentimes?: number | null;
+  estPrefere: boolean;
+}
+
+export interface DemandeArticleFournisseur {
+  articleId: string;
+  referenceFournisseur?: string;
+  delaiLivraisonJours?: number | null;
+  prixIndicatifCentimes?: number | null;
+  estPrefere?: boolean;
+}
+
+export interface ReceptionHistoriqueTiers {
+  id: string;
+  brvNumero: string;
+  dateReception: string | null;
+  statut: string;
+}
+
+export interface HistoriqueAchatTiers {
+  projetId: string;
+  projetNom: string;
+  bcId: string;
+  bcNumero: string;
+  dateBc: string | null;
+  statutBc: string;
+  montantTotalCentimes?: number | null;
+  receptions: ReceptionHistoriqueTiers[];
 }

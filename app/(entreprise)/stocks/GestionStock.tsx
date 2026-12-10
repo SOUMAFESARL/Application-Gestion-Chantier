@@ -2,77 +2,66 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { FolderPlus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Bouton, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDroits, useProjetsVisibles } from "@/features/habilitations";
 import {
-  alertesStock,
-  chiffresStock,
-  filtrerParProjet,
-  gestesCumules,
+  calculerKpisStock,
+  filtrerStockParProjet,
+  ONGLETS_STOCK,
   restreindreStock,
   tachesStock,
+  type OngletStock,
 } from "@/features/stocks";
-import type { OngletStock } from "@/features/stocks";
 import { lireStock } from "@/features/stocks/adaptateur";
 import { CLE_STOCK } from "@/features/stocks/cles";
+import { formaterMontantCourt } from "@/lib/format";
 
 import { Indicateur, Onglets } from "../projets/EnteteChantier";
-import { FournisseurStock } from "./contexte";
-import type { Intention } from "./contexte";
+import { FournisseurStock, type Intention } from "./contexte";
 import { OngletAFaire } from "./OngletAFaire";
-import { OngletCommandes } from "./OngletCommandes";
-import { OngletDemandes } from "./OngletDemandes";
-import { OngletInventaires } from "./OngletInventaires";
-import { OngletMouvements } from "./OngletMouvements";
-import { OngletReceptions } from "./OngletReceptions";
+import { OngletAppros } from "./OngletAppros";
+import { OngletReceptionsJournal } from "./OngletReceptionsJournal";
 import { OngletReferentiel } from "./OngletReferentiel";
-import { OngletStockLots } from "./OngletStockLots";
+import { OngletStockChantier } from "./OngletStockChantier";
 
-const ONGLETS: readonly OngletStock[] = [
-  "afaire",
-  "stock",
-  // Sous-modules F9-1 à F9-6, dans l'ordre du cahier.
-  "referentiel",
-  "demandes",
-  "commandes",
-  "receptions",
-  "mouvements",
-  "inventaires",
-];
-
-/** Radix réserve la valeur vide : « tous les chantiers » a la sienne. */
 const TOUS = "__tous__";
 
-/**
- * Le stock de chantier — F9, le cycle DA → BC → Réception + BRV → Stock.
- *
- * Un seul écran pour tous les profils : ce qu'il propose dépend des gestes du
- * compte sur chaque chantier (`gestesStock`), jamais d'un nom de rôle. Il
- * s'ouvre sur **« À faire »** : ce que ce compte doit traiter maintenant —
- * commander pour la direction, réceptionner et compter pour le magasinier,
- * valider pour le conducteur de travaux et le chef de projet.
- */
 export function GestionStock({
   ongletInitial,
   projetInitial,
 }: {
-  ongletInitial: OngletStock | null;
+  ongletInitial: OngletStock;
   projetInitial: string;
 }) {
   const t = useTranslations("stocks");
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
   const { droits } = useDroits();
-  const [projetId, setProjetId] = useState(projetInitial);
-  const [onglet, setOnglet] = useState<OngletStock>(ongletInitial ?? "afaire");
+
   const [intention, setIntention] = useState<Intention | null>(null);
 
-  // Hors direction, seulement ses chantiers — et leur stock.
+  const ongletParam = params.get("onglet");
+  const ongletActif: OngletStock =
+    ongletParam && ONGLETS_STOCK.includes(ongletParam as OngletStock)
+      ? (ongletParam as OngletStock)
+      : ongletInitial;
+
+  const projetParam = params.get("projet") ?? projetInitial;
+
   const requeteProjets = useProjetsVisibles();
   const sansProjet = requeteProjets.isSuccess && requeteProjets.data.length === 0;
   const requete = useQuery({
@@ -82,7 +71,7 @@ export function GestionStock({
   });
 
   const tousProjets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
-  const projetChoisi = tousProjets.some((p) => p.id === projetId) ? projetId : "";
+  const projetChoisi = tousProjets.some((p) => p.id === projetParam) ? projetParam : "";
   const projets = useMemo(
     () => (projetChoisi ? tousProjets.filter((p) => p.id === projetChoisi) : tousProjets),
     [tousProjets, projetChoisi],
@@ -90,26 +79,50 @@ export function GestionStock({
 
   const donnees = useMemo(() => {
     if (!requete.data) return null;
-    const visibles = restreindreStock(requete.data, new Set(tousProjets.map((p) => p.id)));
-    return filtrerParProjet(visibles, projetChoisi);
+    const visibles = restreindreStock(
+      requete.data,
+      new Set(tousProjets.map((p) => p.id)),
+    );
+    return filtrerStockParProjet(visibles, projetChoisi);
   }, [requete.data, tousProjets, projetChoisi]);
 
-  const gestes = useMemo(() => gestesCumules(droits, projets), [droits, projets]);
-  const ongletsVisibles = ONGLETS.filter((cle) => cle !== "demandes" || gestes.voirDemandes);
-  const ongletActif = ongletsVisibles.includes(onglet) ? onglet : "afaire";
+  const taches = useMemo(
+    () => (donnees ? tachesStock(donnees, droits, projets) : []),
+    [donnees, droits, projets],
+  );
+  const kpis = useMemo(
+    () => (donnees ? calculerKpisStock(donnees, taches) : null),
+    [donnees, taches],
+  );
 
-  const taches = useMemo(() => (donnees ? tachesStock(donnees, droits, projets) : []), [donnees, droits, projets]);
-  const alertes = useMemo(() => (donnees ? alertesStock(donnees) : []), [donnees]);
-  const chiffres = useMemo(() => (donnees ? chiffresStock(donnees) : null), [donnees]);
+  const majUrl = useCallback(
+    (patch: { onglet?: OngletStock; projet?: string }) => {
+      const next = new URLSearchParams(params.toString());
+      if (patch.onglet !== undefined) {
+        if (patch.onglet === "afaire") next.delete("onglet");
+        else next.set("onglet", patch.onglet);
+      }
+      if (patch.projet !== undefined) {
+        if (patch.projet) next.set("projet", patch.projet);
+        else next.delete("projet");
+      }
+      const q = next.toString();
+      router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+    },
+    [params, pathname, router],
+  );
 
-  const ouvrir = useCallback((cible: Intention) => {
-    setIntention(cible);
-    setOnglet(cible.onglet);
-  }, []);
+  const ouvrir = useCallback(
+    (cible: Intention) => {
+      setIntention(cible);
+      majUrl({ onglet: cible.onglet });
+    },
+    [majUrl],
+  );
 
   function changerOnglet(cle: OngletStock) {
     setIntention(null);
-    setOnglet(cle);
+    majUrl({ onglet: cle });
   }
 
   if (sansProjet) {
@@ -120,13 +133,10 @@ export function GestionStock({
           titre={t("sansProjet.titre")}
           description={t("sansProjet.description")}
           action={
-            <Bouton
-              variante="primaire"
-              iconeGauche={<FolderPlus size={16} aria-hidden="true" />}
-              onClick={() => router.push("/projets")}
-            >
-              {t("sansProjet.action")}
-            </Bouton>
+            <Button type="button" onClick={() => router.push("/projets")}>
+              <FolderPlus aria-hidden="true" />
+              <span>{t("sansProjet.action")}</span>
+            </Button>
           }
         />
       </div>
@@ -134,9 +144,25 @@ export function GestionStock({
   }
 
   if (requeteProjets.isPending || requete.isPending) return <EtatChargement />;
-  if (requete.isError || !donnees || !chiffres) {
-    return <EtatErreur message={t("erreurChargement")} onReessayer={() => void requete.refetch()} />;
+  if (requete.isError || !donnees || !kpis) {
+    return (
+      <EtatErreur
+        message={t("erreurChargement")}
+        onReessayer={() => void requete.refetch()}
+      />
+    );
   }
+
+  const sousVueAppros =
+    intention?.type === "COMMANDER" ? "demandes" : "commandes";
+  const sousVueStock =
+    intention?.type === "VALIDER_INVENTAIRE" || intention?.type === "TERMINER_INVENTAIRE"
+      ? "inventaires"
+      : "soldes";
+  const sousVueReceptions =
+    intention?.type === "CONTROLER_ACHAT_DIRECT" || intention?.type === "CONFIRMER_TRANSFERT"
+      ? "flux"
+      : "brv";
 
   return (
     <FournisseurStock
@@ -151,52 +177,57 @@ export function GestionStock({
           titre={t("titre")}
           description={t("resume", {
             taches: taches.length,
-            alertes: alertes.length,
+            alertes: kpis.alertesEtRuptures,
             chantiers: projets.length,
           })}
         />
 
-        <section aria-label={t("indicateurs.aria")} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <section
+          aria-label={t("indicateurs.aria")}
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        >
           <Indicateur
-            libelle={t("indicateurs.enAlerte")}
-            valeur={chiffres.enAlerte + chiffres.enRupture}
-            fond={chiffres.enRupture > 0 ? "erreur" : chiffres.enAlerte > 0 ? "avertissement" : "succes"}
-            alerte={chiffres.enAlerte + chiffres.enRupture > 0}
-            detail={t("indicateurs.detailEnAlerte", { rupture: chiffres.enRupture, articles: chiffres.articles })}
-          />
-          <Indicateur
-            libelle={t("indicateurs.demandes")}
-            valeur={chiffres.demandesACommander}
+            libelle={t("indicateurs.articlesSuivis")}
+            valeur={kpis.articlesSuivis}
             fond="information"
-            detail={t("indicateurs.detailDemandes")}
+            detail={t("indicateurs.detailArticlesSuivis")}
           />
           <Indicateur
-            libelle={t("indicateurs.livraisons")}
-            valeur={chiffres.livraisonsAttendues}
-            fond="secondaire"
-            detail={t("indicateurs.detailLivraisons")}
+            libelle={t("indicateurs.alertesRuptures")}
+            valeur={kpis.alertesEtRuptures}
+            fond={kpis.alertesEtRuptures > 0 ? "erreur" : "succes"}
+            alerte={kpis.alertesEtRuptures > 0}
+            detail={t("indicateurs.detailAlertesRuptures")}
           />
           <Indicateur
-            libelle={t("indicateurs.validations")}
-            valeur={chiffres.enValidation}
-            fond="primaire"
-            detail={t("indicateurs.detailValidations", { inventaires: chiffres.inventairesAValider })}
+            libelle={t("indicateurs.actionsAttente")}
+            valeur={kpis.actionsEnAttente}
+            fond={kpis.actionsEnAttente > 0 ? "avertissement" : "neutre"}
+            alerte={kpis.actionsEnAttente > 0}
+            detail={t("indicateurs.detailActionsAttente")}
           />
-          <Indicateur
-            libelle={t("indicateurs.justificatifs")}
-            valeur={chiffres.sansJustificatif}
-            fond={chiffres.sansJustificatif > 0 ? "avertissement" : "neutre"}
-            alerte={chiffres.sansJustificatif > 0}
-            detail={t("indicateurs.detailJustificatifs")}
-          />
+          {donnees.peutVoirMontants && kpis.valeurTotaleCentimes !== undefined && (
+            <Indicateur
+              libelle={t("indicateurs.valeurStock")}
+              valeur={formaterMontantCourt(kpis.valeurTotaleCentimes)}
+              fond="primaire"
+              detail={t("indicateurs.detailValeurStock")}
+            />
+          )}
         </section>
 
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="stock-chantier" className="shrink-0 text-sm font-medium text-neutral-700">
+            <label
+              htmlFor="stock-chantier"
+              className="shrink-0 text-sm font-medium text-neutral-700"
+            >
               {t("choixChantier")}
             </label>
-            <Select value={projetChoisi || TOUS} onValueChange={(valeur) => setProjetId(valeur === TOUS ? "" : valeur)}>
+            <Select
+              value={projetChoisi || TOUS}
+              onValueChange={(v) => majUrl({ projet: v === TOUS ? "" : v })}
+            >
               <SelectTrigger
                 id="stock-chantier"
                 className="h-[var(--input-height-md)] w-80 max-w-full bg-card max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
@@ -204,7 +235,9 @@ export function GestionStock({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
-                <SelectItem value={TOUS}>{t("tousChantiers", { n: tousProjets.length })}</SelectItem>
+                <SelectItem value={TOUS}>
+                  {t("tousChantiers", { n: tousProjets.length })}
+                </SelectItem>
                 {tousProjets.map((projet) => (
                   <SelectItem key={projet.id} value={projet.id}>
                     {projet.nom}
@@ -216,25 +249,40 @@ export function GestionStock({
 
           <div className="-mx-2 overflow-x-auto px-2 [scrollbar-width:none]">
             <Onglets
-              onglets={ongletsVisibles}
+              onglets={ONGLETS_STOCK}
               actif={ongletActif}
               onChanger={changerOnglet}
               libelle={t("onglets.aria")}
               libelleOnglet={(cle) =>
-                cle === "afaire" && taches.length > 0 ? t("onglets.afaireNombre", { n: taches.length }) : t(`onglets.${cle}`)
+                cle === "afaire" && taches.length > 0
+                  ? t("onglets.afaireNombre", { n: taches.length })
+                  : t(`onglets.${cle}`)
               }
             />
           </div>
 
-          <div role="tabpanel" id={`panneau-${ongletActif}`} aria-labelledby={`onglet-${ongletActif}`}>
-            {ongletActif === "afaire" && <OngletAFaire taches={taches} alertes={alertes} />}
-            {ongletActif === "stock" && <OngletStockLots key={intention?.cible} intention={intention} />}
-            {ongletActif === "demandes" && <OngletDemandes key={intention?.cible} intention={intention} />}
-            {ongletActif === "commandes" && <OngletCommandes key={intention?.cible} intention={intention} />}
-            {ongletActif === "receptions" && <OngletReceptions key={intention?.cible} intention={intention} />}
-            {ongletActif === "mouvements" && <OngletMouvements />}
-            {ongletActif === "inventaires" && <OngletInventaires key={intention?.cible} intention={intention} />}
-            {ongletActif === "referentiel" && <OngletReferentiel />}
+          <div
+            role="tabpanel"
+            id={`panneau-${ongletActif}`}
+            aria-labelledby={`onglet-${ongletActif}`}
+          >
+            {ongletActif === "afaire" && <OngletAFaire taches={taches} />}
+            {ongletActif === "stock" && (
+              <OngletStockChantier
+                key={sousVueStock}
+                sousVueInitiale={sousVueStock}
+              />
+            )}
+            {ongletActif === "appros" && (
+              <OngletAppros key={sousVueAppros} sousVueInitiale={sousVueAppros} />
+            )}
+            {ongletActif === "receptions" && (
+              <OngletReceptionsJournal
+                key={sousVueReceptions}
+                sousVueInitiale={sousVueReceptions}
+              />
+            )}
+            {ongletActif === "catalogue" && <OngletReferentiel />}
           </div>
         </div>
       </div>

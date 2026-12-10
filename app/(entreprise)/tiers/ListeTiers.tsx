@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   Building2,
   Eye,
   Pencil,
@@ -17,7 +18,18 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Alerte, Badge, Bouton, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -55,7 +67,7 @@ import { ErreurApi } from "@/lib/api";
 const colonne = aideColonnes<Tiers>();
 
 /**
- * Répertoire des parties prenantes et tiers de l'entreprise (`/tiers`).
+ * Repertoire des fournisseurs et partenaires de l'entreprise (`/tiers`).
  */
 export function ListeTiers() {
   const t = useTranslations("tiers");
@@ -88,12 +100,10 @@ export function ListeTiers() {
   });
 
   const tousTiers = useMemo(() => requete.data ?? [], [requete.data]);
-
   const tiersFiltres = useMemo(
     () => filtrerTiers(tousTiers, criteres),
     [tousTiers, criteres],
   );
-
   const filtresActifs = criteresTiersActifs(criteres);
 
   const rolesPresents = useMemo(() => rolesPresentsTiers(tousTiers), [tousTiers]);
@@ -105,13 +115,21 @@ export function ListeTiers() {
   }
 
   const basculeStatut = useMutation({
-    mutationFn: (cible: Tiers) => basculerStatutTiers(cible.id, !cible.estActif),
+    mutationFn: (cible: { id: string; actifCible: boolean }) =>
+      basculerStatutTiers(cible.id, cible.actifCible),
     onSuccess: (misAJour) => {
-      toast.success(
-        misAJour.estActif
-          ? t("detail.succesActivation", { nom: misAJour.raisonSociale })
-          : t("detail.succesDesactivation", { nom: misAJour.raisonSociale }),
-      );
+      if (!misAJour.estActif) {
+        toast.success(t("detail.succesDesactivation", { nom: misAJour.raisonSociale }), {
+          duration: 5000,
+          action: {
+            label: t("detail.annulerDesactivation"),
+            onClick: () =>
+              void basculeStatut.mutate({ id: misAJour.id, actifCible: true }),
+          },
+        });
+      } else {
+        toast.success(t("detail.succesActivation", { nom: misAJour.raisonSociale }));
+      }
       setTiersASupprimer(null);
       setErreurSuppression(null);
       void cache.invalidateQueries({ queryKey: CLES_TIERS.tous });
@@ -131,6 +149,9 @@ export function ListeTiers() {
   });
 
   const paysEffectif = pays || PAYS_TELEPHONE_DEFAUT;
+  const suppressionBloquee =
+    tiersASupprimer !== null &&
+    (tiersASupprimer.estReference || tiersASupprimer.nombreProjetsLies > 0);
 
   const colonnes = useMemo(
     () =>
@@ -266,30 +287,25 @@ export function ListeTiers() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      aria-label={t(
+                        item.estActif ? "actions.desactiver" : "actions.activer",
+                        { nom: item.raisonSociale },
+                      )}
+                      title={t(
+                        item.estActif ? "actions.desactiver" : "actions.activer",
+                        { nom: item.raisonSociale },
+                      )}
                       disabled={basculeStatut.isPending}
-                      aria-label={
-                        item.estActif
-                          ? t("actions.desactiver", { nom: item.raisonSociale })
-                          : t("actions.activer", { nom: item.raisonSociale })
+                      onClick={() =>
+                        basculeStatut.mutate({ id: item.id, actifCible: !item.estActif })
                       }
-                      title={
-                        item.estActif
-                          ? t("actions.desactiver", { nom: item.raisonSociale })
-                          : t("actions.activer", { nom: item.raisonSociale })
-                      }
-                      className={
-                        item.estActif
-                          ? "text-avertissement hover:text-avertissement"
-                          : "text-succes hover:text-succes"
-                      }
-                      onClick={() => basculeStatut.mutate(item)}
                     >
                       {item.estActif ? <PowerOff /> : <Power />}
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="text-erreur hover:text-erreur"
+                      className="text-erreur"
                       aria-label={t("actions.supprimer", { nom: item.raisonSociale })}
                       title={t("actions.supprimer", { nom: item.raisonSociale })}
                       onClick={() => {
@@ -311,8 +327,8 @@ export function ListeTiers() {
 
   const exporter = useMemo<ExportTableau<Tiers>>(
     () => ({
-      titre: t("export.titre"),
       nomFichier: t("export.nomFichier"),
+      titre: t("titre"),
       colonnes: [
         { entete: t("export.raisonSociale"), valeur: (item) => item.raisonSociale },
         { entete: t("export.type"), valeur: (item) => t(`types.${item.typeTiers}`) },
@@ -342,6 +358,56 @@ export function ListeTiers() {
     [t, paysEffectif],
   );
 
+  const outilsFiltres = (
+    <>
+      <RechercheTableau
+        valeur={criteres.recherche}
+        onChangement={(recherche) =>
+          setCriteres((courant) => ({ ...courant, recherche }))
+        }
+        libelle={t("filtres.rechercheLabel")}
+        placeholder={t("filtres.recherchePlaceholder")}
+      />
+      {rolesPresents.length > 0 && (
+        <FiltreTableau<RoleTiers>
+          valeur={criteres.role}
+          onChangement={(role) => setCriteres((courant) => ({ ...courant, role }))}
+          libelle={t("filtres.roleLabel")}
+          libelleTous={t("filtres.roleTous")}
+          options={rolesPresents.map((r) => ({ valeur: r, libelle: t(`roles.${r}`) }))}
+        />
+      )}
+      {typesPresents.length > 1 && (
+        <FiltreTableau<TypeTiers>
+          valeur={criteres.typeTiers}
+          onChangement={(typeTiers) =>
+            setCriteres((courant) => ({ ...courant, typeTiers }))
+          }
+          libelle={t("filtres.typeLabel")}
+          libelleTous={t("filtres.typeTous")}
+          options={typesPresents.map((tp) => ({
+            valeur: tp,
+            libelle: t(`types.${tp}`),
+          }))}
+        />
+      )}
+      {statutsPresents.length > 1 && (
+        <FiltreTableau<"ACTIF" | "INACTIF">
+          valeur={criteres.statut}
+          onChangement={(statut) =>
+            setCriteres((courant) => ({ ...courant, statut }))
+          }
+          libelle={t("filtres.statutLabel")}
+          libelleTous={t("filtres.statutTous")}
+          options={statutsPresents.map((st) => ({
+            valeur: st,
+            libelle: t(`statuts.${st}`),
+          }))}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <EnTetePage titre={t("titre")} description={t("sousTitre")} />
@@ -351,77 +417,166 @@ export function ListeTiers() {
       ) : requete.isError ? (
         <EtatErreur onReessayer={() => void requete.refetch()} />
       ) : (
-        <TableauListe
-          colonnes={colonnes}
-          donnees={tiersFiltres}
-          cleLigne={(item) => item.id}
-          messageVide={filtresActifs ? t("aucunResultatFiltre") : t("aucunTiers")}
-          exporter={exporter}
-          filtresActifs={filtresActifs}
-          onReinitialiser={() => setCriteres(CRITERES_TIERS_VIDES)}
-          cleCriteres={`${criteres.recherche}|${criteres.role}|${criteres.typeTiers}|${criteres.statut}`}
-          outils={
-            <>
-              <RechercheTableau
-                valeur={criteres.recherche}
-                onChangement={(recherche) =>
-                  setCriteres((courant) => ({ ...courant, recherche }))
-                }
-                libelle={t("filtres.rechercheLabel")}
-                placeholder={t("filtres.recherchePlaceholder")}
-              />
-              {rolesPresents.length > 0 && (
-                <FiltreTableau<RoleTiers>
-                  valeur={criteres.role}
-                  onChangement={(role) => setCriteres((courant) => ({ ...courant, role }))}
-                  libelle={t("filtres.roleLabel")}
-                  libelleTous={t("filtres.roleTous")}
-                  options={rolesPresents.map((r) => ({ valeur: r, libelle: t(`roles.${r}`) }))}
-                />
+        <>
+          <div className="hidden md:block">
+            <TableauListe
+              colonnes={colonnes}
+              donnees={tiersFiltres}
+              cleLigne={(item) => item.id}
+              messageVide={filtresActifs ? t("aucunResultatFiltre") : t("aucunTiers")}
+              exporter={exporter}
+              filtresActifs={filtresActifs}
+              onReinitialiser={() => setCriteres(CRITERES_TIERS_VIDES)}
+              cleCriteres={`${criteres.recherche}|${criteres.role}|${criteres.typeTiers}|${criteres.statut}`}
+              outils={outilsFiltres}
+              actions={
+                peutEcrire && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setTiroirFormulaire({ mode: "creer" })}
+                  >
+                    <Plus aria-hidden="true" />
+                    <span>{t("boutonAjouter")}</span>
+                  </Button>
+                )
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 md:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              {outilsFiltres}
+              {peutEcrire && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-[44px] w-full"
+                  onClick={() => setTiroirFormulaire({ mode: "creer" })}
+                >
+                  <Plus aria-hidden="true" />
+                  <span>{t("boutonAjouter")}</span>
+                </Button>
               )}
-              {typesPresents.length > 1 && (
-                <FiltreTableau<TypeTiers>
-                  valeur={criteres.typeTiers}
-                  onChangement={(typeTiers) =>
-                    setCriteres((courant) => ({ ...courant, typeTiers }))
-                  }
-                  libelle={t("filtres.typeLabel")}
-                  libelleTous={t("filtres.typeTous")}
-                  options={typesPresents.map((tp) => ({
-                    valeur: tp,
-                    libelle: t(`types.${tp}`),
-                  }))}
-                />
-              )}
-              {statutsPresents.length > 1 && (
-                <FiltreTableau<"ACTIF" | "INACTIF">
-                  valeur={criteres.statut}
-                  onChangement={(statut) =>
-                    setCriteres((courant) => ({ ...courant, statut }))
-                  }
-                  libelle={t("filtres.statutLabel")}
-                  libelleTous={t("filtres.statutTous")}
-                  options={statutsPresents.map((st) => ({
-                    valeur: st,
-                    libelle: t(`statuts.${st}`),
-                  }))}
-                />
-              )}
-            </>
-          }
-          actions={
-            peutEcrire && (
-              <Bouton
-                variante="primaire"
-                taille="sm"
-                iconeGauche={<Plus size={16} aria-hidden="true" />}
-                onClick={() => setTiroirFormulaire({ mode: "creer" })}
-              >
-                {t("boutonAjouter")}
-              </Bouton>
-            )
-          }
-        />
+            </div>
+
+            {tiersFiltres.length === 0 ? (
+              <p className="rounded-xl border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
+                {filtresActifs ? t("aucunResultatFiltre") : t("aucunTiers")}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {tiersFiltres.map((item) => {
+                  const tel = afficherTelephone(item.telephone, paysEffectif);
+                  const note = formaterNoteEvaluation(item.noteEvaluation);
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setTiersDetail(item)}
+                          className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
+                        >
+                          <p className="truncate text-sm font-semibold text-neutral-900">
+                            {item.raisonSociale}
+                          </p>
+                          <p className="text-xs text-neutral-500">
+                            {t(`types.${item.typeTiers}`)}
+                          </p>
+                        </button>
+                        <Badge variante={item.estActif ? "succes" : "neutre"}>
+                          {t(`statuts.${item.estActif ? "ACTIF" : "INACTIF"}`)}
+                        </Badge>
+                      </div>
+
+                      {item.roles.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {item.roles.map((r) => (
+                            <Badge key={r} variante="information">
+                              {t(`roles.${r}`)}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 tabular-nums">
+                        <span>{tel || t("sansDonnee")}</span>
+                        {note && (
+                          <span className="inline-flex items-center gap-1 font-medium text-neutral-800">
+                            <Star className="size-3.5 text-avertissement" aria-hidden="true" />
+                            <span>{note}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1 border-t border-neutral-100 pt-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="min-h-[44px]"
+                          onClick={() => setTiersDetail(item)}
+                        >
+                          <Eye aria-hidden="true" />
+                          <span>{t("actions.consulterCourt")}</span>
+                        </Button>
+                        {peutEcrire && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t("actions.modifier", { nom: item.raisonSociale })}
+                              onClick={() =>
+                                setTiroirFormulaire({ mode: "modifier", tiers: item })
+                              }
+                            >
+                              <Pencil />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t(
+                                item.estActif ? "actions.desactiver" : "actions.activer",
+                                { nom: item.raisonSociale },
+                              )}
+                              disabled={basculeStatut.isPending}
+                              onClick={() =>
+                                basculeStatut.mutate({
+                                  id: item.id,
+                                  actifCible: !item.estActif,
+                                })
+                              }
+                            >
+                              {item.estActif ? <PowerOff /> : <Power />}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="text-erreur"
+                              aria-label={t("actions.supprimer", { nom: item.raisonSociale })}
+                              onClick={() => {
+                                setErreurSuppression(null);
+                                setTiersASupprimer(item);
+                              }}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </>
       )}
 
       {tiroirFormulaire && (
@@ -450,56 +605,67 @@ export function ListeTiers() {
         />
       )}
 
-      <Modale
-        ouverte={tiersASupprimer !== null}
-        titre={t("detail.titreSuppression")}
-        onFermer={
-          suppression.isPending || basculeStatut.isPending
-            ? undefined
-            : () => {
-                setTiersASupprimer(null);
-                setErreurSuppression(null);
-              }
-        }
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              disabled={suppression.isPending || basculeStatut.isPending}
-              onClick={() => {
-                setTiersASupprimer(null);
-                setErreurSuppression(null);
-              }}
-            >
-              {t("detail.annuler")}
-            </Bouton>
-            {tiersASupprimer?.estActif && (
-              <Bouton
-                variante="secondaire"
-                iconeGauche={<PowerOff size={15} aria-hidden="true" />}
-                enCours={basculeStatut.isPending}
-                disabled={basculeStatut.isPending || suppression.isPending}
-                onClick={() => tiersASupprimer && basculeStatut.mutate(tiersASupprimer)}
-              >
-                {t("detail.desactiverPlutot")}
-              </Bouton>
-            )}
-            <Bouton
-              variante="danger"
-              enCours={suppression.isPending}
-              disabled={suppression.isPending || basculeStatut.isPending}
-              onClick={() => tiersASupprimer && suppression.mutate(tiersASupprimer)}
-            >
-              {t("detail.confirmerSuppression")}
-            </Bouton>
-          </>
-        }
+      <AlertDialog
+        open={tiersASupprimer !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert && !suppression.isPending && !basculeStatut.isPending) {
+            setTiersASupprimer(null);
+            setErreurSuppression(null);
+          }
+        }}
       >
-        <div className="flex flex-col gap-3">
-          <p>{t("detail.messageSuppression", { nom: tiersASupprimer?.raisonSociale ?? "" })}</p>
-          {erreurSuppression && <Alerte type="erreur">{erreurSuppression}</Alerte>}
-        </div>
-      </Modale>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("detail.titreSuppression")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {suppressionBloquee
+                ? t("detail.messageSuppressionBloquee", {
+                    nom: tiersASupprimer?.raisonSociale ?? "",
+                  })
+                : t("detail.messageSuppression", {
+                    nom: tiersASupprimer?.raisonSociale ?? "",
+                  })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {erreurSuppression && (
+            <Alert variant="erreur">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{erreurSuppression}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={suppression.isPending || basculeStatut.isPending}>
+              {t("detail.annuler")}
+            </AlertDialogCancel>
+            {tiersASupprimer?.estActif && (suppressionBloquee || erreurSuppression !== null) && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={basculeStatut.isPending || suppression.isPending}
+                onClick={() =>
+                  tiersASupprimer &&
+                  basculeStatut.mutate({ id: tiersASupprimer.id, actifCible: false })
+                }
+              >
+                <PowerOff aria-hidden="true" />
+                <span>{t("detail.desactiverPlutot")}</span>
+              </Button>
+            )}
+            {!suppressionBloquee && (
+              <AlertDialogAction
+                className="bg-destructive text-white hover:bg-destructive/90"
+                disabled={suppression.isPending || basculeStatut.isPending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (tiersASupprimer) suppression.mutate(tiersASupprimer);
+                }}
+              >
+                {t("detail.confirmerSuppression")}
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

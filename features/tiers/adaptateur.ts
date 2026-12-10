@@ -9,7 +9,10 @@ import { api } from "@/lib/api";
 import { CLES_TIERS } from "./cles";
 import {
   ROLES_TIERS,
+  type ArticleFournisseur,
+  type DemandeArticleFournisseur,
   type DemandeTiers,
+  type HistoriqueAchatTiers,
   type ProjetLieTiers,
   type RoleTiers,
   type Tiers,
@@ -239,4 +242,175 @@ export async function basculerStatutTiers(
 /** Supprime un tiers (`DELETE /tiers/{id}/`). */
 export async function supprimerTiers(id: string): Promise<void> {
   await api.supprimer(`/tiers/${id}/`);
+}
+
+interface ChargeArticleFournisseur {
+  id: string;
+  tiers_id: string;
+  tiers_nom?: string;
+  article_id: string;
+  article_code?: string;
+  article_libelle?: string;
+  unite?: string;
+  reference_fournisseur?: string;
+  delai_livraison_jours?: number | null;
+  prix_indicatif_centimes?: number | null;
+  est_prefere?: boolean;
+}
+
+function versArticleFournisseur(c: ChargeArticleFournisseur): ArticleFournisseur {
+  const item: ArticleFournisseur = {
+    id: c.id,
+    tiersId: c.tiers_id,
+    tiersNom: c.tiers_nom ?? "",
+    articleId: c.article_id,
+    articleCode: c.article_code ?? "",
+    articleLibelle: c.article_libelle ?? "",
+    unite: c.unite ?? "",
+    referenceFournisseur: c.reference_fournisseur ?? "",
+    delaiLivraisonJours: c.delai_livraison_jours ?? null,
+    estPrefere: Boolean(c.est_prefere),
+  };
+  if ("prix_indicatif_centimes" in c) {
+    item.prixIndicatifCentimes = c.prix_indicatif_centimes ?? null;
+  }
+  return item;
+}
+
+export async function listerArticlesFournisseur(
+  tiersId: string,
+  signal?: AbortSignal,
+): Promise<ArticleFournisseur[]> {
+  const res = await api.lire<
+    ChargeArticleFournisseur[] | { results: ChargeArticleFournisseur[] }
+  >(`/tiers/${tiersId}/articles/`, undefined, signal);
+  const liste = Array.isArray(res) ? res : (res?.results ?? []);
+  return liste.map(versArticleFournisseur);
+}
+
+export async function creerArticleFournisseur(
+  tiersId: string,
+  demande: DemandeArticleFournisseur,
+): Promise<ArticleFournisseur> {
+  const corps: Record<string, unknown> = {
+    article_id: demande.articleId,
+    reference_fournisseur: (demande.referenceFournisseur ?? "").trim(),
+    delai_livraison_jours: demande.delaiLivraisonJours ?? null,
+    est_prefere: Boolean(demande.estPrefere),
+  };
+  if (demande.prixIndicatifCentimes !== undefined) {
+    corps.prix_indicatif_centimes = demande.prixIndicatifCentimes;
+  }
+  const charge = await api.creer<ChargeArticleFournisseur>(
+    `/tiers/${tiersId}/articles/`,
+    corps,
+  );
+  return versArticleFournisseur(charge);
+}
+
+export async function modifierArticleFournisseur(
+  tiersId: string,
+  id: string,
+  demande: Partial<DemandeArticleFournisseur>,
+): Promise<ArticleFournisseur> {
+  const corps: Record<string, unknown> = {};
+  if (demande.referenceFournisseur !== undefined) {
+    corps.reference_fournisseur = demande.referenceFournisseur.trim();
+  }
+  if (demande.delaiLivraisonJours !== undefined) {
+    corps.delai_livraison_jours = demande.delaiLivraisonJours;
+  }
+  if (demande.estPrefere !== undefined) {
+    corps.est_prefere = demande.estPrefere;
+  }
+  if (demande.prixIndicatifCentimes !== undefined) {
+    corps.prix_indicatif_centimes = demande.prixIndicatifCentimes;
+  }
+  const charge = await api.modifier<ChargeArticleFournisseur>(
+    `/tiers/${tiersId}/articles/${id}/`,
+    corps,
+  );
+  return versArticleFournisseur(charge);
+}
+
+export async function supprimerArticleFournisseur(
+  tiersId: string,
+  id: string,
+): Promise<void> {
+  await api.supprimer(`/tiers/${tiersId}/articles/${id}/`);
+}
+
+interface ChargeHistoriqueAchatTiers {
+  projet_id: string;
+  projet_nom: string;
+  bc_id: string;
+  bc_numero: string;
+  date_bc: string | null;
+  statut_bc: string;
+  montant_total_centimes?: number | null;
+  receptions?: {
+    id: string;
+    brv_numero: string;
+    date_reception: string | null;
+    statut: string;
+  }[];
+}
+
+export async function listerHistoriqueAchatsTiers(
+  tiersId: string,
+  signal?: AbortSignal,
+): Promise<HistoriqueAchatTiers[]> {
+  const res = await api.lire<
+    ChargeHistoriqueAchatTiers[] | { results: ChargeHistoriqueAchatTiers[] }
+  >(`/tiers/${tiersId}/historique-achats/`, undefined, signal);
+  const liste = Array.isArray(res) ? res : (res?.results ?? []);
+  return liste.map((c) => {
+    const ligne: HistoriqueAchatTiers = {
+      projetId: c.projet_id,
+      projetNom: c.projet_nom,
+      bcId: c.bc_id,
+      bcNumero: c.bc_numero,
+      dateBc: c.date_bc,
+      statutBc: c.statut_bc,
+      receptions: (c.receptions ?? []).map((r) => ({
+        id: r.id,
+        brvNumero: r.brv_numero,
+        dateReception: r.date_reception,
+        statut: r.statut,
+      })),
+    };
+    if ("montant_total_centimes" in c) {
+      ligne.montantTotalCentimes = c.montant_total_centimes ?? null;
+    }
+    return ligne;
+  });
+}
+
+export interface OptionArticleCatalogueTiers {
+  id: string;
+  code: string;
+  designation: string;
+  unite: string;
+}
+
+export async function listerOptionsArticlesTiers(
+  signal?: AbortSignal,
+): Promise<OptionArticleCatalogueTiers[]> {
+  const res = await api.lire<{
+    articles?: {
+      id: string;
+      code: string;
+      designation: string;
+      unite: string;
+      actif?: boolean;
+    }[];
+  }>("/stocks/etat/", undefined, signal);
+  return (res?.articles ?? [])
+    .filter((a) => a.actif !== false)
+    .map((a) => ({
+      id: a.id,
+      code: a.code,
+      designation: a.designation,
+      unite: a.unite,
+    }));
 }
