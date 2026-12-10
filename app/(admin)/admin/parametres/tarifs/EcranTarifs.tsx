@@ -2,14 +2,17 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, CircleX, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Alerte, Badge, Bouton, Champ, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ZonePreRemplie } from "@/components/ui/form";
 import {
@@ -192,25 +195,30 @@ export function EcranTarifs() {
         ))}
       </div>
 
-      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
+      {erreur && (
+        <Alert variant="erreur">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
 
       {peutAgir && (
         <div className="flex flex-wrap justify-end gap-2">
-          <Bouton
-            variante="ghost"
+          <Button
+            type="button"
+            variant="ghost"
             disabled={!isDirty || enregistrement.isPending}
             onClick={() => requete.data && reset(saisieDe(requete.data))}
           >
             {t("parametres.tarifs.annuler")}
-          </Bouton>
-          <Bouton
+          </Button>
+          <Button
             type="submit"
-            variante="primaire"
             disabled={!isDirty}
             enCours={enregistrement.isPending}
           >
             {enregistrement.isPending ? t("parametres.tarifs.enCours") : t("parametres.tarifs.enregistrer")}
-          </Bouton>
+          </Button>
         </div>
       )}
     </form>
@@ -290,7 +298,7 @@ function CarteTarif({
           deux chiffres qui fixent le prix. */}
       <div className="grid grid-cols-[1fr_7rem] gap-x-3 rounded-lg bg-neutral-0/70 p-3 ring-1 ring-primary-100">
         <ZonePreRemplie control={formulaire.control} nom={`tarifs.${rang}.prixMensuel`}>
-          <Champ
+          <ChampFormulaire
             taille="md"
             className="mb-0"
             libelle={t("prixMensuel")}
@@ -305,7 +313,7 @@ function CarteTarif({
           />
         </ZonePreRemplie>
         <ZonePreRemplie control={formulaire.control} nom={`tarifs.${rang}.remiseAnnuelle`}>
-          <Champ
+          <ChampFormulaire
             taille="md"
             className="mb-0"
             libelle={t("remiseAnnuelle")}

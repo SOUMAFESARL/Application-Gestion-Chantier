@@ -113,24 +113,24 @@
   --color-card-foreground: var(--color-neutral-900);
   --color-popover: var(--color-neutral-0);
   --color-popover-foreground: var(--color-neutral-900);
-  --color-primary: var(--color-primary-500);
+  --color-primary: var(--color-primary-accessible);
   --color-primary-foreground: var(--color-neutral-0);
   --color-secondary: var(--color-secondary-100);
   --color-secondary-foreground: var(--color-secondary-800);
   --color-muted: var(--color-neutral-100);
-  --color-muted-foreground: var(--color-neutral-500);
+  --color-muted-foreground: var(--color-neutral-600);
   --color-accent: var(--color-primary-50);
   --color-accent-foreground: var(--color-primary-700);
   --color-destructive: var(--color-semantic-error);
   --color-destructive-foreground: var(--color-neutral-0);
   --color-border: var(--color-neutral-200);
   --color-input: var(--color-neutral-300);
-  --color-ring: var(--color-primary-500);
+  --color-ring: var(--color-primary-accessible);
 
   /* --- Sidebar (coquille applicative) -------------------------------- */
   --color-sidebar: var(--color-sidebar);
   --color-sidebar-foreground: var(--color-sidebar-foreground);
-  --color-sidebar-primary: var(--color-sidebar-primary);
+  --color-sidebar-primary: var(--color-primary-accessible);
   --color-sidebar-primary-foreground: var(--color-sidebar-primary-foreground);
   --color-sidebar-accent: var(--color-sidebar-accent);
   --color-sidebar-accent-foreground: var(--color-sidebar-accent-foreground);
@@ -176,6 +176,7 @@
    une quatrième échelle. */
 :root {
   --radius: var(--radius-md);
+  --color-primary-accessible: var(--color-primary-700);
 
   /* Les teintes des séries de graphiques (`components/ui/chart.tsx`).
 
@@ -196,10 +197,8 @@
   --color-graphique-4: var(--color-primary-200);
   --color-graphique-5: var(--color-secondary-400);
 
-  /* La charte déclare `--font-family-base: Inter, …` : on rebranche le jeton
-     sur la pile système par défaut de shadcn (aucune police à charger, aucun
-     décalage de mise en page), sans toucher au fichier de jetons lui-même. */
-  --font-family-base: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+  /* Police Inter chargée via `next/font/google` (`app/layout.tsx`) avec repli système. */
+  --font-family-base: var(--font-inter), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
@@ -240,8 +239,13 @@
     background: var(--color-neutral-50);
     color: var(--color-neutral-700);
     line-height: 1.5;
-    min-height: 100vh;
+    min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-primary-100);
+    color: var(--color-primary-900);
   }
 
   h1,
@@ -270,9 +274,9 @@
     font-size: inherit;
   }
 
-  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain. */
+  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain (cases à cocher et interrupteurs exclus). */
   @media (pointer: coarse) {
-    button,
+    button:not([role="checkbox"]):not([role="switch"]),
     [role="button"],
     a.bouton {
       min-height: 48px;

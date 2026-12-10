@@ -1,9 +1,28 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
-/**
- * Hub du module Abonnement. Redirige par défaut vers les tarifs — l'écran
- * qu'on ouvre pour changer de forfait, le cas le plus courant.
- */
-export default function AbonnementPage() {
-  redirect("/abonnement/tarifs");
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { AbonnementUnifie } from "./AbonnementUnifie";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("abonnement");
+  return { title: t("titreUnifie") };
+}
+
+export default function Page() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-10 w-80" />
+          <Skeleton className="h-72 w-full rounded-xl" />
+        </div>
+      }
+    >
+      <AbonnementUnifie />
+    </Suspense>
+  );
 }

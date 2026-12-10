@@ -1,8 +1,10 @@
 "use client";
 
+import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Alerte, Bouton } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -69,12 +71,15 @@ export function ModalReassignationRole({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4 [&>[role=alert]]:mb-0">
-          <Alerte type="avertissement">
-            {roleASupprimer.nb_utilisateurs > 0
-              ? t("avertissementSuppression", { n: roleASupprimer.nb_utilisateurs })
-              : t("confirmationSuppressionSimple")}
-          </Alerte>
+        <div className="flex flex-col gap-4">
+          <Alert variant="avertissement">
+            <AlertTriangle aria-hidden="true" />
+            <AlertDescription>
+              {roleASupprimer.nb_utilisateurs > 0
+                ? t("avertissementSuppression", { n: roleASupprimer.nb_utilisateurs })
+                : t("confirmationSuppressionSimple")}
+            </AlertDescription>
+          </Alert>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="role-remplacement" className="font-normal leading-snug text-neutral-900">
@@ -111,17 +116,18 @@ export function ModalReassignationRole({
         </div>
 
         <DialogFooter className="mt-2 gap-3 sm:flex-wrap sm:items-center sm:justify-end">
-          <Bouton variante="secondaire" onClick={onFermer} disabled={enCours}>
+          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
             {t("annuler")}
-          </Bouton>
-          <Bouton
-            variante="danger"
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
             onClick={valider}
             enCours={enCours}
             disabled={!roleCibleId || enCours}
           >
             {t("confirmerSuppression")}
-          </Bouton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

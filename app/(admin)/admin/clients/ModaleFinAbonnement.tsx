@@ -7,7 +7,14 @@ import { useEffect, useId, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Bouton, Modale } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { ZonePreRemplie } from "@/components/ui/form";
@@ -29,7 +36,7 @@ import { CLES_ADMINISTRATION } from "../cles";
 const ID_FORM_FIN_ABONNEMENT = "form-fin-abonnement";
 
 /** Le calendrier s'ouvre hors de la modale (`z-100`) : il doit passer devant. */
-const CALENDRIER_AU_DESSUS_DE_LA_MODALE = "z-110";
+const CALENDRIER_AU_DESSUS_DE_LA_MODALE = "z-60";
 
 /**
  * Les dates du serveur sont des jours (`2026-10-05`), lus en minuit UTC par
@@ -124,95 +131,95 @@ export function ModaleFinAbonnement({ client, onFermer }: Props) {
   );
 
   return (
-    <Modale
-      ouverte={client !== null}
-      titre={client ? t("finAbonnement.titre", { client: client.nomCommercial }) : ""}
-      onFermer={onFermer}
-      actions={
-        <>
-          <Bouton variante="ghost" onClick={onFermer}>
+    <Dialog open={client !== null} onOpenChange={(o) => !o && !enregistrement.isPending && onFermer()}>
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>
+            {client ? t("finAbonnement.titre", { client: client.nomCommercial }) : ""}
+          </DialogTitle>
+        </DialogHeader>
+        {client && (
+          <form
+            id={ID_FORM_FIN_ABONNEMENT}
+            noValidate
+            onSubmit={formulaire.handleSubmit((valeurs) =>
+              enregistrement.mutate({ cible: client, valeurs }),
+            )}
+            className="flex flex-col gap-3"
+          >
+            <p className="text-sm text-neutral-600">
+              {t("finAbonnement.description", {
+                plan: libellePlan(client.abonnement.plan),
+                debut: formaterDate(client.abonnement.dateDebut),
+              })}
+            </p>
+            <p className="text-xs text-neutral-600">{t("finAbonnement.aideMotif")}</p>
+            {client.abonnement.statut === "ESSAI" && (
+              <p className="text-xs font-medium text-primary-700">{t("finAbonnement.aideEssai")}</p>
+            )}
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-semibold text-neutral-800" htmlFor={idDate}>
+                {t("finAbonnement.date")}
+              </label>
+              <ZonePreRemplie control={formulaire.control} nom="dateFin">
+                <Controller
+                  control={formulaire.control}
+                  name="dateFin"
+                  render={({ field }) => (
+                    <SelecteurDate
+                      id={idDate}
+                      valeur={field.value}
+                      onChange={field.onChange}
+                      placeholder={t("finAbonnement.datePlaceholder")}
+                      auPlusTot={dateAuPlusTot}
+                      classeCalendrier={CALENDRIER_AU_DESSUS_DE_LA_MODALE}
+                      disabled={enregistrement.isPending}
+                      aria-invalid={erreurDate ? true : undefined}
+                      aria-describedby={erreurDate ? idErreurDate : undefined}
+                    />
+                  )}
+                />
+              </ZonePreRemplie>
+              {erreurDate && (
+                <p id={idErreurDate} className="text-xs font-medium text-erreur">
+                  {erreurDate}
+                </p>
+              )}
+            </div>
+            <label
+              className="flex flex-col gap-1.5 text-sm font-semibold text-neutral-800"
+              htmlFor={idMotif}
+            >
+              {t("finAbonnement.motif")}
+              <Input
+                id={idMotif}
+                {...formulaire.register("motif")}
+                placeholder={t("finAbonnement.motifPlaceholder")}
+                disabled={enregistrement.isPending}
+                aria-invalid={erreurMotif ? true : undefined}
+                aria-describedby={erreurMotif ? idErreurMotif : undefined}
+              />
+            </label>
+            {erreurMotif && (
+              <p id={idErreurMotif} className="text-xs font-medium text-erreur">
+                {erreurMotif}
+              </p>
+            )}
+          </form>
+        )}
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="ghost" onClick={onFermer}>
             {t("finAbonnement.annuler")}
-          </Bouton>
-          <Bouton
-            variante="primaire"
+          </Button>
+          <Button
             type="submit"
             form={ID_FORM_FIN_ABONNEMENT}
             enCours={enregistrement.isPending}
           >
             {enregistrement.isPending ? t("finAbonnement.enCours") : t("finAbonnement.confirmer")}
-          </Bouton>
-        </>
-      }
-    >
-      {client && (
-        <form
-          id={ID_FORM_FIN_ABONNEMENT}
-          noValidate
-          onSubmit={formulaire.handleSubmit((valeurs) =>
-            enregistrement.mutate({ cible: client, valeurs }),
-          )}
-          className="flex flex-col gap-3"
-        >
-          <p className="text-sm text-neutral-600">
-            {t("finAbonnement.description", {
-              plan: libellePlan(client.abonnement.plan),
-              debut: formaterDate(client.abonnement.dateDebut),
-            })}
-          </p>
-          <p className="text-xs text-neutral-500">{t("finAbonnement.aideMotif")}</p>
-          {client.abonnement.statut === "ESSAI" && (
-            <p className="text-xs font-medium text-primaire">{t("finAbonnement.aideEssai")}</p>
-          )}
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-semibold text-neutral-800" htmlFor={idDate}>
-              {t("finAbonnement.date")}
-            </label>
-            <ZonePreRemplie control={formulaire.control} nom="dateFin">
-              <Controller
-                control={formulaire.control}
-                name="dateFin"
-                render={({ field }) => (
-                  <SelecteurDate
-                    id={idDate}
-                    valeur={field.value}
-                    onChange={field.onChange}
-                    placeholder={t("finAbonnement.datePlaceholder")}
-                    auPlusTot={dateAuPlusTot}
-                    classeCalendrier={CALENDRIER_AU_DESSUS_DE_LA_MODALE}
-                    disabled={enregistrement.isPending}
-                    aria-invalid={erreurDate ? true : undefined}
-                    aria-describedby={erreurDate ? idErreurDate : undefined}
-                  />
-                )}
-              />
-            </ZonePreRemplie>
-            {erreurDate && (
-              <p id={idErreurDate} className="text-xs font-medium text-erreur">
-                {erreurDate}
-              </p>
-            )}
-          </div>
-          <label
-            className="flex flex-col gap-1.5 text-sm font-semibold text-neutral-800"
-            htmlFor={idMotif}
-          >
-            {t("finAbonnement.motif")}
-            <Input
-              id={idMotif}
-              {...formulaire.register("motif")}
-              placeholder={t("finAbonnement.motifPlaceholder")}
-              disabled={enregistrement.isPending}
-              aria-invalid={erreurMotif ? true : undefined}
-              aria-describedby={erreurMotif ? idErreurMotif : undefined}
-            />
-          </label>
-          {erreurMotif && (
-            <p id={idErreurMotif} className="text-xs font-medium text-erreur">
-              {erreurMotif}
-            </p>
-          )}
-        </form>
-      )}
-    </Modale>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

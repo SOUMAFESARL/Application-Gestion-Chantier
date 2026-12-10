@@ -2,19 +2,20 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, CircleX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
-  Alerte,
-  Bouton,
-  Champ,
   EtatChargement,
   EtatErreur,
-  Modale,
 } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -162,7 +163,10 @@ function ReglageActuel({ reglage }: { reglage: ReglageMessagerie }) {
       )}
       {reglage.frontendUrlLocale && (
         <div className="mt-3">
-          <Alerte type="avertissement">{t("frontendLocale")}</Alerte>
+          <Alert variant="avertissement">
+            <AlertTriangle aria-hidden="true" />
+            <AlertDescription>{t("frontendLocale")}</AlertDescription>
+          </Alert>
         </div>
       )}
     </section>
@@ -261,7 +265,7 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
       <form noValidate onSubmit={soumettre} className={CARTE}>
         <h2 className={CARTE_TITRE}>{t("formulaire")}</h2>
 
-        <Champ
+        <ChampFormulaire
           libelle={t("hote")}
           aide={t("hoteAide")}
           required
@@ -272,7 +276,7 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
         />
 
         <div className="grid gap-x-4 sm:grid-cols-2">
-          <Champ
+          <ChampFormulaire
             libelle={t("port")}
             required
             inputMode="numeric"
@@ -315,7 +319,7 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
           </div>
         </div>
 
-        <Champ
+        <ChampFormulaire
           libelle={t("identifiant")}
           required
           type="email"
@@ -325,7 +329,7 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
           disabled={verrouille}
         />
 
-        <Champ
+        <ChampFormulaire
           libelle={t("motDePasse")}
           required={motDePasseRequis}
           type="password"
@@ -340,7 +344,7 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
           disabled={verrouille}
         />
 
-        <Champ
+        <ChampFormulaire
           libelle={t("expediteur")}
           aide={t("expediteurAide")}
           autoComplete="off"
@@ -350,73 +354,61 @@ function FormulaireMessagerie({ reglage }: { reglage: ReglageMessagerie }) {
 
         {erreur && (
           <div className="mb-4">
-            <Alerte type="erreur">{erreur}</Alerte>
+            <Alert variant="erreur">
+              <CircleX aria-hidden="true" />
+              <AlertDescription>{erreur}</AlertDescription>
+            </Alert>
           </div>
         )}
 
         {peutAgir && (
           <div className="mt-2 flex flex-wrap justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <Bouton
-                variante="ghost"
+              <Button
+                type="button"
+                variant="ghost"
                 disabled={verrouille}
                 onClick={appliquerGmail}
               >
                 {t("gmail")}
-              </Bouton>
+              </Button>
               {reglage.saisi.hote && (
-                <Bouton
-                  variante="ghost"
+                <Button
+                  type="button"
+                  variant="ghost"
                   disabled={verrouille}
                   onClick={() => setConfirmationReinitialisation(true)}
                 >
                   {t("reinitialiser")}
-                </Bouton>
+                </Button>
               )}
             </div>
-            <Bouton
+            <Button
               type="submit"
-              variante="primaire"
               enCours={enregistrement.isPending}
               disabled={verrouille}
             >
               {enregistrement.isPending ? t("enCours") : t("enregistrer")}
-            </Bouton>
+            </Button>
           </div>
         )}
       </form>
 
-      <Modale
-        ouverte={confirmationReinitialisation}
-        titre={t("reinitialiserConfirmerTitre")}
+      <DialogueConfirmation
+        ouvert={confirmationReinitialisation}
         onFermer={() => {
           if (!reinitialisation.isPending) {
             setConfirmationReinitialisation(false);
           }
         }}
-        actions={
-          <>
-            <Bouton
-              variante="secondaire"
-              disabled={reinitialisation.isPending}
-              onClick={() => setConfirmationReinitialisation(false)}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              enCours={reinitialisation.isPending}
-              onClick={() => reinitialisation.mutate()}
-            >
-              {t("reinitialiserConfirmerBouton")}
-            </Bouton>
-          </>
-        }
-      >
-        <p className="text-sm text-neutral-600">
-          {t("reinitialiserConfirmerTexte")}
-        </p>
-      </Modale>
+        titre={t("reinitialiserConfirmerTitre")}
+        description={t("reinitialiserConfirmerTexte")}
+        libelleAnnuler={t("annuler")}
+        libelleConfirmer={t("reinitialiserConfirmerBouton")}
+        variante="default"
+        enCours={reinitialisation.isPending}
+        onConfirmer={() => reinitialisation.mutate()}
+      />
     </>
   );
 }
@@ -464,7 +456,7 @@ function TestMessagerie() {
       <h2 className={CARTE_TITRE}>{t("titre")}</h2>
       <p className="mb-3 text-sm text-neutral-600">{t("description")}</p>
 
-      <Champ
+      <ChampFormulaire
         libelle={t("destinataire")}
         type="email"
         autoComplete="off"
@@ -475,77 +467,86 @@ function TestMessagerie() {
 
       {erreur && (
         <div className="mb-4">
-          <Alerte type="erreur">{erreur}</Alerte>
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
         </div>
       )}
 
       {resultat?.succes && (
         <div className="mb-4">
-          <Alerte type="succes">{t("reussi")}</Alerte>
+          <Alert variant="succes">
+            <CheckCircle2 aria-hidden="true" />
+            <AlertDescription>{t("reussi")}</AlertDescription>
+          </Alert>
         </div>
       )}
 
       {resultat && !resultat.succes && (
         <div className="mb-4">
-          <Alerte type="erreur">
-            <div className="flex flex-col gap-1.5">
-              <strong>
-                {resultat.etape === "connexion"
-                  ? t("echecConnexion")
-                  : t("echecEnvoi")}
-              </strong>
-              {resultat.erreur && (
-                <span>
-                  {t("erreurServeur")} :{" "}
-                  <code className="break-all">{resultat.erreur}</code>
-                </span>
-              )}
-              {resultat.nomEhlo && (
-                <span>
-                  {t("nomEhlo")} :{" "}
-                  <code className="break-all">{resultat.nomEhlo}</code>
-                </span>
-              )}
-              {resultat.sonde?.etape && (
-                <span>
-                  {t("etapeEnEchec")} : {t(`etape.${resultat.sonde.etape}`)}
-                  {resultat.sonde.detail && (
-                    <code className="ml-1 break-all">
-                      ({resultat.sonde.detail})
-                    </code>
-                  )}
-                </span>
-              )}
-              {resultat.alternatives.map((alternative) => (
-                <span key={`${alternative.port}-${alternative.chiffrement}`}>
-                  {t("alternative", {
-                    port: alternative.port,
-                    mode: alternative.chiffrement,
-                    etat: alternative.ok
-                      ? t("alternativeOk")
-                      : t("alternativeEchec", {
-                          etape: alternative.etape
-                            ? t(`etape.${alternative.etape}`)
-                            : "",
-                        }),
-                  })}
-                </span>
-              ))}
-              {resultat.conseil && (
-                <span>
-                  {t("conseil")} : {resultat.conseil}
-                </span>
-              )}
-            </div>
-          </Alerte>
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>
+              <div className="flex flex-col gap-1.5">
+                <strong>
+                  {resultat.etape === "connexion"
+                    ? t("echecConnexion")
+                    : t("echecEnvoi")}
+                </strong>
+                {resultat.erreur && (
+                  <span>
+                    {t("erreurServeur")} :{" "}
+                    <code className="break-all">{resultat.erreur}</code>
+                  </span>
+                )}
+                {resultat.nomEhlo && (
+                  <span>
+                    {t("nomEhlo")} :{" "}
+                    <code className="break-all">{resultat.nomEhlo}</code>
+                  </span>
+                )}
+                {resultat.sonde?.etape && (
+                  <span>
+                    {t("etapeEnEchec")} : {t(`etape.${resultat.sonde.etape}`)}
+                    {resultat.sonde.detail && (
+                      <code className="ml-1 break-all">
+                        ({resultat.sonde.detail})
+                      </code>
+                    )}
+                  </span>
+                )}
+                {resultat.alternatives.map((alternative) => (
+                  <span key={`${alternative.port}-${alternative.chiffrement}`}>
+                    {t("alternative", {
+                      port: alternative.port,
+                      mode: alternative.chiffrement,
+                      etat: alternative.ok
+                        ? t("alternativeOk")
+                        : t("alternativeEchec", {
+                            etape: alternative.etape
+                              ? t(`etape.${alternative.etape}`)
+                              : "",
+                          }),
+                    })}
+                  </span>
+                ))}
+                {resultat.conseil && (
+                  <span>
+                    {t("conseil")} : {resultat.conseil}
+                  </span>
+                )}
+              </div>
+            </AlertDescription>
+          </Alert>
         </div>
       )}
 
       {peutAgir && (
         <div className="mt-2 flex justify-end">
-          <Bouton type="submit" variante="primaire" enCours={test.isPending}>
+          <Button type="submit" enCours={test.isPending}>
             {test.isPending ? t("enCours") : t("envoyer")}
-          </Bouton>
+          </Button>
         </div>
       )}
     </form>

@@ -19,8 +19,9 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, Bouton, Carte, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
@@ -607,13 +608,15 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
     return (
       <div className="flex flex-col gap-6">
         {!projetIdFixe && <EnTetePage titre={t("titre")} />}
-        <Carte>
-          <EtatVide
-            icone={<Lock size={36} strokeWidth={1.5} />}
-            titre={t("accesRefuse.titre")}
-            description={t("accesRefuse.description")}
-          />
-        </Carte>
+        <Card>
+          <CardContent>
+            <EtatVide
+              icone={<Lock size={36} strokeWidth={1.5} />}
+              titre={t("accesRefuse.titre")}
+              description={t("accesRefuse.description")}
+            />
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -702,43 +705,47 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
       </nav>
 
       {requeteDocuments.isPending ? (
-        <Carte>
-          <EtatChargement message={t("chargement")} />
-        </Carte>
+        <Card>
+          <CardContent>
+            <EtatChargement message={t("chargement")} />
+          </CardContent>
+        </Card>
       ) : requeteDocuments.isError ? (
-        <Carte>
-          {estApiGedIndisponible(requeteDocuments.error) ? (
-            <EtatVide
-              icone={<FolderClock size={40} strokeWidth={1.5} />}
-              titre={t("apiIndisponible.titre")}
-              description={t("apiIndisponible.description")}
-              action={
-                <Bouton
-                  variante="primaire"
-                  taille="sm"
-                  iconeGauche={<RotateCw size={16} aria-hidden="true" />}
-                  onClick={() => void requeteDocuments.refetch()}
-                >
-                  {t("actions.reessayer")}
-                </Bouton>
-              }
-            />
-          ) : (
-            <EtatErreur
-              message={
-                requeteDocuments.error instanceof ErreurApi
-                  ? requeteDocuments.error.message
-                  : t("erreurs.chargementListe")
-              }
-              reference={
-                requeteDocuments.error instanceof ErreurApi
-                  ? requeteDocuments.error.traceId
-                  : null
-              }
-              onReessayer={() => void requeteDocuments.refetch()}
-            />
-          )}
-        </Carte>
+        <Card>
+          <CardContent>
+            {estApiGedIndisponible(requeteDocuments.error) ? (
+              <EtatVide
+                icone={<FolderClock size={40} strokeWidth={1.5} />}
+                titre={t("apiIndisponible.titre")}
+                description={t("apiIndisponible.description")}
+                action={
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void requeteDocuments.refetch()}
+                  >
+                    <RotateCw size={16} aria-hidden="true" />
+                    {t("actions.reessayer")}
+                  </Button>
+                }
+              />
+            ) : (
+              <EtatErreur
+                message={
+                  requeteDocuments.error instanceof ErreurApi
+                    ? requeteDocuments.error.message
+                    : t("erreurs.chargementListe")
+                }
+                reference={
+                  requeteDocuments.error instanceof ErreurApi
+                    ? requeteDocuments.error.traceId
+                    : null
+                }
+                onReessayer={() => void requeteDocuments.refetch()}
+              />
+            )}
+          </CardContent>
+        </Card>
       ) : (
         <>
           {surOngletPv && (
@@ -753,14 +760,14 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
                 </div>
               </div>
               {peutDeposerPv && (
-                <Bouton
-                  variante="primaire"
-                  taille="sm"
-                  iconeGauche={<Upload size={16} aria-hidden="true" />}
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={() => ouvrirModaleDepot("PV")}
                 >
+                  <Upload size={16} aria-hidden="true" />
                   {t("actions.importerPv")}
-                </Bouton>
+                </Button>
               )}
             </div>
           )}
@@ -877,24 +884,25 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
               categoriesDeposables.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {peutDeposerPv && (
-                    <Bouton
-                      variante={surOngletPv ? "primaire" : "secondaire"}
-                      taille="sm"
-                      iconeGauche={<FileCheck2 size={16} aria-hidden="true" />}
+                    <Button
+                      type="button"
+                      variant={surOngletPv ? "default" : "secondary"}
+                      size="sm"
                       onClick={() => ouvrirModaleDepot("PV")}
                     >
+                      <FileCheck2 size={16} aria-hidden="true" />
                       {t("actions.importerPv")}
-                    </Bouton>
+                    </Button>
                   )}
                   {!surOngletPv && (
-                    <Bouton
-                      variante="primaire"
-                      taille="sm"
-                      iconeGauche={<Upload size={16} aria-hidden="true" />}
+                    <Button
+                      type="button"
+                      size="sm"
                       onClick={() => ouvrirModaleDepot()}
                     >
+                      <Upload size={16} aria-hidden="true" />
                       {t("actions.deposer")}
-                    </Bouton>
+                    </Button>
                   )}
                 </div>
               ) : undefined

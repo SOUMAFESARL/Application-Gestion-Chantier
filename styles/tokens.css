@@ -232,9 +232,11 @@
    -------------------------------------------- */
 
 /* --------------------------------------------
-   4. TYPOGRAPHIE
+   4. TYPOGRAPHIE & COMPOSANTS LEGACY (en @layer components
+      pour ne jamais écraser les utilitaires Tailwind v4)
    -------------------------------------------- */
 
+@layer components {
 .text-display {
   font-size: 2.5rem; /* 40px */
   line-height: 1.2;
@@ -614,6 +616,7 @@
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
+}
 
 /* --------------------------------------------
    11. UTILITAIRES
@@ -627,25 +630,13 @@
    `utilities` — une classe qui ne fait pas ce qu'elle dit, et en silence.
    Aucun `className` du produit ne les utilisait (vérifié avant retrait). */
 
-/* Focus visible global — retiré : `globals.css` déclare le sien, et deux
-   anneaux de focus se superposaient. */
-
-/* Réduction de mouvement */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* Focus visible global et prefers-reduced-motion — centralisés dans `app/globals.css`. */
 
 /* --------------------------------------------
-   12. WHITE-LABEL — retiré
+   12. WHITE-LABEL ENTREPRISE (dynamique)
 
-   Chaque entreprise pouvait choisir sa teinte de marque (six thèmes
-   `[data-theme="primary-*"]`, échelle injectée par `styles/theme.ts`).
-   La fonctionnalité est supprimée : les deux espaces, entreprise et
-   administration, affichent la même primaire orange de la §1.
+   La couleur primaire de l'entreprise est injectée dynamiquement sur `:root`
+   via `styles/couleurs.ts` avec garde-fou de contraste WCAG 2.1 (>= 4,5:1).
    -------------------------------------------- */
 
 /* --------------------------------------------

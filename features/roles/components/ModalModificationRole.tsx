@@ -1,8 +1,10 @@
 "use client";
 
+import { AlertTriangle, Info } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alerte, Bouton } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -138,17 +140,19 @@ export function ModalModificationRole({
               ? t(cleAv)
               : t("avertissements.inconnu", { code: av });
             return (
-              <Alerte key={av} type="avertissement">
-                {texte}
-              </Alerte>
+              <Alert key={av} variant="avertissement">
+                <AlertTriangle aria-hidden="true" />
+                <AlertDescription>{texte}</AlertDescription>
+              </Alert>
             );
           })}
 
           {/* Raison de lecture seule le cas échéant */}
           {gestes.raison && (
-            <Alerte type="information">
-              {t(`lectureSeule.${gestes.raison}`)}
-            </Alerte>
+            <Alert variant="information">
+              <Info aria-hidden="true" />
+              <AlertDescription>{t(`lectureSeule.${gestes.raison}`)}</AlertDescription>
+            </Alert>
           )}
 
           <div className="grid grid-cols-[1.4fr_1fr] gap-3">
@@ -234,13 +238,13 @@ export function ModalModificationRole({
         </div>
 
         <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Bouton variante="secondaire" onClick={onFermer} disabled={enCours}>
+          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
             {t("annuler")}
-          </Bouton>
+          </Button>
           {gestes.modifiable && (
-            <Bouton variante="primaire" onClick={valider} enCours={enCours}>
+            <Button type="button" onClick={valider} enCours={enCours}>
               {t("enregistrer")}
-            </Bouton>
+            </Button>
           )}
         </SheetFooter>
       </SheetContent>

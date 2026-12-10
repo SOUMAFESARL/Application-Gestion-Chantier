@@ -1,11 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CircleX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Bouton, Modale } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import {
   CLE_COLLABORATEURS,
   cleCollaborateur,
@@ -129,29 +131,24 @@ export function useGestionCollaborateur({ onSupprime }: { onSupprime?: () => voi
   const geste = cible?.geste;
 
   const modaux = (
-    <Modale
-      ouverte={cible !== null}
-      titre={cible ? t(`${cible.geste}.titre`, { nom: cible.collaborateur.nomComplet }) : ""}
-      libelleFermeture={t("fermer")}
+    <DialogueConfirmation
+      ouvert={cible !== null}
       onFermer={fermer}
-      actions={
-        <>
-          <Bouton variante="ghost" onClick={fermer} disabled={mutation.isPending}>
-            {t("annuler")}
-          </Bouton>
-          <Bouton
-            variante={geste === "reactivation" || geste === "renvoi" ? "primaire" : "danger"}
-            enCours={mutation.isPending}
-            onClick={() => cible && mutation.mutate(cible)}
-          >
-            {geste && (mutation.isPending ? t(`${geste}.enCours`) : t(`${geste}.confirmer`))}
-          </Bouton>
-        </>
-      }
+      titre={cible ? t(`${cible.geste}.titre`, { nom: cible.collaborateur.nomComplet }) : ""}
+      description={geste ? t(`${geste}.description`) : undefined}
+      libelleAnnuler={t("annuler")}
+      libelleConfirmer={geste ? (mutation.isPending ? t(`${geste}.enCours`) : t(`${geste}.confirmer`)) : ""}
+      variante={geste === "reactivation" || geste === "renvoi" ? "default" : "destructive"}
+      enCours={mutation.isPending}
+      onConfirmer={() => cible && mutation.mutate(cible)}
     >
-      {geste && <p className="text-sm text-neutral-600">{t(`${geste}.description`)}</p>}
-      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
-    </Modale>
+      {erreur && (
+        <Alert variant="erreur">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
+    </DialogueConfirmation>
   );
 
   return { suspendre, reactiver, supprimer, renvoyer, modaux };

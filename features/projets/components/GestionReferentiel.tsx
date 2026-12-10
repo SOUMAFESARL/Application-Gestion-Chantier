@@ -1,14 +1,17 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SelecteurModeBase } from "@/components/metier/SelecteurModeBase";
-import { Alerte, Badge, Bouton, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import { ErreurApi } from "@/lib/api";
 
@@ -131,18 +134,23 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
               />
             </div>
           )}
-          <Bouton
+          <Button
             type="submit"
             className="self-start"
-            iconeGauche={<Plus size={16} />}
             disabled={!saisie.trim() || (groupeObligatoire && !groupe) || ajout.isPending}
             enCours={ajout.isPending}
           >
+            <Plus size={16} aria-hidden="true" />
             {t("ajouter")}
-          </Bouton>
+          </Button>
         </form>
       )}
-      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
+      {erreur && (
+        <Alert variant="erreur">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
 
       {requete.isPending ? (
         <EtatChargement />
@@ -164,15 +172,16 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
                 </Badge>
               ) : (
                 droits.peutRetirer && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     className="text-erreur"
                     aria-label={t("retirer")}
                     onClick={() => setARetirer(entree)}
                   >
                     <Trash2 size={16} aria-hidden="true" />
-                  </Bouton>
+                  </Button>
                 )
               )}
             </li>
@@ -180,28 +189,21 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
         </ul>
       )}
 
-      <Modale
-        ouverte={aRetirer !== null}
+      <DialogueConfirmation
+        ouvert={aRetirer !== null}
+        onFermer={() => {
+          if (!retrait.isPending) setARetirer(null);
+        }}
         titre={t("titreRetrait")}
-        onFermer={retrait.isPending ? undefined : () => setARetirer(null)}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={() => setARetirer(null)} disabled={retrait.isPending}>
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={retrait.isPending}
-              disabled={retrait.isPending}
-              onClick={() => aRetirer && retrait.mutate(aRetirer)}
-            >
-              {t("retirer")}
-            </Bouton>
-          </>
-        }
-      >
-        <p>{t("confirmationRetrait", { libelle: aRetirer?.libelle ?? "" })}</p>
-      </Modale>
+        description={t("confirmationRetrait", { libelle: aRetirer?.libelle ?? "" })}
+        libelleConfirmer={t("retirer")}
+        libelleAnnuler={t("annuler")}
+        variante="destructive"
+        enCours={retrait.isPending}
+        onConfirmer={() => {
+          if (aRetirer) retrait.mutate(aRetirer);
+        }}
+      />
     </section>
   );
 }

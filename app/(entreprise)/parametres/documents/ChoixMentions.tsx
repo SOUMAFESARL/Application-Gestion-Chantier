@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Bouton } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import {
   ajouterMention,
   deplacerMention,
@@ -45,38 +45,38 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
                 <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">{nom}</span>
                 {!lectureSeule && (
                   <>
-                    <Bouton
+                    <Button
                       type="button"
-                      variante="ghost"
-                      taille="sm"
+                      variant="ghost"
+                      size="sm"
                       disabled={rang === 0}
                       aria-label={t("mentions.monter", { mention: nom })}
                       title={t("mentions.monter", { mention: nom })}
                       onClick={() => onChange(deplacerMention(choisies, code, -1))}
                     >
                       <ArrowUp size={16} aria-hidden="true" />
-                    </Bouton>
-                    <Bouton
+                    </Button>
+                    <Button
                       type="button"
-                      variante="ghost"
-                      taille="sm"
+                      variant="ghost"
+                      size="sm"
                       disabled={rang === choisies.length - 1}
                       aria-label={t("mentions.descendre", { mention: nom })}
                       title={t("mentions.descendre", { mention: nom })}
                       onClick={() => onChange(deplacerMention(choisies, code, 1))}
                     >
                       <ArrowDown size={16} aria-hidden="true" />
-                    </Bouton>
-                    <Bouton
+                    </Button>
+                    <Button
                       type="button"
-                      variante="ghost"
-                      taille="sm"
+                      variant="ghost"
+                      size="sm"
                       aria-label={t("mentions.retirer", { mention: nom })}
                       title={t("mentions.retirer", { mention: nom })}
                       onClick={() => onChange(retirerMention(choisies, code))}
                     >
                       <X size={16} aria-hidden="true" />
-                    </Bouton>
+                    </Button>
                   </>
                 )}
               </li>
@@ -91,15 +91,15 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
           <ul className="flex flex-wrap gap-2">
             {disponibles.map((code) => (
               <li key={code}>
-                <Bouton
+                <Button
                   type="button"
-                  variante="secondaire"
-                  taille="sm"
-                  iconeGauche={<Plus size={14} aria-hidden="true" />}
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onChange(ajouterMention(choisies, code))}
                 >
+                  <Plus className="size-3.5" aria-hidden="true" />
                   {t(`codes.${code}`)}
-                </Bouton>
+                </Button>
               </li>
             ))}
           </ul>

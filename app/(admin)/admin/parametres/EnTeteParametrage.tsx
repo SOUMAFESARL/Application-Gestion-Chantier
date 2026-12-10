@@ -1,9 +1,10 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Alerte } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { peutParametrerPlateforme } from "@/features/administration";
 
 import { useAdministrateur } from "../ContexteAdministrateur";
@@ -39,7 +40,10 @@ export function EnTeteParametrage({ section }: { section: SectionParametrage }) 
         }
       />
       {profil && !peutParametrerPlateforme(profil) && (
-        <Alerte type="information">{t("lectureSeule")}</Alerte>
+        <Alert variant="information">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("lectureSeule")}</AlertDescription>
+        </Alert>
       )}
     </>
   );

@@ -127,7 +127,7 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
   ["/rapports/saisie", { type: "REDACTION_JOURNAL" }],
   ["/finance", accesModule("finance")],
   ["/achats", accesModule("achats")],
-  ["/stocks", accesModule("stocks")],
+  ["/stocks", accesModule("stock")],
   ["/rh", accesModule("rh")],
   ["/equipements", accesModule("equipements")],
   ["/qhse", accesModule("qhse")],
@@ -140,11 +140,29 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
   // Tout le monde consulte le calendrier de l'entreprise ; l'écriture, elle, exige
   // `administration.calendrier_gerer` (erratum E-4) et se masque dans l'écran.
   ["/parametres/calendrier", TOUS],
-  // Tout compte consulte l'en-tête et le pied des documents (chaque PDF les lit) ; l'écriture
-  // exige `administration.documents_gerer` et se désactive dans l'écran.
-  ["/parametres/documents", TOUS],
-  ["/parametres", DIRECTION],
-  ["/abonnement", DIRECTION],
+  ["/parametres/documents", permissions("administration.documents_gerer", "administration.entreprise_modifier")],
+  ["/parametres/configuration", permissions("administration.entreprise_modifier", "administration.documents_gerer")],
+  [
+    "/parametres",
+    permissions(
+      "administration.collaborateurs_voir",
+      "administration.roles_gerer",
+      "administration.entreprise_modifier",
+      "administration.documents_gerer",
+      "administration.calendrier_gerer",
+      "projets.modeles_gerer",
+    ),
+  ],
+  ["/abonnement/tarifs", permissions("administration.abonnement_voir", "administration.abonnement_gerer")],
+  ["/abonnement/historique", permissions("administration.factures_voir", "administration.abonnement_voir")],
+  [
+    "/abonnement",
+    permissions(
+      "administration.abonnement_voir",
+      "administration.abonnement_gerer",
+      "administration.factures_voir",
+    ),
+  ],
 ];
 
 function correspond(chemin: string, prefixe: string): boolean {
@@ -166,7 +184,17 @@ export function routeAutorisee(droits: Droits | null, chemin: string): boolean {
 }
 
 /** Les pages d'accueil possibles, dans l'ordre de préférence. Le profil est ouvert à tous. */
-const ROUTES_ACCUEIL = ["/tableau-de-bord", "/projets", "/rapports", "/planning", "/documents", "/tiers", "/profil"];
+const ROUTES_ACCUEIL = [
+  "/tableau-de-bord",
+  "/projets",
+  "/rapports",
+  "/planning",
+  "/documents",
+  "/stocks",
+  "/equipements",
+  "/tiers",
+  "/profil",
+];
 
 /**
  * La page où l'on arrive : le tableau de bord, sinon le premier module ouvert au compte.

@@ -7,7 +7,14 @@ import { useEffect, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Bouton, Modale } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { creerException, supprimerException } from "@/features/calendrier/adaptateur";
 import { CLE_CALENDRIER } from "@/features/calendrier/cles";
@@ -95,85 +102,83 @@ export function ModaleException({ jour, calendrier, onFermer }: Props) {
       : t(ouvre ? "modale.titreOuvre" : "modale.titreNonOuvre", { date: libelleDuJour(jour.date) });
 
   return (
-    <Modale
-      ouverte={jour !== null}
-      titre={titre}
-      libelleFermeture={t("modale.fermer")}
-      onFermer={enCours ? undefined : onFermer}
-      actions={
-        <>
-          <Bouton variante="ghost" disabled={enCours} onClick={onFermer}>
+    <Dialog open={jour !== null} onOpenChange={(o) => !o && !enCours && onFermer()}>
+      <DialogContent className="sm:max-w-[480px]" showCloseButton={!enCours}>
+        <DialogHeader>
+          <DialogTitle>{titre}</DialogTitle>
+        </DialogHeader>
+        {jour && exception && (
+          <div className="flex flex-col gap-2">
+            <p>
+              {exception.ouvre ? t("modale.exceptionOuvre") : t("modale.exceptionNonOuvre")}
+            </p>
+            <p className="font-semibold text-neutral-900">{exception.motif}</p>
+            <p className="text-neutral-600">{t("modale.aideRetrait")}</p>
+          </div>
+        )}
+
+        {jour && !exception && (
+          <form
+            id={ID_FORM_EXCEPTION}
+            noValidate
+            onSubmit={formulaire.handleSubmit((valeurs) =>
+              creation.mutate({ date: jour.date, ouvre, motif: valeurs.motif }),
+            )}
+            className="flex flex-col gap-3"
+          >
+            <p className="text-neutral-600">
+              {ouvre ? t("modale.descriptionOuvre") : t("modale.descriptionNonOuvre")}
+            </p>
+            <label
+              className="flex flex-col gap-1.5 text-sm font-semibold text-neutral-800"
+              htmlFor={idMotif}
+            >
+              {t("modale.motif")}
+              <Input
+                id={idMotif}
+                {...formulaire.register("motif")}
+                placeholder={t("modale.motifPlaceholder")}
+                maxLength={MOTIF_EXCEPTION_MAX}
+                disabled={enCours}
+                aria-invalid={erreurMotif ? true : undefined}
+                aria-describedby={erreurMotif ? idErreurMotif : undefined}
+              />
+            </label>
+            {erreurMotif ? (
+              <p id={idErreurMotif} className="-mt-2 text-xs font-medium text-erreur">
+                {erreurMotif}
+              </p>
+            ) : (
+              <p className="-mt-2 text-xs text-neutral-600">
+                {t("modale.aideMotif", { n: motifSaisi.length, max: MOTIF_EXCEPTION_MAX })}
+              </p>
+            )}
+          </form>
+        )}
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="ghost" disabled={enCours} onClick={onFermer}>
             {t("modale.annuler")}
-          </Bouton>
+          </Button>
           {exception ? (
-            <Bouton
-              variante="danger"
+            <Button
+              type="button"
+              variant="destructive"
               enCours={retrait.isPending}
               onClick={() => retrait.mutate(exception.id)}
             >
               {retrait.isPending ? t("modale.retraitEnCours") : t("modale.retirer")}
-            </Bouton>
+            </Button>
           ) : (
-            <Bouton
-              variante="primaire"
+            <Button
               type="submit"
               form={ID_FORM_EXCEPTION}
               enCours={creation.isPending}
             >
               {creation.isPending ? t("modale.enCours") : t("modale.confirmer")}
-            </Bouton>
+            </Button>
           )}
-        </>
-      }
-    >
-      {jour && exception && (
-        <div className="flex flex-col gap-2">
-          <p>
-            {exception.ouvre ? t("modale.exceptionOuvre") : t("modale.exceptionNonOuvre")}
-          </p>
-          <p className="font-semibold text-neutral-900">{exception.motif}</p>
-          <p className="text-neutral-600">{t("modale.aideRetrait")}</p>
-        </div>
-      )}
-
-      {jour && !exception && (
-        <form
-          id={ID_FORM_EXCEPTION}
-          noValidate
-          onSubmit={formulaire.handleSubmit((valeurs) =>
-            creation.mutate({ date: jour.date, ouvre, motif: valeurs.motif }),
-          )}
-          className="flex flex-col gap-3"
-        >
-          <p className="text-neutral-600">
-            {ouvre ? t("modale.descriptionOuvre") : t("modale.descriptionNonOuvre")}
-          </p>
-          <label
-            className="flex flex-col gap-1.5 text-sm font-semibold text-neutral-800"
-            htmlFor={idMotif}
-          >
-            {t("modale.motif")}
-            <Input
-              id={idMotif}
-              {...formulaire.register("motif")}
-              placeholder={t("modale.motifPlaceholder")}
-              maxLength={MOTIF_EXCEPTION_MAX}
-              disabled={enCours}
-              aria-invalid={erreurMotif ? true : undefined}
-              aria-describedby={erreurMotif ? idErreurMotif : undefined}
-            />
-          </label>
-          {erreurMotif ? (
-            <p id={idErreurMotif} className="-mt-2 text-xs font-medium text-erreur">
-              {erreurMotif}
-            </p>
-          ) : (
-            <p className="-mt-2 text-xs text-neutral-500">
-              {t("modale.aideMotif", { n: motifSaisi.length, max: MOTIF_EXCEPTION_MAX })}
-            </p>
-          )}
-        </form>
-      )}
-    </Modale>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

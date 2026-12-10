@@ -9,8 +9,15 @@ import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, Undo2, VenetianMask } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { Bouton, Modale } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { ProfilUtilisateur } from "@/features/auth/api";
 import { droitsDuRole, versDroits } from "@/features/habilitations/adaptateur";
 import type { Droits } from "@/features/habilitations/types";
@@ -288,49 +295,50 @@ function ModaleIncarnation({ onFermer }: { onFermer: () => void }) {
   }
 
   return (
-    <Modale
-      ouverte
-      titre="Voir en tant que… (outil de test)"
-      onFermer={onFermer}
-      actions={
-        <>
-          <Bouton variante="ghost" onClick={onFermer}>
+    <Dialog open onOpenChange={(ouvert) => !ouvert && onFermer()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Voir en tant que… (outil de test)</DialogTitle>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4 text-sm">
+          <p className="text-neutral-600">
+            Les droits deviennent ceux du rôle, tel qu’il est paramétré dans « Rôles ». Les appels
+            partent toujours au nom du DG.
+          </p>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-medium text-neutral-900">Rôle</span>
+            <Combobox
+              options={optionsRoles}
+              valeur={roleId}
+              onChange={setRoleId}
+              placeholder={roles.isPending ? "Chargement…" : "Choisir un rôle…"}
+              placeholderRecherche="Rechercher un rôle…"
+              aucunResultat="Aucun rôle."
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-medium text-neutral-900">Personne (ses chantiers)</span>
+            <Combobox
+              options={options}
+              valeur={choix}
+              onChange={setCollaborateurId}
+              placeholder={projets.isPending ? "Chargement…" : "Aucun chantier dans l’entreprise"}
+              placeholderRecherche="Rechercher une personne…"
+              aucunResultat="Aucune personne."
+            />
+          </label>
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onFermer}>
             Annuler
-          </Bouton>
-          <Bouton variante="primaire" disabled={!roleId || !choix} onClick={incarner}>
+          </Button>
+          <Button type="button" disabled={!roleId || !choix} onClick={incarner}>
             Incarner
-          </Bouton>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4 text-sm">
-        <p className="text-neutral-600">
-          Les droits deviennent ceux du rôle, tel qu’il est paramétré dans « Rôles ». Les appels
-          partent toujours au nom du DG.
-        </p>
-        <label className="flex flex-col gap-1.5">
-          <span className="font-medium text-neutral-900">Rôle</span>
-          <Combobox
-            options={optionsRoles}
-            valeur={roleId}
-            onChange={setRoleId}
-            placeholder={roles.isPending ? "Chargement…" : "Choisir un rôle…"}
-            placeholderRecherche="Rechercher un rôle…"
-            aucunResultat="Aucun rôle."
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="font-medium text-neutral-900">Personne (ses chantiers)</span>
-          <Combobox
-            options={options}
-            valeur={choix}
-            onChange={setCollaborateurId}
-            placeholder={projets.isPending ? "Chargement…" : "Aucun chantier dans l’entreprise"}
-            placeholderRecherche="Rechercher une personne…"
-            aucunResultat="Aucune personne."
-          />
-        </label>
-      </div>
-    </Modale>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

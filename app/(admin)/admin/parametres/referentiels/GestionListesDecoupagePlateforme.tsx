@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
+  CircleX,
   Download,
   FileUp,
   ListChecks,
@@ -16,9 +18,20 @@ import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Badge, Bouton, Champ, EtatChargement, EtatErreur, EtatVide, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { FiltreTableau } from "@/components/ui/tableau-liste";
@@ -363,13 +376,14 @@ export function GestionListesDecoupagePlateforme() {
         <div className="flex flex-wrap items-center gap-2">
           <MenuExport exporter={exporter} lignes={listesFiltrees} />
           {peutAgir && (
-            <Bouton
-              taille="sm"
-              iconeGauche={<Plus size={16} />}
+            <Button
+              type="button"
+              size="sm"
               onClick={ouvrirCreationListe}
             >
+              <Plus className="size-4" aria-hidden="true" />
               {t("nouvelleListe")}
-            </Bouton>
+            </Button>
           )}
         </div>
       </div>
@@ -412,13 +426,14 @@ export function GestionListesDecoupagePlateforme() {
                 ]}
               />
               {filtresActifs && (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setCriteres(CRITERES_LISTES_DECOUPAGE_VIDES)}
                 >
                   {t("reinitialiserFiltres")}
-                </Bouton>
+                </Button>
               )}
             </div>
             <span className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
@@ -525,35 +540,40 @@ export function GestionListesDecoupagePlateforme() {
                   </div>
                   {peutAgir && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Bouton
-                        variante="secondaire"
-                        taille="sm"
-                        iconeGauche={
-                          listeActive.estActif ? <PowerOff size={15} /> : <Power size={15} />
-                        }
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         enCours={basculeStatutListe.isPending}
                         disabled={basculeStatutListe.isPending}
                         onClick={() => basculeStatutListe.mutate(listeActive)}
                       >
+                        {listeActive.estActif ? (
+                          <PowerOff className="size-4" aria-hidden="true" />
+                        ) : (
+                          <Power className="size-4" aria-hidden="true" />
+                        )}
                         {listeActive.estActif ? t("desactiverListe") : t("activerListe")}
-                      </Bouton>
-                      <Bouton
-                        variante="ghost"
-                        taille="sm"
-                        iconeGauche={<Pencil size={15} />}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => ouvrirModificationListe(listeActive)}
                       >
+                        <Pencil className="size-4" aria-hidden="true" />
                         {t("modifierListe")}
-                      </Bouton>
-                      <Bouton
-                        variante="ghost"
-                        taille="sm"
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         className="text-erreur"
-                        iconeGauche={<Trash2 size={15} />}
                         onClick={() => ouvrirSuppressionListe(listeActive)}
                       >
+                        <Trash2 className="size-4" aria-hidden="true" />
                         {t("supprimerListe")}
-                      </Bouton>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -599,28 +619,28 @@ export function GestionListesDecoupagePlateforme() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Bouton
+                      <Button
                         type="submit"
-                        taille="sm"
-                        iconeGauche={<Plus size={16} />}
+                        size="sm"
                         disabled={!saisieValeur.trim() || ajoutValeur.isPending}
                         enCours={ajoutValeur.isPending}
                       >
+                        <Plus className="size-4" aria-hidden="true" />
                         {t("ajouterValeur")}
-                      </Bouton>
+                      </Button>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <Bouton
+                        <Button
                           type="button"
-                          variante="secondaire"
-                          taille="sm"
-                          iconeGauche={<Download size={15} />}
+                          variant="outline"
+                          size="sm"
                           enCours={telechargementModele.isPending}
                           disabled={telechargementModele.isPending}
                           onClick={() => telechargementModele.mutate()}
                         >
+                          <Download className="size-4" aria-hidden="true" />
                           {t("telechargerModeleExcel")}
-                        </Bouton>
+                        </Button>
                         <input
                           ref={champFichierRef}
                           type="file"
@@ -632,23 +652,28 @@ export function GestionListesDecoupagePlateforme() {
                             if (fichier) importFichier.mutate({ cible: listeActive, fichier });
                           }}
                         />
-                        <Bouton
+                        <Button
                           type="button"
-                          variante="secondaire"
-                          taille="sm"
-                          iconeGauche={<FileUp size={15} />}
+                          variant="outline"
+                          size="sm"
                           enCours={importFichier.isPending}
                           disabled={importFichier.isPending}
                           onClick={() => champFichierRef.current?.click()}
                         >
+                          <FileUp className="size-4" aria-hidden="true" />
                           {t("importerExcel")}
-                        </Bouton>
+                        </Button>
                       </div>
                     </div>
                   </form>
                 )}
 
-                {erreurValeur && <Alerte type="erreur">{erreurValeur}</Alerte>}
+                {erreurValeur && (
+                  <Alert variant="erreur">
+                    <CircleX aria-hidden="true" />
+                    <AlertDescription>{erreurValeur}</AlertDescription>
+                  </Alert>
+                )}
 
                 <div className="relative">
                   <Search
@@ -683,23 +708,25 @@ export function GestionListesDecoupagePlateforme() {
                         </div>
                         {peutAgir && (
                           <div className="flex items-center gap-1">
-                            <Bouton
-                              variante="ghost"
-                              taille="sm"
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
                               aria-label={t("modifierValeur")}
                               onClick={() => ouvrirModificationValeur(valeur)}
                             >
-                              <Pencil size={15} aria-hidden="true" />
-                            </Bouton>
-                            <Bouton
-                              variante="ghost"
-                              taille="sm"
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
                               className="text-erreur"
                               aria-label={t("supprimerValeur")}
                               onClick={() => setValeurASupprimer(valeur)}
                             >
-                              <Trash2 size={15} aria-hidden="true" />
-                            </Bouton>
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
                           </div>
                         )}
                       </li>
@@ -713,142 +740,184 @@ export function GestionListesDecoupagePlateforme() {
       )}
 
       {/* Modale de création / modification d'une liste */}
-      <Modale
-        ouverte={modaleListe !== null}
-        titre={modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
-        onFermer={enregistrementListe.isPending ? undefined : () => setModaleListe(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
+      <Dialog
+        open={modaleListe !== null}
+        onOpenChange={(o) => !o && !enregistrementListe.isPending && setModaleListe(null)}
+      >
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>
+              {modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <ChampFormulaire
+              libelle={t("champLibelleListe")}
+              placeholder={t("placeholderLibelleListe")}
+              value={libelleListe}
+              maxLength={100}
+              disabled={enregistrementListe.isPending}
+              onChange={(e) => setLibelleListe(e.target.value)}
+            />
+            <ChampFormulaire
+              libelle={t("champDescriptionListe")}
+              placeholder={t("placeholderDescriptionListe")}
+              value={descriptionListe}
+              maxLength={300}
+              disabled={enregistrementListe.isPending}
+              onChange={(e) => setDescriptionListe(e.target.value)}
+            />
+            {modaleListe?.mode === "modifier" && (
+              <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-800">
+                <Checkbox
+                  checked={estActifListe}
+                  disabled={enregistrementListe.isPending}
+                  onCheckedChange={(v) => setEstActifListe(v === true)}
+                />
+                <span>{t("champEstActifListe")}</span>
+              </label>
+            )}
+            {modaleListe?.mode === "creer" && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-neutral-800">
+                  {t("champValeursInitiales")}
+                </label>
+                <Textarea
+                  rows={4}
+                  value={valeursInitiales}
+                  placeholder={t("placeholderValeursInitiales")}
+                  disabled={enregistrementListe.isPending}
+                  onChange={(e) => setValeursInitiales(e.target.value)}
+                />
+                <span className="text-xs text-neutral-600">{t("aideValeursInitiales")}</span>
+              </div>
+            )}
+            {erreurModaleListe && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurModaleListe}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="ghost"
               onClick={() => setModaleListe(null)}
               disabled={enregistrementListe.isPending}
             >
               {t("annuler")}
-            </Bouton>
-            <Bouton
+            </Button>
+            <Button
+              type="button"
               enCours={enregistrementListe.isPending}
               disabled={!libelleListe.trim() || enregistrementListe.isPending}
               onClick={() => enregistrementListe.mutate()}
             >
               {t("enregistrer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Champ
-            libelle={t("champLibelleListe")}
-            placeholder={t("placeholderLibelleListe")}
-            value={libelleListe}
-            maxLength={100}
-            disabled={enregistrementListe.isPending}
-            onChange={(e) => setLibelleListe(e.target.value)}
-          />
-          <Champ
-            libelle={t("champDescriptionListe")}
-            placeholder={t("placeholderDescriptionListe")}
-            value={descriptionListe}
-            maxLength={300}
-            disabled={enregistrementListe.isPending}
-            onChange={(e) => setDescriptionListe(e.target.value)}
-          />
-          {modaleListe?.mode === "modifier" && (
-            <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-800">
-              <Checkbox
-                checked={estActifListe}
-                disabled={enregistrementListe.isPending}
-                onCheckedChange={(v) => setEstActifListe(v === true)}
-              />
-              <span>{t("champEstActifListe")}</span>
-            </label>
-          )}
-          {modaleListe?.mode === "creer" && (
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-semibold text-neutral-800">
-                {t("champValeursInitiales")}
-              </label>
-              <Textarea
-                rows={4}
-                value={valeursInitiales}
-                placeholder={t("placeholderValeursInitiales")}
-                disabled={enregistrementListe.isPending}
-                onChange={(e) => setValeursInitiales(e.target.value)}
-              />
-              <span className="text-xs text-neutral-500">{t("aideValeursInitiales")}</span>
-            </div>
-          )}
-          {erreurModaleListe && <Alerte type="erreur">{erreurModaleListe}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modale de modification d'une valeur */}
-      <Modale
-        ouverte={modaleValeur !== null}
-        titre={t("titreModifierValeur")}
-        onFermer={modificationValeur.isPending ? undefined : () => setModaleValeur(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
+      <Dialog
+        open={modaleValeur !== null}
+        onOpenChange={(o) => !o && !modificationValeur.isPending && setModaleValeur(null)}
+      >
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("titreModifierValeur")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <ChampFormulaire
+              libelle={t("champNouvelleValeur")}
+              value={libelleValeurModif}
+              maxLength={200}
+              disabled={modificationValeur.isPending}
+              onChange={(e) => setLibelleValeurModif(e.target.value)}
+            />
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-semibold text-neutral-800">{t("champGroupe")}</span>
+              <Combobox
+                options={groupesPresents}
+                valeur={groupeValeurModif}
+                onChange={(v) => setGroupeValeurModif(v.slice(0, LONGUEUR_MAX_GROUPE))}
+                placeholder={t("placeholderGroupe")}
+                placeholderRecherche={t("rechercherGroupe")}
+                aucunResultat={t("aucunGroupe")}
+                libelleSaisieLibre={(saisie) => t("creerGroupe", { saisie })}
+                aria-label={t("champGroupe")}
+                className="h-[var(--input-height-md)]"
+                disabled={modificationValeur.isPending}
+              />
+            </div>
+            {erreurModaleValeur && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurModaleValeur}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="ghost"
               onClick={() => setModaleValeur(null)}
               disabled={modificationValeur.isPending}
             >
               {t("annuler")}
-            </Bouton>
-            <Bouton
+            </Button>
+            <Button
+              type="button"
               enCours={modificationValeur.isPending}
               disabled={!libelleValeurModif.trim() || modificationValeur.isPending}
               onClick={() => modificationValeur.mutate()}
             >
               {t("enregistrer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Champ
-            libelle={t("champNouvelleValeur")}
-            value={libelleValeurModif}
-            maxLength={200}
-            disabled={modificationValeur.isPending}
-            onChange={(e) => setLibelleValeurModif(e.target.value)}
-          />
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-neutral-800">{t("champGroupe")}</span>
-            <Combobox
-              options={groupesPresents}
-              valeur={groupeValeurModif}
-              onChange={(v) => setGroupeValeurModif(v.slice(0, LONGUEUR_MAX_GROUPE))}
-              placeholder={t("placeholderGroupe")}
-              placeholderRecherche={t("rechercherGroupe")}
-              aucunResultat={t("aucunGroupe")}
-              libelleSaisieLibre={(saisie) => t("creerGroupe", { saisie })}
-              aria-label={t("champGroupe")}
-              className="h-[var(--input-height-md)]"
-              disabled={modificationValeur.isPending}
-            />
-          </div>
-          {erreurModaleValeur && <Alerte type="erreur">{erreurModaleValeur}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modale de suppression d'une liste */}
-      <Modale
-        ouverte={listeASupprimer !== null}
-        titre={t("titreSupprimerListe")}
-        onFermer={
-          suppressionListe.isPending || basculeStatutListe.isPending
-            ? undefined
-            : () => {
-                setListeASupprimer(null);
-                setErreurSuppressionListe(null);
-              }
-        }
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
+      <Dialog
+        open={listeASupprimer !== null}
+        onOpenChange={(o) => {
+          if (!o && !suppressionListe.isPending && !basculeStatutListe.isPending) {
+            setListeASupprimer(null);
+            setErreurSuppressionListe(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("titreSupprimerListe")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <p>{t("confirmationSupprimerListe", { libelle: listeASupprimer?.libelle ?? "" })}</p>
+            {listeASupprimer && nbUtilisationsListeASupprimer > 0 && (
+              <Alert variant="avertissement">
+                <AlertTriangle aria-hidden="true" />
+                <AlertDescription>
+                  {t("avertissementListeUtilisee", {
+                    plateforme: listeASupprimer.nombreUtilisationsPlateforme,
+                    entreprises: listeASupprimer.nombreUtilisationsEntreprises,
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {erreurSuppressionListe && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurSuppressionListe}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="ghost"
               onClick={() => {
                 setListeASupprimer(null);
                 setErreurSuppressionListe(null);
@@ -856,70 +925,44 @@ export function GestionListesDecoupagePlateforme() {
               disabled={suppressionListe.isPending || basculeStatutListe.isPending}
             >
               {t("annuler")}
-            </Bouton>
+            </Button>
             {listeASupprimer && nbUtilisationsListeASupprimer > 0 && listeASupprimer.estActif && (
-              <Bouton
-                variante="secondaire"
-                iconeGauche={<PowerOff size={15} />}
+              <Button
+                type="button"
+                variant="outline"
                 enCours={basculeStatutListe.isPending}
                 disabled={basculeStatutListe.isPending || suppressionListe.isPending}
                 onClick={() => basculeStatutListe.mutate(listeASupprimer)}
               >
+                <PowerOff className="size-4" aria-hidden="true" />
                 {t("desactiverListe")}
-              </Bouton>
+              </Button>
             )}
-            <Bouton
-              variante="danger"
+            <Button
+              type="button"
+              variant="destructive"
               enCours={suppressionListe.isPending}
               disabled={suppressionListe.isPending || basculeStatutListe.isPending}
               onClick={() => listeASupprimer && suppressionListe.mutate(listeASupprimer)}
             >
               {t("supprimerListe")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p>{t("confirmationSupprimerListe", { libelle: listeASupprimer?.libelle ?? "" })}</p>
-          {listeASupprimer && nbUtilisationsListeASupprimer > 0 && (
-            <Alerte type="avertissement">
-              {t("avertissementListeUtilisee", {
-                plateforme: listeASupprimer.nombreUtilisationsPlateforme,
-                entreprises: listeASupprimer.nombreUtilisationsEntreprises,
-              })}
-            </Alerte>
-          )}
-          {erreurSuppressionListe && <Alerte type="erreur">{erreurSuppressionListe}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modale de suppression d'une valeur */}
-      <Modale
-        ouverte={valeurASupprimer !== null}
+      <DialogueConfirmation
+        ouvert={valeurASupprimer !== null}
+        onFermer={() => !suppressionValeur.isPending && setValeurASupprimer(null)}
         titre={t("titreSupprimerValeur")}
-        onFermer={suppressionValeur.isPending ? undefined : () => setValeurASupprimer(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setValeurASupprimer(null)}
-              disabled={suppressionValeur.isPending}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppressionValeur.isPending}
-              disabled={suppressionValeur.isPending}
-              onClick={() => valeurASupprimer && suppressionValeur.mutate(valeurASupprimer)}
-            >
-              {t("supprimerValeur")}
-            </Bouton>
-          </>
-        }
-      >
-        <p>{t("confirmationSupprimerValeur", { libelle: valeurASupprimer?.libelle ?? "" })}</p>
-      </Modale>
+        description={t("confirmationSupprimerValeur", { libelle: valeurASupprimer?.libelle ?? "" })}
+        libelleAnnuler={t("annuler")}
+        libelleConfirmer={t("supprimerValeur")}
+        variante="destructive"
+        enCours={suppressionValeur.isPending}
+        onConfirmer={() => valeurASupprimer && suppressionValeur.mutate(valeurASupprimer)}
+      />
     </section>
   );
 }

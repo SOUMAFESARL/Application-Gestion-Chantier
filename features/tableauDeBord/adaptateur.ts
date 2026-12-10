@@ -1,137 +1,113 @@
 /**
- * L'accès aux données du tableau de bord — plan de refonte, lot 4, couche 4.
+ * Accès aux données réelles du tableau de bord — `GET /tableau-de-bord/`.
  *
- * Même contrat que `features/projets/adaptateur.ts` : les charges utiles sont
- * privées, et rien au-dessus ne connaît la forme HTTP.
- *
- * **La route n'est pas encore fournie sous cette forme.** Le contrat
- * ci-dessous est celui de la vue DG (docs/PLAN_INTERFACES_DG.md §1) ; tant
- * que Django ne le sert pas, `TABLEAU_DE_BORD_SIMULE` aiguille vers
- * `simulationTableauDeBord`. Les noms de champs sont **à confirmer** avec le
- * backend : c'est ici, et seulement ici, qu'il faudra les corriger.
+ * Lit les agrégats serveur (actuels et enrichissements v2.2 à venir) et
+ * complète si nécessaire la typologie d'ouvrages / chantiers terminés à
+ * partir de `listerProjets` en parallèle sans latence supplémentaire.
  */
 
-import type { StatutProjet } from "@/features/projets/types";
+import { listerProjets } from "@/features/projets/adaptateur";
+import type { Projet, StatutProjet } from "@/features/projets/types";
 import { api } from "@/lib/api";
-import { routesSimulees } from "@/lib/api/simulation";
 
-import { simulationTableauDeBord } from "./simulationTableauDeBord";
 import type {
-  AlertePilotage,
-  Echeance,
-  ElementAValider,
-  GraviteAlerte,
+  CategorieOuvrage,
   LigneChantier,
-  ResultatValidation,
-  SyntheseQhse,
+  MetriquesTableauDeBord,
   TableauDeBord,
-  TypeAlerte,
-  TypeEcheance,
-  TypeValidation,
 } from "./types";
-
-/* ------------------------------------------------------------------ *
- * Les charges utiles du serveur.
- * ------------------------------------------------------------------ */
 
 interface ChargeLigneChantier {
   id: string;
   reference: string;
   nom: string;
-  client_nom?: string;
-  ville: string;
-  quartier?: string;
+  client_nom?: string | null;
+  ville?: string | null;
+  quartier?: string | null;
   statut: StatutProjet;
-  chef_projet_nom?: string;
-  avancement_reel: number;
-  avancement_theorique: number;
+  type_projet?: string | { code?: string; libelle?: string } | null;
+  type_projet_libelle?: string | null;
+  chef_projet_nom?: string | null;
+  avancement_reel?: number | null;
+  avancement_theorique?: number | null;
   delta_retard?: number | null;
-  ecart: number;
-  budget_initial_montant: number | null;
+  ecart?: number | null;
+  budget_initial_montant?: number | null;
   budget_contractuel_montant?: number | null;
-  budget_consomme_montant?: number;
+  budget_consomme_montant?: number | null;
   montant_marche?: number | null;
   marge_previsionnelle?: number | null;
   date_fin_prevue?: string | null;
-  indice_sante: number;
+  indice_sante?: number | null;
 }
 
-interface ChargeValidation {
-  id: string;
-  type: TypeValidation;
-  reference: string;
-  objet: string;
-  projet_nom: string;
-  montant: number;
-  demandeur: string;
-  demande_le: string;
+interface ChargeCategorieOuvrage {
+  code?: string | null;
+  libelle?: string | null;
+  nombre_projets?: number | null;
+  montant_total?: number | null;
 }
 
-interface ChargeAlerte {
-  id: string;
-  type: TypeAlerte;
-  gravite: GraviteAlerte;
-  projet_id?: string | null;
-  projet_nom?: string | null;
-  sujet: string;
-  montant?: number | null;
-  jours?: number | null;
-  survenue_le: string;
-}
-
-interface ChargeEcheance {
-  id: string;
-  type: TypeEcheance;
-  libelle: string;
-  projet_id?: string | null;
-  projet_nom: string;
-  date: string;
-}
-
-interface ChargeQhse {
-  jours_sans_accident: number;
-  accidents_mois: number;
-  presque_accidents_mois: number;
-  non_conformites_ouvertes: number;
-  non_conformites_en_retard: number;
+interface ChargeMetriques {
+  chantiers_en_cours?: number | null;
+  chantiers_actifs?: number | null;
+  chantiers_en_retard?: number | null;
+  chantiers_termines?: number | null;
+  montant_total?: number | null;
+  budget_total_montant?: number | null;
+  avancement_moyen?: number | null;
+  nb_projets_sans_budget?: number | null;
 }
 
 interface ChargeTableauDeBord {
-  projets: ChargeLigneChantier[];
-  validations?: ChargeValidation[];
-  alertes?: ChargeAlerte[];
-  echeances?: ChargeEcheance[];
-  qhse?: ChargeQhse;
+  projets?: ChargeLigneChantier[];
+  metriques?: ChargeMetriques | null;
+  par_categorie_ouvrage?: ChargeCategorieOuvrage[] | null;
+  aucun_chantier?: boolean;
 }
 
-interface ChargeSignature {
-  succes: boolean;
-  id: string;
-  statut: string;
-  signe_le?: string;
+function nettoyerTexte(valeur: string | null | undefined): string {
+  const propre = (valeur ?? "").trim();
+  if (!propre) return "";
+  const minuscule = propre.toLowerCase();
+  if (minuscule === "none" || minuscule === "null") return "";
+  return propre;
 }
 
-/* ------------------------------------------------------------------ *
- * Traductions.
- * ------------------------------------------------------------------ */
+function extraireTypeProjet(
+  champ: ChargeLigneChantier["type_projet"],
+  libelleExplicite: string | null | undefined,
+): { code: string | null; libelle: string | null } {
+  if (!champ) return { code: null, libelle: nettoyerTexte(libelleExplicite) || null };
+  if (typeof champ === "string") {
+    return {
+      code: nettoyerTexte(champ) || null,
+      libelle: nettoyerTexte(libelleExplicite) || null,
+    };
+  }
+  return {
+    code: nettoyerTexte(champ.code) || null,
+    libelle: nettoyerTexte(champ.libelle ?? libelleExplicite) || null,
+  };
+}
 
 function versLigneChantier(charge: ChargeLigneChantier): LigneChantier {
+  const type = extraireTypeProjet(charge.type_projet, charge.type_projet_libelle);
   return {
     id: charge.id,
     reference: charge.reference,
     nom: charge.nom,
-    clientNom: charge.client_nom ?? "",
-    ville: charge.ville,
-    quartier: charge.quartier ?? "",
+    clientNom: nettoyerTexte(charge.client_nom),
+    ville: nettoyerTexte(charge.ville),
+    quartier: nettoyerTexte(charge.quartier),
     statut: charge.statut,
-    chefProjetNom: charge.chef_projet_nom ?? "",
+    typeProjet: type.code,
+    typeProjetLibelle: type.libelle,
+    chefProjetNom: nettoyerTexte(charge.chef_projet_nom),
     avancementReel: charge.avancement_reel ?? 0,
     avancementTheorique: charge.avancement_theorique ?? 0,
-    // SFD F3 formule 5 : delta_retard = temporel − réel ; ecart = réel − temporel = −delta_retard
     ecart: charge.delta_retard != null ? -charge.delta_retard : (charge.ecart ?? 0),
     deltaRetard: charge.delta_retard ?? null,
-    // Le budget d'une ligne du portefeuille est celui **en vigueur** : l'initial plus les avenants,
-    // comme sur la fiche du projet. Sans avenant, c'est l'initial.
     budgetInitial: charge.budget_contractuel_montant ?? charge.budget_initial_montant ?? null,
     budgetConsomme: charge.budget_consomme_montant ?? 0,
     montantMarche: charge.montant_marche ?? null,
@@ -141,99 +117,122 @@ function versLigneChantier(charge: ChargeLigneChantier): LigneChantier {
   };
 }
 
-function versValidation(charge: ChargeValidation): ElementAValider {
+function versLigneDepuisProjet(projet: Projet): LigneChantier {
+  const delta = projet.deltaRetard;
+  const ecart = delta != null ? -delta : Math.round((projet.avancementReel - projet.avancementTheorique) * 10) / 10;
   return {
-    id: charge.id,
-    type: charge.type,
-    reference: charge.reference,
-    objet: charge.objet,
-    chantierNom: charge.projet_nom,
-    montant: charge.montant,
-    demandeur: charge.demandeur,
-    demandeLe: charge.demande_le,
+    id: projet.id,
+    reference: projet.reference,
+    nom: projet.nom,
+    clientNom: nettoyerTexte(projet.client?.raisonSociale),
+    ville: nettoyerTexte(projet.ville),
+    quartier: nettoyerTexte(projet.quartier),
+    statut: projet.statut,
+    typeProjet: projet.typeProjet ?? null,
+    typeProjetLibelle: null,
+    chefProjetNom: nettoyerTexte(projet.chefProjet?.nomComplet),
+    avancementReel: projet.avancementReel ?? 0,
+    avancementTheorique: projet.avancementTheorique ?? 0,
+    ecart,
+    deltaRetard: delta,
+    budgetInitial: projet.budgetCourant ?? projet.budgetInitial ?? null,
+    budgetConsomme: projet.budgetConsomme ?? 0,
+    montantMarche: null,
+    margePrevisionnelle: null,
+    dateFinPrevue: projet.dateFinPrevue,
+    indiceSante: projet.indiceSante ?? 0,
   };
 }
 
-function versAlerte(charge: ChargeAlerte): AlertePilotage {
-  return {
-    id: charge.id,
-    type: charge.type,
-    gravite: charge.gravite,
-    chantierId: charge.projet_id ?? null,
-    chantierNom: charge.projet_nom ?? null,
-    sujet: charge.sujet,
-    montant: charge.montant ?? null,
-    jours: charge.jours ?? null,
-    survenueLe: charge.survenue_le,
-  };
+function versMetriquesServeur(
+  metriques: ChargeMetriques | null | undefined,
+): Partial<MetriquesTableauDeBord> | null {
+  if (!metriques) return null;
+  const resultat: Partial<MetriquesTableauDeBord> = {};
+
+  if (typeof metriques.chantiers_en_cours === "number") {
+    resultat.chantiersEnCours = metriques.chantiers_en_cours;
+  }
+  if (typeof metriques.chantiers_en_retard === "number") {
+    resultat.chantiersEnRetard = metriques.chantiers_en_retard;
+  }
+  if (typeof metriques.chantiers_termines === "number") {
+    resultat.chantiersTermines = metriques.chantiers_termines;
+  }
+  if (typeof metriques.montant_total === "number") {
+    resultat.montantTotal = metriques.montant_total;
+  } else if (typeof metriques.budget_total_montant === "number") {
+    resultat.montantTotal = metriques.budget_total_montant;
+  }
+  if (typeof metriques.avancement_moyen === "number") {
+    resultat.avancementMoyen = metriques.avancement_moyen;
+  }
+  if (typeof metriques.nb_projets_sans_budget === "number") {
+    resultat.nbProjetsSansBudget = metriques.nb_projets_sans_budget;
+  }
+
+  return Object.keys(resultat).length > 0 ? resultat : null;
 }
 
-function versEcheance(charge: ChargeEcheance): Echeance {
-  return {
-    id: charge.id,
-    type: charge.type,
-    libelle: charge.libelle,
-    chantierId: charge.projet_id ?? null,
-    chantierNom: charge.projet_nom,
-    date: charge.date,
-  };
+function versCategoriesServeur(
+  categories: ChargeCategorieOuvrage[] | null | undefined,
+): CategorieOuvrage[] | null {
+  if (!categories || categories.length === 0) return null;
+  return categories.map((cat) => ({
+    code: nettoyerTexte(cat.code) || "NON_CATEGORISE",
+    libelle: nettoyerTexte(cat.libelle) || "",
+    nombreProjets: cat.nombre_projets ?? 0,
+    montantTotal: cat.montant_total ?? 0,
+  }));
 }
 
-/** Sans données QHSE, tout est à zéro — sauf les jours sans accident, qu'on ignore. */
-function versQhse(charge: ChargeQhse | undefined): SyntheseQhse {
-  return {
-    joursSansAccident: charge?.jours_sans_accident ?? 0,
-    accidentsMois: charge?.accidents_mois ?? 0,
-    presqueAccidentsMois: charge?.presque_accidents_mois ?? 0,
-    nonConformitesOuvertes: charge?.non_conformites_ouvertes ?? 0,
-    nonConformitesEnRetard: charge?.non_conformites_en_retard ?? 0,
-  };
+function fusionnerAvecProjets(
+  lignes: LigneChantier[],
+  projetsListe: Projet[],
+): LigneChantier[] {
+  if (projetsListe.length === 0) return lignes;
+  const parId = new Map(projetsListe.map((p) => [p.id, p]));
+  const vus = new Set<string>();
+
+  const enrichis = lignes.map((ligne) => {
+    vus.add(ligne.id);
+    const projet = parId.get(ligne.id);
+    if (!projet) return ligne;
+    return {
+      ...ligne,
+      typeProjet: ligne.typeProjet ?? projet.typeProjet ?? null,
+    };
+  });
+
+  // Complète avec les chantiers (ex: TERMINE) absents du payload initial `/tableau-de-bord/`.
+  for (const projet of projetsListe) {
+    if (!vus.has(projet.id)) {
+      enrichis.push(versLigneDepuisProjet(projet));
+    }
+  }
+
+  return enrichis;
 }
-
-function versTableauDeBord(charge: ChargeTableauDeBord): TableauDeBord {
-  return {
-    chantiers: (charge.projets ?? []).map(versLigneChantier),
-    validations: (charge.validations ?? []).map(versValidation),
-    alertes: (charge.alertes ?? []).map(versAlerte),
-    echeances: (charge.echeances ?? []).map(versEcheance),
-    qhse: versQhse(charge.qhse),
-  };
-}
-
-/* ------------------------------------------------------------------ *
- * Lectures et écritures.
- * ------------------------------------------------------------------ */
-
-/**
- * `false` tant que Django ne sert pas `/tableau-de-bord/` : simulé même en
- * production. La validation suit la lecture — elle porte sur les éléments
- * que la lecture a rendus.
- */
-const TABLEAU_DE_BORD_SIMULE = routesSimulees(false);
 
 export async function lireTableauDeBord(signal?: AbortSignal): Promise<TableauDeBord> {
-  if (TABLEAU_DE_BORD_SIMULE) return simulationTableauDeBord.lire();
-  return versTableauDeBord(
-    await api.lire<ChargeTableauDeBord>("/tableau-de-bord/", undefined, signal),
-  );
-}
+  const [resTdb, resProjets] = await Promise.allSettled([
+    api.lire<ChargeTableauDeBord>("/tableau-de-bord/", undefined, signal),
+    listerProjets(signal),
+  ]);
 
-/**
- * La route de validation de chaque type d'élément.
- *
- * Seule celle des bons de paiement existe aujourd'hui ; les deux autres sont
- * **pressenties** (modules Achats et Contrats) et à confirmer avec le backend.
- */
-const ROUTE_VALIDATION: Record<TypeValidation, (id: string) => string> = {
-  BON_PAIEMENT: (id) => `/finance/bons-paiement/${id}/signer/`,
-  DEMANDE_ACHAT: (id) => `/achats/demandes/${id}/valider/`,
-  AVENANT: (id) => `/contrats/avenants/${id}/valider/`,
-};
+  if (resTdb.status === "rejected") {
+    throw resTdb.reason;
+  }
 
-export async function validerElement(element: ElementAValider): Promise<ResultatValidation> {
-  if (TABLEAU_DE_BORD_SIMULE) return simulationTableauDeBord.valider(element.id);
-  const charge = await api.creer<ChargeSignature>(ROUTE_VALIDATION[element.type](element.id), {
-    commentaire: "",
-  });
-  return { id: charge.id, valideLe: charge.signe_le ?? null };
+  const charge = resTdb.value;
+  const lignesBase = (charge.projets ?? []).map(versLigneChantier);
+  const projetsListe = resProjets.status === "fulfilled" ? resProjets.value : [];
+  const chantiers = fusionnerAvecProjets(lignesBase, projetsListe);
+
+  return {
+    chantiers,
+    metriquesServeur: versMetriquesServeur(charge.metriques),
+    parCategorieServeur: versCategoriesServeur(charge.par_categorie_ouvrage),
+    aucunChantier: charge.aucun_chantier && chantiers.length === 0,
+  };
 }

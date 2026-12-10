@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
-import { Badge, Bouton, EtatChargement } from "@/components/ui";
+import { Badge, EtatChargement } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -403,14 +403,14 @@ export default function PageCollaborateurs() {
         cleCriteres={`${filtre}|${recherche}|${filtreRole}`}
         exporter={exporter}
         actions={
-          <Bouton
-            variante="primaire"
-            taille="sm"
-            iconeGauche={<UserPlus size={16} aria-hidden="true" />}
+          <Button
+            type="button"
+            size="sm"
             onClick={() => setModaleOuverte(true)}
           >
+            <UserPlus className="size-4" aria-hidden="true" />
             {t("boutonAjouter")}
-          </Bouton>
+          </Button>
         }
         outils={
           <>

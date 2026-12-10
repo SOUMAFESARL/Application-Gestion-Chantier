@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Bouton, EtatVide } from "@/components/ui";
+import { EtatVide } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { lireProfilLocal } from "@/features/auth/api";
 import { personneQuiSigne, useDroits } from "@/features/habilitations";
 import {
@@ -228,13 +229,14 @@ function JourDuRedacteur({
   const restants = mesEntrees.length - deposes.length;
 
   const boutonRediger = (
-    <Bouton
-      variante={estJourOuvre ? "primaire" : "secondaire"}
-      iconeGauche={<FilePen className="size-4" aria-hidden="true" />}
+    <Button
+      type="button"
+      variant={estJourOuvre ? "default" : "secondary"}
       onClick={() => router.push("/rapports/saisie")}
     >
+      <FilePen className="size-4" aria-hidden="true" />
       {estJourOuvre ? t("rediger") : t("rattraperOuvre")}
-    </Bouton>
+    </Button>
   );
 
   if (!estJourOuvre && deposes.length === 0) {

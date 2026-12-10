@@ -2,13 +2,24 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Play, UserPlus } from "lucide-react";
+import { Ban, CircleX, Play, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Alerte, Bouton, Champ, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -219,35 +230,37 @@ export function ListeComptes() {
             const compte = row.original;
             if (suspensionComptePossible(compte, profil)) {
               return (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={!peutAgir}
                   className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                  iconeGauche={<Ban size={16} aria-hidden="true" />}
                   onClick={() => {
                     setErreurAction(null);
                     setAction({ type: "suspension", compte });
                   }}
                 >
+                  <Ban className="size-4" aria-hidden="true" />
                   {t("parametres.comptes.suspendre")}
-                </Bouton>
+                </Button>
               );
             }
             if (reactivationComptePossible(compte)) {
               return (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={!peutAgir}
-                  iconeGauche={<Play size={16} aria-hidden="true" />}
                   onClick={() => {
                     setErreurAction(null);
                     setAction({ type: "reactivation", compte });
                   }}
                 >
+                  <Play className="size-4" aria-hidden="true" />
                   {t("parametres.comptes.reactiver")}
-                </Bouton>
+                </Button>
               );
             }
             return null;
@@ -300,18 +313,18 @@ export function ListeComptes() {
         cleCriteres={`${criteres.recherche}|${criteres.role}|${criteres.statut}`}
         exporter={exporter}
         actions={
-          <Bouton
-            variante="primaire"
-            taille="sm"
+          <Button
+            type="button"
+            size="sm"
             disabled={!peutAgir}
-            iconeGauche={<UserPlus size={16} aria-hidden="true" />}
             onClick={() => {
               setErreurAction(null);
               setAction({ type: "creation" });
             }}
           >
+            <UserPlus className="size-4" aria-hidden="true" />
             {t("parametres.comptes.ajouter")}
-          </Bouton>
+          </Button>
         }
         outils={
           <>
@@ -345,125 +358,122 @@ export function ListeComptes() {
         }
       />
 
-      <Modale
-        ouverte={action?.type === "creation"}
-        titre={t("parametres.comptes.creation.titre")}
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
+      <Dialog open={action?.type === "creation"} onOpenChange={(o) => !o && fermer()}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("parametres.comptes.creation.titre")}</DialogTitle>
+          </DialogHeader>
+          <form
+            id={ID_FORM_CREATION}
+            noValidate
+            onSubmit={formulaire.handleSubmit((valeurs) => {
+              setErreurAction(null);
+              creation.mutate(valeurs);
+            })}
+            className="flex flex-col"
+          >
+            <p className="mb-4 text-sm text-neutral-600">{t("parametres.comptes.creation.description")}</p>
+            <ChampFormulaire
+              libelle={t("parametres.comptes.creation.prenom")}
+              taille="md"
+              required
+              erreur={errors.prenom?.message}
+              disabled={creation.isPending}
+              {...formulaire.register("prenom")}
+            />
+            <ChampFormulaire
+              libelle={t("parametres.comptes.creation.nom")}
+              taille="md"
+              required
+              erreur={errors.nom?.message}
+              disabled={creation.isPending}
+              {...formulaire.register("nom")}
+            />
+            <ChampFormulaire
+              libelle={t("parametres.comptes.creation.email")}
+              type="email"
+              taille="md"
+              required
+              placeholder={t("parametres.comptes.creation.emailPlaceholder")}
+              erreur={errors.email?.message}
+              disabled={creation.isPending}
+              {...formulaire.register("email")}
+            />
+            {erreurAction && (
+              <div className="mt-3">
+                <Alert variant="erreur">
+                  <CircleX aria-hidden="true" />
+                  <AlertDescription>{erreurAction}</AlertDescription>
+                </Alert>
+              </div>
+            )}
+          </form>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer}>
               {t("parametres.comptes.creation.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
+            </Button>
+            <Button
               type="submit"
               form={ID_FORM_CREATION}
               enCours={creation.isPending}
             >
               {creation.isPending ? t("parametres.comptes.creation.enCours") : t("parametres.comptes.creation.confirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        <form
-          id={ID_FORM_CREATION}
-          noValidate
-          onSubmit={formulaire.handleSubmit((valeurs) => {
-            setErreurAction(null);
-            creation.mutate(valeurs);
-          })}
-          className="flex flex-col"
-        >
-          <p className="mb-4 text-sm text-neutral-600">{t("parametres.comptes.creation.description")}</p>
-          <Champ
-            libelle={t("parametres.comptes.creation.prenom")}
-            taille="md"
-            required
-            erreur={errors.prenom?.message}
-            disabled={creation.isPending}
-            {...formulaire.register("prenom")}
-          />
-          <Champ
-            libelle={t("parametres.comptes.creation.nom")}
-            taille="md"
-            required
-            erreur={errors.nom?.message}
-            disabled={creation.isPending}
-            {...formulaire.register("nom")}
-          />
-          <Champ
-            libelle={t("parametres.comptes.creation.email")}
-            type="email"
-            taille="md"
-            required
-            placeholder={t("parametres.comptes.creation.emailPlaceholder")}
-            erreur={errors.email?.message}
-            disabled={creation.isPending}
-            {...formulaire.register("email")}
-          />
-          {erreurAction && (
-            <div className="mt-3">
-              <Alerte type="erreur">{erreurAction}</Alerte>
-            </div>
-          )}
-        </form>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <Modale
-        ouverte={action?.type === "suspension"}
+      <DialogueConfirmation
+        ouvert={action?.type === "suspension"}
+        onFermer={fermer}
         titre={
           action?.type === "suspension"
             ? t("parametres.comptes.suspension.titre", { nom: action.compte.nomComplet })
             : ""
         }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("parametres.comptes.suspension.annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suspension.isPending}
-              onClick={() => action?.type === "suspension" && suspension.mutate(action.compte.id)}
-            >
-              {suspension.isPending ? t("parametres.comptes.suspension.enCours") : t("parametres.comptes.suspension.confirmer")}
-            </Bouton>
-          </>
+        description={t("parametres.comptes.suspension.description")}
+        libelleAnnuler={t("parametres.comptes.suspension.annuler")}
+        libelleConfirmer={
+          suspension.isPending ? t("parametres.comptes.suspension.enCours") : t("parametres.comptes.suspension.confirmer")
         }
+        variante="destructive"
+        enCours={suspension.isPending}
+        onConfirmer={() => action?.type === "suspension" && suspension.mutate(action.compte.id)}
       >
-        <p className="text-sm text-neutral-600">{t("parametres.comptes.suspension.description")}</p>
-        {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-      </Modale>
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
 
-      <Modale
-        ouverte={action?.type === "reactivation"}
+      <DialogueConfirmation
+        ouvert={action?.type === "reactivation"}
+        onFermer={fermer}
         titre={
           action?.type === "reactivation"
             ? t("parametres.comptes.reactivation.titre", { nom: action.compte.nomComplet })
             : ""
         }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("parametres.comptes.reactivation.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              enCours={reactivation.isPending}
-              onClick={() =>
-                action?.type === "reactivation" && reactivation.mutate(action.compte.id)
-              }
-            >
-              {reactivation.isPending ? t("parametres.comptes.reactivation.enCours") : t("parametres.comptes.reactivation.confirmer")}
-            </Bouton>
-          </>
+        description={t("parametres.comptes.reactivation.description")}
+        libelleAnnuler={t("parametres.comptes.reactivation.annuler")}
+        libelleConfirmer={
+          reactivation.isPending ? t("parametres.comptes.reactivation.enCours") : t("parametres.comptes.reactivation.confirmer")
+        }
+        variante="default"
+        enCours={reactivation.isPending}
+        onConfirmer={() =>
+          action?.type === "reactivation" && reactivation.mutate(action.compte.id)
         }
       >
-        <p className="text-sm text-neutral-600">{t("parametres.comptes.reactivation.description")}</p>
-        {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-      </Modale>
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
     </>
   );
 }

@@ -6,8 +6,8 @@ import {
   niveauRetardProjet,
   syntheseRapportPortefeuille,
 } from "@/features/projets/regles";
-import type { CriteresProjets, NiveauRetardPlanning } from "@/features/projets/regles";
-import type { Projet, StatutProjet } from "@/features/projets/types";
+import type { CriteresProjets, FiltreStatutProjet, NiveauRetardPlanning } from "@/features/projets/regles";
+import type { Projet } from "@/features/projets/types";
 import type { CellulePdf, DocumentPdf, ImagePdf, SectionPdf, TonPdf } from "@/lib/export/documentPdf";
 import {
   ABSENT,
@@ -54,7 +54,7 @@ export interface DonneesPortefeuille {
   /** Le nom de la plateforme : l'émetteur à défaut d'entreprise connue. */
   marque: string;
   libelles: {
-    statutProjet: (statut: StatutProjet) => string;
+    statutProjet: (statut: Exclude<FiltreStatutProjet, "">) => string;
   };
   maintenant: Date;
 }

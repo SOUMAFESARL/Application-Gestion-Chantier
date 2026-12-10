@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw, Upload } from "lucide-react";
+import { CircleX, RotateCcw, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -10,7 +10,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { LogoPlateforme } from "@/components/layout/LogoPlateforme";
-import { Alerte, Bouton, Champ, EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { ZonePreRemplie } from "@/components/ui/form";
 import {
   FORMATS_LOGO_PLATEFORME,
@@ -146,7 +149,7 @@ export function EcranIdentite() {
       <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
         <section className={CARTE}>
           <ZonePreRemplie control={formulaire.control} nom="nom">
-            <Champ
+            <ChampFormulaire
               libelle={t("parametres.identite.nom")}
               required
               maxLength={40}
@@ -182,18 +185,19 @@ export function EcranIdentite() {
                   {logoAffiche ? t("parametres.identite.logoRemplacer") : t("parametres.identite.logoChoisir")}
                 </label>
                 {logoAffiche && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={verrouille}
-                    iconeGauche={<RotateCcw size={16} aria-hidden="true" />}
                     onClick={() => {
                       setErreurLogo(null);
                       setChoix({ type: "retire" });
                     }}
                   >
+                    <RotateCcw className="size-4" aria-hidden="true" />
                     {t("parametres.identite.logoRetirer")}
-                  </Bouton>
+                  </Button>
                 )}
               </div>
               {!logoAffiche && (
@@ -218,21 +222,25 @@ export function EcranIdentite() {
         </section>
       </div>
 
-      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
+      {erreur && (
+        <Alert variant="erreur">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
 
       {peutAgir && (
         <div className="flex flex-wrap justify-end gap-2">
-          <Bouton variante="ghost" disabled={!modifie || enregistrement.isPending} onClick={annuler}>
+          <Button type="button" variant="ghost" disabled={!modifie || enregistrement.isPending} onClick={annuler}>
             {t("parametres.identite.annuler")}
-          </Bouton>
-          <Bouton
+          </Button>
+          <Button
             type="submit"
-            variante="primaire"
             disabled={!modifie}
             enCours={enregistrement.isPending}
           >
             {enregistrement.isPending ? t("parametres.identite.enCours") : t("parametres.identite.enregistrer")}
-          </Bouton>
+          </Button>
         </div>
       )}
     </form>

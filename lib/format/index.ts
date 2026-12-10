@@ -297,10 +297,13 @@ export function formaterEcartAvancement(
   return `${prefixe}${texteNombre}${INSECABLE}${unite}`;
 }
 
-/** Indice de santé 0-100 → couleur sémantique de la charte (CDC module 1). */
+export const SEUIL_SANTE_BON = 80;
+export const SEUIL_SANTE_VIGILANCE = 60;
+
+/** Indice de santé 0-100 → couleur sémantique de la charte (aligné sur le serveur). */
 export function couleurIndiceSante(indice: number | null | undefined): "vert" | "orange" | "rouge" | "inconnu" {
   if (indice === null || indice === undefined) return "inconnu";
-  if (indice >= 70) return "vert";
-  if (indice >= 40) return "orange";
+  if (indice >= SEUIL_SANTE_BON) return "vert";
+  if (indice >= SEUIL_SANTE_VIGILANCE) return "orange";
   return "rouge";
 }

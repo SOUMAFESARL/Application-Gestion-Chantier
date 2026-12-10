@@ -1,8 +1,10 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Alerte, Bouton } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -221,9 +223,10 @@ export function ModalNouveauRole({
             </Select>
             {nbCodesEcartes > 0 && (
               <div className="mt-1">
-                <Alerte type="information">
-                  {t("copieFiltree", { n: nbCodesEcartes })}
-                </Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>{t("copieFiltree", { n: nbCodesEcartes })}</AlertDescription>
+                </Alert>
               </div>
             )}
           </div>
@@ -240,12 +243,12 @@ export function ModalNouveauRole({
         </div>
 
         <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Bouton variante="secondaire" onClick={onFermer} disabled={enCours}>
+          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
             {t("annuler")}
-          </Bouton>
-          <Bouton variante="primaire" onClick={valider} enCours={enCours}>
+          </Button>
+          <Button type="button" onClick={valider} enCours={enCours}>
             {t("creer")}
-          </Bouton>
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

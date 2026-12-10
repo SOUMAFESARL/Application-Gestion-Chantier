@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ban, CalendarClock, CheckCircle2, CreditCard, Play } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, CheckCircle2, CircleX, CreditCard, Info, Play } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -13,7 +13,17 @@ import { ModaleFinAbonnement } from "../ModaleFinAbonnement";
 import { ModulesClient } from "./ModulesClient";
 import { SuppressionClient } from "./SuppressionClient";
 
-import { Alerte, Bouton, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import {
   activationAbonnementPossible,
@@ -225,60 +235,68 @@ export function FicheClient({ id }: { id: string }) {
 
         <div className="flex flex-wrap gap-2">
           {suspensionPossible(client) && (
-            <Bouton
-              variante="danger"
-              taille="sm"
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
               disabled={!peutAgir}
-              iconeGauche={<Ban size={16} />}
               onClick={() => ouvrir("suspension")}
             >
+              <Ban className="size-4" aria-hidden="true" />
               {t("fiche.suspendre")}
-            </Bouton>
+            </Button>
           )}
           {reactivationPossible(client) && (
-            <Bouton
-              variante="primaire"
-              taille="sm"
+            <Button
+              type="button"
+              size="sm"
               disabled={!peutAgir}
-              iconeGauche={<Play size={16} />}
               onClick={() => ouvrir("reactivation")}
             >
+              <Play className="size-4" aria-hidden="true" />
               {t("fiche.reactiver")}
-            </Bouton>
+            </Button>
           )}
           {activationAbonnementPossible(client) && (
-            <Bouton
-              variante="primaire"
-              taille="sm"
+            <Button
+              type="button"
+              size="sm"
               disabled={!peutAgir}
-              iconeGauche={<CheckCircle2 size={16} />}
               onClick={() => ouvrir("activation")}
             >
+              <CheckCircle2 className="size-4" aria-hidden="true" />
               {t("fiche.activerAbonnement")}
-            </Bouton>
+            </Button>
           )}
-          <Bouton
-            variante="secondaire"
-            taille="sm"
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             disabled={!peutAgir}
-            iconeGauche={<CreditCard size={16} />}
             onClick={() => ouvrir("plan")}
           >
+            <CreditCard className="size-4" aria-hidden="true" />
             {t("fiche.changerPlan")}
-          </Bouton>
-          <Bouton
-            variante="secondaire"
-            taille="sm"
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             disabled={!peutAgir}
-            iconeGauche={<CalendarClock size={16} />}
             onClick={() => setEcheanceOuverte(true)}
           >
+            <CalendarClock className="size-4" aria-hidden="true" />
             {t("fiche.modifierEcheance")}
-          </Bouton>
+          </Button>
         </div>
       </div>
 
-      {!peutAgir && <Alerte type="information">{t("fiche.lectureSeule")}</Alerte>}
+      {!peutAgir && (
+        <Alert variant="information">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("fiche.lectureSeule")}</AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={CARTE}>
@@ -358,138 +376,168 @@ export function FicheClient({ id }: { id: string }) {
 
       {peutSupprimerClient(profil) && <SuppressionClient client={client} />}
 
-      <Modale
-        ouverte={action === "suspension"}
-        titre={t("suspension.titre", { client: client.nomCommercial })}
-        onFermer={() => setAction(null)}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={() => setAction(null)}>
+      <Dialog open={action === "suspension"} onOpenChange={(o) => !o && !suspension.isPending && setAction(null)}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("suspension.titre", { client: client.nomCommercial })}</DialogTitle>
+          </DialogHeader>
+          <form
+            id={ID_FORM_SUSPENSION}
+            onSubmit={formulaireSuspension.handleSubmit((valeurs) =>
+              suspension.mutate(valeurs),
+            )}
+            className="flex flex-col gap-3"
+          >
+            <p className="text-sm text-neutral-600">{t("suspension.description")}</p>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-800">
+              {t("suspension.motif")}
+              <Input
+                {...formulaireSuspension.register("motif")}
+                placeholder={t("suspension.motifPlaceholder")}
+                disabled={suspension.isPending}
+              />
+            </label>
+            {formulaireSuspension.formState.errors.motif && (
+              <p className="text-sm text-erreur">
+                {formulaireSuspension.formState.errors.motif.message}
+              </p>
+            )}
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
+          </form>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAction(null)}>
               {t("suspension.annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
+            </Button>
+            <Button
               type="submit"
+              variant="destructive"
               form={ID_FORM_SUSPENSION}
               enCours={suspension.isPending}
             >
               {suspension.isPending ? t("suspension.enCours") : t("suspension.confirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        <form
-          id={ID_FORM_SUSPENSION}
-          onSubmit={formulaireSuspension.handleSubmit((valeurs) =>
-            suspension.mutate(valeurs),
-          )}
-          className="flex flex-col gap-3"
-        >
-          <p className="text-sm text-neutral-600">{t("suspension.description")}</p>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-800">
-            {t("suspension.motif")}
-            <Input
-              {...formulaireSuspension.register("motif")}
-              placeholder={t("suspension.motifPlaceholder")}
-              disabled={suspension.isPending}
-            />
-          </label>
-          {formulaireSuspension.formState.errors.motif && (
-            <p className="text-sm text-erreur">
-              {formulaireSuspension.formState.errors.motif.message}
-            </p>
-          )}
-          {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-        </form>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <Modale
-        ouverte={action === "reactivation"}
+      <DialogueConfirmation
+        ouvert={action === "reactivation"}
+        onFermer={() => setAction(null)}
         titre={t("reactivation.titre", { client: client.nomCommercial })}
-        onFermer={() => setAction(null)}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={() => setAction(null)}>
-              {t("reactivation.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              enCours={reactivation.isPending}
-              onClick={() => reactivation.mutate()}
-            >
-              {reactivation.isPending
-                ? t("reactivation.enCours")
-                : t("reactivation.confirmer")}
-            </Bouton>
-          </>
-        }
+        description={t("reactivation.description")}
+        libelleAnnuler={t("reactivation.annuler")}
+        libelleConfirmer={reactivation.isPending ? t("reactivation.enCours") : t("reactivation.confirmer")}
+        variante="default"
+        enCours={reactivation.isPending}
+        onConfirmer={() => reactivation.mutate()}
       >
-        <p className="text-sm text-neutral-600">{t("reactivation.description")}</p>
-        {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-      </Modale>
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
 
-      <Modale
-        ouverte={action === "plan"}
-        titre={t("abonnement.titre", { client: client.nomCommercial })}
-        onFermer={() => setAction(null)}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={() => setAction(null)}>
+      <Dialog open={action === "plan"} onOpenChange={(o) => !o && !changement.isPending && setAction(null)}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("abonnement.titre", { client: client.nomCommercial })}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-neutral-600">{t("abonnement.description")}</p>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium text-neutral-800">
+                {t("abonnement.plan")}
+              </legend>
+              {PLANS.map((code) => (
+                <label
+                  key={code}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-neutral-200 px-3 py-2 text-sm has-checked:border-primary-500 has-checked:bg-primary-50"
+                >
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={code}
+                    checked={plan === code}
+                    onChange={() => setPlan(code)}
+                    disabled={changement.isPending}
+                  />
+                  {libellePlan(code)}
+                </label>
+              ))}
+            </fieldset>
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAction(null)}>
               {t("abonnement.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
+            </Button>
+            <Button
+              type="button"
               enCours={changement.isPending}
               onClick={() => changement.mutate(plan)}
             >
               {changement.isPending ? t("abonnement.enCours") : t("abonnement.confirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-neutral-600">{t("abonnement.description")}</p>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-neutral-800">
-              {t("abonnement.plan")}
-            </legend>
-            {PLANS.map((code) => (
-              <label
-                key={code}
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-neutral-200 px-3 py-2 text-sm has-checked:border-primary-500 has-checked:bg-primary-50"
-              >
-                <input
-                  type="radio"
-                  name="plan"
-                  value={code}
-                  checked={plan === code}
-                  onChange={() => setPlan(code)}
-                  disabled={changement.isPending}
-                />
-                {libellePlan(code)}
-              </label>
-            ))}
-          </fieldset>
-          {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ModaleFinAbonnement
         client={echeanceOuverte ? client : null}
         onFermer={() => setEcheanceOuverte(false)}
       />
 
-      <Modale
-        ouverte={action === "activation"}
-        titre={t("activationAbonnement.titre", { client: client.nomCommercial })}
-        onFermer={() => setAction(null)}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={() => setAction(null)}>
+      <Dialog open={action === "activation"} onOpenChange={(o) => !o && !activationAbonnement.isPending && setAction(null)}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{t("activationAbonnement.titre", { client: client.nomCommercial })}</DialogTitle>
+          </DialogHeader>
+          <form
+            id={ID_FORM_ACTIVATION_ABONNEMENT}
+            onSubmit={formulaireActivation.handleSubmit((valeurs) =>
+              activationAbonnement.mutate(valeurs),
+            )}
+            className="flex flex-col gap-3"
+          >
+            <p className="text-sm text-neutral-600">{t("activationAbonnement.description")}</p>
+            <p className="text-xs text-neutral-600">{t("activationAbonnement.aideMotif")}</p>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-800">
+              {t("activationAbonnement.motif")}
+              <Input
+                {...formulaireActivation.register("motif")}
+                placeholder={t("activationAbonnement.motifPlaceholder")}
+                disabled={activationAbonnement.isPending}
+              />
+            </label>
+            {formulaireActivation.formState.errors.motif && (
+              <p className="text-sm text-erreur">
+                {formulaireActivation.formState.errors.motif.message}
+              </p>
+            )}
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
+          </form>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAction(null)}>
               {t("activationAbonnement.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
+            </Button>
+            <Button
               type="submit"
               form={ID_FORM_ACTIVATION_ABONNEMENT}
               enCours={activationAbonnement.isPending}
@@ -497,35 +545,10 @@ export function FicheClient({ id }: { id: string }) {
               {activationAbonnement.isPending
                 ? t("activationAbonnement.enCours")
                 : t("activationAbonnement.confirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        <form
-          id={ID_FORM_ACTIVATION_ABONNEMENT}
-          onSubmit={formulaireActivation.handleSubmit((valeurs) =>
-            activationAbonnement.mutate(valeurs),
-          )}
-          className="flex flex-col gap-3"
-        >
-          <p className="text-sm text-neutral-600">{t("activationAbonnement.description")}</p>
-          <p className="text-xs text-neutral-500">{t("activationAbonnement.aideMotif")}</p>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-800">
-            {t("activationAbonnement.motif")}
-            <Input
-              {...formulaireActivation.register("motif")}
-              placeholder={t("activationAbonnement.motifPlaceholder")}
-              disabled={activationAbonnement.isPending}
-            />
-          </label>
-          {formulaireActivation.formState.errors.motif && (
-            <p className="text-sm text-erreur">
-              {formulaireActivation.formState.errors.motif.message}
-            </p>
-          )}
-          {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-        </form>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

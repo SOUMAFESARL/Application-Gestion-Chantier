@@ -1,17 +1,21 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
-  Alerte,
-  Bouton,
-  EtatChargement,
-  EtatErreur,
-  Modale,
-} from "@/components/ui";
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
@@ -165,13 +169,14 @@ export function JournalPlateforme() {
           header: t("journal.colonnes.detail"),
           meta: { classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => (
-            <Bouton
-              variante="ghost"
-              taille="sm"
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setEntreeSelectionnee(row.original)}
             >
               {t("journal.colonnes.detail")}
-            </Bouton>
+            </Button>
           ),
         }),
       ]),
@@ -228,12 +233,15 @@ export function JournalPlateforme() {
       />
 
       {page?.tronque && (
-        <Alerte type="information">
-          {t("journal.tronque", {
-            total: page.total,
-            plafond: PLAFOND_JOURNAL,
-          })}
-        </Alerte>
+        <Alert variant="information">
+          <Info aria-hidden="true" />
+          <AlertDescription>
+            {t("journal.tronque", {
+              total: page.total,
+              plafond: PLAFOND_JOURNAL,
+            })}
+          </AlertDescription>
+        </Alert>
       )}
 
       {requeteJournal.isPending && <EtatChargement />}
@@ -328,33 +336,37 @@ export function JournalPlateforme() {
         />
       )}
 
-      <Modale
-        ouverte={entreeSelectionnee !== null}
-        titre={t("journal.detail.titre")}
-        onFermer={() => setEntreeSelectionnee(null)}
-        actions={
-          <Bouton variante="ghost" onClick={() => setEntreeSelectionnee(null)}>
-            {t("journal.detail.fermer")}
-          </Bouton>
-        }
+      <Dialog
+        open={entreeSelectionnee !== null}
+        onOpenChange={(o) => !o && setEntreeSelectionnee(null)}
       >
-        {entreeSelectionnee && (
-          <dl className="divide-y divide-neutral-200">
-            {lignesDetailJournal(entreeSelectionnee.detail).map(({ cle, valeur }) => (
-              <div key={cle} className={LIGNE_DEFINITION}>
-                <dt className={LIGNE_LIBELLE}>{cle}</dt>
-                <dd className={LIGNE_VALEUR}>{valeur || ABSENT}</dd>
-              </div>
-            ))}
-            {entreeSelectionnee.appareil && (
-              <div className={LIGNE_DEFINITION}>
-                <dt className={LIGNE_LIBELLE}>{t("journal.detail.appareil")}</dt>
-                <dd className={LIGNE_VALEUR}>{entreeSelectionnee.appareil}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </Modale>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>{t("journal.detail.titre")}</DialogTitle>
+          </DialogHeader>
+          {entreeSelectionnee && (
+            <dl className="divide-y divide-neutral-200">
+              {lignesDetailJournal(entreeSelectionnee.detail).map(({ cle, valeur }) => (
+                <div key={cle} className={LIGNE_DEFINITION}>
+                  <dt className={LIGNE_LIBELLE}>{cle}</dt>
+                  <dd className={LIGNE_VALEUR}>{valeur || ABSENT}</dd>
+                </div>
+              ))}
+              {entreeSelectionnee.appareil && (
+                <div className={LIGNE_DEFINITION}>
+                  <dt className={LIGNE_LIBELLE}>{t("journal.detail.appareil")}</dt>
+                  <dd className={LIGNE_VALEUR}>{entreeSelectionnee.appareil}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setEntreeSelectionnee(null)}>
+              {t("journal.detail.fermer")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

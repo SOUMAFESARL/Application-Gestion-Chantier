@@ -5,74 +5,99 @@ import { Building2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, Bouton, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatErreur } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { listerAlertes } from "@/features/alertes/adaptateur";
+import { CLE_LISTE_ALERTES } from "@/features/alertes/cles";
+import { routeAutorisee, useDroits, useProjetsVisibles } from "@/features/habilitations";
 import { TiroirCreationProjet } from "@/features/projets/components/TiroirCreationProjet";
-import { useDroits, useProjetsVisibles } from "@/features/habilitations";
 import { lireTableauDeBord } from "@/features/tableauDeBord/adaptateur";
 import { restreindreTableauDeBord } from "@/features/tableauDeBord/regles";
-import { cn } from "@/lib/utils";
+import { ErreurApi } from "@/lib/api";
 
-import { AlertesPilotage } from "./AlertesPilotage";
-import { BlocsStock } from "./BlocsStock";
 import { ChantiersAttention } from "./ChantiersAttention";
 import { CLE_TABLEAU_DE_BORD } from "./cles";
-import { EcheancesAVenir } from "./EcheancesAVenir";
 import { EnTeteDirection } from "./EnTeteDirection";
-import { GraphiqueBudgets } from "./GraphiqueBudgets";
+import { GraphiqueCategoriesOuvrage } from "./GraphiqueCategoriesOuvrage";
 import { IndicateursDirection } from "./IndicateursDirection";
-import { PanneauPortefeuille } from "./PanneauPortefeuille";
-import { SyntheseQhse } from "./SyntheseQhse";
-import { ValidationsEnAttente } from "./ValidationsEnAttente";
 
-/** La liste des chantiers partage sa clé : un chantier créé ici doit y apparaître aussi. */
 const CLE_LISTE_PROJETS = ["projets", "liste"] as const;
 
+function SqueletteTableauDeBord() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-9 w-36" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((cle) => (
+          <Card key={cle} className="py-4 shadow-none">
+            <CardContent className="flex flex-col gap-3 px-4 sm:px-5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-8 w-20" />
+              <Skeleton className="h-3 w-36" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Skeleton className="h-80 rounded-xl lg:col-span-7" />
+        <Skeleton className="h-80 rounded-xl lg:col-span-5" />
+      </div>
+    </div>
+  );
+}
+
 /**
- * Le tableau de bord du Directeur Général.
- *
- * Il se lit de haut en bas comme une réponse qui se précise (CDC §1.3,
- * « l'état réel de tous ses chantiers en moins de 30 secondes ») :
- *
- * 1. **la phrase de synthèse et les quatre chiffres** — l'état de l'entreprise ;
- * 2. **ce qui réclame le DG** — les chantiers qui dérivent, ce qu'il doit signer,
- *    les demandes d'approvisionnement à commander (F9) ;
- * 3. **pourquoi** — l'argent chantier par chantier, les alertes du terrain ;
- * 4. **le détail** — le portefeuille complet ;
- * 5. **ce qui vient** — les échéances, la sécurité.
- *
- * Ce qu'il ne montre plus est un choix, pas un oubli : le rapport journalier,
- * les réceptions de matériaux et les effectifs du jour sont le travail du
- * terrain (docs/PLAN_INTERFACES_DG.md §1.1).
+ * Tableau de bord des décideurs en 3 zones sur données réelles :
+ * 1. 4 indicateurs cliquables (avec bascule montants / avancement selon droit)
+ * 2. Répartition des chantiers par catégorie d'ouvrage
+ * 3. Liste courte (5 max) des chantiers à surveiller
  */
 export function TableauDeBordDirection() {
   const t = useTranslations("tableauDeBord");
   const clientRequetes = useQueryClient();
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
 
+  const { droits, estDirection, peutCode, voitMontants } = useDroits();
+  const peutLireAlertes = routeAutorisee(droits, "/projets/alertes");
+  const porteeEntreprise = Boolean(droits && (estDirection || droits.portee.type === "TOUS"));
+
   const requete = useQuery({
     queryKey: CLE_TABLEAU_DE_BORD,
     queryFn: ({ signal }) => lireTableauDeBord(signal),
   });
 
-  /**
-   * Hors direction, le même écran, réduit à ses chantiers et aux blocs de ses
-   * modules : l'argent pour qui lit « finance », les signatures pour qui y
-   * valide, la sécurité pour qui lit « qhse ».
-   */
-  const { estDirection, peutCode, voitMontants } = useDroits();
-  const valideFinance = peutCode("finance.valider");
-  const voitFinance = peutCode("finance.lire");
-  const voitQhse = peutCode("qhse.lire");
-  const projetsVisibles = useProjetsVisibles();
-  const visibles = useMemo(
-    () =>
-      estDirection || !projetsVisibles.data
-        ? null
-        : new Set(projetsVisibles.data.map((projet) => projet.id)),
-    [estDirection, projetsVisibles.data],
-  );
-  const peutCreer = peutCode("projets.creer");
+  const requeteAlertes = useQuery({
+    queryKey: CLE_LISTE_ALERTES,
+    queryFn: ({ signal }) => listerAlertes(signal),
+    enabled: peutLireAlertes,
+  });
 
+  const projetsVisibles = useProjetsVisibles();
+
+  // Jamais de fail-open : si `droits` n'est pas encore résolu, l'écran reste en squelette.
+  const visibles = useMemo(() => {
+    if (!droits) return null;
+    if (porteeEntreprise) return null;
+    return projetsVisibles.data ? new Set(projetsVisibles.data.map((p) => p.id)) : null;
+  }, [droits, porteeEntreprise, projetsVisibles.data]);
+
+  const alertesVisibles = useMemo(() => {
+    const toutes = requeteAlertes.data ?? [];
+    if (!visibles) return toutes;
+    return toutes.filter((a) => visibles.has(a.projet.id));
+  }, [requeteAlertes.data, visibles]);
+
+  const peutCreer = peutCode("projets.creer");
   const ouvrirCreation = peutCreer ? () => setTiroirOuvert(true) : undefined;
 
   const tiroir = (
@@ -86,10 +111,23 @@ export function TableauDeBordDirection() {
     />
   );
 
-  if (requete.isPending || (!estDirection && projetsVisibles.isPending)) return <EtatChargement />;
+  if (
+    !droits ||
+    requete.isPending ||
+    (!porteeEntreprise && projetsVisibles.isPending)
+  ) {
+    return <SqueletteTableauDeBord />;
+  }
+
   if (requete.isError) {
     return (
-      <EtatErreur message={t("erreurChargement")} onReessayer={() => void requete.refetch()} />
+      <EtatErreur
+        message={
+          requete.error instanceof ErreurApi ? requete.error.message : t("erreurChargement")
+        }
+        reference={requete.error instanceof ErreurApi ? requete.error.traceId : null}
+        onReessayer={() => void requete.refetch()}
+      />
     );
   }
 
@@ -100,21 +138,19 @@ export function TableauDeBordDirection() {
       <div className="flex flex-col gap-6">
         <EnTeteDirection donnees={donnees} onNouveauProjet={ouvrirCreation} />
         <section className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-primary-300 bg-neutral-50 px-6 py-16 text-center">
-          <span className="mb-2 flex size-16 items-center justify-center rounded-full bg-primary-50 text-primary-500">
+          <span className="mb-2 flex size-16 items-center justify-center rounded-full bg-primary-50 text-primary-600">
             <Building2 className="size-8" aria-hidden="true" />
           </span>
           <Badge variante="neutre">{t("emptyState.badgeSansChantier")}</Badge>
           <h2 className="text-h3 font-bold text-neutral-900">{t("emptyState.titre")}</h2>
-          <p className="mb-2 max-w-[560px] text-sm text-neutral-600">{t("emptyState.description")}</p>
+          <p className="mb-2 max-w-[560px] text-sm text-neutral-600">
+            {t("emptyState.description")}
+          </p>
           {ouvrirCreation && (
-            <Bouton
-              variante="primaire"
-              taille="lg"
-              iconeGauche={<Plus className="size-5" aria-hidden="true" />}
-              onClick={ouvrirCreation}
-            >
+            <Button type="button" size="lg" onClick={ouvrirCreation}>
+              <Plus className="size-5" aria-hidden="true" />
               {t("emptyState.actionCreer")}
-            </Bouton>
+            </Button>
           )}
         </section>
         {tiroir}
@@ -126,31 +162,15 @@ export function TableauDeBordDirection() {
     <div className="flex flex-col gap-6">
       <EnTeteDirection donnees={donnees} onNouveauProjet={ouvrirCreation} />
 
-      <IndicateursDirection chantiers={donnees.chantiers} />
+      <IndicateursDirection donnees={donnees} voitMontants={voitMontants} />
 
-      <div className={cn("grid items-start gap-6", valideFinance && "lg:grid-cols-2")}>
-        <ChantiersAttention chantiers={donnees.chantiers} />
-        {valideFinance && <ValidationsEnAttente validations={donnees.validations} />}
-      </div>
-
-      <BlocsStock />
-
-      <div className={cn("grid items-start gap-6", voitFinance && voitMontants && "lg:grid-cols-3")}>
-        {voitFinance && voitMontants && (
-          <div className="lg:col-span-2">
-            <GraphiqueBudgets chantiers={donnees.chantiers} />
-          </div>
-        )}
-        <AlertesPilotage alertes={donnees.alertes} />
-      </div>
-
-      <PanneauPortefeuille chantiers={donnees.chantiers} />
-
-      <div className={cn("grid items-start gap-6", voitQhse && "lg:grid-cols-3")}>
-        <div className="lg:col-span-2">
-          <EcheancesAVenir echeances={donnees.echeances} />
+      <div className="grid items-stretch gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <GraphiqueCategoriesOuvrage donnees={donnees} voitMontants={voitMontants} />
         </div>
-        {voitQhse && <SyntheseQhse qhse={donnees.qhse} />}
+        <div className="lg:col-span-5">
+          <ChantiersAttention chantiers={donnees.chantiers} alertes={alertesVisibles} />
+        </div>
       </div>
 
       {tiroir}

@@ -4,7 +4,6 @@ import {
   Building2,
   CalendarDays,
   ChevronRight,
-  FileText,
   ListChecks,
   ShieldCheck,
   Users,
@@ -26,7 +25,6 @@ const SECTIONS: readonly { href: string; cle: string; icone: LucideIcon }[] = [
   { href: "/parametres/listes", cle: "listes", icone: ListChecks },
   { href: "/parametres/calendrier", cle: "calendrier", icone: CalendarDays },
   { href: "/parametres/configuration", cle: "configuration", icone: Building2 },
-  { href: "/parametres/documents", cle: "documentsPdf", icone: FileText },
 ];
 
 /** Un accès par section que le compte peut ouvrir : une entrée fermée n'est pas proposée. */

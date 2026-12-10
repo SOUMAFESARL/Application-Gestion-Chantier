@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, Carte, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
+import { Card } from "@/components/ui/card";
 import { aideColonnes, DataTable } from "@/components/ui/data-table";
 import { MenuExport } from "@/components/ui/export-tableau";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -35,7 +36,7 @@ const colonne = aideColonnes<LignePaiement>();
  * `NEXT_PUBLIC_API_SIMULE`, la liste vient de `features/abonnement/simulation.ts`
  * et s'enrichit d'une ligne à chaque souscription réussie sur `/abonnement/tarifs`.
  */
-export function HistoriquePaiements() {
+export function HistoriquePaiements({ integre = false }: { integre?: boolean } = {}) {
   const t = useTranslations("abonnement.historique");
   const tMode = useTranslations("abonnement.mode");
   const libellePlan = useLibellePlan();
@@ -118,11 +119,20 @@ export function HistoriquePaiements() {
   return (
     <div className="flex flex-col gap-5">
       {/* Pas de `TableauListe` ici (liste courte, sans filtre) : l'export va dans l'en-tête. */}
-      <EnTetePage
-        titre={t("titre")}
-        description={t("sousTitre")}
-        actions={requete.isSuccess && <MenuExport exporter={exporter} lignes={lignes} />}
-      />
+      {!integre ? (
+        <EnTetePage
+          titre={t("titre")}
+          description={t("sousTitre")}
+          actions={requete.isSuccess && <MenuExport exporter={exporter} lignes={lignes} />}
+        />
+      ) : (
+        requete.isSuccess && (
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm text-neutral-600">{t("sousTitre")}</p>
+            <MenuExport exporter={exporter} lignes={lignes} />
+          </div>
+        )
+      )}
 
       {requete.isPending && <EtatChargement />}
 
@@ -137,7 +147,7 @@ export function HistoriquePaiements() {
         (lignes.length === 0 ? (
           <EtatVide titre={t("aucun")} />
         ) : (
-          <Carte className="overflow-hidden p-0 md:p-0">
+          <Card className="gap-0 overflow-hidden p-0">
             <DataTable
               colonnes={colonnes}
               donnees={lignes}
@@ -145,7 +155,7 @@ export function HistoriquePaiements() {
               messageVide={t("aucun")}
               className="[&_td]:py-3 [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 sm:[&_th:first-child]:pl-6 sm:[&_td:first-child]:pl-6"
             />
-          </Carte>
+          </Card>
         ))}
     </div>
   );

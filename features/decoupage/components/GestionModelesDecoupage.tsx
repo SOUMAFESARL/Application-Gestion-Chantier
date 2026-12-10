@@ -1,13 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Copy, Download, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Copy, Download, ExternalLink, Info, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EditeurModeleDecoupage } from "@/components/metier/EditeurModeleDecoupage";
-import { Alerte, Badge, Bouton, EtatChargement, EtatErreur, EtatVide, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
@@ -161,19 +164,21 @@ export function GestionModelesDecoupage() {
         </div>
         {peutGerer && (
           <div className="flex flex-wrap items-center gap-2">
-            <Bouton
-              variante="secondaire"
-              taille="sm"
-              iconeGauche={<Download size={16} />}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
               enCours={telechargementExemple.isPending}
               disabled={telechargementExemple.isPending}
               onClick={() => telechargementExemple.mutate()}
             >
+              <Download size={16} aria-hidden="true" />
               {t("telechargerModeleExcel")}
-            </Bouton>
-            <Bouton taille="sm" iconeGauche={<Plus size={16} />} onClick={demarrerCreation}>
+            </Button>
+            <Button type="button" size="sm" onClick={demarrerCreation}>
+              <Plus size={16} aria-hidden="true" />
               {t("nouveauModele")}
-            </Bouton>
+            </Button>
           </div>
         )}
       </div>
@@ -549,26 +554,28 @@ function FormulaireModeleEntreprise({
           !enCreation && detail && peutGerer ? (
             <>
               {detail.origine === "PLATEFORME" && (
-                <Bouton
-                  taille="sm"
-                  iconeGauche={<Copy size={15} />}
+                <Button
+                  type="button"
+                  size="sm"
                   enCours={personnalisation.isPending}
                   disabled={personnalisation.isPending}
                   onClick={() => personnalisation.mutate(detail.id)}
                 >
+                  <Copy size={15} aria-hidden="true" />
                   {t("personnaliser")}
-                </Bouton>
+                </Button>
               )}
               {detail.modifiable && (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   className="text-erreur"
-                  iconeGauche={<Trash2 size={15} />}
                   onClick={() => setASupprimer(detail)}
                 >
+                  <Trash2 size={15} aria-hidden="true" />
                   {t("supprimer")}
-                </Bouton>
+                </Button>
               )}
             </>
           ) : undefined
@@ -577,32 +584,42 @@ function FormulaireModeleEntreprise({
           !enCreation && detail ? (
             <>
               {detail.origine === "PLATEFORME" && (
-                <Alerte type="information">{t("bandeauModelePlateforme")}</Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>{t("bandeauModelePlateforme")}</AlertDescription>
+                </Alert>
               )}
               {detail.originalModifie && (
-                <Alerte type="avertissement">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span>{t("alerteOriginalModifie")}</span>
-                    {detail.originePlateformeId && (
-                      <Bouton
-                        variante="secondaire"
-                        taille="sm"
-                        iconeGauche={<ExternalLink size={14} />}
-                        onClick={() =>
-                          onSelectionnerModele({
-                            origine: "PLATEFORME",
-                            id: detail.originePlateformeId!,
-                          })
-                        }
-                      >
-                        {t("voirOriginal")}
-                      </Bouton>
-                    )}
-                  </div>
-                </Alerte>
+                <Alert variant="avertissement">
+                  <AlertTriangle aria-hidden="true" />
+                  <AlertDescription className="w-full">
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <span>{t("alerteOriginalModifie")}</span>
+                      {detail.originePlateformeId && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            onSelectionnerModele({
+                              origine: "PLATEFORME",
+                              id: detail.originePlateformeId!,
+                            })
+                          }
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          {t("voirOriginal")}
+                        </Button>
+                      )}
+                    </div>
+                  </AlertDescription>
+                </Alert>
               )}
               {detail.originalSupprime && (
-                <Alerte type="information">{t("alerteOriginalSupprime")}</Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>{t("alerteOriginalSupprime")}</AlertDescription>
+                </Alert>
               )}
             </>
           ) : undefined
@@ -624,32 +641,21 @@ function FormulaireModeleEntreprise({
       />
 
       {/* Modale de suppression d'un modèle */}
-      <Modale
-        ouverte={aSupprimer !== null}
+      <DialogueConfirmation
+        ouvert={aSupprimer !== null}
+        onFermer={() => {
+          if (!suppression.isPending) setASupprimer(null);
+        }}
         titre={t("titreSuppression")}
-        onFermer={suppression.isPending ? undefined : () => setASupprimer(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setASupprimer(null)}
-              disabled={suppression.isPending}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppression.isPending}
-              disabled={suppression.isPending}
-              onClick={() => aSupprimer && suppression.mutate(aSupprimer)}
-            >
-              {t("supprimer")}
-            </Bouton>
-          </>
-        }
-      >
-        <p>{t("confirmationSuppression", { nom: aSupprimer?.nomAffiche ?? "" })}</p>
-      </Modale>
+        description={t("confirmationSuppression", { nom: aSupprimer?.nomAffiche ?? "" })}
+        libelleConfirmer={t("supprimer")}
+        libelleAnnuler={t("annuler")}
+        variante="destructive"
+        enCours={suppression.isPending}
+        onConfirmer={() => {
+          if (aSupprimer) suppression.mutate(aSupprimer);
+        }}
+      />
     </>
   );
 }

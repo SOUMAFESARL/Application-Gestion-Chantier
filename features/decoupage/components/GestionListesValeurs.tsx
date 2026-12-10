@@ -1,13 +1,24 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileUp, ListChecks, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Download, FileUp, ListChecks, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Badge, Bouton, Champ, EtatChargement, EtatErreur, EtatVide, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -247,23 +258,25 @@ export function GestionListesValeurs() {
         </div>
         {peutGerer && (
           <div className="flex flex-wrap items-center gap-2">
-            <Bouton
-              variante="secondaire"
-              taille="sm"
-              iconeGauche={<Download size={16} />}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
               enCours={telechargementModele.isPending}
               disabled={telechargementModele.isPending}
               onClick={() => telechargementModele.mutate()}
             >
+              <Download size={16} aria-hidden="true" />
               {t("telechargerModeleExcel")}
-            </Bouton>
-            <Bouton
-              taille="sm"
-              iconeGauche={<Plus size={16} />}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               onClick={ouvrirCreationListe}
             >
+              <Plus size={16} aria-hidden="true" />
               {t("nouvelleListe")}
-            </Bouton>
+            </Button>
           </div>
         )}
       </div>
@@ -345,23 +358,25 @@ export function GestionListesValeurs() {
                   </div>
                   {peutGerer && listeActive.modifiable && (
                     <div className="flex items-center gap-1.5">
-                      <Bouton
-                        variante="ghost"
-                        taille="sm"
-                        iconeGauche={<Pencil size={15} />}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => ouvrirModificationListe(listeActive)}
                       >
+                        <Pencil size={15} aria-hidden="true" />
                         {t("modifierListe")}
-                      </Bouton>
-                      <Bouton
-                        variante="ghost"
-                        taille="sm"
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         className="text-erreur"
-                        iconeGauche={<Trash2 size={15} />}
                         onClick={() => setListeASupprimer(listeActive)}
                       >
+                        <Trash2 size={15} aria-hidden="true" />
                         {t("supprimerListe")}
-                      </Bouton>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -407,15 +422,15 @@ export function GestionListesValeurs() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Bouton
+                      <Button
                         type="submit"
-                        taille="sm"
-                        iconeGauche={<Plus size={16} />}
+                        size="sm"
                         disabled={!saisieValeur.trim() || ajoutValeur.isPending}
                         enCours={ajoutValeur.isPending}
                       >
+                        <Plus size={16} aria-hidden="true" />
                         {t("ajouterValeur")}
-                      </Bouton>
+                      </Button>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <input
@@ -429,23 +444,28 @@ export function GestionListesValeurs() {
                             if (fichier) importFichier.mutate({ cible: listeActive, fichier });
                           }}
                         />
-                        <Bouton
+                        <Button
                           type="button"
-                          variante="secondaire"
-                          taille="sm"
-                          iconeGauche={<FileUp size={15} />}
+                          variant="secondary"
+                          size="sm"
                           enCours={importFichier.isPending}
                           disabled={importFichier.isPending}
                           onClick={() => champFichierRef.current?.click()}
                         >
+                          <FileUp size={15} aria-hidden="true" />
                           {t("importerExcel")}
-                        </Bouton>
+                        </Button>
                       </div>
                     </div>
                   </form>
                 )}
 
-                {erreurValeur && <Alerte type="erreur">{erreurValeur}</Alerte>}
+                {erreurValeur && (
+                  <Alert variant="erreur">
+                    <AlertCircle aria-hidden="true" />
+                    <AlertDescription>{erreurValeur}</AlertDescription>
+                  </Alert>
+                )}
 
                 <div className="relative">
                   <Search
@@ -484,15 +504,16 @@ export function GestionListesValeurs() {
                           </Badge>
                         ) : (
                           peutGerer && (
-                            <Bouton
-                              variante="ghost"
-                              taille="sm"
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
                               className="text-erreur"
                               aria-label={t("retirerValeur")}
                               onClick={() => setValeurARetirer(valeur)}
                             >
                               <Trash2 size={15} aria-hidden="true" />
-                            </Bouton>
+                            </Button>
                           )
                         )}
                       </li>
@@ -506,120 +527,111 @@ export function GestionListesValeurs() {
       )}
 
       {/* Modale de création ou modification d'une liste */}
-      <Modale
-        ouverte={modaleListe !== null}
-        titre={modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
-        onFermer={enregistrementListe.isPending ? undefined : () => setModaleListe(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
+      <Dialog
+        open={modaleListe !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert && !enregistrementListe.isPending) setModaleListe(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <ChampFormulaire
+              libelle={t("champLibelleListe")}
+              placeholder={t("placeholderLibelleListe")}
+              value={libelleListe}
+              maxLength={150}
+              disabled={enregistrementListe.isPending}
+              onChange={(e) => setLibelleListe(e.target.value)}
+            />
+            <ChampFormulaire
+              libelle={t("champDescriptionListe")}
+              placeholder={t("placeholderDescriptionListe")}
+              value={descriptionListe}
+              maxLength={300}
+              disabled={enregistrementListe.isPending}
+              onChange={(e) => setDescriptionListe(e.target.value)}
+            />
+            {modaleListe?.mode === "creer" && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-neutral-800">
+                  {t("champValeursInitiales")}
+                </label>
+                <Textarea
+                  rows={4}
+                  value={valeursInitiales}
+                  placeholder={t("placeholderValeursInitiales")}
+                  disabled={enregistrementListe.isPending}
+                  onChange={(e) => setValeursInitiales(e.target.value)}
+                />
+                <span className="text-xs text-neutral-500">{t("aideValeursInitiales")}</span>
+              </div>
+            )}
+            {erreurModaleListe && (
+              <Alert variant="erreur">
+                <AlertCircle aria-hidden="true" />
+                <AlertDescription>{erreurModaleListe}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
               onClick={() => setModaleListe(null)}
               disabled={enregistrementListe.isPending}
             >
               {t("annuler")}
-            </Bouton>
-            <Bouton
+            </Button>
+            <Button
+              type="button"
               enCours={enregistrementListe.isPending}
               disabled={!libelleListe.trim() || enregistrementListe.isPending}
               onClick={() => enregistrementListe.mutate()}
             >
               {t("enregistrer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Champ
-            libelle={t("champLibelleListe")}
-            placeholder={t("placeholderLibelleListe")}
-            value={libelleListe}
-            maxLength={150}
-            disabled={enregistrementListe.isPending}
-            onChange={(e) => setLibelleListe(e.target.value)}
-          />
-          <Champ
-            libelle={t("champDescriptionListe")}
-            placeholder={t("placeholderDescriptionListe")}
-            value={descriptionListe}
-            maxLength={300}
-            disabled={enregistrementListe.isPending}
-            onChange={(e) => setDescriptionListe(e.target.value)}
-          />
-          {modaleListe?.mode === "creer" && (
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-semibold text-neutral-800">
-                {t("champValeursInitiales")}
-              </label>
-              <Textarea
-                rows={4}
-                value={valeursInitiales}
-                placeholder={t("placeholderValeursInitiales")}
-                disabled={enregistrementListe.isPending}
-                onChange={(e) => setValeursInitiales(e.target.value)}
-              />
-              <span className="text-xs text-neutral-500">{t("aideValeursInitiales")}</span>
-            </div>
-          )}
-          {erreurModaleListe && <Alerte type="erreur">{erreurModaleListe}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modale de suppression d'une liste */}
-      <Modale
-        ouverte={listeASupprimer !== null}
+      <DialogueConfirmation
+        ouvert={listeASupprimer !== null}
+        onFermer={() => {
+          if (!suppressionListe.isPending) setListeASupprimer(null);
+        }}
         titre={t("titreSupprimerListe")}
-        onFermer={suppressionListe.isPending ? undefined : () => setListeASupprimer(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setListeASupprimer(null)}
-              disabled={suppressionListe.isPending}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppressionListe.isPending}
-              disabled={suppressionListe.isPending}
-              onClick={() => listeASupprimer && suppressionListe.mutate(listeASupprimer)}
-            >
-              {t("supprimerListe")}
-            </Bouton>
-          </>
-        }
-      >
-        <p>{t("confirmationSupprimerListe", { libelle: listeASupprimer?.libelle ?? "" })}</p>
-      </Modale>
+        description={t("confirmationSupprimerListe", { libelle: listeASupprimer?.libelle ?? "" })}
+        libelleConfirmer={t("supprimerListe")}
+        libelleAnnuler={t("annuler")}
+        variante="destructive"
+        enCours={suppressionListe.isPending}
+        onConfirmer={() => {
+          if (listeASupprimer) suppressionListe.mutate(listeASupprimer);
+        }}
+      />
 
       {/* Modale de retrait d'une valeur */}
-      <Modale
-        ouverte={valeurARetirer !== null}
+      <DialogueConfirmation
+        ouvert={valeurARetirer !== null}
+        onFermer={() => {
+          if (!retraitValeur.isPending) setValeurARetirer(null);
+        }}
         titre={t("titreRetirerValeur")}
-        onFermer={retraitValeur.isPending ? undefined : () => setValeurARetirer(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setValeurARetirer(null)}
-              disabled={retraitValeur.isPending}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={retraitValeur.isPending}
-              disabled={retraitValeur.isPending}
-              onClick={() => valeurARetirer && retraitValeur.mutate(valeurARetirer)}
-            >
-              {t("retirerValeur")}
-            </Bouton>
-          </>
-        }
-      >
-        <p>{t("confirmationRetirerValeur", { libelle: valeurARetirer?.libelle ?? "" })}</p>
-      </Modale>
+        description={t("confirmationRetirerValeur", { libelle: valeurARetirer?.libelle ?? "" })}
+        libelleConfirmer={t("retirerValeur")}
+        libelleAnnuler={t("annuler")}
+        variante="destructive"
+        enCours={retraitValeur.isPending}
+        onConfirmer={() => {
+          if (valeurARetirer) retraitValeur.mutate(valeurARetirer);
+        }}
+      />
     </section>
   );
 }

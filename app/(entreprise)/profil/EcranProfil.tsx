@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Eye, EyeOff, KeyRound, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { AlertCircle, Camera, Eye, EyeOff, KeyRound, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -13,14 +13,14 @@ import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import { ChampsMotDePasse } from "@/components/metier/ChampsMotDePasse";
 import {
-  Alerte,
   Badge,
-  Bouton,
-  Champ,
   EtatChargement,
   EtatErreur,
 } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { ZonePreRemplie } from "@/components/ui/form";
 import { paysEntreprise } from "@/features/configuration/api";
 import {
@@ -218,16 +218,17 @@ function BlocPhoto({ profil }: { profil: ProfilUtilisateur }) {
                 : t("photo.ajouter")}
           </label>
           {profil.avatar_url && (
-            <Bouton
-              variante="ghost"
-              taille="sm"
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               disabled={envoi.isPending}
               className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-              iconeGauche={<Trash2 size={16} aria-hidden="true" />}
               onClick={() => envoi.mutate(null)}
             >
+              <Trash2 size={16} aria-hidden="true" />
               {t("photo.retirer")}
-            </Bouton>
+            </Button>
           )}
         </div>
         <span className="text-xs text-neutral-500">
@@ -323,7 +324,7 @@ function BlocInformations({ profil }: { profil: ProfilUtilisateur }) {
       >
         <div className="grid gap-x-4 sm:grid-cols-2">
           <ZonePreRemplie control={formulaire.control} nom="prenom">
-            <Champ
+            <ChampFormulaire
               libelle={t("prenom")}
               required
               autoComplete="given-name"
@@ -333,7 +334,7 @@ function BlocInformations({ profil }: { profil: ProfilUtilisateur }) {
             />
           </ZonePreRemplie>
           <ZonePreRemplie control={formulaire.control} nom="nom">
-            <Champ
+            <ChampFormulaire
               libelle={t("nom")}
               required
               autoComplete="family-name"
@@ -342,7 +343,7 @@ function BlocInformations({ profil }: { profil: ProfilUtilisateur }) {
               {...formulaire.register("nom")}
             />
           </ZonePreRemplie>
-          <Champ
+          <ChampFormulaire
             libelle={t("email")}
             type="email"
             value={profil.email}
@@ -369,24 +370,29 @@ function BlocInformations({ profil }: { profil: ProfilUtilisateur }) {
           </ZonePreRemplie>
         </div>
 
-        {erreur && <Alerte type="erreur">{erreur}</Alerte>}
+        {erreur && (
+          <Alert variant="erreur">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
 
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Bouton
-            variante="ghost"
+          <Button
+            type="button"
+            variant="ghost"
             disabled={!isDirty || enregistrement.isPending}
             onClick={() => reset(valeursDe(profil))}
           >
             {t("annuler")}
-          </Bouton>
-          <Bouton
+          </Button>
+          <Button
             type="submit"
-            variante="primaire"
             disabled={!isDirty}
             enCours={enregistrement.isPending}
           >
             {enregistrement.isPending ? t("enCours") : t("enregistrer")}
-          </Bouton>
+          </Button>
         </div>
       </form>
     </section>
@@ -579,7 +585,7 @@ function BlocMotDePasse() {
       </div>
 
       <form noValidate onSubmit={soumettre} className="flex flex-col" data-sans-sauvegarde>
-        <Champ
+        <ChampFormulaire
           libelle={t("motDePasse.actuel")}
           type={actuelVisible ? "text" : "password"}
           autoComplete="current-password"
@@ -624,21 +630,23 @@ function BlocMotDePasse() {
 
         {erreur && (
           <div className="mt-4 flex flex-col gap-3">
-            <Alerte type="erreur">{erreur}</Alerte>
+            <Alert variant="erreur">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{erreur}</AlertDescription>
+            </Alert>
           </div>
         )}
 
         <div className="mt-4 flex justify-end">
-          <Bouton
+          <Button
             type="submit"
-            variante="primaire"
             disabled={!actuel || !complet}
             enCours={changement.isPending}
           >
             {changement.isPending
               ? t("motDePasse.enCours")
               : t("motDePasse.enregistrer")}
-          </Bouton>
+          </Button>
         </div>
       </form>
     </section>

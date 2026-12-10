@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { FournisseurEspace } from "@/i18n/FournisseurEspace";
@@ -7,6 +8,12 @@ import { COULEUR_PRIMAIRE_DEFAUT } from "@/styles/couleurs";
 import { Providers } from "./providers";
 
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -38,7 +45,7 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} className={inter.variable}>
       <body>
         {/* La racine n'envoie que ses propres sections : connexion, activation,
             invitations. Les espaces entreprise, back-office et public ont chacun

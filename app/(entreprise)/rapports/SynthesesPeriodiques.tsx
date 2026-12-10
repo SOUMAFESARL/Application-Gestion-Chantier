@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, Bouton } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import {
@@ -257,14 +258,13 @@ export function SynthesesPeriodiques({ journal }: { journal: Journal }) {
           )}
 
           <div className="flex justify-end pt-1">
-            <Bouton
+            <Button
               type="submit"
-              variante="primaire"
-              iconeGauche={<FileBarChart className="size-4" aria-hidden="true" />}
               disabled={!projetId || !periode}
             >
+              <FileBarChart className="size-4" aria-hidden="true" />
               {t("generer")}
-            </Bouton>
+            </Button>
           </div>
         </form>
       </section>

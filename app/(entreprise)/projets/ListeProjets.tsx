@@ -3,11 +3,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, FileText, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, Bouton, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -42,7 +43,11 @@ import {
   valeursExportProjet,
 } from "@/features/projets/regles";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
-import type { CriteresProjets, NiveauAvancement } from "@/features/projets/regles";
+import type {
+  CriteresProjets,
+  FiltreStatutProjet,
+  NiveauAvancement,
+} from "@/features/projets/regles";
 import type { Projet, StatutProjet } from "@/features/projets/types";
 import { ABSENT, couleurIndiceSante, formaterDate, formaterMillions, formaterMontant } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -97,8 +102,42 @@ export function ListeProjets() {
   const tRapport = useTranslations("projets.rapportPortefeuille");
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
   const clientRequetes = useQueryClient();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const statutUrl = (searchParams.get("statut") ?? "") as FiltreStatutProjet;
+  const typeUrl = searchParams.get("type") ?? "";
+  const cleUrl = `${statutUrl}|${typeUrl}`;
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
-  const [criteres, setCriteres] = useState<CriteresProjets>(CRITERES_VIDES);
+  const [saisieLocale, setSaisieLocale] = useState<{
+    cleUrl: string;
+    valeur: CriteresProjets;
+  }>(() => ({
+    cleUrl,
+    valeur: {
+      ...CRITERES_VIDES,
+      statut: statutUrl,
+      typeProjet: typeUrl,
+    },
+  }));
+
+  const criteres: CriteresProjets = useMemo(
+    () =>
+      saisieLocale.cleUrl === cleUrl
+        ? saisieLocale.valeur
+        : {
+            ...CRITERES_VIDES,
+            statut: statutUrl,
+            typeProjet: typeUrl,
+          },
+    [saisieLocale, cleUrl, statutUrl, typeUrl],
+  );
+
+  const setCriteres = useCallback(
+    (suivants: CriteresProjets) => {
+      setSaisieLocale({ cleUrl, valeur: suivants });
+    },
+    [cleUrl],
+  );
   const { modifier, basculerSuspension, supprimer, modaux } = useGestionProjet();
 
   // Hors direction, seulement ses chantiers ; les gestes selon les accès du module.
@@ -115,7 +154,28 @@ export function ListeProjets() {
   const projets = useMemo(() => requete.data ?? [], [requete.data]);
 
   const projetsFiltres = useMemo(() => filtrerProjets(projets, criteres), [projets, criteres]);
-  const statuts = useMemo(() => statutsPresents(projets), [projets]);
+  const statutsOptions = useMemo(() => {
+    const presents = statutsPresents(projets);
+    const ajouts: Exclude<FiltreStatutProjet, "">[] = ["ACTIFS", "EN_RETARD", "TERMINES"];
+    return Array.from(new Set<Exclude<FiltreStatutProjet, "">>([...ajouts, ...presents]));
+  }, [projets]);
+  const typeFiltre = criteres.typeProjet;
+  const typesPresents = useMemo(() => {
+    const vus = new Map<string, string>();
+    let sansType = false;
+    for (const p of projets) {
+      if (p.typeProjet) {
+        vus.set(p.typeProjet, libelleType(p.typeProjet));
+      } else {
+        sansType = true;
+      }
+    }
+    const options = Array.from(vus.entries()).map(([valeur, libelle]) => ({ valeur, libelle }));
+    if (sansType || typeFiltre === "NON_CATEGORISE") {
+      options.push({ valeur: "NON_CATEGORISE", libelle: t("filtreTypeNonCategorise") });
+    }
+    return options;
+  }, [projets, libelleType, typeFiltre, t]);
   const chefs = useMemo(() => chefsDeProjet(projets), [projets]);
   const parStatut = useMemo(() => compterParStatut(projets), [projets]);
   const filtresActifs = criteresActifs(criteres);
@@ -160,35 +220,24 @@ export function ListeProjets() {
     [clientRequetes],
   );
 
-  /** L'action reprise au centre de l'écran vide : pleine taille, elle y est seule. */
   const boutonNouveau = (
-    <Bouton
-      variante="primaire"
-      iconeGauche={<Plus size={16} aria-hidden="true" />}
-      onClick={() => setTiroirOuvert(true)}
-    >
+    <Button type="button" onClick={() => setTiroirOuvert(true)}>
+      <Plus size={16} aria-hidden="true" />
       {t("actionNouveau")}
-    </Bouton>
+    </Button>
   );
 
-  /**
-   * La même action dans la barre du tableau, juste après « Exporter », en version compacte : taille `sm`, et
-   * sous 640 px réduite à son icône. Le libellé y coûtait le tiers de la
-   * largeur de la barre, pour un bouton que son `+` suffit à désigner —
-   * `aria-label` le nomme pour qui ne voit pas l'icône, et la règle terrain
-   * (48 px sous un pointeur grossier) reste portée par `Bouton`.
-   */
   const boutonNouveauCompact = (
-    <Bouton
-      variante="primaire"
-      taille="sm"
+    <Button
+      type="button"
+      size="sm"
       aria-label={t("actionNouveau")}
-      iconeGauche={<Plus size={16} aria-hidden="true" />}
       onClick={() => setTiroirOuvert(true)}
       className="max-sm:gap-0 max-sm:px-3"
     >
+      <Plus size={16} aria-hidden="true" />
       <span className="max-sm:hidden">{t("actionNouveau")}</span>
-    </Bouton>
+    </Button>
   );
 
   /**
@@ -216,19 +265,19 @@ export function ListeProjets() {
     };
   }, [t, voitMontants, libelleType]);
 
-  /** Le rapport PDF, après le bouton de création pour que « Exporter » reste juste à sa gauche : réduit à son icône sous 640 px comme le bouton de création. */
   const boutonRapport = (
-    <Bouton
-      variante="secondaire"
-      taille="sm"
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
       aria-label={tRapport("action")}
-      iconeGauche={<FileText size={16} aria-hidden="true" />}
       enCours={rapport.enCours}
       onClick={rapport.telecharger}
       className="max-sm:gap-0 max-sm:px-3"
     >
+      <FileText size={16} aria-hidden="true" />
       <span className="max-sm:hidden">{tRapport("action")}</span>
-    </Bouton>
+    </Button>
   );
 
   const colonnes = useMemo(
@@ -467,8 +516,11 @@ export function ListeProjets() {
               cleLigne={(projet) => projet.id}
               messageVide={filtresActifs ? t("aucunResultat") : t("aucuneLigne")}
               filtresActifs={filtresActifs}
-              onReinitialiser={() => setCriteres(CRITERES_VIDES)}
-              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.chefProjetId}`}
+              onReinitialiser={() => {
+                setCriteres(CRITERES_VIDES);
+                if (statutUrl || typeUrl) router.replace("/projets", { scroll: false });
+              }}
+              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.chefProjetId}|${criteres.typeProjet ?? ""}`}
               exporter={exporter}
               actions={
                 peutRapport || peutCreer ? (
@@ -488,13 +540,22 @@ export function ListeProjets() {
                   />
                   <FiltreTableau
                     valeur={criteres.statut}
-                    onChangement={(statut) => setCriteres({ ...criteres, statut })}
+                    onChangement={(statut) =>
+                      setCriteres({ ...criteres, statut: statut as FiltreStatutProjet })
+                    }
                     libelle={t("filtreStatut")}
                     libelleTous={t("filtreStatutTous")}
-                    options={statuts.map((statut) => ({
+                    options={statutsOptions.map((statut) => ({
                       valeur: statut,
                       libelle: t(`statut.${statut}`),
                     }))}
+                  />
+                  <FiltreTableau
+                    valeur={criteres.typeProjet ?? ""}
+                    onChangement={(typeProjet) => setCriteres({ ...criteres, typeProjet })}
+                    libelle={t("filtreType")}
+                    libelleTous={t("filtreTypeTous")}
+                    options={typesPresents}
                   />
                   <FiltreTableau
                     valeur={criteres.chefProjetId}

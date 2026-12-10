@@ -1,12 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Alerte, Bouton, Carte, EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { lireCalendrier } from "@/features/calendrier/adaptateur";
 import { cleCalendrier } from "@/features/calendrier/cles";
 import {
@@ -61,8 +64,16 @@ export function CalendrierEntreprise() {
     <div className="flex flex-col">
       <EnTetePage className="mb-5" titre={t("titre")} description={t("description")} />
 
-      <Alerte type="information">{t("aideFetes")}</Alerte>
-      {!peutGerer && <Alerte type="information">{t("lectureSeule")}</Alerte>}
+      <Alert variant="information" className="mb-4">
+        <Info aria-hidden="true" />
+        <AlertDescription>{t("aideFetes")}</AlertDescription>
+      </Alert>
+      {!peutGerer && (
+        <Alert variant="information" className="mb-4">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("lectureSeule")}</AlertDescription>
+        </Alert>
+      )}
 
       {calendrier.isPending && <EtatChargement message={t("chargement")} />}
 
@@ -81,52 +92,56 @@ export function CalendrierEntreprise() {
             peutGerer={peutGerer}
           />
 
-          <Carte
-            titre={libelleDuMois(affiche)}
-            actions={
-              <>
+          <Card>
+            <CardHeader>
+              <CardTitle>{libelleDuMois(affiche)}</CardTitle>
+              <CardAction className="flex items-center gap-2">
                 {!memeMois(affiche, moisDeLaDate(aujourdhui)) && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setAffiche(moisDeLaDate(aujourdhui))}
                   >
                     {t("mois.courant")}
-                  </Bouton>
+                  </Button>
                 )}
-                <Bouton
-                  variante="secondaire"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   aria-label={t("mois.precedent")}
                   title={t("mois.precedent")}
                   onClick={() => setAffiche((precedent) => moisDecale(precedent, -1))}
                 >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                </Bouton>
-                <Bouton
-                  variante="secondaire"
-                  taille="sm"
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   aria-label={t("mois.suivant")}
                   title={t("mois.suivant")}
                   onClick={() => setAffiche((precedent) => moisDecale(precedent, 1))}
                 >
-                  <ChevronRight size={16} aria-hidden="true" />
-                </Bouton>
-              </>
-            }
-          >
-            <p className="mb-4 text-sm text-neutral-600">
-              {t("mois.resume", { n: compterOuvres(jours) })}
-              {peutGerer && ` ${t("mois.aideClic")}`}
-            </p>
-            <GrilleMois
-              mois={affiche}
-              calendrier={donnees}
-              aujourdhui={aujourdhui}
-              peutGerer={peutGerer}
-              onChoisir={setDateChoisie}
-            />
-          </Carte>
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-4 text-sm text-neutral-600">
+                {t("mois.resume", { n: compterOuvres(jours) })}
+                {peutGerer && ` ${t("mois.aideClic")}`}
+              </p>
+              <GrilleMois
+                mois={affiche}
+                calendrier={donnees}
+                aujourdhui={aujourdhui}
+                peutGerer={peutGerer}
+                onChoisir={setDateChoisie}
+              />
+            </CardContent>
+          </Card>
         </div>
       )}
 

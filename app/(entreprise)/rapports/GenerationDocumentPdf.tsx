@@ -19,7 +19,6 @@ import type { DonneesEntreprise } from "@/features/configuration/api";
 import { lireEntreprise } from "@/features/configuration/api";
 import type { DocumentsResolus } from "@/features/documents";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
-import { useIdentitePlateforme } from "@/features/plateforme/hooks";
 import type { DocumentPdf, ImagePdf } from "@/lib/export/documentPdf";
 import {
   chargerImagePdf,
@@ -56,8 +55,6 @@ export interface SourcePdf {
  */
 export function useGenerationDocumentPdf(titre: string, construire: (source: SourcePdf) => DocumentPdf) {
   const t = useTranslations("journal.document.generation");
-  const tMarque = useTranslations("marque");
-  const identite = useIdentitePlateforme().data;
 
   const generation = useMutation({
     mutationFn: async (sortie: Sortie) => {
@@ -67,9 +64,10 @@ export function useGenerationDocumentPdf(titre: string, construire: (source: Sou
         lireDocumentsOuNull(),
       ]);
       const logo = await chargerImagePdf(entreprise?.logo_original ?? entreprise?.logo);
+      const marque = entreprise?.nom_commercial || entreprise?.raison_sociale || "";
       const sortir = sortie === "imprimer" ? imprimerDocumentPdf : telechargerDocumentPdf;
       await sortir(
-        construire({ entreprise, logo, documents, marque: identite?.nom || tMarque("nom"), maintenant }),
+        construire({ entreprise, logo, documents, marque, maintenant }),
       );
     },
   });

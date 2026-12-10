@@ -7,12 +7,13 @@ import { type ReactNode, useMemo } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { Bouton } from "./Bouton";
-import { Carte } from "./Carte";
+import { Button } from "./button";
+import { Card } from "./card";
 import { DataTable } from "./data-table";
 import type { ColonneDonnees } from "./data-table";
 import { MenuExport } from "./export-tableau";
 import type { ExportTableau } from "./export-tableau";
+import { Input } from "./input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 
 /**
@@ -119,14 +120,13 @@ export function TableauListe<T extends RowData>({
   }, [colonnes, selectionnable]);
 
   return (
-    // `p-0` aux deux ruptures : le tableau va d'un bord à l'autre de la carte.
-    <Carte className="overflow-hidden p-0 md:p-0">
+    <Card className="gap-0 overflow-hidden p-0">
       <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-4 py-3 sm:px-6 sm:py-4">
         {outils}
         {onReinitialiser && filtresActifs && (
-          <Bouton variante="ghost" taille="sm" onClick={onReinitialiser}>
+          <Button type="button" variant="ghost" size="sm" onClick={onReinitialiser}>
             {t("reinitialiserFiltres")}
-          </Bouton>
+          </Button>
         )}
         <span className="ml-auto flex items-center gap-3">
           <MenuExport exporter={exporter} lignes={donnees} />
@@ -145,7 +145,7 @@ export function TableauListe<T extends RowData>({
         tailleDePage={tailleDePage}
         className="[&_td]:py-3"
       />
-    </Carte>
+    </Card>
   );
 }
 
@@ -177,13 +177,9 @@ export function RechercheTableau({
         className="pointer-events-none absolute left-3 text-neutral-500"
         aria-hidden="true"
       />
-      <input
+      <Input
         type="search"
-        className={cn(
-          "h-[var(--button-height-sm)] w-full rounded-md border border-neutral-300 bg-neutral-0",
-          "pr-3 pl-9 text-sm text-neutral-800 placeholder:text-neutral-500",
-          "focus:border-primary-500 focus:shadow-[var(--shadow-focus)] focus:outline-none",
-        )}
+        className="h-[var(--button-height-sm)] pr-3 pl-9"
         placeholder={placeholder}
         aria-label={libelle}
         value={valeur}

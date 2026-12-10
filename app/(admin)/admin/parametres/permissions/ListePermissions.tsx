@@ -2,22 +2,29 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Pencil, Plus, Trash2, Unlink2 } from "lucide-react";
+import { AlertTriangle, CircleX, Info, Link2, Pencil, Plus, Trash2, Unlink2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
-  Alerte,
-  Bouton,
-  Champ,
   EtatChargement,
   EtatErreur,
-  Modale,
 } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
 import { aideColonnes } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
   BORD_DROIT_TABLEAU,
@@ -388,9 +395,10 @@ export function ListePermissions() {
 
             return (
               <div className="flex items-center gap-1">
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={!peutAgir}
                   onClick={() => {
                     setErreurAction(null);
@@ -405,13 +413,14 @@ export function ListePermissions() {
                   }}
                   aria-label={t("permissions.actions.modifier")}
                 >
-                  <Pencil size={15} aria-hidden="true" />
-                </Bouton>
+                  <Pencil className="size-4" aria-hidden="true" />
+                </Button>
 
                 {!estRattachee && modOfficiel && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={!peutAgir}
                     onClick={() => {
                       setErreurAction(null);
@@ -428,14 +437,15 @@ export function ListePermissions() {
                       module: modOfficiel.libelle,
                     })}
                   >
-                    <Link2 size={15} aria-hidden="true" />
-                  </Bouton>
+                    <Link2 className="size-4" aria-hidden="true" />
+                  </Button>
                 )}
 
                 {estRattachee && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={!peutAgir}
                     onClick={() => {
                       setErreurAction(null);
@@ -455,13 +465,14 @@ export function ListePermissions() {
                       module: perm.modules.map((m) => m.libelle).join(", "),
                     })}
                   >
-                    <Unlink2 size={15} aria-hidden="true" />
-                  </Bouton>
+                    <Unlink2 className="size-4" aria-hidden="true" />
+                  </Button>
                 )}
 
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={!peutAgir}
                   onClick={() => {
                     setErreurAction(null);
@@ -474,8 +485,8 @@ export function ListePermissions() {
                   aria-label={t("permissions.actions.supprimer")}
                   className="text-erreur hover:bg-erreur-fond hover:text-erreur"
                 >
-                  <Trash2 size={15} aria-hidden="true" />
-                </Bouton>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </Button>
               </div>
             );
           },
@@ -547,11 +558,10 @@ export function ListePermissions() {
         cleCriteres={`${criteres.recherche}|${criteres.module}|${criteres.etat}`}
         exporter={exporter}
         actions={
-          <Bouton
-            variante="primaire"
-            taille="sm"
+          <Button
+            type="button"
+            size="sm"
             disabled={!peutAgir}
-            iconeGauche={<Plus size={16} aria-hidden="true" />}
             onClick={() => {
               setErreurAction(null);
               formulaireCreation.reset({
@@ -562,8 +572,9 @@ export function ListePermissions() {
               setAction({ type: "creer" });
             }}
           >
+            <Plus className="size-4" aria-hidden="true" />
             {t("permissions.nouvelle")}
-          </Bouton>
+          </Button>
         }
         outils={
           <>
@@ -613,153 +624,73 @@ export function ListePermissions() {
       />
 
       {/* Modale de création / rétablissement */}
-      <Modale
-        ouverte={action?.type === "creer"}
-        titre={t("permissions.creerTitre")}
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              type="submit"
-              form={ID_FORM_CREATION}
-              disabled={!moduleDeduit}
-              enCours={creation.isPending}
-            >
-              {t("permissions.creerConfirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        <form
-          id={ID_FORM_CREATION}
-          noValidate
-          onSubmit={formulaireCreation.handleSubmit((valeurs) => {
-            if (!moduleDeduit) return;
-            setErreurAction(null);
-            creation.mutate({
-              code: valeurs.code,
-              libelle: valeurs.libelle,
-              description: valeurs.description,
-              modules: [moduleDeduit.code],
-            });
-          })}
-          className="flex flex-col gap-4"
-        >
-          <p className="text-sm text-neutral-600">
-            {t("permissions.creerDescription")}
-          </p>
-
-          {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-
-          <div>
-            <Champ
-              libelle={t("permissions.champs.code")}
-              taille="md"
-              required
-              placeholder={t("permissions.placeholderCode")}
-              aide={t("permissions.codeAide")}
-              erreur={erreursCreation.code?.message}
-              disabled={creation.isPending}
-              {...formulaireCreation.register("code")}
-            />
-            {moduleDeduit && (
-              <p className="text-xs text-neutral-600 mt-1">
-                {t("permissions.moduleDeduit", {
-                  libelle: moduleDeduit.libelle,
-                  code: moduleDeduit.code,
-                })}
-              </p>
-            )}
-            {prefixeInconnu && (
-              <p className="text-xs text-erreur mt-1">
-                {t("permissions.moduleInconnu", {
-                  code: prefixeSaisi ?? "",
-                })}
-              </p>
-            )}
-          </div>
-
-          <Champ
-            libelle={t("permissions.champs.libelle")}
-            taille="md"
-            required
-            placeholder={t("permissions.champs.libelle")}
-            erreur={erreursCreation.libelle?.message}
-            disabled={creation.isPending}
-            {...formulaireCreation.register("libelle")}
-          />
-
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-semibold text-neutral-800">
-              {t("permissions.champs.description")}
-            </label>
-            <Textarea
-              rows={3}
-              placeholder={t("permissions.placeholderDescription")}
-              disabled={creation.isPending}
-              {...formulaireCreation.register("description")}
-            />
-          </div>
-        </form>
-      </Modale>
-
-      {/* Modale de modification (libellé, description) */}
-      <Modale
-        ouverte={action?.type === "modifier"}
-        titre={
-          action?.type === "modifier"
-            ? t("permissions.modifierTitre", {
-                code: action.permission.code,
-              })
-            : ""
-        }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              type="submit"
-              form={ID_FORM_MODIFICATION}
-              enCours={modification.isPending}
-            >
-              {t("permissions.modifierConfirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        {action?.type === "modifier" && (
+      <Dialog open={action?.type === "creer"} onOpenChange={(o) => !o && fermer()}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>{t("permissions.creerTitre")}</DialogTitle>
+          </DialogHeader>
           <form
-            id={ID_FORM_MODIFICATION}
+            id={ID_FORM_CREATION}
             noValidate
-            onSubmit={formulaireModification.handleSubmit((valeurs) => {
+            onSubmit={formulaireCreation.handleSubmit((valeurs) => {
+              if (!moduleDeduit) return;
               setErreurAction(null);
-              modification.mutate({
-                id: action.permission.id,
-                valeurs,
+              creation.mutate({
+                code: valeurs.code,
+                libelle: valeurs.libelle,
+                description: valeurs.description,
+                modules: [moduleDeduit.code],
               });
             })}
             className="flex flex-col gap-4"
           >
             <p className="text-sm text-neutral-600">
-              {t("permissions.modifierDescription")}
+              {t("permissions.creerDescription")}
             </p>
 
-            {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
 
-            <Champ
+            <div>
+              <ChampFormulaire
+                libelle={t("permissions.champs.code")}
+                taille="md"
+                required
+                placeholder={t("permissions.placeholderCode")}
+                aide={t("permissions.codeAide")}
+                erreur={erreursCreation.code?.message}
+                disabled={creation.isPending}
+                {...formulaireCreation.register("code")}
+              />
+              {moduleDeduit && (
+                <p className="mt-1 text-xs text-neutral-600">
+                  {t("permissions.moduleDeduit", {
+                    libelle: moduleDeduit.libelle,
+                    code: moduleDeduit.code,
+                  })}
+                </p>
+              )}
+              {prefixeInconnu && (
+                <p className="mt-1 text-xs text-erreur">
+                  {t("permissions.moduleInconnu", {
+                    code: prefixeSaisi ?? "",
+                  })}
+                </p>
+              )}
+            </div>
+
+            <ChampFormulaire
               libelle={t("permissions.champs.libelle")}
               taille="md"
               required
-              erreur={erreursModification.libelle?.message}
-              disabled={modification.isPending}
-              {...formulaireModification.register("libelle")}
+              placeholder={t("permissions.champs.libelle")}
+              erreur={erreursCreation.libelle?.message}
+              disabled={creation.isPending}
+              {...formulaireCreation.register("libelle")}
             />
 
             <div className="flex flex-col gap-1">
@@ -768,17 +699,104 @@ export function ListePermissions() {
               </label>
               <Textarea
                 rows={3}
-                disabled={modification.isPending}
-                {...formulaireModification.register("description")}
+                placeholder={t("permissions.placeholderDescription")}
+                disabled={creation.isPending}
+                {...formulaireCreation.register("description")}
               />
             </div>
           </form>
-        )}
-      </Modale>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer}>
+              {t("permissions.annuler")}
+            </Button>
+            <Button
+              type="submit"
+              form={ID_FORM_CREATION}
+              disabled={!moduleDeduit}
+              enCours={creation.isPending}
+            >
+              {t("permissions.creerConfirmer")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modale de modification (libellé, description) */}
+      <Dialog open={action?.type === "modifier"} onOpenChange={(o) => !o && fermer()}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>
+              {action?.type === "modifier"
+                ? t("permissions.modifierTitre", {
+                    code: action.permission.code,
+                  })
+                : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {action?.type === "modifier" && (
+            <form
+              id={ID_FORM_MODIFICATION}
+              noValidate
+              onSubmit={formulaireModification.handleSubmit((valeurs) => {
+                setErreurAction(null);
+                modification.mutate({
+                  id: action.permission.id,
+                  valeurs,
+                });
+              })}
+              className="flex flex-col gap-4"
+            >
+              <p className="text-sm text-neutral-600">
+                {t("permissions.modifierDescription")}
+              </p>
+
+              {erreurAction && (
+                <Alert variant="erreur">
+                  <CircleX aria-hidden="true" />
+                  <AlertDescription>{erreurAction}</AlertDescription>
+                </Alert>
+              )}
+
+              <ChampFormulaire
+                libelle={t("permissions.champs.libelle")}
+                taille="md"
+                required
+                erreur={erreursModification.libelle?.message}
+                disabled={modification.isPending}
+                {...formulaireModification.register("libelle")}
+              />
+
+              <div className="flex flex-col gap-1">
+                <label className="text-sm font-semibold text-neutral-800">
+                  {t("permissions.champs.description")}
+                </label>
+                <Textarea
+                  rows={3}
+                  disabled={modification.isPending}
+                  {...formulaireModification.register("description")}
+                />
+              </div>
+            </form>
+          )}
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer}>
+              {t("permissions.annuler")}
+            </Button>
+            <Button
+              type="submit"
+              form={ID_FORM_MODIFICATION}
+              enCours={modification.isPending}
+            >
+              {t("permissions.modifierConfirmer")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modale de confirmation de rattachement */}
-      <Modale
-        ouverte={action?.type === "rattacher"}
+      <DialogueConfirmation
+        ouvert={action?.type === "rattacher"}
+        onFermer={fermer}
         titre={
           action?.type === "rattacher"
             ? t("permissions.rattacherTitre", {
@@ -787,46 +805,45 @@ export function ListePermissions() {
               })
             : ""
         }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="primaire"
-              enCours={affectationModules.isPending}
-              onClick={() => {
-                if (action?.type === "rattacher") {
-                  setErreurAction(null);
-                  affectationModules.mutate({
-                    id: action.permission.id,
-                    modules: [action.module.code],
-                  });
-                }
-              }}
-            >
-              {t("permissions.rattacherConfirmer")}
-            </Bouton>
-          </>
-        }
+        libelleAnnuler={t("permissions.annuler")}
+        libelleConfirmer={t("permissions.rattacherConfirmer")}
+        variante="default"
+        enCours={affectationModules.isPending}
+        onConfirmer={() => {
+          if (action?.type === "rattacher") {
+            setErreurAction(null);
+            affectationModules.mutate({
+              id: action.permission.id,
+              modules: [action.module.code],
+            });
+          }
+        }}
       >
         {action?.type === "rattacher" && (
           <div className="flex flex-col gap-4">
-            <Alerte type="information">
-              {t("permissions.rattacherTexte", {
-                code: action.permission.code,
-                module: action.module.libelle,
-              })}
-            </Alerte>
-            {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
+            <Alert variant="information">
+              <Info aria-hidden="true" />
+              <AlertDescription>
+                {t("permissions.rattacherTexte", {
+                  code: action.permission.code,
+                  module: action.module.libelle,
+                })}
+              </AlertDescription>
+            </Alert>
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
           </div>
         )}
-      </Modale>
+      </DialogueConfirmation>
 
       {/* Modale de confirmation de détachement */}
-      <Modale
-        ouverte={action?.type === "detacher"}
+      <DialogueConfirmation
+        ouvert={action?.type === "detacher"}
+        onFermer={fermer}
         titre={
           action?.type === "detacher"
             ? t("permissions.detacherTitre", {
@@ -835,46 +852,45 @@ export function ListePermissions() {
               })
             : ""
         }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={affectationModules.isPending}
-              onClick={() => {
-                if (action?.type === "detacher") {
-                  setErreurAction(null);
-                  affectationModules.mutate({
-                    id: action.permission.id,
-                    modules: [],
-                  });
-                }
-              }}
-            >
-              {t("permissions.detacherConfirmer")}
-            </Bouton>
-          </>
-        }
+        libelleAnnuler={t("permissions.annuler")}
+        libelleConfirmer={t("permissions.detacherConfirmer")}
+        variante="destructive"
+        enCours={affectationModules.isPending}
+        onConfirmer={() => {
+          if (action?.type === "detacher") {
+            setErreurAction(null);
+            affectationModules.mutate({
+              id: action.permission.id,
+              modules: [],
+            });
+          }
+        }}
       >
         {action?.type === "detacher" && (
           <div className="flex flex-col gap-4">
-            <Alerte type="avertissement">
-              {t("permissions.detacherTexte", {
-                code: action.permission.code,
-                module: action.moduleLibelle,
-              })}
-            </Alerte>
-            {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
+            <Alert variant="avertissement">
+              <AlertTriangle aria-hidden="true" />
+              <AlertDescription>
+                {t("permissions.detacherTexte", {
+                  code: action.permission.code,
+                  module: action.moduleLibelle,
+                })}
+              </AlertDescription>
+            </Alert>
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
           </div>
         )}
-      </Modale>
+      </DialogueConfirmation>
 
       {/* Modale de confirmation de désactivation */}
-      <Modale
-        ouverte={action?.type === "desactiver"}
+      <DialogueConfirmation
+        ouvert={action?.type === "desactiver"}
+        onFermer={fermer}
         titre={
           action?.type === "desactiver"
             ? t("permissions.desactiverTitre", {
@@ -882,25 +898,15 @@ export function ListePermissions() {
               })
             : ""
         }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={desactivation.isPending}
-              onClick={() => {
-                if (action?.type === "desactiver") {
-                  desactivation.mutate(action.permission.id);
-                }
-              }}
-            >
-              {t("permissions.desactiverConfirmer")}
-            </Bouton>
-          </>
-        }
+        libelleAnnuler={t("permissions.annuler")}
+        libelleConfirmer={t("permissions.desactiverConfirmer")}
+        variante="destructive"
+        enCours={desactivation.isPending}
+        onConfirmer={() => {
+          if (action?.type === "desactiver") {
+            desactivation.mutate(action.permission.id);
+          }
+        }}
       >
         {action?.type === "desactiver" && (
           <div className="flex flex-col gap-4">
@@ -909,29 +915,66 @@ export function ListePermissions() {
                 code: action.permission.code,
               })}
             </p>
-            {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
+            {erreurAction && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreurAction}</AlertDescription>
+              </Alert>
+            )}
           </div>
         )}
-      </Modale>
+      </DialogueConfirmation>
 
       {/* Modale de suppression définitive avec saisie du code */}
-      <Modale
-        ouverte={action?.type === "supprimer"}
-        titre={
-          action?.type === "supprimer"
-            ? t("permissions.supprimerTitre", {
-                code: action.permission.code,
-              })
-            : ""
-        }
-        onFermer={fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer}>
+      <Dialog open={action?.type === "supprimer"} onOpenChange={(o) => !o && fermer()}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>
+              {action?.type === "supprimer"
+                ? t("permissions.supprimerTitre", {
+                    code: action.permission.code,
+                  })
+                : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {action?.type === "supprimer" && (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-neutral-700">
+                {t("permissions.supprimerTexte", {
+                  code: action.permission.code,
+                })}
+              </p>
+              <p className="text-sm font-medium text-neutral-800">
+                {t("permissions.suppressionRoles")}
+              </p>
+
+              <ChampFormulaire
+                libelle={t("permissions.supprimerSaisieLibelle")}
+                taille="md"
+                required
+                placeholder={action.permission.code}
+                aide={t("permissions.supprimerSaisieAide", {
+                  code: action.permission.code,
+                })}
+                value={codeConfirmation}
+                onChange={(e) => setCodeConfirmation(e.target.value)}
+              />
+
+              {erreurAction && (
+                <Alert variant="erreur">
+                  <CircleX aria-hidden="true" />
+                  <AlertDescription>{erreurAction}</AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer}>
               {t("permissions.annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
               disabled={
                 action?.type === "supprimer" &&
                 codeConfirmation.trim() !== action.permission.code
@@ -947,37 +990,10 @@ export function ListePermissions() {
               }}
             >
               {t("permissions.supprimerConfirmer")}
-            </Bouton>
-          </>
-        }
-      >
-        {action?.type === "supprimer" && (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-neutral-700">
-              {t("permissions.supprimerTexte", {
-                code: action.permission.code,
-              })}
-            </p>
-            <p className="text-sm font-medium text-neutral-800">
-              {t("permissions.suppressionRoles")}
-            </p>
-
-            <Champ
-              libelle={t("permissions.supprimerSaisieLibelle")}
-              taille="md"
-              required
-              placeholder={action.permission.code}
-              aide={t("permissions.supprimerSaisieAide", {
-                code: action.permission.code,
-              })}
-              value={codeConfirmation}
-              onChange={(e) => setCodeConfirmation(e.target.value)}
-            />
-
-            {erreurAction && <Alerte type="erreur">{erreurAction}</Alerte>}
-          </div>
-        )}
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -1,13 +1,22 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Star, Upload } from "lucide-react";
+import { AlertCircle, Star, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Bouton, Champ, Modale } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -194,37 +203,24 @@ export function ModaleDepotDocument({
   const estModePv = categorie === "PV";
 
   return (
-    <Modale
-      ouverte={ouverte}
-      titre={estModePv ? t("depot.titrePv") : t("depot.titre")}
-      taille="large"
-      libelleFermeture={t("actions.fermer")}
-      onFermer={mutation.isPending ? undefined : onFermer}
-      actions={
-        <>
-          <Bouton
-            variante="ghost"
-            taille="sm"
-            onClick={onFermer}
-            disabled={mutation.isPending}
-          >
-            {t("actions.annuler")}
-          </Bouton>
-          <Bouton
-            type="submit"
-            form={idFormulaire}
-            variante="primaire"
-            taille="sm"
-            enCours={mutation.isPending}
-            iconeGauche={<Upload size={16} aria-hidden="true" />}
-          >
-            {estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
-          </Bouton>
-        </>
-      }
+    <Dialog
+      open={ouverte}
+      onOpenChange={(ouvert) => {
+        if (!ouvert && !mutation.isPending) onFermer();
+      }}
     >
-      <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
-        {erreurGlobale && <Alerte type="erreur">{erreurGlobale}</Alerte>}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{estModePv ? t("depot.titrePv") : t("depot.titre")}</DialogTitle>
+        </DialogHeader>
+
+        <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
+          {erreurGlobale && (
+            <Alert variant="erreur">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{erreurGlobale}</AlertDescription>
+            </Alert>
+          )}
 
         {!projetIdFixe && (
           <div className="flex flex-col gap-1.5">
@@ -332,7 +328,7 @@ export function ModaleDepotDocument({
           )}
         </div>
 
-        <Champ
+        <ChampFormulaire
           libelle={t("depot.champNom")}
           taille="md"
           required
@@ -364,7 +360,7 @@ export function ModaleDepotDocument({
           )}
         </div>
 
-        <Champ
+        <ChampFormulaire
           libelle={t("depot.champCommentaire")}
           taille="md"
           value={commentaire}
@@ -396,7 +392,29 @@ export function ModaleDepotDocument({
             <span className="text-xs text-neutral-500">{t("depot.aideReference")}</span>
           </span>
         </label>
-      </form>
-    </Modale>
+        </form>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onFermer}
+            disabled={mutation.isPending}
+          >
+            {t("actions.annuler")}
+          </Button>
+          <Button
+            type="submit"
+            form={idFormulaire}
+            size="sm"
+            enCours={mutation.isPending}
+          >
+            <Upload size={16} aria-hidden="true" />
+            {estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

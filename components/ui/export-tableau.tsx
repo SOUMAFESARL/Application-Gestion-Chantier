@@ -10,7 +10,6 @@ import { genererPdfTableau } from "@/lib/export/pdf";
 import { ABSENT, formaterDate } from "@/lib/format";
 
 import { Alert, AlertDescription } from "./alert";
-import { Bouton } from "./Bouton";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
@@ -151,20 +150,19 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Bouton
-            variante="secondaire"
-            taille="sm"
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             aria-label={t("action")}
             title={compact ? t("action") : undefined}
             disabled={lignes.length === 0}
-            iconeGauche={<Download size={16} aria-hidden="true" />}
-            iconeDroite={
-              compact ? undefined : <ChevronDown size={16} aria-hidden="true" className="max-sm:hidden" />
-            }
             className={compact ? "gap-0 px-3" : "max-sm:gap-0 max-sm:px-3"}
           >
+            <Download className="size-4" aria-hidden="true" />
             {!compact && <span className="max-sm:hidden">{t("action")}</span>}
-          </Bouton>
+            {!compact && <ChevronDown className="size-4 max-sm:hidden" aria-hidden="true" />}
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={exporterCsv}>

@@ -150,9 +150,6 @@ export function enregistrerEntreprise(
   const charge: Record<string, unknown> = { ...donnees };
   // Ne plus envoyer telephone_contact, le serveur le dérive du numéro principal
   delete charge.telephone_contact;
-  if (donnees.retirer_logo) {
-    charge.couleur_primaire = "";
-  }
 
   if (donnees.telephones) {
     charge.telephones = donnees.telephones.map((t) => ({
@@ -172,7 +169,11 @@ export function enregistrerEntreprise(
         formData.append("telephones", JSON.stringify(valeur));
       } else if (Array.isArray(valeur)) {
         for (const element of valeur) formData.append(cle, String(element));
-      } else if (valeur !== undefined && valeur !== null && valeur !== "") {
+      } else if (
+        valeur !== undefined &&
+        valeur !== null &&
+        (valeur !== "" || cle === "nom_commercial" || cle === "couleur_primaire")
+      ) {
         formData.append(cle, String(valeur));
       }
     }

@@ -976,43 +976,67 @@ function normaliser(valeur: string): string {
     .trim();
 }
 
+/** Filtre de statut de la liste des chantiers (statut exact ou groupe décisionnel). */
+export type FiltreStatutProjet = StatutProjet | "ACTIFS" | "EN_RETARD" | "TERMINES" | "";
+
+const STATUTS_ACTIFS_FILTRE = new Set<StatutProjet>(["EN_COURS", "EN_RETARD", "CRITIQUE", "BLOQUE"]);
+
 /** Ce sur quoi la liste des chantiers se restreint. */
 export interface CriteresProjets {
   /** Recherche libre : référence, nom, client, ville ou quartier. */
   recherche: string;
   /** Vide : tous les statuts. */
-  statut: StatutProjet | "";
+  statut: FiltreStatutProjet;
   /** Vide : tous les chefs de projet. */
   chefProjetId: string;
+  /** Vide : toutes les catégories d'ouvrage (`NON_CATEGORISE` = sans catégorie). */
+  typeProjet?: string;
 }
 
-export const CRITERES_VIDES: CriteresProjets = { recherche: "", statut: "", chefProjetId: "" };
+export const CRITERES_VIDES: CriteresProjets = {
+  recherche: "",
+  statut: "",
+  chefProjetId: "",
+  typeProjet: "",
+};
 
 /** Un critère est-il actif — de quoi proposer une remise à zéro à propos. */
 export function criteresActifs(criteres: CriteresProjets): boolean {
   return (
-    criteres.recherche.trim() !== "" || criteres.statut !== "" || criteres.chefProjetId !== ""
+    criteres.recherche.trim() !== "" ||
+    criteres.statut !== "" ||
+    criteres.chefProjetId !== "" ||
+    Boolean(criteres.typeProjet)
   );
 }
 
 /**
  * Le portefeuille, restreint aux critères de l'écran.
- *
- * Le filtrage vit ici et non dans le composant : c'est la même question que
- * pose déjà la fiche chantier (« quels chantiers de ce client ? ») et que
- * posera le rapport de portefeuille. Une copie dans le JSX, et les trois
- * écrans finiraient par ne plus chercher sur les mêmes champs.
- *
- * La recherche porte sur ce qu'un conducteur de travaux a en tête quand il
- * ouvre l'écran : une référence, un nom de chantier, un maître d'ouvrage ou
- * un lieu. Pas sur le budget ni sur les dates — on ne cherche pas un
- * chantier par son montant.
  */
 export function filtrerProjets(projets: Projet[], criteres: CriteresProjets): Projet[] {
   const recherche = normaliser(criteres.recherche);
 
   return projets.filter((projet) => {
-    if (criteres.statut && projet.statut !== criteres.statut) return false;
+    if (criteres.statut === "ACTIFS") {
+      if (!STATUTS_ACTIFS_FILTRE.has(projet.statut)) return false;
+    } else if (criteres.statut === "TERMINES") {
+      if (projet.statut !== "TERMINE") return false;
+    } else if (criteres.statut === "EN_RETARD") {
+      const ecart =
+        projet.deltaRetard != null
+          ? -projet.deltaRetard
+          : ecartAvancement(projet.avancementReel, projet.avancementTheorique);
+      if (projet.statut !== "EN_RETARD" && !estEnRetard(ecart)) return false;
+    } else if (criteres.statut && projet.statut !== criteres.statut) {
+      return false;
+    }
+
+    if (criteres.typeProjet === "NON_CATEGORISE") {
+      if (projet.typeProjet) return false;
+    } else if (criteres.typeProjet && projet.typeProjet !== criteres.typeProjet) {
+      return false;
+    }
+
     if (criteres.chefProjetId && projet.chefProjet?.id !== criteres.chefProjetId) return false;
     if (!recherche) return true;
 

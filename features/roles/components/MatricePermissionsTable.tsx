@@ -1,8 +1,9 @@
 "use client";
 
-import { Eye, Pencil, Trash, WarningCircle } from "@phosphor-icons/react/dist/ssr";
+import { AlertCircle, Eye, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Badge, Bouton } from "@/components/ui";
+import { Badge } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { permissionsDuModule } from "../regles";
 import type { ColonneMatrice, gestesSurRole } from "../regles";
@@ -74,9 +75,9 @@ export function MatricePermissionsTable({
                           aria-label={t("avertissementPresent")}
                           className="inline-flex shrink-0"
                         >
-                          <WarningCircle
+                          <AlertCircle
                             size={16}
-                            weight="fill"
+                            aria-hidden="true"
                             className="text-avertissement"
                           />
                         </span>
@@ -114,10 +115,10 @@ export function MatricePermissionsTable({
 
                 <td className="px-3 py-2 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-1">
-                    <Bouton
-                      variante="secondaire"
-                      taille="sm"
-                      iconeGauche={g.modifiable ? <Pencil size={14} /> : <Eye size={14} />}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => onOuvrirRole(role)}
                       aria-label={
                         g.modifiable
@@ -130,19 +131,21 @@ export function MatricePermissionsTable({
                           : `${t("consulter")} ${role.libelle}`
                       }
                     >
+                      {g.modifiable ? <Pencil className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
                       {g.modifiable ? t("modifier") : t("consulter")}
-                    </Bouton>
+                    </Button>
                     {onSupprimerRole && g.supprimable && (
-                      <Bouton
-                        variante="danger"
-                        taille="sm"
-                        iconeGauche={<Trash size={14} />}
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
                         onClick={() => onSupprimerRole(role)}
                         aria-label={`${t("supprimer")} ${role.libelle}`}
                         title={`${t("supprimer")} ${role.libelle}`}
                       >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
                         {t("supprimer")}
-                      </Bouton>
+                      </Button>
                     )}
                   </div>
                 </td>
