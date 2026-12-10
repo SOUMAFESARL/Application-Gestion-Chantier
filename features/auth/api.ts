@@ -7,7 +7,6 @@
 
 import {
   api,
-  apiAdministration,
   ecrireJetonAcces,
   ecrireJetonRenouvellement,
   effacerJetons,
@@ -207,7 +206,7 @@ interface ReponseConnexion extends Jetons {
 }
 
 export async function seConnecter(identifiants: IdentifiantsConnexion): Promise<void> {
-  const reponse = await api.creer<ReponseConnexion>("/auth/token/", {
+  const reponse = await api.creerPublic<ReponseConnexion>("/auth/token/", {
     origine: "WEB",
     ...identifiants,
   });
@@ -268,11 +267,16 @@ export interface ContenuJetonMdp {
   expire_dans: number;
   domaine?: string | null;
   url_connexion?: string | null;
+  entreprise_nom?: string | null;
+  entreprise_nom_commercial?: string | null;
+  entreprise_logo?: string | null;
+  entreprise_logo_1x?: string | null;
+  couleur_primaire?: string | null;
 }
 
 export async function demanderReinitialisation(email: string): Promise<void> {
   // Workflow T2 : la réponse est identique que le compte existe ou non.
-  await api.creer<void>("/auth/mot-de-passe/demande/", { email });
+  await api.creerPublic<void>("/auth/mot-de-passe/demande/", { email });
 }
 
 /**
@@ -290,9 +294,9 @@ export async function verifierJetonReinitialisation(
   espace: EspaceCompte = "entreprise",
 ): Promise<ContenuJetonMdp> {
   if (espace === "administration") {
-    return apiAdministration.creer<ContenuJetonMdp>("/admins/mot-de-passe/verifier/", { jeton });
+    return api.creerPublic<ContenuJetonMdp>("/admins/mot-de-passe/verifier/", { jeton });
   }
-  return api.creer<ContenuJetonMdp>("/auth/mot-de-passe/verifier/", { jeton });
+  return api.creerPublic<ContenuJetonMdp>("/auth/mot-de-passe/verifier/", { jeton });
 }
 
 export async function reinitialiserMotDePasse(
@@ -304,10 +308,10 @@ export async function reinitialiserMotDePasse(
   // d'interface, elle n'a rien à prouver au serveur — contrat §5.1.
   const corps = { jeton, mot_de_passe: motDePasse };
   if (espace === "administration") {
-    await apiAdministration.creer<void>("/admins/mot-de-passe/reinitialiser/", corps);
+    await api.creerPublic<void>("/admins/mot-de-passe/reinitialiser/", corps);
     return;
   }
-  await api.creer<void>("/auth/mot-de-passe/reinitialiser/", corps);
+  await api.creerPublic<void>("/auth/mot-de-passe/reinitialiser/", corps);
 }
 
 /**

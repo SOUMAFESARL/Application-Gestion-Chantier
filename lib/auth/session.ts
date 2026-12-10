@@ -43,7 +43,13 @@ export function sauvegarderBrouillons(): void {
         "input, textarea, select"
       );
       elements.forEach((el) => {
-        if (el.type === "password" || el.hasAttribute("data-sans-sauvegarde")) return;
+        if (
+          el.type === "password" ||
+          el.hasAttribute("data-sans-sauvegarde") ||
+          el.closest("[data-sans-sauvegarde]")
+        ) {
+          return;
+        }
         const cle = el.name || el.id;
         if (cle && el.value) {
           donneesFormulaire[cle] = el.value;

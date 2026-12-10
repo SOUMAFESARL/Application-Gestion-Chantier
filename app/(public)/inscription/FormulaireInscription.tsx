@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CircleX,
-  ExternalLink,
   LoaderCircle,
   Mail,
   RefreshCw,
@@ -27,6 +26,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ContenuLegal, type DocumentLegal } from "@/features/inscription/components/ContenuLegal";
 import { SelecteurPays } from "@/components/metier/SelecteurPays";
 import { deposerInscription, renvoyerEmail } from "@/features/inscription/api";
 import {
@@ -66,6 +72,8 @@ export function FormulaireInscription() {
 
   const [etat, setEtat] = useState<Etat>({ nom: "saisie" });
   const [attenteRenvoi, setAttenteRenvoi] = useState(0);
+  const [documentLegalOuvert, setDocumentLegalOuvert] = useState<DocumentLegal | null>(null);
+  const tLegaux = useTranslations("legaux");
 
   const form = useForm<SaisieInscription, unknown, ValeursInscription>({
     resolver: zodResolver(schemaInscription),
@@ -292,26 +300,22 @@ export function FormulaireInscription() {
                   <FormLabel className="block text-xs leading-relaxed font-normal text-neutral-600">
                     {t.rich("cgu", {
                       lienCgu: (morceaux) => (
-                        <a
+                        <button
+                          type="button"
                           className="font-medium text-primary-600 hover:text-primary-700 hover:underline"
-                          href="/cgu"
-                          target="_blank"
-                          rel="noreferrer"
+                          onClick={() => setDocumentLegalOuvert("cgu")}
                         >
                           {morceaux}
-                          <ExternalLink className="inline" size={11} aria-hidden="true" />
-                        </a>
+                        </button>
                       ),
                       lienConfidentialite: (morceaux) => (
-                        <a
+                        <button
+                          type="button"
                           className="font-medium text-primary-600 hover:text-primary-700 hover:underline"
-                          href="/confidentialite"
-                          target="_blank"
-                          rel="noreferrer"
+                          onClick={() => setDocumentLegalOuvert("confidentialite")}
                         >
                           {morceaux}
-                          <ExternalLink className="inline" size={11} aria-hidden="true" />
-                        </a>
+                        </button>
                       ),
                     })}
                   </FormLabel>
@@ -355,6 +359,26 @@ export function FormulaireInscription() {
           </Link>
         </p>
       </div>
+
+      <Dialog
+        open={documentLegalOuvert !== null}
+        onOpenChange={(ouvert) => {
+          if (!ouvert) setDocumentLegalOuvert(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          {documentLegalOuvert && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {tLegaux(`${documentLegalOuvert}.titre`)}
+                </DialogTitle>
+              </DialogHeader>
+              <ContenuLegal document={documentLegalOuvert} />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

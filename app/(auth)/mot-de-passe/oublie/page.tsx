@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { CadreAuthDouble } from "@/components/layout/CadreAuthDouble";
+import { ReinitialiserThemeDefaut } from "@/components/layout/ReinitialiserThemeDefaut";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { FormulaireOubli } from "./FormulaireOubli";
@@ -30,12 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function Page() {
   return (
-    <CadreAuthDouble>
-      <Card className="overflow-hidden py-0 shadow-md">
-        <CardContent className="px-6 py-8 sm:px-8">
-          <FormulaireOubli />
-        </CardContent>
-      </Card>
-    </CadreAuthDouble>
+    <>
+      <ReinitialiserThemeDefaut />
+      <CadreAuthDouble>
+        <Card className="overflow-hidden py-0 shadow-md">
+          <CardContent className="px-6 py-8 sm:px-8">
+            <FormulaireOubli />
+          </CardContent>
+        </Card>
+      </CadreAuthDouble>
+    </>
   );
 }

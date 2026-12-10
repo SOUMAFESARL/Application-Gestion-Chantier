@@ -11,6 +11,11 @@ export interface ContenuInvitation {
   role_propose: string;
   role_libelle: string;
   entreprise: string;
+  entreprise_nom?: string | null;
+  entreprise_nom_commercial?: string | null;
+  entreprise_logo?: string | null;
+  entreprise_logo_1x?: string | null;
+  couleur_primaire?: string | null;
   expire_dans: number;
 }
 
@@ -42,7 +47,7 @@ export interface ReponseAccepterInvitation {
  * Vérifie un jeton d'invitation sans le consommer (MLD §5.2).
  */
 export async function verifierInvitation(jeton: string): Promise<ContenuInvitation> {
-  return api.creer<ContenuInvitation>("/invitations/verifier/", { jeton });
+  return api.creerPublic<ContenuInvitation>("/invitations/verifier/", { jeton });
 }
 
 /**
@@ -51,5 +56,5 @@ export async function verifierInvitation(jeton: string): Promise<ContenuInvitati
 export async function accepterInvitation(
   payload: AccepterInvitationPayload,
 ): Promise<ReponseAccepterInvitation> {
-  return api.creer<ReponseAccepterInvitation>("/invitations/accepter/", payload);
+  return api.creerPublic<ReponseAccepterInvitation>("/invitations/accepter/", payload);
 }

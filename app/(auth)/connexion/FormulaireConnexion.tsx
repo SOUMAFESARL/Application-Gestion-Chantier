@@ -40,7 +40,8 @@ import {
 import type { EtatConnexion } from "@/features/auth/etats";
 import { schemaConnexion } from "@/features/auth/validations";
 import type { SaisieConnexion, ValeursConnexion } from "@/features/auth/validations";
-import { effacerJetons } from "@/lib/api";
+import { effacerJetons, sessionOuverte } from "@/lib/api";
+import { validerRedirectionInterne } from "@/lib/auth/redirection";
 import { lireRouteRetour, purgerRouteRetour } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
@@ -92,8 +93,18 @@ export function FormulaireConnexion() {
     if (parametres.get("session") === "expiree") {
       queryClient.clear();
       effacerJetons();
+      return;
     }
-  }, [parametres, queryClient]);
+    if (sessionOuverte()) {
+      const retour = lireRouteRetour();
+      purgerRouteRetour();
+      const destination = validerRedirectionInterne(
+        retour ?? parametres.get("next") ?? parametres.get("redirection"),
+        DESTINATION_TABLEAU_DE_BORD,
+      );
+      router.replace(destination);
+    }
+  }, [parametres, queryClient, router]);
 
   /**
    * Changer d'adresse remet le compteur à zéro.
@@ -124,12 +135,8 @@ export function FormulaireConnexion() {
       const retour = lireRouteRetour();
       purgerRouteRetour();
       const cible =
-        (retour && !retour.startsWith("/connexion") ? retour : null) ??
-        parametres.get("redirection");
-      const destination =
-        cible && cible.startsWith("/") && !cible.startsWith("//")
-          ? cible
-          : DESTINATION_TABLEAU_DE_BORD;
+        retour ?? parametres.get("next") ?? parametres.get("redirection");
+      const destination = validerRedirectionInterne(cible, DESTINATION_TABLEAU_DE_BORD);
       router.replace(destination);
     } catch (cause) {
       // Une panne réseau et un 429 ne sont pas des mots de passe ratés.
@@ -227,6 +234,7 @@ export function FormulaireConnexion() {
                 <FormControl>
                   <Input
                     {...field}
+                    data-sans-sauvegarde=""
                     type={motDePasseVisible ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="••••••••"

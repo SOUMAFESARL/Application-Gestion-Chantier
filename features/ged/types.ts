@@ -123,6 +123,10 @@ export interface DocumentPartagePublic {
   destinataire: string;
   note: string;
   entrepriseNom: string;
+  entrepriseNomCommercial: string;
+  entrepriseLogo: string | null;
+  entrepriseLogo1x: string | null;
+  couleurPrimaire: string | null;
   projetNom: string;
   projetReference: string;
   document: {

@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +63,9 @@ export function ChampsMotDePasse({
 }: Props) {
   const t = useTranslations("motDePasse");
   const [visible, setVisible] = useState(false);
+  const identifiantBase = useId();
+  const idNouveau = `${identifiantBase}-nouveau`;
+  const idConfirmation = `${identifiantBase}-confirmation`;
 
   const robustesse = CODES_ROBUSTESSE.map((code) =>
     regles.find((regle) => regle.code === code),
@@ -91,11 +94,12 @@ export function ChampsMotDePasse({
           partagé par trois écrans dont un seul est en grille flexible, et il
           doit espacer ses propres champs quel que soit le formulaire qui
           l'accueille. */}
-      <div className="mb-4 flex flex-col gap-1.5">
-        <Label htmlFor="mot-de-passe-nouveau">{t("champNouveau")}</Label>
+      <div className="mb-4 flex flex-col gap-1.5" data-sans-sauvegarde="">
+        <Label htmlFor={idNouveau}>{t("champNouveau")}</Label>
         <div className="relative">
           <Input
-            id="mot-de-passe-nouveau"
+            id={idNouveau}
+            data-sans-sauvegarde=""
             type={visible ? "text" : "password"}
             required
             autoComplete="new-password"
@@ -130,12 +134,12 @@ export function ChampsMotDePasse({
             >
               <div
                 className={cn(
-                  "h-full rounded-full transition-[width]",
+                  "h-full w-full origin-left rounded-full transition-transform duration-200",
                   ton === "succes" && "bg-succes",
                   ton === "avertissement" && "bg-avertissement",
                   ton === "erreur" && "bg-erreur",
                 )}
-                style={{ width: `${(satisfaites / total) * 100}%` }}
+                style={{ transform: `scaleX(${satisfaites / total})` }}
               />
             </div>
 
@@ -159,10 +163,11 @@ export function ChampsMotDePasse({
         )}
       </div>
 
-      <div className="mb-4 flex flex-col gap-1.5">
-        <Label htmlFor="mot-de-passe-confirmation">{t("champConfirmation")}</Label>
+      <div className="mb-4 flex flex-col gap-1.5" data-sans-sauvegarde="">
+        <Label htmlFor={idConfirmation}>{t("champConfirmation")}</Label>
         <Input
-          id="mot-de-passe-confirmation"
+          id={idConfirmation}
+          data-sans-sauvegarde=""
           type={visible ? "text" : "password"}
           required
           autoComplete="new-password"

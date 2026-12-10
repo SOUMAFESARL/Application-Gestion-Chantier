@@ -7,6 +7,23 @@ import { cn } from "@/lib/utils";
 
 import { LogoCCD } from "./MarqueCCD";
 
+export interface MarqueEntrepriseAuth {
+  nom?: string | null;
+  nomCommercial?: string | null;
+  logo?: string | null;
+  couleurPrimaire?: string | null;
+}
+
+function initialesEntreprise(nom: string): string {
+  const mots = nom
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (mots.length === 0) return "EN";
+  if (mots.length === 1) return mots[0].slice(0, 2).toUpperCase();
+  return `${mots[0][0]}${mots[1][0]}`.toUpperCase();
+}
+
 /**
  * Le cadre à deux panneaux des écrans hors application — maquette de refonte.
  *
@@ -29,24 +46,21 @@ import { LogoCCD } from "./MarqueCCD";
 export function CadreAuthDouble({
   children,
   panneau,
+  marqueEntreprise,
 }: {
   children: ReactNode;
   /** Remplace le panneau photo par défaut — voir `PanneauMarqueDegrade`. */
   panneau?: ReactNode;
+  /** Habillage marque blanche d'une entreprise sur mobile et panneau de marque. */
+  marqueEntreprise?: MarqueEntrepriseAuth | null;
 }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       {panneau ?? <PanneauMarque />}
 
-      {/*
-        Fond blanc, comme avant la refonte : `neutral-50` est le fond de page
-        d'origine des écrans d'authentification (voir `docs/recette/avant/`).
-        La carte, elle, est en `neutral-0` — c'est ce demi-ton d'écart, plus
-        la bordure, qui la détache, sans poser de gris sur l'écran.
-      */}
       <main className="flex items-center justify-center bg-neutral-50 px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         <div className="w-full max-w-[26rem]">
-          <MarqueCompacte />
+          <MarqueCompacte marqueEntreprise={marqueEntreprise} />
           {children}
         </div>
       </main>
@@ -54,15 +68,41 @@ export function CadreAuthDouble({
   );
 }
 
-/**
- * La marque au-dessus du formulaire, sous 1024 px seulement.
- *
- * Le panneau de gauche ne se replie pas en bandeau : il s'efface. Restait à
- * dire de quel produit est cet écran de connexion — une page qui demande un
- * mot de passe sans se nommer est une page qu'on n'a aucune raison de croire.
- */
-function MarqueCompacte() {
+function MarqueCompacte({
+  marqueEntreprise,
+}: {
+  marqueEntreprise?: MarqueEntrepriseAuth | null;
+}) {
   const t = useTranslations("marque");
+  const nomEntreprise =
+    marqueEntreprise?.nomCommercial?.trim() || marqueEntreprise?.nom?.trim() || "";
+
+  if (nomEntreprise) {
+    const accent = marqueEntreprise?.couleurPrimaire?.trim() || "var(--primary)";
+    return (
+      <div className="mb-8 flex flex-col items-center gap-3 text-center lg:hidden">
+        {marqueEntreprise?.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={marqueEntreprise.logo}
+            alt={nomEntreprise}
+            className="size-12 rounded-xl border border-neutral-200 bg-neutral-0 object-contain p-1 shadow-xs"
+          />
+        ) : (
+          <span
+            className="flex size-12 items-center justify-center rounded-xl text-base font-bold text-neutral-0 shadow-xs"
+            style={{ backgroundColor: accent }}
+            aria-hidden="true"
+          >
+            {initialesEntreprise(nomEntreprise)}
+          </span>
+        )}
+        <span className="text-lg font-bold tracking-tight text-neutral-900">
+          {nomEntreprise}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="mb-8 flex flex-col items-center gap-3 text-center lg:hidden">
@@ -153,8 +193,59 @@ function PanneauMarque() {
  * contenu variable est alors passé en `children` par l'écran lui-même,
  * plutôt que fixé ici comme le fait `PanneauMarque`.
  */
-export function PanneauMarqueDegrade({ children }: { children: ReactNode }) {
+export function PanneauMarqueDegrade({
+  children,
+  marqueEntreprise,
+}: {
+  children: ReactNode;
+  marqueEntreprise?: MarqueEntrepriseAuth | null;
+}) {
   const t = useTranslations("marque");
+  const nomEntreprise =
+    marqueEntreprise?.nomCommercial?.trim() || marqueEntreprise?.nom?.trim() || "";
+
+  if (nomEntreprise) {
+    const accent = marqueEntreprise?.couleurPrimaire?.trim() || "var(--primary)";
+    return (
+      <aside className="relative isolate hidden flex-col items-center justify-center overflow-hidden bg-neutral-900 px-6 py-12 text-center text-neutral-0 lg:flex lg:px-12 lg:py-16">
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1.5"
+          style={{ backgroundColor: accent }}
+        />
+
+        {marqueEntreprise?.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={marqueEntreprise.logo}
+            alt={nomEntreprise}
+            className="size-20 rounded-2xl bg-neutral-0 object-contain p-2 shadow-md"
+          />
+        ) : (
+          <span
+            className="flex size-20 items-center justify-center rounded-2xl border border-neutral-0/20 text-2xl font-bold text-neutral-0 shadow-md"
+            style={{ backgroundColor: accent }}
+            aria-hidden="true"
+          >
+            {initialesEntreprise(nomEntreprise)}
+          </span>
+        )}
+
+        <p className="mt-6 text-3xl font-bold tracking-tight text-neutral-0 lg:text-4xl">
+          {nomEntreprise}
+        </p>
+
+        <span
+          aria-hidden="true"
+          className="my-6 block h-px w-16 bg-neutral-0/25 lg:my-8"
+        />
+
+        <div className="max-w-sm text-base leading-relaxed text-balance text-neutral-200 lg:max-w-md lg:text-lg">
+          {children}
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="relative isolate hidden flex-col items-center justify-center overflow-hidden bg-linear-to-br from-primary-500 via-primary-400 to-primary-700 px-6 py-12 text-center lg:flex lg:px-12 lg:py-16">

@@ -24,7 +24,11 @@ const CHEMINS_EXEMPTES = [
   "/connexion",
   "/inscription",
   "/activation",
+  "/invitation",
   "/mot-de-passe",
+  "/partage",
+  "/cgu",
+  "/confidentialite",
   "/admin",
 ];
 

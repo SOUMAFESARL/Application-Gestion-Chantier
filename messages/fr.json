@@ -5,7 +5,8 @@
     "sousTitreUnifie": "Consultez votre formule active, souscrivez ou téléchargez vos reçus.",
     "onglets": {
       "forfait": "Mon forfait",
-      "factures": "Factures & Paiements"
+      "factures": "Factures & Paiements",
+      "changer": "Changer de forfait"
     },
     "confirmation": {
       "changerForfait": "Changer de forfait",
@@ -39,7 +40,9 @@
       "telechargerFacture": "Facture",
       "titre": "Historique des paiements",
       "exportNomFichier": "paiements",
-      "exportMontant": "Montant (FCFA)"
+      "exportMontant": "Montant (FCFA)",
+      "colonnePdf": "Document",
+      "erreurTelechargement": "Impossible de télécharger la facture au format PDF."
     },
     "dureeRestanteAlertePluriel": "{duree} restants (Renouveler)",
     "dureeRestanteAlerteSingulier": "{duree} restant (Renouveler)",
@@ -135,7 +138,57 @@
       "utilisateursLimite": "{n} utilisateurs",
       "remiseAnnuelle": "−{valeur} % en facturation annuelle"
     },
-    "titre": "Abonnement"
+    "titre": "Abonnement",
+    "retourPaiementVerification": "Vérification de votre paiement en cours…",
+    "retourPaiementConfirmeTitre": "Paiement confirmé",
+    "retourPaiementConfirmeCorps": "Votre abonnement et votre facture ont bien été mis à jour.",
+    "monForfait": {
+      "erreurChargement": "Impossible de charger votre abonnement.",
+      "iaIncluse": "Assistant IA inclus",
+      "echeanceDate": "Valable jusqu’au {date}",
+      "sansEcheance": "Période en cours",
+      "joursRestantsCompte": "{n} jours restants",
+      "voirFactures": "Voir les factures",
+      "activerForfait": "Choisir un forfait",
+      "changerForfait": "Changer de forfait",
+      "illimite": "Illimité",
+      "plafondInclus": "Plafond inclus dans votre forfait",
+      "uniteGo": "Go",
+      "periodeDuAu": "Période du {debut} au {fin}",
+      "accesComplet": "Accès complet actif",
+      "accesLectureSeule": "Espace en lecture seule",
+      "statuts": {
+        "ESSAI": "Essai gratuit",
+        "ACTIF": "Actif",
+        "IMPAYE": "Paiement en attente",
+        "SUSPENDU": "Suspendu",
+        "RESILIE": "Résilié"
+      },
+      "quotas": {
+        "chantiers": "Chantiers",
+        "utilisateurs": "Collaborateurs",
+        "stockage": "Stockage documentaire"
+      }
+    },
+    "changer": {
+      "erreurChargement": "Impossible de charger le catalogue des forfaits.",
+      "activationReussie": "Le forfait {forfait} est maintenant actif.",
+      "erreurActivation": "Impossible d’activer ce forfait pour le moment.",
+      "erreurAnnulation": "Impossible d’annuler l’opération précédente.",
+      "erreurTelechargement": "Impossible de télécharger la facture PDF.",
+      "conflitTitre": "Une opération précédente est encore en attente",
+      "conflitMessage": "Vous pouvez annuler l’opération précédente pour valider immédiatement votre nouveau forfait.",
+      "annulerEtActiver": "Annuler et activer maintenant",
+      "fermer": "Fermer",
+      "confirmationTitre": "Forfait {forfait} activé avec succès",
+      "confirmationDetails": "Facture {numero} émise pour {montant}. Votre abonnement est actif jusqu’au {date}.",
+      "telechargerFacture": "Télécharger la facture (PDF)",
+      "voirMesFactures": "Consulter mes factures",
+      "forfaitActif": "Forfait actuel",
+      "renouvelerForfait": "Renouveler ce forfait",
+      "souscrireForfait": "Choisir {plan}",
+      "assistantIa": "Assistant d’analyse IA inclus"
+    }
   },
   "activation": {
     "activerAccroche": "Bienvenue <fort>{entreprise}</fort> ! Définissez un mot de passe pour finaliser votre inscription.",
@@ -178,7 +231,9 @@
     "sujetSupport": "Incident création espace",
     "sujetSupportAvecReference": "Incident création espace [{reference}]",
     "titre": "Activer votre compte",
-    "verification": "Vérification du lien…"
+    "verification": "Vérification du lien…",
+    "dejaActifTitre": "Compte déjà activé",
+    "reessayer": "Réessayer"
   },
   "administration": {
     "abonnement": {
@@ -2756,7 +2811,10 @@
     "succesAccroche": "Vous pouvez maintenant vous connecter avec votre adresse email et votre nouveau mot de passe.",
     "succesTitre": "Compte activé avec succès !",
     "titre": "Rejoindre {entreprise}",
-    "validite": "Invitation valable 72 h"
+    "validite": "Invitation valable 72 h",
+    "titreMeta": "Activer votre invitation",
+    "titrePersonnalise": "Bienvenue {nom} chez {entreprise}",
+    "reessayer": "Réessayer"
   },
   "marque": {
     "accroche": "Gestion de Chantier BTP",
@@ -2806,7 +2864,9 @@
     "succesTitre": "Mot de passe mis à jour",
     "titre": "Nouveau mot de passe",
     "validite": "Lien valide 1 h",
-    "verification": "Vérification du lien…"
+    "verification": "Vérification du lien…",
+    "panneauEntreprise": "Choisissez votre nouveau mot de passe pour accéder à l’espace de {entreprise}.",
+    "panneauPlateforme": "Choisissez un mot de passe robuste pour sécuriser l’accès à votre compte."
   },
   "motDePasseOublie": {
     "accroche": "Saisissez votre adresse email. Si elle est enregistrée dans notre système, vous recevrez un lien de réinitialisation.",
@@ -8013,7 +8073,14 @@
         "deposeLe": "Déposé le",
         "mimeType": "Type MIME",
         "expireLe": "Validité du lien"
-      }
+      },
+      "espacePartage": "Partage sécurisé",
+      "sousTitreMarque": "Document technique mis à disposition en consultation temporaire",
+      "expireDescriptionEntreprise": "Ce lien partagé par {entreprise} n’est plus accessible. Demandez un nouveau lien à votre contact.",
+      "apercevoir": "Aperçu",
+      "masquerApercu": "Fermer l’aperçu",
+      "apercuErreur": "Impossible d’afficher l’aperçu de ce document.",
+      "detailsTechniques": "Informations techniques et intégrité du fichier"
     },
     "validation": {
       "projetRequis": "Sélectionnez un projet.",
@@ -8237,6 +8304,59 @@
       "chantierRequis": "Sélectionnez un chantier.",
       "descriptionRequise": "La description est obligatoire.",
       "descriptionCourte": "Saisissez au moins 5 caractères."
+    }
+  },
+  "legaux": {
+    "retourInscription": "Retour à l’inscription",
+    "cgu": {
+      "titre": "Conditions générales d’utilisation",
+      "metaDescription": "Conditions générales d’utilisation du service de gestion de chantier.",
+      "miseAJour": "Version de synthèse — En attente de validation juridique",
+      "bandeauProvisoire": "Document de synthèse provisoire en cours de finalisation juridique. Il résume les engagements principaux applicables lors de la phase d’ouverture de compte.",
+      "introduction": "Ces conditions encadrent l’accès et l’utilisation de la plateforme de suivi et de gestion de chantiers BTP mise à disposition de votre entreprise.",
+      "sections": {
+        "objet": {
+          "titre": "1. Objet du service",
+          "texte": "La plateforme fournit des outils numériques pour piloter les chantiers, les documents techniques, le journal quotidien, les stocks, les engins et les validations financières."
+        },
+        "acces": {
+          "titre": "2. Comptes et sécurité d’accès",
+          "texte": "Chaque entreprise dispose d’un espace cloisonné. L’administrateur gère les accès de ses collaborateurs selon leurs rôles et veille à la confidentialité des identifiants."
+        },
+        "responsabilites": {
+          "titre": "3. Données de chantier et responsabilité",
+          "texte": "L’entreprise reste seule propriétaire et responsable des documents, relevés et validations saisis dans son espace de travail."
+        },
+        "resiliation": {
+          "titre": "4. Durée et résiliation",
+          "texte": "L’abonnement reste actif sans engagement de durée longue, selon la périodicité choisie. L’entreprise peut demander l’export ou la suppression de ses données conformément à la réglementation."
+        }
+      }
+    },
+    "confidentialite": {
+      "titre": "Politique de confidentialité",
+      "metaDescription": "Politique de confidentialité et protection des données de votre entreprise.",
+      "miseAJour": "Version de synthèse — En attente de validation juridique",
+      "bandeauProvisoire": "Document de synthèse provisoire en cours de finalisation juridique. Il décrit les engagements essentiels de protection de vos données.",
+      "introduction": "La confidentialité des informations de votre entreprise, de vos équipes et de vos partenaires constitue un principe fondamental de notre plateforme.",
+      "sections": {
+        "donnees": {
+          "titre": "1. Données collectées",
+          "texte": "Seules les informations nécessaires à la création de l’espace, à l’authentification des utilisateurs, à la facturation et au suivi des chantiers sont enregistrées."
+        },
+        "usage": {
+          "titre": "2. Utilisation des données",
+          "texte": "Vos données ne sont jamais revendues ni partagées à des fins publicitaires. Elles servent exclusivement au fonctionnement technique, à la facturation et au support."
+        },
+        "isolation": {
+          "titre": "3. Cloisonnement entre entreprises",
+          "texte": "Chaque entreprise opère dans un périmètre isolé. Les liens publics de partage de documents expirent automatiquement et peuvent être révoqués à tout moment."
+        },
+        "droits": {
+          "titre": "4. Vos droits",
+          "texte": "Vous pouvez demander l’accès, la rectification ou la suppression des données personnelles de vos collaborateurs auprès du responsable de votre espace ou du support."
+        }
+      }
     }
   }
 }
