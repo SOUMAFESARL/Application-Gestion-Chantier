@@ -26,7 +26,11 @@ import { EcranActivation } from "./EcranActivation";
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("activation");
-  return { title: t("titre"), description: t("metaDescription") };
+  return {
+    title: t("titre"),
+    description: t("metaDescription"),
+    robots: { index: false, follow: false },
+  };
 }
 
 export default function Page() {

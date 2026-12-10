@@ -3,14 +3,12 @@
     "activation",
     "connexion",
     "erreurs",
-    "etats",
     "invitation",
     "marque",
     "meta",
     "motDePasse",
     "motDePasseDefinir",
-    "motDePasseOublie",
-    "pagination"
+    "motDePasseOublie"
   ],
   "entreprise": [
     "abonnement",
@@ -66,20 +64,20 @@
   ],
   "administrationConnexion": [
     "administration",
-    "etats",
     "marque",
     "meta",
     "motDePasse",
-    "motDePasseDefinir",
-    "pagination"
+    "motDePasseDefinir"
   ],
   "public": [
     "etats",
     "ged",
     "inscription",
+    "legaux",
     "marque",
     "meta",
-    "pagination"
+    "pagination",
+    "uiGenerique"
   ],
   "designSystem": [
     "etats",

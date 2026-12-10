@@ -16,8 +16,9 @@ import { EcranInvitation } from "./EcranInvitation";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("invitation");
   return {
-    title: t("titre", { entreprise: "CCD Digital" }),
+    title: t("titreMeta"),
     description: t("validite"),
+    robots: { index: false, follow: false },
   };
 }
 

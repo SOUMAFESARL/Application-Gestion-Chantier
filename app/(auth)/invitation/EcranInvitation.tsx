@@ -1,44 +1,55 @@
 "use client";
 
-import { CircleCheck, LoaderCircle, Timer, TriangleAlert } from "lucide-react";
+import { CircleCheck, LoaderCircle, RefreshCw, Timer, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { BlocEtatAuth, CadreAuthDouble, PanneauMarqueDegrade } from "@/components/layout/CadreAuthDouble";
+import {
+  BlocEtatAuth,
+  CadreAuthDouble,
+  PanneauMarqueDegrade,
+  type MarqueEntrepriseAuth,
+} from "@/components/layout/CadreAuthDouble";
 import { ChampsMotDePasse } from "@/components/metier/ChampsMotDePasse";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ecrireProfilLocal, obtenirProfilMoi } from "@/features/auth/api";
 import { useReglesMotDePasse } from "@/features/auth/reglesMotDePasse";
 import {
   accepterInvitation,
   verifierInvitation,
+  type ContenuInvitation,
 } from "@/features/invitations/api";
-import type { ContenuInvitation } from "@/features/invitations/api";
-import { ErreurApi } from "@/lib/api";
-
-/**
- * Écran « Invitation d'un collaborateur ».
- *
- * L'admin/DG a déjà saisi le nom du collaborateur en créant l'invitation
- * (`gestionCollaborateurs`) — cet écran ne redemande donc que le mot de
- * passe. Contrairement à l'activation d'entreprise (`/activation`), il ne
- * connecte pas automatiquement : le compte rejoint un espace qui existe déjà,
- * et la connexion normale reste le seul chemin qui pose une session.
- *
- * La mise en page reprend celle de l'activation d'entreprise : cadre double,
- * panneau en dégradé de marque qui nomme l'entreprise une fois le jeton
- * vérifié, carte à en-tête `neutral-100`.
- */
+import {
+  ecrireJetonAcces,
+  ecrireJetonRenouvellement,
+  ErreurApi,
+} from "@/lib/api";
+import { validerRedirectionInterne } from "@/lib/auth/redirection";
+import { appliquerCouleurPrimaire } from "@/styles/couleurs";
 
 type Etat =
   | { nom: "verification" }
+  | { nom: "erreur_reseau"; message: string; reference: string | null }
   | { nom: "saisie"; contenu: ContenuInvitation }
   | { nom: "expire" }
-  | { nom: "succes" };
+  | { nom: "succes"; destination: string; marque: MarqueEntrepriseAuth | null };
+
+function marqueDepuisInvitation(contenu?: ContenuInvitation | null): MarqueEntrepriseAuth | null {
+  if (!contenu) return null;
+  const nom = contenu.entreprise_nom_commercial || contenu.entreprise_nom || contenu.entreprise;
+  if (!nom && !contenu.entreprise_logo && !contenu.couleur_primaire) return null;
+  return {
+    nom: contenu.entreprise_nom || contenu.entreprise,
+    nomCommercial: contenu.entreprise_nom_commercial,
+    logo: contenu.entreprise_logo || contenu.entreprise_logo_1x || null,
+    couleurPrimaire: contenu.couleur_primaire,
+  };
+}
 
 export function EcranInvitation() {
   const t = useTranslations("invitation");
@@ -49,49 +60,84 @@ export function EcranInvitation() {
   const [confirmation, setConfirmation] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreurSaisie, setErreurSaisie] = useState<string | null>(null);
+  const [tentativeVerification, setTentativeVerification] = useState(0);
 
   const jeton = useRef<string>("");
+  const redirection = useRef<string>("/tableau-de-bord");
 
   const { regles, complet } = useReglesMotDePasse(motDePasse, confirmation);
 
-  // Le nom de l'entreprise n'est connu qu'après vérification du jeton — le
-  // panneau de gauche affiche donc un message générique jusque-là.
-  const panneau = (
-    <PanneauMarqueDegrade>
-      {etat.nom === "saisie"
-        ? t.rich("panneauBienvenue", {
-            entreprise: etat.contenu.entreprise,
-            fort: (morceaux) => <strong>{morceaux}</strong>,
-          })
-        : t("panneauBienvenueDefaut")}
-    </PanneauMarqueDegrade>
-  );
-
-  // Lecture du jeton depuis le fragment de l'URL (#jeton=...)
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const query = new URLSearchParams(window.location.search);
-    const valeur = fragment.get("jeton") || query.get("jeton") || "";
+    const valeur = jeton.current || fragment.get("jeton") || query.get("jeton") || "";
+    const cible = fragment.get("next") || query.get("next") || fragment.get("redirection") || query.get("redirection") || "";
     jeton.current = valeur;
+    redirection.current = validerRedirectionInterne(cible, "/tableau-de-bord");
+
+    if (window.location.hash || window.location.search.includes("jeton=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
 
     let vivant = true;
 
     const verification = valeur
       ? verifierInvitation(valeur)
-      : Promise.reject(new Error("jeton_absent"));
+      : Promise.reject(new ErreurApi("jeton_absent", "", 400));
 
     verification
       .then((contenu) => {
-        if (vivant) setEtat({ nom: "saisie", contenu });
+        if (!vivant) return;
+        if (contenu.couleur_primaire) {
+          appliquerCouleurPrimaire(contenu.couleur_primaire);
+        }
+        setEtat({ nom: "saisie", contenu });
       })
-      .catch(() => {
-        if (vivant) setEtat({ nom: "expire" });
+      .catch((cause) => {
+        if (!vivant) return;
+        const erreur = cause instanceof ErreurApi ? cause : null;
+        if (erreur && (erreur.statut === 0 || erreur.statut >= 500)) {
+          setEtat({
+            nom: "erreur_reseau",
+            message: erreur.message || t("erreurTitre"),
+            reference: erreur.traceId ?? null,
+          });
+          return;
+        }
+        setEtat({ nom: "expire" });
       });
 
     return () => {
       vivant = false;
     };
+  }, [t, tentativeVerification]);
+
+  useEffect(() => {
+    return () => {
+      appliquerCouleurPrimaire(null);
+    };
   }, []);
+
+  const marqueCourante: MarqueEntrepriseAuth | null =
+    etat.nom === "saisie"
+      ? marqueDepuisInvitation(etat.contenu)
+      : etat.nom === "succes"
+        ? etat.marque
+        : null;
+
+  const panneau = (
+    <PanneauMarqueDegrade marqueEntreprise={marqueCourante}>
+      {etat.nom === "saisie"
+        ? t.rich("panneauBienvenue", {
+            entreprise:
+              etat.contenu.entreprise_nom_commercial ||
+              etat.contenu.entreprise_nom ||
+              etat.contenu.entreprise,
+            fort: (morceaux) => <strong>{morceaux}</strong>,
+          })
+        : t("panneauBienvenueDefaut")}
+    </PanneauMarqueDegrade>
+  );
 
   async function soumettre(e: FormEvent) {
     e.preventDefault();
@@ -100,12 +146,38 @@ export function EcranInvitation() {
     setEnCours(true);
     setErreurSaisie(null);
 
+    const marqueActuelle = etat.nom === "saisie" ? marqueDepuisInvitation(etat.contenu) : null;
+
     try {
-      await accepterInvitation({
+      const reponse = await accepterInvitation({
         jeton: jeton.current,
         mot_de_passe: motDePasse,
       });
-      setEtat({ nom: "succes" });
+      if (reponse.access && reponse.refresh) {
+        ecrireJetonAcces(reponse.access);
+        ecrireJetonRenouvellement(reponse.refresh);
+        if (reponse.utilisateur) {
+          ecrireProfilLocal({
+            id: reponse.utilisateur.id,
+            email: reponse.utilisateur.email,
+            nom: reponse.utilisateur.nom,
+            prenom: reponse.utilisateur.prenom,
+            role_global: reponse.utilisateur.role_global,
+            is_dg: reponse.utilisateur.is_dg,
+            is_owner: reponse.utilisateur.is_owner,
+            langue: reponse.utilisateur.langue || "fr",
+          });
+        } else {
+          try {
+            await obtenirProfilMoi();
+          } catch {
+            // Tolérance : l'espace entreprise rechargera le profil si besoin.
+          }
+        }
+        router.replace(redirection.current);
+        return;
+      }
+      setEtat({ nom: "succes", destination: redirection.current, marque: marqueActuelle });
     } catch (cause) {
       const erreur = cause as ErreurApi;
       if (erreur.code === "jeton_expire") {
@@ -118,10 +190,9 @@ export function EcranInvitation() {
     }
   }
 
-  // 1. Chargement — vérification du jeton
   if (etat.nom === "verification") {
     return (
-      <CadreAuthDouble panneau={panneau}>
+      <CadreAuthDouble panneau={panneau} marqueEntreprise={marqueCourante}>
         <Card className="overflow-hidden shadow-md">
           <CardContent
             className="flex flex-col items-center gap-3 px-6 py-16 text-center sm:px-8"
@@ -136,10 +207,40 @@ export function EcranInvitation() {
     );
   }
 
-  // 2. Lien expiré ou invalide
+  if (etat.nom === "erreur_reseau") {
+    return (
+      <CadreAuthDouble panneau={panneau} marqueEntreprise={marqueCourante}>
+        <Card className="overflow-hidden shadow-md">
+          <BlocEtatAuth ton="avertissement" icone={<RefreshCw className="size-7" />} titre={t("erreurTitre")}>
+            <Alert variant="erreur" className="text-left">
+              <TriangleAlert aria-hidden="true" />
+              <AlertDescription>{etat.message}</AlertDescription>
+            </Alert>
+            <div className="flex w-full flex-col items-center gap-3">
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  setEtat({ nom: "verification" });
+                  setTentativeVerification((n) => n + 1);
+                }}
+              >
+                <RefreshCw className="size-4" aria-hidden="true" />
+                {t("reessayer")}
+              </Button>
+              <Link href="/connexion" className="text-sm text-neutral-600 hover:text-neutral-800 hover:underline">
+                {t("retourConnexion")}
+              </Link>
+            </div>
+          </BlocEtatAuth>
+        </Card>
+      </CadreAuthDouble>
+    );
+  }
+
   if (etat.nom === "expire") {
     return (
-      <CadreAuthDouble panneau={panneau}>
+      <CadreAuthDouble panneau={panneau} marqueEntreprise={marqueCourante}>
         <Card className="overflow-hidden shadow-md">
           <BlocEtatAuth ton="avertissement" icone={<Timer className="size-7" />} titre={t("expireTitre")}>
             <p>{t("expireAccroche")}</p>
@@ -152,10 +253,9 @@ export function EcranInvitation() {
     );
   }
 
-  // 3. Succès — vers la connexion, pas d'auto-connexion
   if (etat.nom === "succes") {
     return (
-      <CadreAuthDouble panneau={panneau}>
+      <CadreAuthDouble panneau={panneau} marqueEntreprise={marqueCourante}>
         <Card className="overflow-hidden shadow-md">
           <BlocEtatAuth ton="succes" icone={<CircleCheck className="size-7" />} titre={t("succesTitre")}>
             <p>{t("succesAccroche")}</p>
@@ -168,16 +268,18 @@ export function EcranInvitation() {
     );
   }
 
-  // 4. Définition du mot de passe
   const contenu = etat.contenu;
+  const nomEntreprise =
+    contenu.entreprise_nom_commercial || contenu.entreprise_nom || contenu.entreprise;
 
   return (
-    <CadreAuthDouble panneau={panneau}>
+    <CadreAuthDouble panneau={panneau} marqueEntreprise={marqueCourante}>
       <Card className="gap-0 overflow-hidden py-0 shadow-md">
-        {/* Même bande `neutral-100` + filet que l'activation d'entreprise. */}
         <CardHeader className="gap-1.5 border-b border-border bg-neutral-100 px-6 pt-8 pb-6 text-center sm:px-8">
           <h1 className="text-2xl leading-tight font-bold tracking-tight text-neutral-900 sm:text-3xl">
-            {t("titre", { entreprise: contenu.entreprise })}
+            {contenu.nom
+              ? t("titrePersonnalise", { nom: contenu.nom, entreprise: nomEntreprise })
+              : t("titre", { entreprise: nomEntreprise })}
           </h1>
           <p className="text-base leading-relaxed text-neutral-600">
             {t.rich("accroche", {
@@ -200,8 +302,6 @@ export function EcranInvitation() {
             </Alert>
           )}
 
-          {/* `--input-height` réduite localement (48px → 44px), comme sur
-              l'activation d'entreprise. */}
           <form
             className="flex flex-col gap-5"
             style={{ "--input-height": "44px" } as React.CSSProperties}

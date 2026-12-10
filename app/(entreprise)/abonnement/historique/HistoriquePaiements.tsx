@@ -1,124 +1,170 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { FileDown, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { aideColonnes, DataTable } from "@/components/ui/data-table";
 import { MenuExport } from "@/components/ui/export-tableau";
 import type { ExportTableau } from "@/components/ui/export-tableau";
-import { listerHistoriquePaiements } from "@/features/abonnement/api";
-import type { LignePaiement, StatutPaiement } from "@/features/abonnement/api";
+import {
+  listerFactures,
+  telechargerFacturePdf,
+  type FactureAbonnement,
+  type StatutFacture,
+} from "@/features/abonnement/api";
 import { ErreurApi } from "@/lib/api";
-import { formaterDateHeure, formaterMontant } from "@/lib/format";
-import { useLibellePlan } from "@/features/plateforme/hooks";
+import { formaterDate, formaterMontant } from "@/lib/format";
 
-const CLE_HISTORIQUE_PAIEMENTS = ["abonnement", "historique"] as const;
+const CLE_FACTURES = ["abonnement", "factures"] as const;
 
-const TON_STATUT: Record<StatutPaiement, VarianteBadge> = {
-  REUSSI: "succes",
-  ECHOUE: "erreur",
+const TON_STATUT: Record<string, VarianteBadge> = {
+  PAYEE: "succes",
+  IMPAYEE: "avertissement",
+  EMISE: "information",
+  ANNULEE: "neutre",
+  BROUILLON: "neutre",
 };
 
-/** La carte n'a pas de gouttière : la colonne de bord droit la porte. */
-const BORD_DROIT = "pr-4 text-right sm:pr-6";
+function varianteStatut(statut: StatutFacture): VarianteBadge {
+  return TON_STATUT[statut] ?? "neutre";
+}
 
-const colonne = aideColonnes<LignePaiement>();
+const colonne = aideColonnes<FactureAbonnement>();
 
-/**
- * L'historique des paiements — `GET /abonnement/paiements/`, T-025.
- *
- * Même contrat de simulation que `AssistantAbonnement` : sous
- * `NEXT_PUBLIC_API_SIMULE`, la liste vient de `features/abonnement/simulation.ts`
- * et s'enrichit d'une ligne à chaque souscription réussie sur `/abonnement/tarifs`.
- */
 export function HistoriquePaiements({ integre = false }: { integre?: boolean } = {}) {
   const t = useTranslations("abonnement.historique");
-  const tMode = useTranslations("abonnement.mode");
-  const libellePlan = useLibellePlan();
+  const [pdfEnCours, setPdfEnCours] = useState<string | null>(null);
 
   const requete = useQuery({
-    queryKey: CLE_HISTORIQUE_PAIEMENTS,
-    queryFn: () => listerHistoriquePaiements(),
+    queryKey: CLE_FACTURES,
+    queryFn: () => listerFactures(),
   });
 
   const lignes = useMemo(() => requete.data ?? [], [requete.data]);
 
+  const telechargerPdf = useCallback(
+    async (facture: FactureAbonnement) => {
+      if (pdfEnCours) return;
+      setPdfEnCours(facture.id);
+      try {
+        await telechargerFacturePdf(facture.id, facture.numero);
+      } catch (cause) {
+        const erreur = cause as ErreurApi;
+        toast.error(erreur.message || t("erreurTelechargement"));
+      } finally {
+        setPdfEnCours(null);
+      }
+    },
+    [pdfEnCours, t],
+  );
+
   const colonnes = useMemo(
     () =>
       colonne.columns([
-        colonne.accessor("date_heure", {
+        colonne.accessor("date_emission", {
           header: t("colonneDate"),
-          meta: { classe: "text-neutral-600" },
-          cell: ({ getValue }) => formaterDateHeure(getValue()),
+          meta: { classe: "text-neutral-600 tabular-nums" },
+          cell: ({ getValue }) => formaterDate(getValue()),
         }),
-        colonne.accessor("reference_transaction", {
-          header: t("colonneReference"),
-          meta: { classe: "font-mono text-xs text-neutral-600" },
-        }),
-        colonne.accessor("numero_facture", {
+        colonne.accessor("numero", {
           header: t("colonneFacture"),
-          meta: { classe: "font-mono text-xs text-neutral-600" },
+          meta: { classe: "font-mono text-xs text-neutral-800 font-medium" },
         }),
-        colonne.accessor("plan", {
+        colonne.display({
+          id: "plan",
           header: t("colonnePlan"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => libellePlan(getValue()),
+          cell: ({ row }) =>
+            row.original.contexte_facturation?.prestation?.designation ?? "—",
         }),
-        colonne.accessor("mode_paiement", {
-          header: t("colonneMode"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => tMode(getValue()),
+        colonne.display({
+          id: "reference",
+          header: t("colonneReference"),
+          meta: { classe: "font-mono text-xs text-neutral-600" },
+          cell: ({ row }) =>
+            row.original.paiements?.[0]?.reference_transaction ?? "—",
         }),
         colonne.accessor("statut", {
           header: t("colonneStatut"),
-          cell: ({ getValue }) => (
-            <Badge variante={TON_STATUT[getValue()]}>
-              {getValue() === "REUSSI" ? t("statutReussi") : t("statutEchoue")}
+          cell: ({ row, getValue }) => (
+            <Badge variante={varianteStatut(getValue())}>
+              {row.original.statut_affichage || getValue()}
             </Badge>
           ),
         }),
-        colonne.accessor("montant_centimes", {
+        colonne.accessor("montant_ttc", {
           id: "montant",
           header: t("colonneMontant"),
-          meta: { classe: `${BORD_DROIT} tabular-nums font-medium text-neutral-900` },
+          meta: { classe: "text-right tabular-nums font-medium text-neutral-900" },
           cell: ({ getValue }) => formaterMontant(getValue()),
         }),
+        colonne.display({
+          id: "actions",
+          header: t("colonnePdf"),
+          meta: { classe: "pr-4 text-right sm:pr-6" },
+          cell: ({ row }) => {
+            const facture = row.original;
+            const enCours = pdfEnCours === facture.id;
+            return (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pdfEnCours !== null}
+                onClick={() => void telechargerPdf(facture)}
+              >
+                {enCours ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileDown className="size-3.5" aria-hidden="true" />
+                )}
+                {t("telechargerFacture")}
+              </Button>
+            );
+          },
+        }),
       ]),
-    [t, tMode, libellePlan],
+    [t, pdfEnCours, telechargerPdf],
   );
 
-  /** Le montant sort en francs entiers : un fichier se somme, un « 25 000 FCFA » non. */
-  const exporter = useMemo<ExportTableau<LignePaiement>>(
+  const exporter = useMemo<ExportTableau<FactureAbonnement>>(
     () => ({
       titre: t("titre"),
       nomFichier: t("exportNomFichier"),
       colonnes: [
-        { entete: t("colonneDate"), valeur: (ligne) => formaterDateHeure(ligne.date_heure) },
-        { entete: t("colonneReference"), valeur: (ligne) => ligne.reference_transaction },
-        { entete: t("colonneFacture"), valeur: (ligne) => ligne.numero_facture },
-        { entete: t("colonnePlan"), valeur: (ligne) => libellePlan(ligne.plan) },
-        { entete: t("colonneMode"), valeur: (ligne) => tMode(ligne.mode_paiement) },
+        { entete: t("colonneDate"), valeur: (ligne) => formaterDate(ligne.date_emission) },
+        { entete: t("colonneFacture"), valeur: (ligne) => ligne.numero },
+        {
+          entete: t("colonnePlan"),
+          valeur: (ligne) => ligne.contexte_facturation?.prestation?.designation ?? "",
+        },
+        {
+          entete: t("colonneReference"),
+          valeur: (ligne) => ligne.paiements?.[0]?.reference_transaction ?? "",
+        },
         {
           entete: t("colonneStatut"),
-          valeur: (ligne) => (ligne.statut === "REUSSI" ? t("statutReussi") : t("statutEchoue")),
+          valeur: (ligne) => ligne.statut_affichage || ligne.statut,
         },
         {
           entete: t("exportMontant"),
-          valeur: (ligne) => Math.round(ligne.montant_centimes / 100),
+          valeur: (ligne) => Math.round(ligne.montant_ttc / 100),
         },
       ],
     }),
-    [t, tMode, libellePlan],
+    [t],
   );
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Pas de `TableauListe` ici (liste courte, sans filtre) : l'export va dans l'en-tête. */}
       {!integre ? (
         <EnTetePage
           titre={t("titre")}

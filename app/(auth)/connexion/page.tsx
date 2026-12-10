@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CadreAuthDouble } from "@/components/layout/CadreAuthDouble";
+import { ReinitialiserThemeDefaut } from "@/components/layout/ReinitialiserThemeDefaut";
 import {
   Card,
   CardContent,
@@ -44,7 +45,9 @@ export default function Page() {
   const t = useTranslations("connexion");
 
   return (
-    <CadreAuthDouble>
+    <>
+      <ReinitialiserThemeDefaut />
+      <CadreAuthDouble>
       {/*
         La carte est posée sur le fond de la page : elle donne au formulaire
         un bord franc, ce que la colonne nue ne faisait pas. Le pied est
@@ -100,5 +103,6 @@ export default function Page() {
         </CardFooter>
       </Card>
     </CadreAuthDouble>
+    </>
   );
 }

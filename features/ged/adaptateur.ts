@@ -134,6 +134,10 @@ interface ChargeDocumentPartagePublic {
   destinataire?: string | null;
   note?: string | null;
   entreprise_nom?: string | null;
+  entreprise_nom_commercial?: string | null;
+  entreprise_logo?: string | null;
+  entreprise_logo_1x?: string | null;
+  couleur_primaire?: string | null;
   projet_nom?: string | null;
   projet_reference?: string | null;
   document: {
@@ -298,6 +302,10 @@ function versDocumentPartagePublic(charge: ChargeDocumentPartagePublic): Documen
     destinataire: charge.destinataire ?? "",
     note: charge.note ?? "",
     entrepriseNom: charge.entreprise_nom ?? "",
+    entrepriseNomCommercial: charge.entreprise_nom_commercial ?? "",
+    entrepriseLogo: charge.entreprise_logo ?? null,
+    entrepriseLogo1x: charge.entreprise_logo_1x ?? null,
+    couleurPrimaire: charge.couleur_primaire ?? null,
     projetNom: charge.projet_nom ?? "",
     projetReference: charge.projet_reference ?? "",
     document: {
@@ -534,14 +542,16 @@ export async function lireDocumentPartagePublic(
   return versDocumentPartagePublic(charge);
 }
 
-/** Téléchargement public anonyme d'un document partagé (sans JWT, incrémente les consultations). */
+/** Téléchargement public anonyme d'un document partagé (ou aperçu `?inline=1` sans incrémenter le compteur). */
 export async function telechargerDocumentPartagePublic(
   jeton: string,
   signal?: AbortSignal,
+  inline = false,
 ): Promise<Blob> {
   return appelerBlob(`/public/partages/${encodeURIComponent(jeton)}/telecharger/`, {
     methode: "GET",
     base: basePlateforme(),
+    parametres: inline ? { inline: 1 } : undefined,
     sansJeton: true,
     sansRenouvellement: true,
     signal,

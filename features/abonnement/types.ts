@@ -114,3 +114,91 @@ export interface RecuPaiement {
 
 /** Une ligne de l'historique — le même reçu, vu depuis la liste. */
 export type LignePaiement = RecuPaiement;
+
+// ---------------------------------------------------------------------------
+// Contrats backend réels (/plans/, /cinetpay/*, /factures/)
+// ---------------------------------------------------------------------------
+
+export type CycleFacturation = "MENSUEL" | "ANNUEL";
+
+export interface PlanCatalogue {
+  id: string;
+  code: CodePlan;
+  libelle: string;
+  prix_mensuel_montant: number;
+  prix_mensuel_fcfa: number | null;
+  prix_annuel_montant: number;
+  prix_annuel_fcfa: number | null;
+  limite_projets: number | null;
+  limite_utilisateurs: number | null;
+  limite_stockage_mo: number | null;
+  acces_ia: boolean;
+  est_actif: boolean;
+}
+
+export interface InitierPaiementDemande {
+  plan_code: CodePlan;
+  cycle: CycleFacturation;
+  return_url?: string;
+}
+
+export interface InitierPaiementReponse {
+  transaction_id: string;
+  payment_url?: string | null;
+  payment_token?: string | null;
+  numero_facture: string;
+  facture_id: string;
+  facture_url?: string;
+  facture_pdf_url?: string;
+  montant_fcfa: number;
+  forfait: string;
+  cycle: CycleFacturation;
+  active_immediatement?: boolean;
+  statut?: string;
+  date_fin?: string | null;
+}
+
+export interface StatutPaiementCinetPay {
+  transaction_id: string;
+  statut: "INITIE" | "CONFIRME" | "ECHOUE" | "ANNULE" | string;
+  montant_fcfa?: number;
+  numero_facture?: string;
+  facture_id?: string;
+  abonnement_statut?: string;
+}
+
+export type StatutFacture = "BROUILLON" | "EMISE" | "IMPAYEE" | "PAYEE" | "ANNULEE" | string;
+
+export interface PaiementFacture {
+  reference_transaction: string | null;
+  mode: string;
+  statut: string;
+  montant: number;
+  paye_le: string | null;
+}
+
+export interface FactureAbonnement {
+  id: string;
+  numero: string;
+  entreprise?: string;
+  abonnement?: string;
+  statut: StatutFacture;
+  statut_affichage?: string;
+  devise: string;
+  date_emission: string;
+  date_echeance?: string | null;
+  periode_debut?: string | null;
+  periode_fin?: string | null;
+  montant_ht: number;
+  taux_tva: string;
+  montant_tva: number;
+  montant_ttc: number;
+  contexte_facturation?: {
+    prestation?: {
+      cycle?: string;
+      reference?: string;
+      designation?: string;
+    };
+  };
+  paiements?: PaiementFacture[];
+}

@@ -8,7 +8,10 @@ import { PageDocumentPartage } from "@/features/ged/components/PageDocumentParta
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("ged.partagePublic.meta");
-  return { title: t("titre") };
+  return {
+    title: t("titre"),
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function Page({ params }: { params: Promise<{ jeton: string }> }) {

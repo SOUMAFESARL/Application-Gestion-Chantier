@@ -488,6 +488,23 @@ export const api = {
   creer: <T>(chemin: string, corps: unknown) =>
     appeler<T>(chemin, { methode: "POST", corps }),
 
+  creerPublic: <T>(chemin: string, corps: unknown) =>
+    appeler<T>(chemin, {
+      methode: "POST",
+      corps,
+      sansJeton: true,
+      sansRenouvellement: true,
+    }),
+
+  lirePublic: <T>(chemin: string, parametres?: Options["parametres"], signal?: AbortSignal) =>
+    appeler<T>(chemin, {
+      methode: "GET",
+      parametres,
+      signal,
+      sansJeton: true,
+      sansRenouvellement: true,
+    }),
+
   modifier: <T>(chemin: string, corps: unknown) =>
     appeler<T>(chemin, { methode: "PATCH", corps }),
 
@@ -512,6 +529,7 @@ export const apiPlateforme = {
       signal,
       base: basePlateforme(),
       sansJeton: true,
+      sansRenouvellement: true,
     }),
 
   creer: <T>(chemin: string, corps: unknown) =>
@@ -520,6 +538,7 @@ export const apiPlateforme = {
       corps,
       base: basePlateforme(),
       sansJeton: true,
+      sansRenouvellement: true,
     }),
 };
 
