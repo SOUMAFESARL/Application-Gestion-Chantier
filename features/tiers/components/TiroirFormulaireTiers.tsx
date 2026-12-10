@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building2, LoaderCircle, UserRound } from "lucide-react";
+import { AlertCircle, Building2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,7 +10,8 @@ import { toast } from "sonner";
 
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import { ComboboxVille } from "@/components/metier/ComboboxVille";
-import { Alerte, Bouton } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
@@ -455,27 +456,27 @@ export function TiroirFormulaireTiers({
                 )}
               </div>
 
-              {erreurServeur && <Alerte type="erreur">{erreurServeur}</Alerte>}
+              {erreurServeur && (
+                <Alert variant="erreur">
+                  <AlertCircle aria-hidden="true" />
+                  <AlertDescription>{erreurServeur}</AlertDescription>
+                </Alert>
+              )}
             </form>
           </Form>
         </div>
 
         <SheetFooter className="flex-row justify-end gap-2 border-t border-neutral-200 px-6 py-4">
-          <Bouton variante="ghost" onClick={onFermer} disabled={enCours}>
+          <Button type="button" variant="ghost" onClick={onFermer} disabled={enCours}>
             {t("annuler")}
-          </Bouton>
-          <Bouton type="submit" form={FORM_TIERS_ID} disabled={enCours} enCours={enCours}>
-            {enCours ? (
-              <>
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                <span>{t("enregistrement")}</span>
-              </>
-            ) : enModification ? (
-              t("enregistrer")
-            ) : (
-              t("creer")
-            )}
-          </Bouton>
+          </Button>
+          <Button type="submit" form={FORM_TIERS_ID} disabled={enCours} enCours={enCours}>
+            {enCours
+              ? t("enregistrement")
+              : enModification
+                ? t("enregistrer")
+                : t("creer")}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

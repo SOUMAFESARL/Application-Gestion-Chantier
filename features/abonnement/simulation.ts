@@ -7,6 +7,7 @@
  * l'écran de tarifs et l'historique puissent être parcourus dès maintenant.
  */
 
+import { texte } from "@/i18n/horsReact";
 import { attendre } from "@/lib/api/simulation";
 import { simulationParametresPublics } from "@/lib/api/simulationParametresPublics";
 
@@ -47,7 +48,7 @@ function historiqueInitial(): LignePaiement[] {
       plan: "MAITRE_OEUVRE",
       periodicite: "MENSUELLE",
       mode_paiement: "WAVE",
-      entreprise: "SOUMAFE BTP Sarl",
+      entreprise: texte("abonnement.entrepriseDemonstration"),
       montant_centimes: montant,
       statut: "REUSSI",
     },
@@ -59,7 +60,7 @@ function historiqueInitial(): LignePaiement[] {
       plan: "MAITRE_OEUVRE",
       periodicite: "MENSUELLE",
       mode_paiement: "ORANGE_MONEY",
-      entreprise: "SOUMAFE BTP Sarl",
+      entreprise: texte("abonnement.entrepriseDemonstration"),
       montant_centimes: montant,
       statut: "REUSSI",
     },
@@ -71,7 +72,7 @@ function historiqueInitial(): LignePaiement[] {
       plan: "MAITRE_OEUVRE",
       periodicite: "MENSUELLE",
       mode_paiement: "MTN_MOMO",
-      entreprise: "SOUMAFE BTP Sarl",
+      entreprise: texte("abonnement.entrepriseDemonstration"),
       montant_centimes: montant,
       statut: "REUSSI",
     },

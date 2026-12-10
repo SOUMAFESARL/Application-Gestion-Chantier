@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, Bouton, Carte } from "@/components/ui";
+import { Badge } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,72 +108,82 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
 
   if (!peutGerer) {
     return (
-      <Carte titre={t("semaineType.titre")}>
-        <p className="mb-3 text-sm text-neutral-600">{t("semaineType.aideLecture")}</p>
-        <ul className="flex flex-wrap gap-2">
-          {JOURS_SEMAINE.map((jour) => (
-            <li key={jour}>
-              <Badge variante={semaine[jour] ? "succes" : "neutre"}>
-                {semaine[jour]
-                  ? t("semaineType.jourEtatHoraire", {
-                      jour: t(`jours.${jour}`),
-                      etat: t("etat.ouvre"),
-                      debut: horaires[jour].debut,
-                      fin: horaires[jour].fin,
-                    })
-                  : t("semaineType.jourEtat", {
-                      jour: t(`jours.${jour}`),
-                      etat: t("etat.nonOuvre"),
-                    })}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </Carte>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("semaineType.titre")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-neutral-600">{t("semaineType.aideLecture")}</p>
+          <ul className="flex flex-wrap gap-2">
+            {JOURS_SEMAINE.map((jour) => (
+              <li key={jour}>
+                <Badge variante={semaine[jour] ? "succes" : "neutre"}>
+                  {semaine[jour]
+                    ? t("semaineType.jourEtatHoraire", {
+                        jour: t(`jours.${jour}`),
+                        etat: t("etat.ouvre"),
+                        debut: horaires[jour].debut,
+                        fin: horaires[jour].fin,
+                      })
+                    : t("semaineType.jourEtat", {
+                        jour: t(`jours.${jour}`),
+                        etat: t("etat.nonOuvre"),
+                      })}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
     );
   }
 
   const premierOuvre = JOURS_SEMAINE.find((jour) => affichee[jour]) ?? null;
 
   return (
-    <Carte titre={t("semaineType.titre")}>
-      <p className="mb-4 text-sm text-neutral-600">{t("semaineType.aide")}</p>
-      <ul className="flex flex-wrap gap-x-6 gap-y-3">
-        {JOURS_SEMAINE.map((jour) => (
-          <li key={jour} className="flex items-center gap-2">
-            <Checkbox
-              id={`${idBase}-${jour}`}
-              className="bg-card"
-              checked={affichee[jour]}
-              disabled={enregistrement.isPending}
-              onCheckedChange={(coche) => basculer(jour, coche === true)}
-            />
-            <Label htmlFor={`${idBase}-${jour}`}>{t(`jours.${jour}`)}</Label>
-          </li>
-        ))}
-      </ul>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("semaineType.titre")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-4 text-sm text-neutral-600">{t("semaineType.aide")}</p>
+        <ul className="flex flex-wrap gap-x-6 gap-y-3">
+          {JOURS_SEMAINE.map((jour) => (
+            <li key={jour} className="flex items-center gap-2">
+              <Checkbox
+                id={`${idBase}-${jour}`}
+                className="bg-card"
+                checked={affichee[jour]}
+                disabled={enregistrement.isPending}
+                onCheckedChange={(coche) => basculer(jour, coche === true)}
+              />
+              <Label htmlFor={`${idBase}-${jour}`}>{t(`jours.${jour}`)}</Label>
+            </li>
+          ))}
+        </ul>
 
-      <div className="mt-5 border-t border-neutral-200 pt-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 className="m-0 text-sm font-semibold text-neutral-900">
-              {t("semaineType.horairesTitre")}
-            </h4>
-            <p className="m-0 mt-0.5 text-xs text-neutral-600">
-              {t("semaineType.horairesAide")}
-            </p>
+        <div className="mt-5 border-t border-neutral-200 pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="m-0 text-sm font-semibold text-neutral-900">
+                {t("semaineType.horairesTitre")}
+              </h4>
+              <p className="m-0 mt-0.5 text-xs text-neutral-600">
+                {t("semaineType.horairesAide")}
+              </p>
+            </div>
+            {premierOuvre && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={enregistrement.isPending}
+                onClick={() => propagerAuxOuvres(premierOuvre)}
+              >
+                {t("semaineType.appliquerATous", { jour: t(`jours.${premierOuvre}`) })}
+              </Button>
+            )}
           </div>
-          {premierOuvre && (
-            <Bouton
-              variante="secondaire"
-              taille="sm"
-              disabled={enregistrement.isPending}
-              onClick={() => propagerAuxOuvres(premierOuvre)}
-            >
-              {t("semaineType.appliquerATous", { jour: t(`jours.${premierOuvre}`) })}
-            </Bouton>
-          )}
-        </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {JOURS_SEMAINE.map((jour) => {
@@ -242,31 +254,33 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
         </p>
       )}
 
-      <div className="mt-4 flex justify-end gap-3">
-        {modifiee && (
-          <Bouton
-            variante="ghost"
-            taille="sm"
-            disabled={enregistrement.isPending}
-            onClick={() => {
-              setBrouillon(null);
-              setBrouillonHoraires(null);
-              setErreur(null);
-            }}
+        <div className="mt-4 flex justify-end gap-3">
+          {modifiee && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={enregistrement.isPending}
+              onClick={() => {
+                setBrouillon(null);
+                setBrouillonHoraires(null);
+                setErreur(null);
+              }}
+            >
+              {t("semaineType.annuler")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={!modifiee}
+            enCours={enregistrement.isPending}
+            onClick={enregistrer}
           >
-            {t("semaineType.annuler")}
-          </Bouton>
-        )}
-        <Bouton
-          variante="primaire"
-          taille="sm"
-          disabled={!modifiee}
-          enCours={enregistrement.isPending}
-          onClick={enregistrer}
-        >
-          {enregistrement.isPending ? t("semaineType.enCours") : t("semaineType.enregistrer")}
-        </Bouton>
-      </div>
-    </Carte>
+            {enregistrement.isPending ? t("semaineType.enCours") : t("semaineType.enregistrer")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

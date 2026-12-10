@@ -2,6 +2,8 @@ import { Inbox, RotateCw, WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { Button } from "./button";
+
 /**
  * Les états d'écran — convention transverse.
  *
@@ -93,14 +95,10 @@ export function EtatErreur({ message, onReessayer, reference }: PropsErreur) {
       <p className={MESSAGE}>{message ?? t("erreurMessage")}</p>
       {onReessayer && (
         <div className="mt-3">
-          <button
-            type="button"
-            className="inline-flex min-h-12 cursor-pointer appearance-none items-center gap-2 rounded-md border-0 bg-primary-500 px-6 font-semibold text-neutral-0 hover:bg-primary-600"
-            onClick={onReessayer}
-          >
-            <RotateCw size={16} aria-hidden="true" />
+          <Button type="button" size="lg" onClick={onReessayer}>
+            <RotateCw aria-hidden="true" />
             {t("reessayer")}
-          </button>
+          </Button>
         </div>
       )}
       {reference && (

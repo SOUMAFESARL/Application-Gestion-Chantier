@@ -318,9 +318,6 @@ const eslintConfig = defineConfig([
       "lib/api/simulationParametresPublics.ts",
       "features/auth/api.ts",
       "features/configuration/api.ts",
-      // Le tableau de bord DG de démonstration, en attendant sa route :
-      // noms de fournisseurs, d'articles et d'échéances de chantier.
-      "features/tableauDeBord/simulationTableauDeBord.ts",
       // Le stock de chantier rejoué (F9) : le référentiel de démonstration,
       // des noms de fournisseurs et les messages de refus du serveur.
       "features/stocks/simulationStock.ts",

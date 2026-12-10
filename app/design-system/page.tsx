@@ -1,20 +1,13 @@
 "use client";
 
-import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import { AlertTriangle, CheckCircle2, CircleX, Info, Plus, Search } from "lucide-react";
 import { useState } from "react";
 
-import {
-  Alerte,
-  Badge,
-  Bouton,
-  Carte,
-  Champ,
-  EtatChargement,
-  EtatErreur,
-  EtatVide,
-  Tableau,
-} from "@/components/ui";
-import type { Colonne } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import {
   Select,
   SelectContent,
@@ -23,6 +16,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   couleurIndiceSante,
   formaterDate,
   formaterMontant,
@@ -30,15 +31,8 @@ import {
   formaterPourcentage,
 } from "@/lib/format";
 
-
 /**
- * Guide vivant du design system.
- *
- * Ce n'est pas une page du produit : c'est la référence visuelle de
- * l'équipe. Un composant qui ne figure pas ici n'existe pas — et un
- * composant qui casse se voit immédiatement sur cette page, avant de
- * casser dix écrans.
- *
+ * Guide vivant du design system unifié (primitives shadcn/Radix + Lucide).
  * Accessible sur /design-system, hors des groupes de routes du produit.
  */
 
@@ -88,52 +82,11 @@ const VARIANTE_STATUT = {
   TERMINE: "succes",
 } as const;
 
-/**
- * Libellés figés **pour cette page de démonstration uniquement**.
- *
- * Dans un écran réel, le libellé vient de `/referentiels/enumerations/`
- * via `useEnumerations()`. Le dériver du code — un `.toLowerCase()` sur
- * `TERMINE` — donne « termine » sans accent et rend l'interface
- * intraduisible.
- */
 const LIBELLE_STATUT: Record<string, string> = {
   EN_COURS: "En cours",
   EN_RETARD: "En retard",
   TERMINE: "Terminé",
 };
-
-const COLONNES: Colonne<LigneDemo>[] = [
-  { cle: "reference", entete: "Référence", rendu: (l) => l.reference },
-  { cle: "nom", entete: "Projet", rendu: (l) => l.nom },
-  {
-    cle: "statut",
-    entete: "Statut",
-    rendu: (l) => (
-      <Badge variante={VARIANTE_STATUT[l.statut as keyof typeof VARIANTE_STATUT]}>
-        {LIBELLE_STATUT[l.statut]}
-      </Badge>
-    ),
-  },
-  {
-    cle: "budget",
-    entete: "Budget",
-    aligneADroite: true,
-    rendu: (l) => formaterMontantCourt(l.budget),
-  },
-  {
-    cle: "avancement",
-    entete: "Avancement",
-    aligneADroite: true,
-    secondaire: true,
-    rendu: (l) => formaterPourcentage(l.avancement),
-  },
-  {
-    cle: "fin",
-    entete: "Fin prévue",
-    secondaire: true,
-    rendu: (l) => formaterDate(l.fin),
-  },
-];
 
 export default function Page() {
   const [enCours, setEnCours] = useState(false);
@@ -149,189 +102,264 @@ export default function Page() {
         </p>
       </header>
 
-      <Carte titre="Boutons">
-        <div className="mb-4 flex flex-wrap items-center gap-3 last:mb-0">
-          <Bouton variante="primaire">Enregistrer</Bouton>
-          <Bouton variante="secondaire">Annuler</Bouton>
-          <Bouton variante="ghost">Retour</Bouton>
-          <Bouton variante="danger">Archiver</Bouton>
-        </div>
-        <div className="mb-4 flex flex-wrap items-center gap-3 last:mb-0">
-          <Bouton taille="sm">Petit</Bouton>
-          <Bouton taille="md">Moyen</Bouton>
-          <Bouton taille="lg">Grand</Bouton>
-          <Bouton disabled>Désactivé</Bouton>
-        </div>
-        <div className="mb-4 flex flex-wrap items-center gap-3 last:mb-0">
-          <Bouton iconeGauche={<Plus size={16} weight="bold" />}>Nouveau projet</Bouton>
-          <Bouton
-            variante="secondaire"
-            enCours={enCours}
-            onClick={() => {
-              setEnCours(true);
-              setTimeout(() => setEnCours(false), 1800);
-            }}
-          >
-            {enCours ? "Envoi en cours" : "Cliquer pour tester l’attente"}
-          </Bouton>
-        </div>
-      </Carte>
-
-      <Carte titre="Champs de saisie">
-        <Champ libelle="Nom du projet" placeholder="Résidence Les Palmiers" required />
-        <Champ
-          libelle="Rechercher"
-          placeholder="Référence, nom, ville…"
-          iconeDroite={<MagnifyingGlass size={18} />}
-        />
-        <Champ
-          libelle="Budget initial"
-          defaultValue="875 000 000"
-          aide="En FCFA, sans décimale."
-        />
-        <Champ
-          libelle="Justification du report"
-          defaultValue="Trop court"
-          erreur="La justification doit faire au moins 30 caractères."
-        />
-        <Champ libelle="Référence" defaultValue="PRJ-2026-014" disabled />
-      </Carte>
-
-      <Carte titre="Listes déroulantes">
-        <div className="flex flex-wrap items-center gap-3">
-          <Select value={statut} onValueChange={setStatut}>
-            <SelectTrigger size="sm" aria-label="Filtrer par statut" className="min-w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous les statuts</SelectItem>
-              <SelectItem value="EN_COURS">En cours</SelectItem>
-              <SelectItem value="EN_RETARD">En retard</SelectItem>
-              <SelectItem value="TERMINE">Terminé</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={statut} onValueChange={setStatut}>
-            <SelectTrigger aria-label="Filtrer par statut (taille moyenne)" className="min-w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous les statuts</SelectItem>
-              <SelectItem value="EN_COURS">En cours</SelectItem>
-              <SelectItem value="EN_RETARD">En retard</SelectItem>
-              <SelectItem value="TERMINE">Terminé</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select disabled value="tous">
-            <SelectTrigger size="sm" aria-label="Filtre désactivé" className="min-w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous les statuts</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="mt-3 text-sm text-neutral-600">
-          Jamais de <code>&lt;select&gt;</code> natif dans une barre de filtres : sa liste est
-          dessinée par le système, donc ni la charte ni la largeur du champ ne s’y appliquent. La
-          taille <code>sm</code> s’aligne sur la hauteur des boutons posés à côté.
-        </p>
-      </Carte>
-
-      <Carte titre="Messages — les quatre types du Socle Commun">
-        <Alerte type="succes" titre="Rapport enregistré">
-          Le rapport du 24 août a été transmis au Conducteur de Travaux.
-        </Alerte>
-        <Alerte type="erreur" titre="Rapport impossible à créer">
-          Un rapport existe déjà pour ce lot à cette date. Ouvrez-le pour le compléter.
-        </Alerte>
-        <Alerte type="avertissement" titre="Budget bientôt atteint">
-          Le lot « Gros œuvre » a consommé 92 % de son budget. Vérifiez les engagements en cours.
-        </Alerte>
-        <Alerte type="information">
-          Le mode d’exécution du lot sera figé dès le premier rapport soumis.
-        </Alerte>
-      </Carte>
-
-      <Carte titre="Badges">
-        <div className="mb-4 flex flex-wrap items-center gap-3 last:mb-0">
-          <Badge variante="primaire">Marque</Badge>
-          <Badge variante="information">En cours</Badge>
-          <Badge variante="succes">Approuvé</Badge>
-          <Badge variante="avertissement">En retard</Badge>
-          <Badge variante="erreur">Bloquant</Badge>
-          <Badge variante="secondaire">Régie</Badge>
-          <Badge variante="neutre">Brouillon</Badge>
-        </div>
-        <p className="mt-3 text-sm text-neutral-600">
-          Le libellé est toujours écrit à côté de la couleur : un chantier en retard doit se lire,
-          pas se deviner à la teinte (charte §8.4).
-        </p>
-      </Carte>
-
-      <Carte titre="Tableau">
-        <Tableau
-          colonnes={COLONNES}
-          lignes={LIGNES}
-          cleLigne={(l) => l.id}
-          onLigneCliquee={() => {}}
-        />
-        <p className="mt-3 text-sm text-neutral-600">
-          Les montants sont alignés à droite et en semibold (charte §8.1). Sous 768 px, les
-          colonnes secondaires disparaissent au lieu de faire défiler la page.
-        </p>
-      </Carte>
-
-      <Carte titre="Tableau paginé">
-        <Tableau colonnes={COLONNES} lignes={LIGNES} cleLigne={(l) => l.id} tailleDePage={2} />
-        <p className="mt-3 text-sm text-neutral-600">
-          La pagination n’apparaît qu’au-delà d’une page — ici forcée à deux lignes pour la
-          montrer. Boutons icône seule (première / précédente / suivante / dernière page), sans
-          numéros cliquables.
-        </p>
-      </Carte>
-
-      <Carte titre="États d’écran">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-md border border-dashed border-neutral-300">
-            <EtatChargement />
+      <Card>
+        <CardHeader>
+          <CardTitle>Boutons</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button">Enregistrer</Button>
+            <Button type="button" variant="outline">Annuler</Button>
+            <Button type="button" variant="ghost">Retour</Button>
+            <Button type="button" variant="destructive">Archiver</Button>
           </div>
-          <div className="rounded-md border border-dashed border-neutral-300">
-            <EtatVide
-              titre="Aucun projet"
-              description="Créez votre premier projet pour commencer le suivi."
-              action={<Bouton iconeGauche={<Plus size={16} weight="bold" />}>Nouveau projet</Bouton>}
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" size="sm">Petit</Button>
+            <Button type="button">Moyen</Button>
+            <Button type="button" size="lg">Grand</Button>
+            <Button type="button" disabled>Désactivé</Button>
           </div>
-          <div className="rounded-md border border-dashed border-neutral-300">
-            <EtatErreur onReessayer={() => {}} reference="01J8XQ2M4K7N9P0R" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button">
+              <Plus className="size-4" aria-hidden="true" />
+              Nouveau projet
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              enCours={enCours}
+              onClick={() => {
+                setEnCours(true);
+                setTimeout(() => setEnCours(false), 1800);
+              }}
+            >
+              {enCours ? "Envoi en cours" : "Cliquer pour tester l’attente"}
+            </Button>
           </div>
-        </div>
-      </Carte>
+        </CardContent>
+      </Card>
 
-      <Carte titre="Formats">
-        <Tableau
-          colonnes={[
-            { cle: "cas", entete: "Cas", rendu: (l: { cas: string; rendu: string }) => l.cas },
-            {
-              cle: "rendu",
-              entete: "Rendu",
-              aligneADroite: true,
-              rendu: (l: { cas: string; rendu: string }) => l.rendu,
-            },
-          ]}
-          lignes={[
-            { cas: "Montant complet", rendu: formaterMontant(87_500_000_000) },
-            { cas: "Montant abrégé", rendu: formaterMontantCourt(120_000_000_000) },
-            { cas: "Montant nul", rendu: formaterMontant(null) },
-            { cas: "Date", rendu: formaterDate("2026-03-01") },
-            { cas: "Pourcentage", rendu: formaterPourcentage("42.50") },
-            { cas: "Indice de santé 63", rendu: couleurIndiceSante(63) },
-          ]}
-          cleLigne={(l) => l.cas}
-        />
-      </Carte>
+      <Card>
+        <CardHeader>
+          <CardTitle>Champs de saisie</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChampFormulaire libelle="Nom du projet" placeholder="Résidence Les Palmiers" required />
+          <ChampFormulaire
+            libelle="Rechercher"
+            placeholder="Référence, nom, ville…"
+            iconeDroite={<Search className="size-4" aria-hidden="true" />}
+          />
+          <ChampFormulaire
+            libelle="Budget initial"
+            defaultValue="875 000 000"
+            aide="En FCFA, sans décimale."
+          />
+          <ChampFormulaire
+            libelle="Justification du report"
+            defaultValue="Trop court"
+            erreur="La justification doit faire au moins 30 caractères."
+          />
+          <ChampFormulaire libelle="Référence" defaultValue="PRJ-2026-014" disabled />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Listes déroulantes</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={statut} onValueChange={setStatut}>
+              <SelectTrigger size="sm" aria-label="Filtrer par statut" className="min-w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les statuts</SelectItem>
+                <SelectItem value="EN_COURS">En cours</SelectItem>
+                <SelectItem value="EN_RETARD">En retard</SelectItem>
+                <SelectItem value="TERMINE">Terminé</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={statut} onValueChange={setStatut}>
+              <SelectTrigger aria-label="Filtrer par statut (taille moyenne)" className="min-w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les statuts</SelectItem>
+                <SelectItem value="EN_COURS">En cours</SelectItem>
+                <SelectItem value="EN_RETARD">En retard</SelectItem>
+                <SelectItem value="TERMINE">Terminé</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select disabled value="tous">
+              <SelectTrigger size="sm" aria-label="Filtre désactivé" className="min-w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les statuts</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="mt-3 text-sm text-neutral-600">
+            Jamais de <code>&lt;select&gt;</code> natif dans une barre de filtres : la primitive{" "}
+            <code>Select</code> suit les jetons de la charte et l’accessibilité clavier.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Messages — les quatre tons sémantiques</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Alert variant="succes">
+            <CheckCircle2 aria-hidden="true" />
+            <AlertTitle>Rapport enregistré</AlertTitle>
+            <AlertDescription>
+              Le rapport du 24 août a été transmis au Conducteur de Travaux.
+            </AlertDescription>
+          </Alert>
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertTitle>Rapport impossible à créer</AlertTitle>
+            <AlertDescription>
+              Un rapport existe déjà pour ce lot à cette date. Ouvrez-le pour le compléter.
+            </AlertDescription>
+          </Alert>
+          <Alert variant="avertissement">
+            <AlertTriangle aria-hidden="true" />
+            <AlertTitle>Budget bientôt atteint</AlertTitle>
+            <AlertDescription>
+              Le lot « Gros œuvre » a consommé 92 % de son budget. Vérifiez les engagements en cours.
+            </AlertDescription>
+          </Alert>
+          <Alert variant="information">
+            <Info aria-hidden="true" />
+            <AlertDescription>
+              Le mode d’exécution du lot sera figé dès le premier rapport soumis.
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Badges</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge variante="primaire">Marque</Badge>
+            <Badge variante="information">En cours</Badge>
+            <Badge variante="succes">Approuvé</Badge>
+            <Badge variante="avertissement">En retard</Badge>
+            <Badge variante="erreur">Bloquant</Badge>
+            <Badge variante="secondaire">Régie</Badge>
+            <Badge variante="neutre">Brouillon</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tableau</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Référence</TableHead>
+                <TableHead>Projet</TableHead>
+                <TableHead>Statut</TableHead>
+                <TableHead className="text-right">Budget</TableHead>
+                <TableHead className="hidden text-right md:table-cell">Avancement</TableHead>
+                <TableHead className="hidden md:table-cell">Fin prévue</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {LIGNES.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell>{l.reference}</TableCell>
+                  <TableCell className="font-medium">{l.nom}</TableCell>
+                  <TableCell>
+                    <Badge variante={VARIANTE_STATUT[l.statut as keyof typeof VARIANTE_STATUT]}>
+                      {LIBELLE_STATUT[l.statut]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {formaterMontantCourt(l.budget)}
+                  </TableCell>
+                  <TableCell className="hidden text-right font-semibold tabular-nums md:table-cell">
+                    {formaterPourcentage(l.avancement)}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{formaterDate(l.fin)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>États d’écran</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="rounded-md border border-dashed border-neutral-300">
+              <EtatChargement />
+            </div>
+            <div className="rounded-md border border-dashed border-neutral-300">
+              <EtatVide
+                titre="Aucun projet"
+                description="Créez votre premier projet pour commencer le suivi."
+                action={
+                  <Button type="button">
+                    <Plus className="size-4" aria-hidden="true" />
+                    Nouveau projet
+                  </Button>
+                }
+              />
+            </div>
+            <div className="rounded-md border border-dashed border-neutral-300">
+              <EtatErreur onReessayer={() => {}} reference="01J8XQ2M4K7N9P0R" />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Formats</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Cas</TableHead>
+                <TableHead className="text-right">Rendu</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[
+                { cas: "Montant complet", rendu: formaterMontant(87_500_000_000) },
+                { cas: "Montant abrégé", rendu: formaterMontantCourt(120_000_000_000) },
+                { cas: "Montant nul", rendu: formaterMontant(null) },
+                { cas: "Date", rendu: formaterDate("2026-03-01") },
+                { cas: "Pourcentage", rendu: formaterPourcentage("42.50") },
+                { cas: "Indice de santé 63", rendu: couleurIndiceSante(63) },
+              ].map((l) => (
+                <TableRow key={l.cas}>
+                  <TableCell>{l.cas}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{l.rendu}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </main>
   );
 }

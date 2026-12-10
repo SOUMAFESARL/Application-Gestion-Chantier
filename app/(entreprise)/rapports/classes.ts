@@ -20,7 +20,12 @@ import type {
 
 import type { FondIndicateur } from "../projets/classes";
 
-export { BLOC, BLOC_CORPS, BLOC_ENTETE, BLOC_SOUS_TITRE, BLOC_TITRE, BLOC_VIDE } from "../tableau-de-bord/classes";
+export const BLOC = "flex flex-col rounded-xl border border-neutral-200 bg-card shadow-sm";
+export const BLOC_ENTETE = "flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-5 py-4";
+export const BLOC_TITRE = "text-base font-semibold text-neutral-900";
+export const BLOC_SOUS_TITRE = "text-xs text-neutral-600";
+export const BLOC_CORPS = "flex flex-col gap-3 px-5 py-4";
+export const BLOC_VIDE = "px-5 py-8 text-center text-sm text-neutral-600";
 
 /** Ce qui manque est rouge ; ce qui attend, bleu ; ce qui est clos, vert. */
 export const TON_SITUATION: Record<SituationRapport, VarianteBadge> = {

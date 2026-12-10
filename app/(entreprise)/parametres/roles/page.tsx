@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus } from "@phosphor-icons/react/dist/ssr";
+import { Info, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Alerte, Bouton, EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useDroits } from "@/features/habilitations";
 import {
   colonnesDeMatrice,
@@ -177,21 +179,22 @@ export default function ParametresRolesPage() {
           description={t("sousTitre")}
           actions={
             peutGerer && (
-              <Bouton
-                variante="primaire"
-                iconeGauche={<Plus size={16} weight="bold" />}
+              <Button
+                type="button"
                 onClick={() => setModalNouveauOuverte(true)}
               >
+                <Plus className="size-4" aria-hidden="true" />
                 {t("nouveauRole")}
-              </Bouton>
+              </Button>
             )
           }
         />
 
         {!estDirection && (
-          <Alerte type="information">
-            {t("perimetreNonDg")}
-          </Alerte>
+          <Alert variant="information">
+            <Info aria-hidden="true" />
+            <AlertDescription>{t("perimetreNonDg")}</AlertDescription>
+          </Alert>
         )}
       </div>
 

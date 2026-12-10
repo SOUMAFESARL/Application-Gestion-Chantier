@@ -1,13 +1,24 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleX, Info, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Bouton, Champ, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { aideColonnes } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { Label } from "@/components/ui/label";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
@@ -135,18 +146,20 @@ export function ListeRolesSysteme() {
           cell: ({ row }) =>
             peutAgir && (
               <div className="flex justify-end gap-1">
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   aria-label={t("modifier")}
                   onClick={() => ouvrirFormulaire(row.original)}
                 >
-                  <Pencil size={16} aria-hidden="true" />
-                </Bouton>
+                  <Pencil className="size-4" aria-hidden="true" />
+                </Button>
                 {peutSupprimerRoleSysteme(row.original) && (
-                  <Bouton
-                    variante="ghost"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     className="text-erreur"
                     aria-label={t("supprimer")}
                     onClick={() => {
@@ -154,8 +167,8 @@ export function ListeRolesSysteme() {
                       setAction({ type: "suppression", role: row.original });
                     }}
                   >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </Bouton>
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
                 )}
               </div>
             ),
@@ -191,95 +204,91 @@ export function ListeRolesSysteme() {
         exporter={exporter}
         actions={
           peutAgir && (
-            <Bouton taille="sm" iconeGauche={<Plus size={16} />} onClick={() => ouvrirFormulaire(null)}>
+            <Button type="button" size="sm" onClick={() => ouvrirFormulaire(null)}>
+              <Plus className="size-4" aria-hidden="true" />
               {t("nouveau")}
-            </Bouton>
+            </Button>
           )
         }
       />
 
-      <Modale
-        ouverte={action?.type === "formulaire"}
-        titre={enModification ? t("titreModification") : t("titreCreation")}
-        onFermer={enregistrement.isPending ? undefined : fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer} disabled={enregistrement.isPending}>
+      <Dialog open={action?.type === "formulaire"} onOpenChange={(o) => !o && !enregistrement.isPending && fermer()}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{enModification ? t("titreModification") : t("titreCreation")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <Alert variant="information">
+              <Info aria-hidden="true" />
+              <AlertDescription>{enModification ? t("aideModification") : t("aideCreation")}</AlertDescription>
+            </Alert>
+            <ChampFormulaire
+              libelle={t("code")}
+              value={saisie.code}
+              maxLength={30}
+              disabled={Boolean(enModification) || enregistrement.isPending}
+              aide={enModification ? undefined : t("aideCode")}
+              onChange={(e) => setSaisie((s) => ({ ...s, code: e.target.value.toUpperCase() }))}
+            />
+            <ChampFormulaire
+              libelle={t("libelle")}
+              value={saisie.libelle}
+              maxLength={100}
+              disabled={enregistrement.isPending}
+              onChange={(e) => setSaisie((s) => ({ ...s, libelle: e.target.value }))}
+            />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="role-systeme-description">{t("champDescription")}</Label>
+              <Textarea
+                id="role-systeme-description"
+                value={saisie.description}
+                disabled={enregistrement.isPending}
+                onChange={(e) => setSaisie((s) => ({ ...s, description: e.target.value }))}
+              />
+            </div>
+            {erreur && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreur}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer} disabled={enregistrement.isPending}>
               {t("annuler")}
-            </Bouton>
-            <Bouton
+            </Button>
+            <Button
+              type="button"
               disabled={!valide || enregistrement.isPending}
               enCours={enregistrement.isPending}
               onClick={() => enregistrement.mutate()}
             >
               {t("enregistrer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {enModification ? (
-            <Alerte type="information">{t("aideModification")}</Alerte>
-          ) : (
-            <Alerte type="information">{t("aideCreation")}</Alerte>
-          )}
-          <Champ
-            libelle={t("code")}
-            value={saisie.code}
-            maxLength={30}
-            disabled={Boolean(enModification) || enregistrement.isPending}
-            aide={enModification ? undefined : t("aideCode")}
-            onChange={(e) => setSaisie((s) => ({ ...s, code: e.target.value.toUpperCase() }))}
-          />
-          <Champ
-            libelle={t("libelle")}
-            value={saisie.libelle}
-            maxLength={100}
-            disabled={enregistrement.isPending}
-            onChange={(e) => setSaisie((s) => ({ ...s, libelle: e.target.value }))}
-          />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="role-systeme-description">{t("champDescription")}</Label>
-            <Textarea
-              id="role-systeme-description"
-              value={saisie.description}
-              disabled={enregistrement.isPending}
-              onChange={(e) => setSaisie((s) => ({ ...s, description: e.target.value }))}
-            />
-          </div>
-          {erreur && <Alerte type="erreur">{erreur}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <Modale
-        ouverte={action?.type === "suppression"}
+      <DialogueConfirmation
+        ouvert={action?.type === "suppression"}
+        onFermer={() => !suppression.isPending && fermer()}
         titre={t("titreSuppression")}
-        onFermer={suppression.isPending ? undefined : fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer} disabled={suppression.isPending}>
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppression.isPending}
-              disabled={suppression.isPending}
-              onClick={() => action?.type === "suppression" && suppression.mutate(action.role)}
-            >
-              {t("supprimer")}
-            </Bouton>
-          </>
-        }
+        description={t("confirmationSuppression", {
+          role: action?.type === "suppression" ? action.role.libelle : "",
+        })}
+        libelleAnnuler={t("annuler")}
+        libelleConfirmer={t("supprimer")}
+        variante="destructive"
+        enCours={suppression.isPending}
+        onConfirmer={() => action?.type === "suppression" && suppression.mutate(action.role)}
       >
-        <div className="flex flex-col gap-3">
-          <p>
-            {t("confirmationSuppression", {
-              role: action?.type === "suppression" ? action.role.libelle : "",
-            })}
-          </p>
-          {erreur && <Alerte type="erreur">{erreur}</Alerte>}
-        </div>
-      </Modale>
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
     </>
   );
 }

@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Bouton, Modale } from "@/components/ui";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ClientPlateforme, ModuleClient } from "@/features/administration";
 import {
   modulesProposesAuClient,
@@ -110,8 +110,11 @@ export function ModulesClient({ client, peutAgir }: Props) {
         </ul>
       )}
 
-      <Modale
-        ouverte={cibleBascule !== null}
+      <DialogueConfirmation
+        ouvert={cibleBascule !== null}
+        onFermer={() => {
+          if (!bascule.isPending) setCibleBascule(null);
+        }}
         titre={
           cibleBascule?.actif
             ? t("modulesClient.activationTitre", {
@@ -123,36 +126,22 @@ export function ModulesClient({ client, peutAgir }: Props) {
                 client: client.nomCommercial,
               })
         }
-        onFermer={() => {
-          if (!bascule.isPending) setCibleBascule(null);
-        }}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setCibleBascule(null)}
-              disabled={bascule.isPending}
-            >
-              {t("modulesClient.annuler")}
-            </Bouton>
-            <Bouton
-              variante={cibleBascule?.actif ? "primaire" : "danger"}
-              enCours={bascule.isPending}
-              onClick={() => {
-                if (cibleBascule) {
-                  bascule.mutate({
-                    moduleId: cibleBascule.module.id,
-                    actif: cibleBascule.actif,
-                  });
-                }
-              }}
-            >
-              {cibleBascule?.actif
-                ? t("modulesClient.activationConfirmer")
-                : t("modulesClient.retraitConfirmer")}
-            </Bouton>
-          </>
+        libelleAnnuler={t("modulesClient.annuler")}
+        libelleConfirmer={
+          cibleBascule?.actif
+            ? t("modulesClient.activationConfirmer")
+            : t("modulesClient.retraitConfirmer")
         }
+        variante={cibleBascule?.actif ? "default" : "destructive"}
+        enCours={bascule.isPending}
+        onConfirmer={() => {
+          if (cibleBascule) {
+            bascule.mutate({
+              moduleId: cibleBascule.module.id,
+              actif: cibleBascule.actif,
+            });
+          }
+        }}
       >
         <div className="flex flex-col gap-2 text-sm text-neutral-600">
           <p>
@@ -166,7 +155,7 @@ export function ModulesClient({ client, peutAgir }: Props) {
             </p>
           )}
         </div>
-      </Modale>
+      </DialogueConfirmation>
     </section>
   );
 }

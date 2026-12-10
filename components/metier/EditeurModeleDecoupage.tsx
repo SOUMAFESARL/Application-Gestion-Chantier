@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  CircleX,
   Download,
   FileUp,
   Layers,
@@ -13,7 +14,9 @@ import {
 import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Alerte, Bouton, Champ } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -319,11 +322,16 @@ export function EditeurModeleDecoupage({
       </div>
 
       {slotAlertes}
-      {erreurAffichee && <Alerte type="erreur">{erreurAffichee}</Alerte>}
+      {erreurAffichee && (
+        <Alert variant="erreur">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>{erreurAffichee}</AlertDescription>
+        </Alert>
+      )}
 
       {/* Identité du modèle */}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Champ
+        <ChampFormulaire
           libelle={libelles.champNom}
           placeholder={libelles.placeholderNom}
           value={nom}
@@ -331,7 +339,7 @@ export function EditeurModeleDecoupage({
           disabled={desactive}
           onChange={(e) => setNom(e.target.value)}
         />
-        <Champ
+        <ChampFormulaire
           libelle={libelles.champDescription}
           placeholder={libelles.placeholderDescription}
           value={description}
@@ -401,15 +409,16 @@ export function EditeurModeleDecoupage({
             <p className="text-xs text-neutral-500">{libelles.niveauxAide}</p>
           </div>
           {peutEcrire && (
-            <Bouton
-              variante="secondaire"
-              taille="sm"
-              iconeGauche={<Plus size={15} />}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               disabled={niveaux.length >= MAX_NIVEAUX || enregistrementEnCours}
               onClick={ajouterColonneNiveau}
             >
+              <Plus className="size-4" aria-hidden="true" />
               {libelles.ajouterNiveau}
-            </Bouton>
+            </Button>
           )}
         </div>
 
@@ -543,16 +552,17 @@ export function EditeurModeleDecoupage({
           {peutEcrire && (
             <div className="flex flex-wrap items-center gap-2">
               {onTelechargerExemple && libelles.telechargerModeleExcel && (
-                <Bouton
-                  variante="secondaire"
-                  taille="sm"
-                  iconeGauche={<Download size={15} />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   enCours={telechargementEnCours}
                   disabled={telechargementEnCours || enregistrementEnCours}
                   onClick={onTelechargerExemple}
                 >
+                  <Download className="size-4" aria-hidden="true" />
                   {libelles.telechargerModeleExcel}
-                </Bouton>
+                </Button>
               )}
               {onImporterFichier && (
                 <>
@@ -567,16 +577,17 @@ export function EditeurModeleDecoupage({
                       if (f) void gererImportFichier(f);
                     }}
                   />
-                  <Bouton
-                    variante="secondaire"
-                    taille="sm"
-                    iconeGauche={<FileUp size={15} />}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     enCours={importEnCours}
                     disabled={importEnCours || enregistrementEnCours}
                     onClick={() => champFichierRef.current?.click()}
                   >
+                    <FileUp className="size-4" aria-hidden="true" />
                     {libelles.importerExcel}
-                  </Bouton>
+                  </Button>
                 </>
               )}
             </div>
@@ -599,18 +610,19 @@ export function EditeurModeleDecoupage({
       {peutEcrire && (
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
           {peutAnnuler && onAnnuler && (
-            <Bouton variante="ghost" disabled={enregistrementEnCours} onClick={onAnnuler}>
+            <Button type="button" variant="ghost" disabled={enregistrementEnCours} onClick={onAnnuler}>
               {libelles.annuler}
-            </Bouton>
+            </Button>
           )}
-          <Bouton
-            iconeGauche={<Save size={16} />}
+          <Button
+            type="button"
             enCours={enregistrementEnCours}
             disabled={!nom.trim() || niveaux.length === 0 || enregistrementEnCours}
             onClick={soumettre}
           >
+            <Save className="size-4" aria-hidden="true" />
             {libelles.enregistrer}
-          </Bouton>
+          </Button>
         </div>
       )}
     </>

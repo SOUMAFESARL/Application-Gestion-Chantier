@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Building2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { LogoCCD } from "@/components/layout/MarqueCCD";
-import { Bouton } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 
 /**
  * Page d'erreur 404 — le logo, le nom, le message, une seule sortie.
@@ -25,7 +25,8 @@ export default function NotFound() {
   const router = useRouter();
   const chemin = usePathname();
 
-  const accueil = chemin?.startsWith("/admin") ? "/admin" : "/tableau-de-bord";
+  const estAdmin = Boolean(chemin?.startsWith("/admin"));
+  const accueil = estAdmin ? "/admin" : "/tableau-de-bord";
 
   function revenir() {
     if (pageApplicationPrecedente()) router.back();
@@ -46,27 +47,31 @@ export default function NotFound() {
 
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="flex w-full max-w-xl flex-col items-center text-center">
-          <LogoCCD taille={88} />
-          <p className="mt-4 text-2xl font-bold tracking-tight text-neutral-900">
-            {tMarque("nom")}
-          </p>
-          <p className="mb-10 text-sm font-medium text-neutral-500">{tMarque("accroche")}</p>
+          {estAdmin ? (
+            <>
+              <LogoCCD taille={88} />
+              <p className="mt-4 text-2xl font-bold tracking-tight text-neutral-900">
+                {tMarque("nom")}
+              </p>
+              <p className="mb-10 text-sm font-medium text-neutral-600">{tMarque("accroche")}</p>
+            </>
+          ) : (
+            <span className="mb-6 flex size-16 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+              <Building2 className="size-8" aria-hidden="true" />
+            </span>
+          )}
 
-          <h1 className="mb-3 text-h2 font-bold tracking-tight text-neutral-900">
+          <h1 className="mb-3 text-h2 font-bold tracking-tight text-balance text-neutral-900">
             {t("titre404")}
           </h1>
-          <p className="mb-8 max-w-md text-base leading-relaxed text-balance text-neutral-600">
-            {t("description404")}
+          <p className="mb-8 max-w-md text-base leading-relaxed text-pretty text-neutral-600">
+            {estAdmin ? t("description404") : t("description404Entreprise")}
           </p>
 
-          <Bouton
-            variante="primaire"
-            taille="lg"
-            iconeGauche={<ArrowLeft size={18} />}
-            onClick={revenir}
-          >
+          <Button type="button" size="lg" onClick={revenir}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
             {t("pagePrecedente")}
-          </Bouton>
+          </Button>
         </div>
       </main>
     </div>

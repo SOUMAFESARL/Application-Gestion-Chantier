@@ -1,13 +1,22 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Star } from "lucide-react";
+import { AlertCircle, RefreshCw, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Badge, Bouton, Modale } from "@/components/ui";
+import { Badge } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
@@ -141,50 +150,37 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
   }
 
   return (
-    <Modale
-      ouverte={ouverte}
-      titre={t("nouvelleVersion.titre")}
-      taille="large"
-      libelleFermeture={t("actions.fermer")}
-      onFermer={mutation.isPending ? undefined : onFermer}
-      actions={
-        <>
-          <Bouton
-            variante="ghost"
-            taille="sm"
-            onClick={onFermer}
-            disabled={mutation.isPending}
-          >
-            {t("actions.annuler")}
-          </Bouton>
-          <Bouton
-            type="submit"
-            form={idFormulaire}
-            variante="primaire"
-            taille="sm"
-            enCours={mutation.isPending}
-            iconeGauche={<RefreshCw size={16} aria-hidden="true" />}
-          >
-            {t("nouvelleVersion.soumettre", { version: prochainNumero })}
-          </Bouton>
-        </>
-      }
+    <Dialog
+      open={ouverte}
+      onOpenChange={(ouvert) => {
+        if (!ouvert && !mutation.isPending) onFermer();
+      }}
     >
-      <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
-          <div className="min-w-0">
-            <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
-            <p className="m-0 text-xs text-neutral-500">
-              {t("nouvelleVersion.sousTitre", {
-                courante: document.versionActive?.numero ?? `v${numeroCourant}`,
-                suivante: prochainNumero,
-              })}
-            </p>
-          </div>
-          <Badge variante="secondaire">{prochainNumero}</Badge>
-        </div>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("nouvelleVersion.titre")}</DialogTitle>
+        </DialogHeader>
 
-        {erreurGlobale && <Alerte type="erreur">{erreurGlobale}</Alerte>}
+        <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
+              <p className="m-0 text-xs text-neutral-500">
+                {t("nouvelleVersion.sousTitre", {
+                  courante: document.versionActive?.numero ?? `v${numeroCourant}`,
+                  suivante: prochainNumero,
+                })}
+              </p>
+            </div>
+            <Badge variante="secondaire">{prochainNumero}</Badge>
+          </div>
+
+          {erreurGlobale && (
+            <Alert variant="erreur">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{erreurGlobale}</AlertDescription>
+            </Alert>
+          )}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ged-version-fichier">
@@ -263,7 +259,29 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
             <span className="text-xs text-neutral-500">{t("depot.aideReference")}</span>
           </span>
         </label>
-      </form>
-    </Modale>
+        </form>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onFermer}
+            disabled={mutation.isPending}
+          >
+            {t("actions.annuler")}
+          </Button>
+          <Button
+            type="submit"
+            form={idFormulaire}
+            size="sm"
+            enCours={mutation.isPending}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            {t("nouvelleVersion.soumettre", { version: prochainNumero })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

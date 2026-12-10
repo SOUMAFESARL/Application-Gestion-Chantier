@@ -25,7 +25,6 @@ import { lireEntreprise } from "@/features/configuration/api";
 import { lireArbre } from "@/features/decoupage/adaptateur";
 import { cleArbre } from "@/features/decoupage/cles";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
-import { useIdentitePlateforme } from "@/features/plateforme/hooks";
 import { listerEquipes, listerLots } from "@/features/projets/adaptateur";
 import { cleEquipes, cleLots } from "@/features/projets/cles";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
@@ -52,10 +51,8 @@ interface ApercuPdf {
 export function useGenerationFicheProjet(projet: Projet | undefined) {
   const t = useTranslations("ficheProjet.pdf");
   const tProjets = useTranslations("projets");
-  const tMarque = useTranslations("marque");
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
   const client = useQueryClient();
-  const identite = useIdentitePlateforme().data;
 
   const cadre = useRef<HTMLIFrameElement>(null);
 
@@ -117,7 +114,7 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
         logo,
         documents,
         note,
-        marque: identite?.nom || tMarque("nom"),
+        marque: entreprise?.nom_commercial || entreprise?.raison_sociale || "",
         libelles: {
           natureProjet: (nature) => tProjets(`natureProjet.${nature}`),
           typeProjet: (type) => libelleType(type),

@@ -7,7 +7,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Bouton, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { situationDuJour, tauxSoumission, validationsEnAttente } from "@/features/chantier";
 import { lireJournal, SYNTHESE_DISPONIBLE } from "@/features/chantier/adaptateur";
 import { CLE_JOURNAL } from "@/features/chantier/cles";
@@ -108,13 +109,13 @@ export function JournalChantier() {
           titre={t("sansProjet.titre")}
           description={t("sansProjet.description")}
           action={
-            <Bouton
-              variante="primaire"
-              iconeGauche={<FolderPlus size={16} aria-hidden="true" />}
+            <Button
+              type="button"
               onClick={() => router.push("/projets")}
             >
+              <FolderPlus size={16} aria-hidden="true" />
               {t("sansProjet.action")}
-            </Bouton>
+            </Button>
           }
         />
       </div>
@@ -145,13 +146,13 @@ export function JournalChantier() {
         })}
         actions={
           peutRediger ? (
-            <Bouton
-              variante="primaire"
-              iconeGauche={<FilePen size={16} aria-hidden="true" />}
+            <Button
+              type="button"
               onClick={() => router.push("/rapports/saisie")}
             >
+              <FilePen size={16} aria-hidden="true" />
               {t("jour.redacteur.rediger")}
-            </Bouton>
+            </Button>
           ) : undefined
         }
       />

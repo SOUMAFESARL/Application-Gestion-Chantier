@@ -24,12 +24,12 @@ import type { CSSProperties } from "react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import {
   Badge,
-  Bouton,
   EtatChargement,
   EtatErreur,
   EtatVide,
 } from "@/components/ui";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { obtenirProfilMoi } from "@/features/auth/api";
 import {
   cleCollaborateur,
@@ -224,45 +224,48 @@ export function FicheCollaborateur({
           actions={
             <>
               {suspensionPossible(collaborateur, moiId) && (
-                <Bouton
-                  variante="secondaire"
-                  taille="sm"
-                  iconeGauche={<Pause size={16} aria-hidden="true" />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => suspendre(collaborateur)}
                 >
+                  <Pause className="size-4" aria-hidden="true" />
                   {t("fiche.suspendre")}
-                </Bouton>
+                </Button>
               )}
               {reactivationPossible(collaborateur, moiId) && (
-                <Bouton
-                  variante="primaire"
-                  taille="sm"
-                  iconeGauche={<Play size={16} aria-hidden="true" />}
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={() => reactiver(collaborateur)}
                 >
+                  <Play className="size-4" aria-hidden="true" />
                   {t("fiche.reactiver")}
-                </Bouton>
+                </Button>
               )}
               {renvoiInvitationPossible(collaborateur, moiId) && (
-                <Bouton
-                  variante="secondaire"
-                  taille="sm"
-                  iconeGauche={<Send size={16} aria-hidden="true" />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => renvoyer(collaborateur)}
                 >
+                  <Send className="size-4" aria-hidden="true" />
                   {t("fiche.renvoyerInvitation")}
-                </Bouton>
+                </Button>
               )}
               {suppressionPossible(collaborateur, moiId) && (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                  iconeGauche={<Trash2 size={16} aria-hidden="true" />}
                   onClick={() => supprimer(collaborateur)}
                 >
+                  <Trash2 className="size-4" aria-hidden="true" />
                   {t("fiche.supprimer")}
-                </Bouton>
+                </Button>
               )}
             </>
           }

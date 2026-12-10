@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle, Timer } from "@phosphor-icons/react";
+import { CheckCircle2, CircleX, Timer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,7 +10,9 @@ import type { FormEvent } from "react";
 import { AccrocheAuth, BlocCentre, TitreAuth } from "@/components/layout/CarteAuth";
 import { ChampsMotDePasse } from "@/components/metier/ChampsMotDePasse";
 import { useReglesMotDePasse } from "@/features/auth/reglesMotDePasse";
-import { Alerte, Bouton, EtatChargement } from "@/components/ui";
+import { EtatChargement } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   reinitialiserMotDePasse,
   verifierJetonReinitialisation,
@@ -157,10 +159,10 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
         <AccrocheAuth>
           {t.rich("expireAccroche", { fort: (m) => <strong>{m}</strong> })}
         </AccrocheAuth>
-        <div className="mt-4 flex flex-col items-center gap-4 [&>button]:w-full">
-          <Bouton pleineLargeur onClick={() => router.push(`${racine}/mot-de-passe/oublie`)}>
+        <div className="mt-4 flex flex-col items-center gap-4">
+          <Button type="button" className="w-full" onClick={() => router.push(`${racine}/mot-de-passe/oublie`)}>
             {t("expireAction")}
-          </Bouton>
+          </Button>
           <Link className="rounded-sm text-sm text-neutral-600 no-underline hover:text-primary-600 hover:underline focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none" href={`${racine}/connexion`}>
             {t("retourConnexion")}
           </Link>
@@ -174,20 +176,24 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
   // -------------------------------------------------------------------------
   if (etat.nom === "succes") {
     return (
-      <BlocCentre ton="succes" pastille={<CheckCircle size={32} weight="fill" />}>
+      <BlocCentre ton="succes" pastille={<CheckCircle2 size={32} />}>
         <TitreAuth>{t("succesTitre")}</TitreAuth>
         <AccrocheAuth>{t("succesCorps")}</AccrocheAuth>
         {etat.email && (
-          <Alerte type="succes">
-            {t.rich("succesEmail", {
-              email: etat.email,
-              fort: (m) => <strong>{m}</strong>,
-            })}
-          </Alerte>
+          <Alert variant="succes" className="mb-4 text-left">
+            <CheckCircle2 aria-hidden="true" />
+            <AlertDescription>
+              {t.rich("succesEmail", {
+                email: etat.email,
+                fort: (m) => <strong>{m}</strong>,
+              })}
+            </AlertDescription>
+          </Alert>
         )}
-        <div className="mt-4 flex flex-col items-center gap-4 [&>button]:w-full">
-          <Bouton
-            pleineLargeur
+        <div className="mt-4 flex flex-col items-center gap-4">
+          <Button
+            type="button"
+            className="w-full"
             onClick={() => {
               if (etat.urlConnexion) {
                 window.location.href = etat.urlConnexion;
@@ -201,7 +207,7 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
             }}
           >
             {t("seConnecter")}
-          </Bouton>
+          </Button>
         </div>
       </BlocCentre>
     );
@@ -211,22 +217,26 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
     return (
       <BlocCentre ton="avertissement" pastille={<Timer size={32} />}>
         <TitreAuth>{t("erreurTitre")}</TitreAuth>
-        <Alerte type="erreur">
-          {etat.message}
-          {etat.reference && (
-            <span className="mt-2 block text-sm text-neutral-500">
-              {t("reference", { reference: etat.reference })}
-            </span>
-          )}
-        </Alerte>
-        <div className="mt-4 flex flex-col items-center gap-4 [&>button]:w-full">
+        <Alert variant="erreur" className="mb-4 text-left">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>
+            {etat.message}
+            {etat.reference && (
+              <span className="mt-2 block text-sm text-neutral-600">
+                {t("reference", { reference: etat.reference })}
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
+        <div className="mt-4 flex flex-col items-center gap-4">
           {etat.contenu && (
-            <Bouton
-              pleineLargeur
+            <Button
+              type="button"
+              className="w-full"
               onClick={() => setEtat({ nom: "saisie", contenu: etat.contenu! })}
             >
               {t("reessayer")}
-            </Bouton>
+            </Button>
           )}
           <Link className="rounded-sm text-sm text-neutral-600 no-underline hover:text-primary-600 hover:underline focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none" href={`${racine}/connexion`}>
             {t("retourConnexion")}
@@ -254,14 +264,17 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
       </AccrocheAuth>
 
       {etat.erreurSaisie && (
-        <Alerte type="erreur">
-          {etat.erreurSaisie}
-          {etat.reference && (
-            <span className="mt-2 block text-sm text-neutral-500">
-              {t("reference", { reference: etat.reference })}
-            </span>
-          )}
-        </Alerte>
+        <Alert variant="erreur" className="mb-4 text-left">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>
+            {etat.erreurSaisie}
+            {etat.reference && (
+              <span className="mt-2 block text-sm text-neutral-600">
+                {t("reference", { reference: etat.reference })}
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
 
       <ChampsMotDePasse
@@ -273,10 +286,10 @@ export function EcranDefinition({ espace = "entreprise" }: { espace?: EspaceComp
         regles={regles}
       />
 
-      <div className="mt-4 flex flex-col items-center gap-4 [&>button]:w-full">
-        <Bouton type="submit" pleineLargeur enCours={enCours} disabled={!complet}>
+      <div className="mt-4 flex flex-col items-center gap-4">
+        <Button type="submit" className="w-full" enCours={enCours} disabled={!complet}>
           {invitation ? t("activer") : t("enregistrer")}
-        </Bouton>
+        </Button>
 
         <Link className="rounded-sm text-sm text-neutral-600 no-underline hover:text-primary-600 hover:underline focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none" href={`${racine}/connexion`}>
           {t("retourConnexion")}

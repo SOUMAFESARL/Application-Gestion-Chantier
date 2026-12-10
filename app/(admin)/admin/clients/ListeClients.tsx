@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Bouton, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -146,15 +147,16 @@ export function ListeClients() {
           header: () => <span className="sr-only">{t("clients.colonneActions")}</span>,
           meta: { classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => (
-            <Bouton
-              variante="ghost"
-              taille="sm"
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               disabled={!peutAgir}
-              iconeGauche={<Pencil size={16} aria-hidden="true" />}
               onClick={() => setEnModification(row.original)}
             >
+              <Pencil className="size-4" aria-hidden="true" />
               {t("clients.modifier")}
-            </Bouton>
+            </Button>
           ),
         }),
       ]),

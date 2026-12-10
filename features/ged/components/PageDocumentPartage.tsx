@@ -11,6 +11,7 @@ import {
   FileText,
   FileX2,
   FolderKanban,
+  Info,
   ShieldCheck,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,8 +19,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { MarqueCCD } from "@/components/layout/MarqueCCD";
-import { Alerte, Badge, Bouton, Carte, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDateHeure, formaterTailleFichier } from "@/lib/format";
 
@@ -116,90 +119,99 @@ export function PageDocumentPartage({ jeton }: Props) {
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 sm:px-8">
         {requete.isPending ? (
-          <Carte>
-            <EtatChargement message={t("partagePublic.chargement")} />
-          </Carte>
+          <Card>
+            <CardContent>
+              <EtatChargement message={t("partagePublic.chargement")} />
+            </CardContent>
+          </Card>
         ) : estExpireServeur || estExpireClient ? (
-          <Carte className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-avertissement-fond text-avertissement">
-              <ClockAlert className="size-7" aria-hidden="true" />
-            </span>
-            <h1 className="m-0 text-xl font-bold text-neutral-900">
-              {t("partagePublic.expireTitre")}
-            </h1>
-            <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
-              {t("partagePublic.expireDescription")}
-            </p>
-          </Carte>
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-avertissement-fond text-avertissement">
+                <ClockAlert className="size-7" aria-hidden="true" />
+              </span>
+              <h1 className="m-0 text-xl font-bold text-neutral-900">
+                {t("partagePublic.expireTitre")}
+              </h1>
+              <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
+                {t("partagePublic.expireDescription")}
+              </p>
+            </CardContent>
+          </Card>
         ) : estIntrouvable ? (
-          <Carte className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-erreur-fond text-erreur">
-              <FileX2 className="size-7" aria-hidden="true" />
-            </span>
-            <h1 className="m-0 text-xl font-bold text-neutral-900">
-              {t("partagePublic.introuvableTitre")}
-            </h1>
-            <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
-              {t("partagePublic.introuvableDescription")}
-            </p>
-          </Carte>
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-erreur-fond text-erreur">
+                <FileX2 className="size-7" aria-hidden="true" />
+              </span>
+              <h1 className="m-0 text-xl font-bold text-neutral-900">
+                {t("partagePublic.introuvableTitre")}
+              </h1>
+              <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
+                {t("partagePublic.introuvableDescription")}
+              </p>
+            </CardContent>
+          </Card>
         ) : requete.isError || !donnees ? (
-          <Carte>
-            <EtatErreur
-              message={erreurApi?.message ?? t("partagePublic.erreurGenerique")}
-              reference={erreurApi?.traceId ?? null}
-              onReessayer={() => void requete.refetch()}
-            />
-          </Carte>
+          <Card>
+            <CardContent>
+              <EtatErreur
+                message={erreurApi?.message ?? t("partagePublic.erreurGenerique")}
+                reference={erreurApi?.traceId ?? null}
+                onReessayer={() => void requete.refetch()}
+              />
+            </CardContent>
+          </Card>
         ) : (
           <div className="flex flex-col gap-5">
-            <Carte className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-0 border-b border-solid border-neutral-200 pb-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variante="neutre">
-                      {t(`categories.${donnees.document.categorie}`)}
-                    </Badge>
-                    <Badge variante="secondaire">{donnees.document.version}</Badge>
+            <Card>
+              <CardContent className="flex flex-col gap-5">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-0 border-b border-solid border-neutral-200 pb-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variante="neutre">
+                        {t(`categories.${donnees.document.categorie}`)}
+                      </Badge>
+                      <Badge variante="secondaire">{donnees.document.version}</Badge>
+                    </div>
+                    <h1 className="m-0 mt-2 text-h3 font-bold text-neutral-900">
+                      {donnees.document.nom}
+                    </h1>
+                    {donnees.projetNom && (
+                      <p className="m-0 mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-600">
+                        <FolderKanban className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                        <span>
+                          {donnees.projetReference
+                            ? `${donnees.projetNom} (${donnees.projetReference})`
+                            : donnees.projetNom}
+                        </span>
+                      </p>
+                    )}
                   </div>
-                  <h1 className="m-0 mt-2 text-h3 font-bold text-neutral-900">
-                    {donnees.document.nom}
-                  </h1>
-                  {donnees.projetNom && (
-                    <p className="m-0 mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-600">
-                      <FolderKanban className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
-                      <span>
-                        {donnees.projetReference
-                          ? `${donnees.projetNom} (${donnees.projetReference})`
-                          : donnees.projetNom}
-                      </span>
-                    </p>
-                  )}
+
+                  <Button
+                    type="button"
+                    enCours={telechargementEnCours}
+                    onClick={() => void telecharger()}
+                  >
+                    <Download size={18} aria-hidden="true" />
+                    {t("partagePublic.telecharger")}
+                  </Button>
                 </div>
 
-                <Bouton
-                  variante="primaire"
-                  taille="md"
-                  enCours={telechargementEnCours}
-                  iconeGauche={<Download size={18} aria-hidden="true" />}
-                  onClick={() => void telecharger()}
-                >
-                  {t("partagePublic.telecharger")}
-                </Bouton>
-              </div>
-
-              {(donnees.destinataire || donnees.note) && (
-                <Alerte
-                  type="information"
-                  titre={
-                    donnees.destinataire
-                      ? t("partagePublic.destinataireTitre", { destinataire: donnees.destinataire })
-                      : t("partagePublic.noteTitre")
-                  }
-                >
-                  {donnees.note || t("partagePublic.accesTemporaire")}
-                </Alerte>
-              )}
+                {(donnees.destinataire || donnees.note) && (
+                  <Alert variant="information">
+                    <Info aria-hidden="true" />
+                    <AlertTitle>
+                      {donnees.destinataire
+                        ? t("partagePublic.destinataireTitre", { destinataire: donnees.destinataire })
+                        : t("partagePublic.noteTitre")}
+                    </AlertTitle>
+                    <AlertDescription>
+                      {donnees.note || t("partagePublic.accesTemporaire")}
+                    </AlertDescription>
+                  </Alert>
+                )}
 
               {donnees.document.description && (
                 <p className="m-0 text-sm leading-relaxed text-neutral-700">
@@ -297,17 +309,18 @@ export function PageDocumentPartage({ jeton }: Props) {
 
               <div className="flex flex-col items-center justify-between gap-3 border-0 border-t border-solid border-neutral-200 pt-4 sm:flex-row">
                 <p className="m-0 text-xs text-neutral-500">{t("partagePublic.mentionSecurite")}</p>
-                <Bouton
-                  variante="primaire"
-                  taille="sm"
+                <Button
+                  type="button"
+                  size="sm"
                   enCours={telechargementEnCours}
-                  iconeGauche={<Download size={16} aria-hidden="true" />}
                   onClick={() => void telecharger()}
                 >
+                  <Download size={16} aria-hidden="true" />
                   {t("partagePublic.telecharger")}
-                </Bouton>
+                </Button>
               </div>
-            </Carte>
+              </CardContent>
+            </Card>
           </div>
         )}
       </main>

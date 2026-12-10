@@ -123,33 +123,87 @@ function hslVersHex(h: number, s: number, l: number): string {
 }
 
 /**
- * Calcule l'échelle 50→900 à partir de la couleur dominante du logo (charte §10.3),
- * en bornant la luminosité du palier 500 pour garantir la lisibilité du texte blanc
- * sur les boutons et l'élément actif de la barre latérale.
+ * Calcule la luminance relative WCAG 2.1 d'une couleur sRGB (`0` à `1`).
+ */
+export function luminanceRelative(r: number, g: number, b: number): number {
+  const lineariser = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lineariser(r) + 0.7152 * lineariser(g) + 0.0722 * lineariser(b);
+}
+
+/**
+ * Calcule le ratio de contraste WCAG 2.1 (`1` à `21`) entre deux couleurs hexadécimales.
+ */
+export function ratioContraste(hexA: string, hexB: string): number {
+  const a = hexVersRgb(hexA);
+  const b = hexVersRgb(hexB);
+  if (!a || !b) return 1;
+  const lumA = luminanceRelative(a.r, a.g, a.b);
+  const lumB = luminanceRelative(b.r, b.g, b.b);
+  const claire = Math.max(lumA, lumB);
+  const sombre = Math.min(lumA, lumB);
+  return (claire + 0.05) / (sombre + 0.05);
+}
+
+const CONTRASTE_MIN_WCAG_AA = 4.5;
+const ARDOISE_SECOURS_H = 197;
+const ARDOISE_SECOURS_S = 14;
+
+/**
+ * Ajuste itérativement la luminosité pour garantir un contraste WCAG 2.1 >= 4,5:1
+ * avec le texte blanc sur les boutons primaires et entrées actives de navigation.
+ */
+function ajusterLuminositeWcagAa(h: number, s: number, lInitial: number): { hex: string; l: number } {
+  // Si la couleur souche est quasi achromatique très claire (ex: #FFFFFF), basculer vers une teinte ardoise sobre.
+  let teinte = h;
+  let saturation = s;
+  let l = Math.min(lInitial, 50);
+
+  const testBase = hexVersRgb(hslVersHex(teinte, saturation, l));
+  if (testBase && saturation < 5 && lInitial > 85) {
+    teinte = ARDOISE_SECOURS_H;
+    saturation = ARDOISE_SECOURS_S;
+    l = 28;
+  }
+
+  let candidat = hslVersHex(teinte, saturation, l);
+  while (l > 8 && ratioContraste(candidat, "#FFFFFF") < CONTRASTE_MIN_WCAG_AA) {
+    l -= 1;
+    candidat = hslVersHex(teinte, saturation, l);
+  }
+  return { hex: candidat, l };
+}
+
+/**
+ * Calcule l'échelle 50→900 à partir de la couleur du logo ou du choix manuel,
+ * avec garde-fou de luminance relative WCAG 2.1 (>= 4,5:1 contre blanc sur le palier accessible).
  */
 export function genererNuancesPrimaire(hexBase: string): Record<(typeof PALIERS_PRIMAIRE)[number], string> {
   const rgb = hexVersRgb(hexBase) ?? hexVersRgb(COULEUR_PRIMAIRE_DEFAUT)!;
   const { h, s, l } = rgbVersHsl(rgb.r, rgb.g, rgb.b);
-  const l500 = Math.max(32, Math.min(l, 48));
+  const { hex: hexAccessible, l: l500 } = ajusterLuminositeWcagAa(h, s, l);
+  const sEffectif = s < 5 && l > 85 ? ARDOISE_SECOURS_S : s;
+  const hEffectif = s < 5 && l > 85 ? ARDOISE_SECOURS_H : h;
 
   return {
-    "50": hslVersHex(h, Math.min(s, 55), 97),
-    "100": hslVersHex(h, Math.max(s - 20, 22), 92),
-    "200": hslVersHex(h, Math.max(s - 12, 26), 83),
-    "300": hslVersHex(h, Math.max(s - 6, 30), 71),
-    "400": hslVersHex(h, s, Math.min(l500 + 12, 60)),
-    "500": hslVersHex(h, s, l500),
-    "600": hslVersHex(h, s, Math.max(l500 - 7, 25)),
-    "700": hslVersHex(h, s, Math.max(l500 - 14, 18)),
-    "800": hslVersHex(h, s, Math.max(l500 - 21, 12)),
-    "900": hslVersHex(h, s, Math.max(l500 - 28, 8)),
+    "50": hslVersHex(hEffectif, Math.min(sEffectif, 55), 97),
+    "100": hslVersHex(hEffectif, Math.max(sEffectif - 20, 18), 92),
+    "200": hslVersHex(hEffectif, Math.max(sEffectif - 12, 20), 83),
+    "300": hslVersHex(hEffectif, Math.max(sEffectif - 6, 22), 71),
+    "400": hslVersHex(hEffectif, sEffectif, Math.min(l500 + 14, 60)),
+    "500": hexAccessible,
+    "600": hslVersHex(hEffectif, sEffectif, Math.max(l500 - 6, 14)),
+    "700": hslVersHex(hEffectif, sEffectif, Math.max(l500 - 11, 10)),
+    "800": hslVersHex(hEffectif, sEffectif, Math.max(l500 - 16, 8)),
+    "900": hslVersHex(hEffectif, sEffectif, Math.max(l500 - 21, 6)),
   };
 }
 
 /**
- * Injecte l'échelle `--color-primary-50` → `--color-primary-900` sur `:root`
- * à partir de la couleur du logo de l'entreprise, ou rétablit les valeurs de
- * `styles/tokens.css` lorsque `hex` est vide ou absent.
+ * Injecte l'échelle `--color-primary-50` → `--color-primary-900` et `--color-primary-accessible`
+ * sur `:root` à partir de la couleur de marque de l'entreprise, ou rétablit les valeurs par défaut.
  */
 export function appliquerCouleurPrimaire(hex?: string | null): void {
   if (typeof document === "undefined") return;
@@ -160,6 +214,7 @@ export function appliquerCouleurPrimaire(hex?: string | null): void {
     for (const palier of PALIERS_PRIMAIRE) {
       racine.style.removeProperty(`--color-primary-${palier}`);
     }
+    racine.style.removeProperty("--color-primary-accessible");
     racine.style.removeProperty("--shadow-focus");
     return;
   }
@@ -168,6 +223,7 @@ export function appliquerCouleurPrimaire(hex?: string | null): void {
   for (const palier of PALIERS_PRIMAIRE) {
     racine.style.setProperty(`--color-primary-${palier}`, nuances[palier]);
   }
+  racine.style.setProperty("--color-primary-accessible", nuances["500"]);
   const rgb500 = hexVersRgb(nuances["500"]);
   if (rgb500) {
     racine.style.setProperty(

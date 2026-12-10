@@ -1,5 +1,12 @@
 {
   "abonnement": {
+    "entrepriseDemonstration": "Entreprise de démonstration",
+    "titreUnifie": "Abonnement & Factures",
+    "sousTitreUnifie": "Consultez votre formule active, souscrivez ou téléchargez vos reçus.",
+    "onglets": {
+      "forfait": "Mon forfait",
+      "factures": "Factures & Paiements"
+    },
     "confirmation": {
       "changerForfait": "Changer de forfait",
       "dateHeure": "Date et heure",
@@ -1479,12 +1486,15 @@
   },
   "configuration": {
     "entreprise": {
-      "accroche": "Ces informations apparaîtront sur vos documents officiels et vos factures.",
+      "accroche": "Personnalisez l’image de votre entreprise, ses coordonnées et ses documents officiels.",
+      "annuler": "Annuler",
       "champAdresse": "Adresse complète",
       "champsObligatoires": "Les champs marqués d’un * sont obligatoires.",
       "champAdresseExemple": "Zone industrielle, Treichville",
       "champEmail": "Email de contact",
       "champNif": "Numéro NIF",
+      "champNomCommercial": "Nom commercial (affiché dans l’application)",
+      "champNomCommercialAide": "Facultatif. Remplace la raison sociale dans la barre de navigation et les en-têtes.",
       "champPays": "Pays",
       "champPaysAide": "Choisi à l'inscription. Il détermine la liste des villes.",
       "champRaisonSociale": "Nom de l’entreprise",
@@ -1494,32 +1504,49 @@
       "champVille": "Ville",
       "champVilleExemple": "Abidjan",
       "chargement": "Chargement de la configuration…",
+      "couleurApercu": "Aperçu en direct",
       "couleurApercuAide": "Thème appliqué à votre espace",
+      "couleurBoutonExemple": "Bouton actif",
+      "couleurCodeHex": "Code couleur hexadécimal",
+      "couleurExtraireLogo": "Extraire du logo",
       "couleurExtraite": "Couleur primaire extraite du logo",
+      "couleurNuance": "Choisir la teinte {code}",
+      "couleurReinitialiser": "Réinitialiser",
+      "couleurSelecteur": "Sélecteur libre de couleur",
       "echecTitre": "Enregistrement impossible",
       "enregistrer": "Enregistrer",
       "erreurAdresse": "L’adresse est requise.",
+      "erreurCouleur": "Saisissez un code couleur hexadécimal valide (ex. : #EA580C).",
       "erreurEmail": "Format d’email invalide.",
       "erreurNom": "Le nom de l’entreprise est requis.",
       "erreurTelephone": "Le téléphone est requis.",
       "erreurTelephoneIncomplet": "Ce numéro est incomplet pour le pays choisi.",
       "erreurVille": "La ville est requise.",
+      "lectureSeule": "Vous consultez ces informations en lecture seule. Seul un administrateur habilité peut les modifier.",
       "logo": "Logo de l’entreprise",
       "logoActuel": "Logo actuel",
       "logoChoisir": "Choisir une image",
-      "logoContrainte": "PNG ou JPG · 2 Mo maximum",
+      "logoContrainte": "PNG, JPG ou WebP · 2 Mo maximum",
       "logoFondNonDetoure": "Le fond de votre logo n’a pas pu être détouré : il s’affichera tel quel. Un logo sur fond uni ou transparent donne un meilleur rendu.",
-      "logoFormatInvalide": "Le logo doit être au format PNG ou JPG.",
+      "logoFormatInvalide": "Le logo doit être au format PNG, JPG ou WebP.",
       "logoRetirer": "Retirer le logo",
       "logoTaille": "{ko} Ko",
       "logoTropLourd": "Le logo dépasse 2 Mo. Choisissez une image plus légère.",
+      "metaDescription": "Gérez l’identité visuelle, les coordonnées et les en-têtes de documents de votre entreprise.",
+      "metaTitre": "Identité & Entreprise",
+      "onglets": {
+        "documents": "En-têtes & PDF",
+        "identite": "Identité & Marque"
+      },
       "sectionCoordonnees": "Coordonnées",
       "sectionCoordonneesAide": "Où vous trouver et comment vous joindre.",
+      "sectionCouleur": "Couleur principale de votre espace",
+      "sectionCouleurAide": "Appliquée aux boutons, liens actifs et badges dans tout votre espace.",
       "sectionIdentite": "Identité visuelle",
       "sectionIdentiteAide": "Votre logo et les informations reprises sur vos devis et factures.",
       "succes": "Les informations de votre entreprise ont été mises à jour.",
       "succesTitre": "Informations enregistrées",
-      "titre": "Votre entreprise",
+      "titre": "Identité & Entreprise",
       "sectionStock": "Paramètres de gestion des stocks",
       "sectionStockAide": "Contrôle des achats directs sur le terrain et circuit de validation des réceptions.",
       "seuilAchatDirectLabel": "Seuil de contrôle des achats directs (FCFA)",
@@ -1617,6 +1644,7 @@
   },
   "erreurs": {
     "description404": "L'adresse que vous avez saisie ne correspond à aucune page de CCD Digital. Vérifiez l'URL ou revenez à la page précédente.",
+    "description404Entreprise": "L'adresse que vous avez saisie ne correspond à aucune page de votre espace. Vérifiez l'URL ou revenez à la page précédente.",
     "generique": "Une erreur est survenue. Réessayez dans un instant.",
     "pagePrecedente": "Page précédente",
     "reseauIndisponible": "Connexion indisponible. Vérifiez votre réseau puis réessayez.",
@@ -2862,6 +2890,9 @@
     "filtreChefProjetTous": "Tous les chefs de projet",
     "filtreStatut": "Filtrer par statut",
     "filtreStatutTous": "Tous les statuts",
+    "filtreType": "Filtrer par catégorie",
+    "filtreTypeTous": "Toutes les catégories",
+    "filtreTypeNonCategorise": "Non catégorisé",
     "import": {
       "budgetIgnore": "Les budgets du fichier ne sont pas importés : votre rôle ne donne pas accès aux montants."
     },
@@ -2922,6 +2953,7 @@
     "santeSur100": "Indice de santé : {indice} sur 100",
     "sousTitre": "{nombre, plural, one {# projet suivi} other {# projets suivis}}",
     "statut": {
+      "ACTIFS": "En cours & actifs",
       "ARCHIVE": "Archivé",
       "CRITIQUE": "Critique",
       "EN_ATTENTE": "En attente",
@@ -2930,6 +2962,7 @@
       "SUSPENDU": "Suspendu",
       "RECEPTIONNE": "Réceptionné",
       "TERMINE": "Terminé",
+      "TERMINES": "Terminés",
       "BLOQUE": "Bloqué",
       "DESACTIVE": "Désactivé",
       "RESILIE": "Résilié"
@@ -4788,7 +4821,7 @@
       "exporterExcel": "Portefeuille (Excel)",
       "imprimer": "Imprimer ou enregistrer en PDF",
       "nomFichier": "portefeuille-projets-{date}.csv",
-      "nouveauProjet": "Nouveau projet"
+      "nouveauProjet": "Nouveau chantier"
     },
     "alertes": {
       "aucune": "Aucune alerte en cours.",
@@ -4811,6 +4844,9 @@
     },
     "attention": {
       "aucun": "Tous les projets sont sous contrôle.",
+      "aucunDescription": "Aucun retard critique ni alerte ouverte pour le moment.",
+      "aucunTitre": "Tous vos chantiers sont sous contrôle",
+      "description": "Les 5 chantiers prioritaires demandant votre attention",
       "motifs": {
         "BUDGET_ALERTE": "Budget consommé à {valeur} %",
         "BUDGET_DEPASSE": "Budget dépassé ({valeur} %)",
@@ -4818,12 +4854,33 @@
         "MARGE_NEGATIVE": "Marge {valeur} %",
         "RETARD": "Retard de {valeur} %",
         "SANTE_CRITIQUE": "Santé {valeur}/100",
-        "SUSPENDU": "Projet suspendu"
+        "SUSPENDU": "Projet suspendu",
+        "alerteOuverte": "{n, plural, one {# alerte ouverte} other {# alertes ouvertes}}",
+        "budgetAlerte": "Budget {ratio} %",
+        "budgetDepasse": "Budget {ratio} %",
+        "margeNegative": "Marge {marge} %",
+        "retard": "Retard -{points} pts",
+        "santeCritique": "Santé {indice}/100",
+        "suspendu": "Suspendu"
       },
       "ouvrir": "Ouvrir {nom}",
       "pourquoi": "Pourquoi ce projet remonte",
       "sousTitre": "Ce qui justifie votre intervention",
-      "titre": "Projets à surveiller"
+      "titre": "Chantiers à surveiller",
+      "voirAlertes": "Toutes les alertes",
+      "voirRetards": "Voir les retards"
+    },
+    "categories": {
+      "autres": "Autres catégories",
+      "description": "Cliquez sur une catégorie pour filtrer les chantiers correspondants",
+      "modeAria": "Mode d'affichage du graphique",
+      "modeMontant": "Montant",
+      "modeProjets": "Chantiers",
+      "nbChantiers": "{n, plural, one {# chantier} other {# chantiers}}",
+      "nbChantiersCourt": "{n} ch.",
+      "nonCategorise": "Non catégorisé",
+      "titre": "Chantiers par catégorie d'ouvrage",
+      "vide": "Aucun chantier à répartir pour le moment."
     },
     "echeances": {
       "aucune": "Aucune échéance dans les 30 prochains jours.",
@@ -4839,10 +4896,10 @@
       }
     },
     "emptyState": {
-      "actionCreer": "Créer mon premier projet",
-      "badgeSansChantier": "0 projet actif",
-      "description": "Votre entreprise est configurée. Créez votre premier projet pour suivre sa santé, son budget et sa rentabilité depuis cet écran.",
-      "titre": "Bienvenue sur votre espace CCD Digital"
+      "actionCreer": "Créer mon premier chantier",
+      "badgeSansChantier": "0 chantier actif",
+      "description": "Votre entreprise est configurée. Créez votre premier chantier pour suivre son avancement et sa santé depuis cet écran.",
+      "titre": "Bienvenue sur votre espace chantiers"
     },
     "erreurChargement": "Le tableau de bord n'a pas pu être chargé.",
     "export": {
@@ -4870,30 +4927,62 @@
     },
     "indicateurs": {
       "actifs": "Projets actifs",
-      "aria": "Indicateurs de direction",
+      "aria": "Indicateurs clés du portefeuille",
+      "avancementMoyen": {
+        "sousLigne": "Moyenne sur les chantiers actifs",
+        "titre": "Avancement moyen"
+      },
       "budget": "Budget consommé",
       "depassements": "{n, plural, =0 {Aucun dépassement} one {# projet en dépassement} other {# projets en dépassement}}",
       "detailActifs": "Carnet {montant} · {enAttente} en attente · {suspendus, plural, =0 {aucun suspendu} one {# suspendu} other {# suspendus}}",
       "detailActifsSansMontant": "{enAttente} en attente · {suspendus, plural, =0 {aucun suspendu} one {# suspendu} other {# suspendus}}",
       "detailBudget": "{consomme} sur {total}",
       "detailMarge": "{montant} sur les marchés en cours",
+      "enCours": {
+        "sousLigne": "Voir les chantiers actifs",
+        "titre": "Chantiers en cours"
+      },
+      "enRetard": {
+        "aucun": "Tous dans les délais",
+        "avecRetard": "Action corrective requise",
+        "titre": "En retard"
+      },
       "marge": "Marge prévisionnelle",
       "margesNegatives": "{n, plural, =0 {Aucune marge négative} one {# projet à marge négative} other {# projets à marge négative}}",
+      "montantTotal": {
+        "complet": "Budgets de tous les chantiers",
+        "sansBudget": "{n, plural, one {# chantier sans budget} other {# chantiers sans budget}}",
+        "titre": "Montant engagé"
+      },
       "pourcent": "{valeur} %",
       "repartition": "{bon} sous contrôle · {vigilance} vigilance · {critique} critique",
       "sansDonnee": "—",
       "sante": "Santé moyenne",
-      "surCent": "/100"
+      "surCent": "/100",
+      "termines": {
+        "sousLigne": "Chantiers livrés et clôturés",
+        "titre": "Terminés"
+      }
     },
     "navigation": {
-      "abonnement": "Abonnement",
+      "abonnement": "Abonnement & Factures",
       "accueil": "Tableau de bord",
       "achats": "Achats",
-      "chantier": "Journal chantier",
+      "banniereLogoAction": "Configurer maintenant",
+      "banniereLogoDescription": "Ajoutez le logo et la couleur de votre entreprise pour habiller votre interface et vos documents.",
+      "banniereLogoFermer": "Masquer ce message",
+      "banniereLogoTitre": "Personnalisez votre espace à votre image",
+      "chantier": "Rapports",
       "chargementEntreprise": "Chargement…",
       "collaborateurs": "Collaborateurs",
       "calendrier": "Calendrier",
-      "configuration": "Configuration",
+      "configuration": "Identité & Entreprise",
+      "detail": "Détail",
+      "espaceEntreprise": "Espace entreprise",
+      "groupeLogistique": "Logistique & Ressources",
+      "groupeOperations": "Opérations chantier",
+      "groupeParametres": "Paramètres",
+      "groupePilotage": "Pilotage",
       "listes": "Listes et modèles",
       "listesValeurs": "Listes",
       "listesModeles": "Modèles",
@@ -4911,7 +5000,7 @@
       "descTiers": "Clients, partenaires & intervenants",
       "documents": "Documents",
       "documentsPdf": "En-tête et pied des documents",
-      "equipements": "Matériel",
+      "equipements": "Parc Engins & Matériel",
       "equipes": "Collaborateurs",
       "finance": "Finance",
       "historique": "Historique",
@@ -4963,13 +5052,13 @@
       "planning": "Planning",
       "plus": "Plus",
       "plusDeModules": "Autres modules",
-      "projets": "Projets",
-      "projetsAlertes": "Alertes de retard",
+      "projets": "Chantiers",
+      "projetsAlertes": "Alertes retard",
       "projetsEquipe": "Équipes & affectations",
-      "projetsListe": "Liste projets",
+      "projetsListe": "Liste chantiers",
       "projetsLots": "Lots & activités",
       "qhse": "QHSE",
-      "rapports": "Chantier",
+      "rapports": "Rapports",
       "retour": "Revenir à l’écran précédent",
       "rh": "RH & Équipe",
       "roleAdministrateur": "Administrateur",
@@ -4977,19 +5066,21 @@
       "roleChefProjet": "Chef de Projet",
       "roleConducteur": "Conducteur de Travaux",
       "roleDirecteurGeneral": "Directeur Général",
-      "roles": "Rôles",
+      "roles": "Rôles & Permissions",
       "roleVisiteur": "Visiteur",
-      "stocks": "Stocks",
+      "stocks": "Stocks & Appros",
       "tarifs": "Tarifs",
-      "tiers": "Tiers",
+      "tiers": "Partenaires & Tiers",
       "chantierSynthese": "Synthèse périodique",
       "chantierSaisie": "Rédiger le rapport",
       "chantierRapport": "Rapport journalier",
       "monProfil": "Mon profil",
+      "projetConfiguration": "Configuration",
       "projetDecoupage": "Découpage",
       "projetAvancement": "Avancement",
       "projetEquipes": "Équipes",
       "projetAvenants": "Avenants",
+      "projetFiche": "Fiche",
       "projetsMainOeuvre": "Main-d’œuvre"
     },
     "portefeuille": {
@@ -5047,6 +5138,7 @@
       "VIGILANCE": "Vigilance"
     },
     "synthese": "{actifs, plural, =0 {Aucun projet actif} one {# projet actif} other {# projets actifs}} · {critiques, plural, =0 {aucun en situation critique} one {# en situation critique} other {# en situation critique}} · {aValider, plural, =0 {rien à valider} one {# validation vous attend} other {# validations vous attendent}}",
+    "syntheseCompacte": "{enCours, plural, =0 {Aucun chantier en cours} one {# chantier en cours} other {# chantiers en cours}} · {enRetard, plural, =0 {aucun retard} one {# en retard} other {# en retard}}",
     "titre": "Tableau de bord",
     "validations": {
       "aucune": "Rien n'attend votre signature.",

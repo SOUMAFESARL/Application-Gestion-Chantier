@@ -1,12 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Alerte, Bouton, Carte, EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,7 +41,7 @@ import { ChoixMentions } from "./ChoixMentions";
  *
  * Le réglage est celui de l'entreprise, relu du serveur à chaque visite.
  */
-export function ReglageDocumentsEntreprise() {
+export function ReglageDocumentsEntreprise({ integre = false }: { integre?: boolean } = {}) {
   const t = useTranslations("reglageDocuments");
   const { peutCode } = useDroits();
   const peutGerer = peutCode(PERMISSION_GERER_DOCUMENTS);
@@ -55,9 +59,16 @@ export function ReglageDocumentsEntreprise() {
 
   return (
     <div className="flex flex-col">
-      <EnTetePage className="mb-5" titre={t("titre")} description={t("description")} />
+      {!integre && (
+        <EnTetePage className="mb-5" titre={t("titre")} description={t("description")} />
+      )}
 
-      {!peutGerer && <Alerte type="information">{t("lectureSeule")}</Alerte>}
+      {!peutGerer && (
+        <Alert variant="information" className="mb-5">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("lectureSeule")}</AlertDescription>
+        </Alert>
+      )}
 
       {documents.isPending && <EtatChargement message={t("chargement")} />}
 
@@ -116,83 +127,94 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
 
   return (
     <div className="flex flex-col gap-5">
-      <Carte titre={t("entete.titre")}>
-        <p className="mb-4 text-sm text-neutral-600">{t("entete.aide")}</p>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("entete.titre")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-4 text-sm text-neutral-600">{t("entete.aide")}</p>
 
-        <div className="mb-5 flex items-start gap-2">
-          <Checkbox
-            id={`${idBase}-logo`}
-            className="mt-0.5 bg-card"
-            checked={affiche.afficherLogo}
-            disabled={lectureSeule}
-            onCheckedChange={(coche) => changer({ afficherLogo: coche === true })}
-          />
-          <div className="flex flex-col gap-0.5">
-            <Label htmlFor={`${idBase}-logo`}>{t("logo.libelle")}</Label>
-            <span className="text-xs text-neutral-600">{t("logo.aide")}</span>
+          <div className="mb-5 flex items-start gap-2">
+            <Checkbox
+              id={`${idBase}-logo`}
+              className="mt-0.5 bg-card"
+              checked={affiche.afficherLogo}
+              disabled={lectureSeule}
+              onCheckedChange={(coche) => changer({ afficherLogo: coche === true })}
+            />
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor={`${idBase}-logo`}>{t("logo.libelle")}</Label>
+              <span className="text-xs text-neutral-600">{t("logo.aide")}</span>
+            </div>
           </div>
-        </div>
 
-        <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
-        <ChoixMentions
-          choisies={affiche.mentionsEntete}
-          lectureSeule={lectureSeule}
-          onChange={(mentionsEntete) => changer({ mentionsEntete })}
-        />
+          <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
+          <ChoixMentions
+            choisies={affiche.mentionsEntete}
+            lectureSeule={lectureSeule}
+            onChange={(mentionsEntete) => changer({ mentionsEntete })}
+          />
 
-        <TexteLibre
-          id={`${idBase}-texte-entete`}
-          valeur={affiche.texteLibreEntete}
-          max={TEXTE_LIBRE_ENTETE_MAX}
-          aide={t("texteLibre.aideEntete")}
-          lectureSeule={lectureSeule}
-          onChange={(texteLibreEntete) => changer({ texteLibreEntete })}
-        />
-      </Carte>
+          <TexteLibre
+            id={`${idBase}-texte-entete`}
+            valeur={affiche.texteLibreEntete}
+            max={TEXTE_LIBRE_ENTETE_MAX}
+            aide={t("texteLibre.aideEntete")}
+            lectureSeule={lectureSeule}
+            onChange={(texteLibreEntete) => changer({ texteLibreEntete })}
+          />
+        </CardContent>
+      </Card>
 
-      <Carte titre={t("pied.titre")}>
-        <p className="mb-4 text-sm text-neutral-600">{t("pied.aide")}</p>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("pied.titre")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-4 text-sm text-neutral-600">{t("pied.aide")}</p>
 
-        <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
-        <ChoixMentions
-          choisies={affiche.mentionsPied}
-          lectureSeule={lectureSeule}
-          onChange={(mentionsPied) => changer({ mentionsPied })}
-        />
+          <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
+          <ChoixMentions
+            choisies={affiche.mentionsPied}
+            lectureSeule={lectureSeule}
+            onChange={(mentionsPied) => changer({ mentionsPied })}
+          />
 
-        <TexteLibre
-          id={`${idBase}-texte-pied`}
-          valeur={affiche.texteLibrePied}
-          max={TEXTE_LIBRE_PIED_MAX}
-          aide={t("texteLibre.aidePied")}
-          lectureSeule={lectureSeule}
-          onChange={(texteLibrePied) => changer({ texteLibrePied })}
-        />
-      </Carte>
+          <TexteLibre
+            id={`${idBase}-texte-pied`}
+            valeur={affiche.texteLibrePied}
+            max={TEXTE_LIBRE_PIED_MAX}
+            aide={t("texteLibre.aidePied")}
+            lectureSeule={lectureSeule}
+            onChange={(texteLibrePied) => changer({ texteLibrePied })}
+          />
+        </CardContent>
+      </Card>
 
       <Apercu reglage={affiche} enregistres={enregistres} entreprise={entreprise} />
 
       {peutGerer && (
         <div className="flex justify-end gap-3">
           {modifie && (
-            <Bouton
-              variante="ghost"
-              taille="sm"
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               disabled={enregistrement.isPending}
               onClick={() => setBrouillon(null)}
             >
               {t("actions.annuler")}
-            </Bouton>
+            </Button>
           )}
-          <Bouton
-            variante="primaire"
-            taille="sm"
+          <Button
+            type="button"
+            size="sm"
             disabled={!modifie}
             enCours={enregistrement.isPending}
             onClick={() => enregistrement.mutate(affiche)}
           >
             {enregistrement.isPending ? t("actions.enCours") : t("actions.enregistrer")}
-          </Bouton>
+          </Button>
         </div>
       )}
     </div>
@@ -262,33 +284,38 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
   const nom = entreprise?.nom_commercial || entreprise?.raison_sociale || "";
 
   return (
-    <Carte titre={t("apercu.titre")}>
-      <p className="mb-4 text-sm text-neutral-600">{t("apercu.aide")}</p>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("apercu.titre")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-4 text-sm text-neutral-600">{t("apercu.aide")}</p>
 
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
-          <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">
-            {t("apercu.entete")}
-          </h3>
-          <div className="mb-2 flex h-12 items-center">
-            {reglage.afficherLogo && urlLogo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={urlLogo} alt={t("apercu.logoAlt")} className="max-h-12 max-w-40 object-contain" />
-            ) : (
-              <span className="rounded-md bg-primary-500 px-3 py-2 text-xs font-bold text-neutral-0">
-                {nom}
-              </span>
-            )}
-          </div>
-          <Lignes lignes={lignesEntete} />
-        </section>
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
+            <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">
+              {t("apercu.entete")}
+            </h3>
+            <div className="mb-2 flex h-12 items-center">
+              {reglage.afficherLogo && urlLogo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={urlLogo} alt={t("apercu.logoAlt")} className="max-h-12 max-w-40 object-contain" />
+              ) : (
+                <span className="rounded-md bg-primary-500 px-3 py-2 text-xs font-bold text-neutral-0">
+                  {nom}
+                </span>
+              )}
+            </div>
+            <Lignes lignes={lignesEntete} />
+          </section>
 
-        <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
-          <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">{t("apercu.pied")}</h3>
-          <Lignes lignes={lignesPied} centre />
-        </section>
-      </div>
-    </Carte>
+          <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
+            <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">{t("apercu.pied")}</h3>
+            <Lignes lignes={lignesPied} centre />
+          </section>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

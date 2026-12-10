@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { routeAccueil, routeAutorisee, useDroits } from "@/features/habilitations";
 import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 
@@ -62,9 +63,10 @@ const CARTE_SEGMENTS: Record<string, string> = {
   "/parametres/listes/modeles": "listesModeles",
   "/parametres/listes/modes-execution": "listesModesExecution",
   "/parametres/listes/types-projet": "listesTypesProjet",
+  "/parametres/listes/fonctions-equipe": "listesFonctionsEquipe",
   "/parametres/configuration": "configuration",
   "/parametres/calendrier": "calendrier",
-  "/parametres/documents": "documentsPdf",
+  "/parametres/documents": "configuration",
 };
 
 /** Les onglets de la fiche d'un projet, par suffixe de chemin. */
@@ -73,8 +75,13 @@ const ONGLETS_FIL: Record<string, string> = {
   "/avancement": "projetAvancement",
   "/equipes": "projetEquipes",
   "/avenants": "projetAvenants",
+  "/configuration": "projetConfiguration",
+  "/planning": "planning",
+  "/fiche": "projetFiche",
   "/documents": "documents",
 };
+
+const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * L'identifiant du projet de `/projets/[id]/…` ou de `/rapports/saisie/[projetId]`, s'il y en a un
@@ -99,6 +106,7 @@ function humaniser(segment: string): string {
 export function FilAriane() {
   const pathname = usePathname();
   const t = useTranslations("tableauDeBord.navigation");
+  const { droits } = useDroits();
 
   const segments = pathname.split("/").filter(Boolean);
   const projetId = projetDuChemin(segments);
@@ -108,10 +116,15 @@ export function FilAriane() {
     enabled: projetId !== undefined,
   });
 
+  function formaterSegmentRepli(segmentBrut: string): string {
+    if (REGEX_UUID.test(segmentBrut)) return t("detail");
+    return humaniser(segmentBrut);
+  }
+
   function libelle(chemin: string, segmentBrut: string): ReactNode {
     if (projetId !== undefined && chemin === cheminDuProjet(segments, projetId)) {
       if (projet.data) return projet.data.nom;
-      return projet.isError ? humaniser(segmentBrut) : <Skeleton className="h-4 w-32" />;
+      return projet.isError ? formaterSegmentRepli(segmentBrut) : <Skeleton className="h-4 w-32" />;
     }
     // Les onglets de la fiche projet (`/projets/[id]/decoupage`…) se nomment comme leur onglet.
     const onglet =
@@ -121,7 +134,7 @@ export function FilAriane() {
     if (onglet) return t(onglet);
     // Un rapport journalier (`/rapports/[id]`) se nomme par son type, pas par son identifiant.
     const cle = CARTE_SEGMENTS[chemin] ?? (/^\/rapports\/(rap|abs)-/.test(chemin) ? "chantierRapport" : undefined);
-    return cle ? t(cle) : humaniser(segmentBrut);
+    return cle ? t(cle) : formaterSegmentRepli(segmentBrut);
   }
 
   const cheminCourant = "/" + segments.join("/");
@@ -130,7 +143,7 @@ export function FilAriane() {
   // Racine (`/tableau-de-bord`) : rien à mettre en « n-1 ».
   if (segments.length <= 1 && cheminCourant === "/tableau-de-bord") {
     return (
-      <Breadcrumb>
+      <Breadcrumb className="hidden min-[1020px]:block">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbPage className="block max-w-xs truncate">{courant.texte}</BreadcrumbPage>
@@ -141,20 +154,33 @@ export function FilAriane() {
   }
 
   const cheminParent =
-    segments.length > 1 ? "/" + segments.slice(0, -1).join("/") : "/tableau-de-bord";
+    segments.length > 1 ? "/" + segments.slice(0, -1).join("/") : routeAccueil(droits);
+  const parentAutorise = routeAutorisee(droits, cheminParent);
+  const cibleRetour = parentAutorise ? cheminParent : routeAccueil(droits);
   const parent = {
-    chemin: cheminParent,
-    texte: libelle(cheminParent, segments[segments.length - 2] ?? "tableau-de-bord"),
+    chemin: cibleRetour,
+    texte: libelle(
+      parentAutorise ? cheminParent : cibleRetour,
+      parentAutorise
+        ? (segments[segments.length - 2] ?? "tableau-de-bord")
+        : cibleRetour.split("/").filter(Boolean).pop() ?? "tableau-de-bord",
+    ),
   };
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5">
       <Button variant="ghost" size="icon-sm" className="shrink-0" asChild>
         <Link href={parent.chemin} aria-label={t("retour")}>
           <ArrowLeft />
         </Link>
       </Button>
-      <Breadcrumb>
+      <Link
+        href={parent.chemin}
+        className="truncate text-sm font-medium text-muted-foreground hover:text-foreground min-[1020px]:hidden"
+      >
+        {parent.texte}
+      </Link>
+      <Breadcrumb className="hidden min-[1020px]:block">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>

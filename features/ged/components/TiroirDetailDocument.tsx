@@ -10,6 +10,7 @@ import {
   Eye,
   FileText,
   History,
+  Info,
   Lock,
   RefreshCw,
   Share2,
@@ -23,8 +24,9 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Badge, Bouton, EtatChargement, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -330,48 +332,54 @@ export function TiroirDetailDocument({
           {ongletEffectif === "metadonnees" && (
             <>
               {docCourant.estAutomatique && (
-                <Alerte
-                  type="information"
-                  titre={t("detail.bandeauAutoTitre", {
-                    origine: t(`origines.${docCourant.origine}`),
-                  })}
-                  action={
-                    lienSource ? (
-                      <Button variant="outline" size="xs" asChild>
-                        <Link href={lienSource} onClick={onFermer}>
-                          <span>{t(`detail.lienSource.${docCourant.origine}`)}</span>
-                          <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                        </Link>
-                      </Button>
-                    ) : undefined
-                  }
-                >
-                  {t("detail.bandeauAutoDescription")}
-                </Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertTitle>
+                    {t("detail.bandeauAutoTitre", {
+                      origine: t(`origines.${docCourant.origine}`),
+                    })}
+                  </AlertTitle>
+                  <AlertDescription className="w-full">
+                    <div className="flex w-full flex-col gap-2">
+                      <span>{t("detail.bandeauAutoDescription")}</span>
+                      {lienSource && (
+                        <div>
+                          <Button variant="outline" size="xs" asChild>
+                            <Link href={lienSource} onClick={onFermer}>
+                              <span>{t(`detail.lienSource.${docCourant.origine}`)}</span>
+                              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </AlertDescription>
+                </Alert>
               )}
 
               <div className="flex flex-wrap items-center gap-2">
                 {autoriseTelecharger && versionActive && (
-                  <Bouton
-                    variante="primaire"
-                    taille="sm"
+                  <Button
+                    type="button"
+                    size="sm"
                     enCours={telechargementId === "active"}
-                    iconeGauche={<Download size={16} aria-hidden="true" />}
                     onClick={() => void telechargerActive()}
                   >
+                    <Download size={16} aria-hidden="true" />
                     {t("detail.telechargerVersion", { version: versionActive.numero })}
-                  </Bouton>
+                  </Button>
                 )}
 
                 {autoriseNouvelleVersion && (
-                  <Bouton
-                    variante="secondaire"
-                    taille="sm"
-                    iconeGauche={<RefreshCw size={16} aria-hidden="true" />}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => onDemanderNouvelleVersion(docCourant)}
                   >
+                    <RefreshCw size={16} aria-hidden="true" />
                     {t("actions.nouvelleVersion")}
-                  </Bouton>
+                  </Button>
                 )}
 
                 {autorisePartager && (
@@ -529,14 +537,14 @@ export function TiroirDetailDocument({
                   {t("detail.versionsDescription")}
                 </p>
                 {autoriseNouvelleVersion && (
-                  <Bouton
-                    variante="primaire"
-                    taille="sm"
-                    iconeGauche={<RefreshCw size={16} aria-hidden="true" />}
+                  <Button
+                    type="button"
+                    size="sm"
                     onClick={() => onDemanderNouvelleVersion(docCourant)}
                   >
+                    <RefreshCw size={16} aria-hidden="true" />
                     {t("actions.nouvelleVersion")}
-                  </Bouton>
+                  </Button>
                 )}
               </div>
 
@@ -638,11 +646,14 @@ export function TiroirDetailDocument({
               {requeteHistorique.isPending ? (
                 <EtatChargement />
               ) : requeteHistorique.isError ? (
-                <Alerte type="information">
-                  {estApiGedIndisponible(requeteHistorique.error)
-                    ? t("detail.journalIndisponible")
-                    : t("erreurs.chargementJournal")}
-                </Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>
+                    {estApiGedIndisponible(requeteHistorique.error)
+                      ? t("detail.journalIndisponible")
+                      : t("erreurs.chargementJournal")}
+                  </AlertDescription>
+                </Alert>
               ) : (requeteHistorique.data?.length ?? 0) === 0 ? (
                 <EtatVide
                   icone={<History size={28} strokeWidth={1.5} />}
@@ -681,9 +692,9 @@ export function TiroirDetailDocument({
 
         <SheetFooter className="border-t border-neutral-200 px-6 py-4">
           <div className="flex justify-end">
-            <Bouton variante="secondaire" taille="sm" onClick={onFermer}>
+            <Button type="button" variant="secondary" size="sm" onClick={onFermer}>
               {t("actions.fermer")}
-            </Bouton>
+            </Button>
           </div>
         </SheetFooter>
       </SheetContent>

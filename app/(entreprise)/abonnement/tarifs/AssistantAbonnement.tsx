@@ -5,7 +5,9 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  CircleX,
   CreditCard,
+  Info,
   ShieldCheck,
   Smartphone,
   X,
@@ -18,14 +20,14 @@ import type { FormEvent } from "react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import {
-  Alerte,
   Badge,
-  Bouton,
-  Carte,
-  Champ,
   EtatChargement,
   EtatErreur,
 } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import {
   Select,
   SelectContent,
@@ -144,17 +146,15 @@ function CartePlan({
         <p className="mt-2 text-sm text-neutral-700">{tPlans(`${plan.code}.accroche`)}</p>
       </div>
 
-      <Bouton
+      <Button
         type="button"
-        variante="primaire"
-        taille="sm"
-        pleineLargeur
-        className="font-medium"
-        iconeDroite={<ArrowRight size={14} aria-hidden="true" />}
+        size="sm"
+        className="w-full font-medium"
         onClick={() => onChoisir(plan.code)}
       >
         {t("choisir", { plan: libelle })}
-      </Bouton>
+        <ArrowRight className="size-3.5" aria-hidden="true" />
+      </Button>
 
       <ul className="flex flex-col gap-2.5">
         {incluses.map((texte, rang) => (
@@ -185,7 +185,7 @@ function CartePlan({
  * tant que `NEXT_PUBLIC_API_SIMULE` reste actif, `souscrireAbonnement`
  * rejoue un reçu simulé — l'écran se parcourt en entier sans backend.
  */
-export function AssistantAbonnement() {
+export function AssistantAbonnement({ integre = false }: { integre?: boolean } = {}) {
   const router = useRouter();
   const t = useTranslations("abonnement.tarifs");
   const tPaiement = useTranslations("abonnement.paiement");
@@ -322,7 +322,7 @@ export function AssistantAbonnement() {
     <div className="flex flex-col gap-6">
       {etape === 1 && (
         <>
-          <EnTetePage titre={t("titre")} description={t("accroche")} />
+          {!integre && <EnTetePage titre={t("titre")} description={t("accroche")} />}
 
           {/* Seule la grille des forfaits reste centrée : le titre, lui, suit
               la gouttière commune à tous les écrans. */}
@@ -400,9 +400,11 @@ export function AssistantAbonnement() {
           />
 
           {echec && (
-            <Alerte type="erreur" titre={tPaiement("echecTitre")}>
-              {echec}
-            </Alerte>
+            <Alert variant="erreur">
+              <CircleX aria-hidden="true" />
+              <AlertTitle>{tPaiement("echecTitre")}</AlertTitle>
+              <AlertDescription>{echec}</AlertDescription>
+            </Alert>
           )}
 
           <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -461,7 +463,10 @@ export function AssistantAbonnement() {
               )}
 
               {modePaiement === "CARTE_BANCAIRE" && (
-                <Alerte type="information">{tPaiement("modeCarteInfo")}</Alerte>
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>{tPaiement("modeCarteInfo")}</AlertDescription>
+                </Alert>
               )}
 
               <div className="flex flex-col gap-4 rounded-lg border border-neutral-200 p-4">
@@ -472,7 +477,7 @@ export function AssistantAbonnement() {
 
                 <div className="grid gap-x-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <Champ
+                    <ChampFormulaire
                       libelle={tPaiement("champRaisonSociale")}
                       value={facturation.raison_sociale}
                       disabled={envoi}
@@ -481,7 +486,7 @@ export function AssistantAbonnement() {
                     />
                   </div>
 
-                  <Champ
+                  <ChampFormulaire
                     libelle={tPaiement("champEmailFacture")}
                     type="email"
                     value={facturation.email}
@@ -519,7 +524,7 @@ export function AssistantAbonnement() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <Champ
+                    <ChampFormulaire
                       libelle={tPaiement("champAdresseSiege")}
                       value={facturation.adresse}
                       disabled={envoi}
@@ -528,14 +533,14 @@ export function AssistantAbonnement() {
                     />
                   </div>
 
-                  <Champ
+                  <ChampFormulaire
                     libelle={tPaiement("champRccm")}
                     value={facturation.rccm}
                     disabled={envoi}
                     onChange={(e) => modifierFacturation("rccm", e.target.value)}
                   />
 
-                  <Champ
+                  <ChampFormulaire
                     libelle={tPaiement("champNif")}
                     value={facturation.nif}
                     disabled={envoi}
@@ -545,13 +550,16 @@ export function AssistantAbonnement() {
                 </div>
               </div>
 
-              <Bouton type="button" variante="ghost" className="w-fit" onClick={() => setEtape(1)}>
+              <Button type="button" variant="ghost" className="w-fit" onClick={() => setEtape(1)}>
                 {tPaiement("retour")}
-              </Bouton>
+              </Button>
             </div>
 
-            <Carte className="h-fit" titre={tPaiement("recapitulatif")}>
-              <div className="flex flex-col gap-3 text-sm">
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle>{tPaiement("recapitulatif")}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-600">{tPaiement("forfaitSouscrit")}</span>
                   <span className="font-medium text-neutral-900">{libellePlan(plan.code)}</span>
@@ -588,11 +596,11 @@ export function AssistantAbonnement() {
                   <span className="tabular-nums text-neutral-900">{formaterMontant(montantTtc)}</span>
                 </div>
 
-                <Bouton type="submit" taille="lg" pleineLargeur enCours={envoi} className="mt-2">
+                <Button type="submit" size="lg" enCours={envoi} className="mt-2 w-full">
                   {tPaiement("regler", { montant: formaterMontant(montantTtc) })}
-                </Bouton>
-              </div>
-            </Carte>
+                </Button>
+              </CardContent>
+            </Card>
           </div>
         </form>
       )}
@@ -609,8 +617,11 @@ export function AssistantAbonnement() {
             </p>
           </div>
 
-          <Carte className="w-full text-left" titre={tConfirmation("titreBordereau")}>
-            <div className="flex flex-col gap-3 text-sm">
+          <Card className="w-full text-left">
+            <CardHeader>
+              <CardTitle>{tConfirmation("titreBordereau")}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 text-sm">
               {(
                 [
                   [tConfirmation("referenceTransaction"), recu.reference_transaction],
@@ -633,19 +644,19 @@ export function AssistantAbonnement() {
                   </span>
                 </div>
               </div>
-            </div>
-          </Carte>
+            </CardContent>
+          </Card>
 
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-            <Bouton variante="secondaire" onClick={() => router.push("/abonnement/historique")}>
+            <Button type="button" variant="outline" onClick={() => router.push("/abonnement?onglet=historique")}>
               {tConfirmation("voirFacture")}
-            </Bouton>
-            <Bouton variante="ghost" onClick={recommencer}>
+            </Button>
+            <Button type="button" variant="ghost" onClick={recommencer}>
               {tConfirmation("changerForfait")}
-            </Bouton>
-            <Bouton variante="primaire" onClick={() => router.push("/tableau-de-bord")}>
+            </Button>
+            <Button type="button" onClick={() => router.push("/tableau-de-bord")}>
               {tConfirmation("retourAccueil")}
-            </Bouton>
+            </Button>
           </div>
         </div>
       )}

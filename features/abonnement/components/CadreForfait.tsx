@@ -1,7 +1,7 @@
 import { Zap } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Carte } from "@/components/ui";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,15 +26,14 @@ export function CadreForfait({
   children: ReactNode;
 }) {
   const contenu = (
-    <Carte
-      plate
+    <Card
       className={cn(
-        "flex flex-1 flex-col gap-5 border-0 p-6 md:p-6",
+        "flex flex-1 flex-col gap-5 border-0 p-6 shadow-none",
         populaire ? "rounded-xl bg-neutral-0" : "bg-primary-50",
       )}
     >
       {children}
-    </Carte>
+    </Card>
   );
 
   if (!populaire) return contenu;

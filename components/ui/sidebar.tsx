@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Slot } from "radix-ui"
@@ -93,7 +94,22 @@ function SidebarProvider({
   onOpenChange?: (open: boolean) => void
 }) {
   const isMobile = useIsMobile()
-  const [openMobile, setOpenMobile] = React.useState(false)
+  const pathname = usePathname()
+  const [etatMobile, setEtatMobile] = React.useState<{ ouvert: boolean; pathname: string }>({
+    ouvert: false,
+    pathname,
+  })
+  const openMobile = etatMobile.pathname === pathname ? etatMobile.ouvert : false
+  const setOpenMobile = React.useCallback(
+    (value: boolean | ((open: boolean) => boolean)) => {
+      setEtatMobile((prec) => {
+        const courant = prec.pathname === pathname ? prec.ouvert : false
+        const suivant = typeof value === "function" ? value(courant) : value
+        return { ouvert: suivant, pathname }
+      })
+    },
+    [pathname]
+  )
 
   const [_open, _setOpen] = React.useState(defaultOpen)
   const open = openProp ?? _open
@@ -112,12 +128,12 @@ function SidebarProvider({
         // prochain chargement, un confort perdu, pas une fonctionnalité.
       }
     },
-    [setOpenProp, open]
+    [setOpenProp, open, _setOpen]
   )
 
   const toggleSidebar = React.useCallback(() => {
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen])
+  }, [isMobile, setOpen, setOpenMobile])
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -145,7 +161,7 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   )
 
   return (
@@ -284,7 +300,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
-      className={cn("size-8", className)}
+      className={cn("size-11 md:size-8", className)}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
@@ -297,9 +313,9 @@ function SidebarTrigger({
   )
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <main
+    <div
       data-slot="sidebar-inset"
       className={cn(
         // `min-w-0` : sans lui, un tableau large (la matrice des rôles,
@@ -480,6 +496,7 @@ function SidebarMenuButton({
       data-slot="sidebar-menu-button"
       data-size={size}
       data-active={isActive}
+      aria-current={isActive ? "page" : undefined}
       className={cn(SIDEBAR_MENU_BUTTON_BASE, sidebarMenuButtonSizes[size], className)}
       {...props}
     >

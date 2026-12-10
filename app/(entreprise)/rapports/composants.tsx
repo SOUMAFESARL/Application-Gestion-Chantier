@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Clock, FileDown, LoaderCircle, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Badge, Bouton } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { jourDe } from "@/features/chantier";
 import type { EntreeJournal, EtapeCircuit, SituationRapport } from "@/features/chantier";
@@ -121,15 +121,16 @@ export function BoutonRelance({
 
   return (
     <span className="inline-flex flex-col gap-1">
-      <Bouton
-        variante="secondaire"
-        taille="sm"
-        iconeGauche={<BellRing className="size-4" aria-hidden="true" />}
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
         onClick={() => relance.mutate(entree.id)}
         disabled={enCours}
       >
+        <BellRing className="size-4" aria-hidden="true" />
         {enCours ? t("envoi") : libelle}
-      </Bouton>
+      </Button>
       {relance.isError && relance.variables === entree.id && (
         <span role="alert" className="text-xs text-erreur">
           {t("echec")}

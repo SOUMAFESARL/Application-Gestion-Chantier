@@ -1,15 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleX, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SelecteurModeBase } from "@/components/metier/SelecteurModeBase";
-import { Alerte, Badge, Bouton, Champ, EtatChargement, EtatErreur, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
   BORD_DROIT_TABLEAU,
@@ -168,17 +179,19 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
           cell: ({ row }) =>
             peutAgir && (
               <div className="flex justify-end gap-1">
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   aria-label={tCommun("modifier")}
                   onClick={() => ouvrir(row.original)}
                 >
-                  <Pencil size={16} aria-hidden="true" />
-                </Bouton>
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                  <Pencil className="size-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   className="text-erreur"
                   aria-label={tCommun("supprimer")}
                   onClick={() => {
@@ -186,8 +199,8 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
                     setAction({ type: "suppression", entree: row.original });
                   }}
                 >
-                  <Trash2 size={16} aria-hidden="true" />
-                </Bouton>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </Button>
               </div>
             ),
         }),
@@ -254,100 +267,100 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
           }
           actions={
             peutAgir && (
-              <Bouton taille="sm" iconeGauche={<Plus size={16} />} onClick={() => ouvrir(null)}>
+              <Button type="button" size="sm" onClick={() => ouvrir(null)}>
+                <Plus className="size-4" aria-hidden="true" />
                 {t("ajouter")}
-              </Bouton>
+              </Button>
             )
           }
         />
       )}
 
-      <Modale
-        ouverte={action?.type === "formulaire"}
-        titre={enModification ? tCommun("titreModification") : t("ajouter")}
-        onFermer={enregistrement.isPending ? undefined : fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer} disabled={enregistrement.isPending}>
+      <Dialog
+        open={action?.type === "formulaire"}
+        onOpenChange={(o) => !o && !enregistrement.isPending && fermer()}
+      >
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>{enModification ? tCommun("titreModification") : t("ajouter")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <ChampFormulaire
+              libelle={tCommun("colonneLibelle")}
+              value={libelle}
+              maxLength={150}
+              disabled={enregistrement.isPending}
+              onChange={(e) => setLibelle(e.target.value)}
+            />
+            {groupeObligatoire ? (
+              <SelecteurModeBase
+                valeur={groupe}
+                onChange={setGroupe}
+                disabled={enregistrement.isPending}
+              />
+            ) : (
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-semibold text-neutral-800">
+                  {tCommun("colonneGroupe")}
+                </span>
+                <Combobox
+                  options={optionsComboboxGroupe}
+                  valeur={groupe}
+                  onChange={(v) => setGroupe(v.slice(0, 100))}
+                  placeholder={tCommun("groupePlaceholder")}
+                  placeholderRecherche={tCommun("groupeRechercher")}
+                  aucunResultat={tCommun("groupeAucunResultat")}
+                  libelleSaisieLibre={(saisie) => tCommun("groupeCreer", { saisie })}
+                  aria-label={tCommun("colonneGroupe")}
+                  className="h-[var(--input-height-md)]"
+                  disabled={enregistrement.isPending}
+                />
+                <span className="text-xs text-neutral-600">{t("aideGroupe")}</span>
+              </div>
+            )}
+            {erreur && (
+              <Alert variant="erreur">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{erreur}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="ghost" onClick={fermer} disabled={enregistrement.isPending}>
               {tCommun("annuler")}
-            </Bouton>
-            <Bouton
+            </Button>
+            <Button
+              type="button"
               disabled={!libelle.trim() || (groupeObligatoire && !groupe) || enregistrement.isPending}
               enCours={enregistrement.isPending}
               onClick={() => enregistrement.mutate()}
             >
               {tCommun("enregistrer")}
-            </Bouton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Champ
-            libelle={tCommun("colonneLibelle")}
-            value={libelle}
-            maxLength={150}
-            disabled={enregistrement.isPending}
-            onChange={(e) => setLibelle(e.target.value)}
-          />
-          {groupeObligatoire ? (
-            <SelecteurModeBase
-              valeur={groupe}
-              onChange={setGroupe}
-              disabled={enregistrement.isPending}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-neutral-800">
-                {tCommun("colonneGroupe")}
-              </span>
-              <Combobox
-                options={optionsComboboxGroupe}
-                valeur={groupe}
-                onChange={(v) => setGroupe(v.slice(0, 100))}
-                placeholder={tCommun("groupePlaceholder")}
-                placeholderRecherche={tCommun("groupeRechercher")}
-                aucunResultat={tCommun("groupeAucunResultat")}
-                libelleSaisieLibre={(saisie) => tCommun("groupeCreer", { saisie })}
-                aria-label={tCommun("colonneGroupe")}
-                className="h-[var(--input-height-md)]"
-                disabled={enregistrement.isPending}
-              />
-              <span className="text-xs text-neutral-500">{t("aideGroupe")}</span>
-            </div>
-          )}
-          {erreur && <Alerte type="erreur">{erreur}</Alerte>}
-        </div>
-      </Modale>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <Modale
-        ouverte={action?.type === "suppression"}
+      <DialogueConfirmation
+        ouvert={action?.type === "suppression"}
+        onFermer={() => !suppression.isPending && fermer()}
         titre={tCommun("titreSuppression")}
-        onFermer={suppression.isPending ? undefined : fermer}
-        actions={
-          <>
-            <Bouton variante="ghost" onClick={fermer} disabled={suppression.isPending}>
-              {tCommun("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppression.isPending}
-              disabled={suppression.isPending}
-              onClick={() => action?.type === "suppression" && suppression.mutate(action.entree)}
-            >
-              {tCommun("supprimer")}
-            </Bouton>
-          </>
-        }
+        description={tCommun("confirmationSuppression", {
+          libelle: action?.type === "suppression" ? action.entree.libelle : "",
+        })}
+        libelleAnnuler={tCommun("annuler")}
+        libelleConfirmer={tCommun("supprimer")}
+        variante="destructive"
+        enCours={suppression.isPending}
+        onConfirmer={() => action?.type === "suppression" && suppression.mutate(action.entree)}
       >
-        <div className="flex flex-col gap-3">
-          <p>
-            {tCommun("confirmationSuppression", {
-              libelle: action?.type === "suppression" ? action.entree.libelle : "",
-            })}
-          </p>
-          {erreur && <Alerte type="erreur">{erreur}</Alerte>}
-        </div>
-      </Modale>
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
     </section>
   );
 }

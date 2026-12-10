@@ -1,12 +1,20 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Lock, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Alerte, Bouton, Modale } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ErreurApi } from "@/lib/api";
@@ -89,74 +97,89 @@ export function ModaleSuppressionDocument({ ouverte, document, onFermer, onSuppr
   }
 
   return (
-    <Modale
-      ouverte={ouverte}
-      titre={t("suppression.titre")}
-      libelleFermeture={t("actions.fermer")}
-      onFermer={mutation.isPending ? undefined : onFermer}
-      actions={
-        <>
-          <Bouton
-            variante="ghost"
-            taille="sm"
+    <Dialog
+      open={ouverte}
+      onOpenChange={(ouvert) => {
+        if (!ouvert && !mutation.isPending) onFermer();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("suppression.titre")}</DialogTitle>
+        </DialogHeader>
+
+        {estBloqueAutomatique ? (
+          <Alert variant="avertissement">
+            <AlertTriangle aria-hidden="true" />
+            <AlertTitle>{t("suppression.automatiqueTitre")}</AlertTitle>
+            <AlertDescription>
+              <span className="inline-flex items-start gap-2">
+                <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{t("suppression.automatiqueDescription")}</span>
+              </span>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
+            {erreurApi && (
+              <Alert variant="erreur">
+                <AlertCircle aria-hidden="true" />
+                <AlertDescription>{erreurApi}</AlertDescription>
+              </Alert>
+            )}
+
+            <p className="m-0 text-sm text-neutral-700">
+              {t.rich("suppression.confirmation", {
+                nom: document.nom,
+                versions: document.nombreVersions,
+                fort: (morceaux) => (
+                  <strong className="font-semibold text-neutral-900">{morceaux}</strong>
+                ),
+              })}
+            </p>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="ged-suppression-motif">{t("suppression.champMotif")}</Label>
+              <Textarea
+                id="ged-suppression-motif"
+                value={motif}
+                onChange={(e) => {
+                  setMotif(e.target.value);
+                  if (erreurMotif) setErreurMotif(null);
+                }}
+                placeholder={t("suppression.placeholderMotif")}
+                disabled={mutation.isPending}
+                aria-invalid={Boolean(erreurMotif)}
+              />
+              {erreurMotif && <p className="m-0 text-xs font-medium text-erreur">{erreurMotif}</p>}
+            </div>
+          </form>
+        )}
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onFermer}
             disabled={mutation.isPending}
           >
             {t("actions.annuler")}
-          </Bouton>
+          </Button>
           {!estBloqueAutomatique && (
-            <Bouton
+            <Button
               type="submit"
               form={idFormulaire}
-              variante="danger"
-              taille="sm"
+              variant="destructive"
+              size="sm"
               enCours={mutation.isPending}
-              iconeGauche={<Trash2 size={16} aria-hidden="true" />}
             >
+              <Trash2 size={16} aria-hidden="true" />
               {t("suppression.confirmer")}
-            </Bouton>
+            </Button>
           )}
-        </>
-      }
-    >
-      {estBloqueAutomatique ? (
-        <Alerte type="avertissement" titre={t("suppression.automatiqueTitre")}>
-          <span className="inline-flex items-start gap-2">
-            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{t("suppression.automatiqueDescription")}</span>
-          </span>
-        </Alerte>
-      ) : (
-        <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
-          {erreurApi && <Alerte type="erreur">{erreurApi}</Alerte>}
-
-          <p className="m-0 text-sm text-neutral-700">
-            {t.rich("suppression.confirmation", {
-              nom: document.nom,
-              versions: document.nombreVersions,
-              fort: (morceaux) => (
-                <strong className="font-semibold text-neutral-900">{morceaux}</strong>
-              ),
-            })}
-          </p>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ged-suppression-motif">{t("suppression.champMotif")}</Label>
-            <Textarea
-              id="ged-suppression-motif"
-              value={motif}
-              onChange={(e) => {
-                setMotif(e.target.value);
-                if (erreurMotif) setErreurMotif(null);
-              }}
-              placeholder={t("suppression.placeholderMotif")}
-              disabled={mutation.isPending}
-              aria-invalid={Boolean(erreurMotif)}
-            />
-            {erreurMotif && <p className="m-0 text-xs font-medium text-erreur">{erreurMotif}</p>}
-          </div>
-        </form>
-      )}
-    </Modale>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

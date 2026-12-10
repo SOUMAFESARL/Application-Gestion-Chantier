@@ -1,127 +1,171 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { useDroits } from "@/features/habilitations";
-import { chantiersAAttention, estMotifGrave } from "@/features/tableauDeBord";
-import type { LigneChantier, MotifAttention, TypeMotif } from "@/features/tableauDeBord";
-import { cn } from "@/lib/utils";
-
+import { Badge } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import {
-  BLOC,
-  BLOC_CORPS,
-  BLOC_ENTETE,
-  BLOC_SOUS_TITRE,
-  BLOC_TITRE,
-  BLOC_VIDE,
-  PROJET_DETAIL,
-} from "./classes";
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import type { AlerteRetard } from "@/features/alertes";
+import { chantiersAAttention, estMotifGrave } from "@/features/tableauDeBord";
+import type { LigneChantier, MotifAttention } from "@/features/tableauDeBord";
+
 import { PastilleSante } from "./PastilleSante";
 
-/** Au-delà, la liste cesse d'être « ce qui réclame votre intervention ». */
-const NOMBRE_MAXIMAL = 5;
+interface Props {
+  chantiers: LigneChantier[];
+  alertes: AlerteRetard[];
+}
 
-const MOTIFS_BUDGETAIRES: readonly TypeMotif[] = [
-  "MARGE_NEGATIVE",
-  "BUDGET_DEPASSE",
-  "BUDGET_ALERTE",
-  "BUDGET_NON_DEFINI",
-];
+const MAX_LIGNES = 5;
+const MAX_MOTIFS_PAR_LIGNE = 2;
+const SEP = " \u00b7 ";
+
+function libelleMotif(
+  t: (cle: string, valeurs?: Record<string, string | number>) => string,
+  motif: MotifAttention,
+): string {
+  switch (motif.type) {
+    case "SANTE_CRITIQUE":
+      return t("motifs.santeCritique", { indice: motif.valeur ?? 0 });
+    case "MARGE_NEGATIVE":
+      return t("motifs.margeNegative", { marge: motif.valeur ?? 0 });
+    case "BUDGET_DEPASSE":
+      return t("motifs.budgetDepasse", { ratio: motif.valeur ?? 0 });
+    case "RETARD":
+      return t("motifs.retard", { points: Math.abs(motif.valeur ?? 0) });
+    case "BUDGET_ALERTE":
+      return t("motifs.budgetAlerte", { ratio: motif.valeur ?? 0 });
+    case "SUSPENDU":
+      return t("motifs.suspendu");
+  }
+}
 
 /**
- * Les chantiers qui demandent l'intervention du DG — CDC module 12,
- * « identifier immédiatement les projets en difficulté ».
- *
- * Chaque ligne dit **pourquoi** elle est là : « santé 38 » oblige à ouvrir la
- * fiche, « budget dépassé (106 %) · marge -4,2 % » dit déjà quelle question
- * poser au directeur de projet. Les motifs viennent de `motifsAttention`.
- *
- * Ils ne s'affichent plus en ligne mais **au survol du nom** : la liste reste
- * lisible d'un coup d'œil (nom + santé), le détail vient à la demande.
+ * Zone 3 du tableau de bord : liste courte (max 5 lignes) des chantiers à surveiller.
+ * Fusionne écarts/santé et alertes de retard ouvertes avec badges explicites.
  */
-export function ChantiersAttention({ chantiers }: { chantiers: LigneChantier[] }) {
+export function ChantiersAttention({ chantiers, alertes }: Props) {
   const t = useTranslations("tableauDeBord.attention");
-  const { voitMontants } = useDroits();
-  const lignes = chantiersAAttention(chantiers)
-    .map(({ chantier, motifs }) => ({
-      chantier,
-      motifs: voitMontants ? motifs : motifs.filter((m) => !MOTIFS_BUDGETAIRES.includes(m.type)),
-    }))
-    .filter(({ motifs }) => motifs.length > 0)
-    .slice(0, NOMBRE_MAXIMAL);
 
-  const libelleMotif = (motif: MotifAttention) =>
-    t(`motifs.${motif.type}`, {
-      valeur: motif.type === "RETARD" ? Math.abs(motif.valeur ?? 0) : (motif.valeur ?? 0),
-    });
+  const alertesOuvertesParProjet = new Map<string, number>();
+  for (const alerte of alertes) {
+    if (alerte.statut === "OUVERTE" || alerte.statut === "EN_COURS") {
+      alertesOuvertesParProjet.set(
+        alerte.projet.id,
+        (alertesOuvertesParProjet.get(alerte.projet.id) ?? 0) + 1,
+      );
+    }
+  }
+
+  const candidats = chantiersAAttention(chantiers);
+  const dejaPresents = new Set(candidats.map((c) => c.chantier.id));
+
+  // Ajoute les chantiers ayant uniquement une alerte ouverte non remontée par les règles locales.
+  for (const alerte of alertes) {
+    if (alerte.statut !== "OUVERTE" && alerte.statut !== "EN_COURS") continue;
+    if (dejaPresents.has(alerte.projet.id)) continue;
+    const ligne = chantiers.find((c) => c.id === alerte.projet.id);
+    if (ligne) {
+      dejaPresents.add(ligne.id);
+      candidats.push({ chantier: ligne, motifs: [] });
+    }
+  }
+
+  const total = candidats.length;
+  const affiches = candidats.slice(0, MAX_LIGNES);
 
   return (
-    <section className={BLOC}>
-      <header className={BLOC_ENTETE}>
-        <div>
-          <h2 className={BLOC_TITRE}>{t("titre")}</h2>
-          <p className={BLOC_SOUS_TITRE}>{t("sousTitre")}</p>
+    <Card className="flex h-full flex-col gap-4">
+      <CardHeader className="flex flex-row items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-avertissement-fond text-avertissement">
+            <AlertTriangle className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <CardTitle className="text-base">{t("titre")}</CardTitle>
+            <CardDescription>{t("description")}</CardDescription>
+          </div>
         </div>
-      </header>
+        {total > 0 && <Badge variante="avertissement">{total}</Badge>}
+      </CardHeader>
 
-      <div className={BLOC_CORPS}>
-        {lignes.length === 0 ? (
-          <p className={BLOC_VIDE}>{t("aucun")}</p>
+      <CardContent className="flex-1">
+        {affiches.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-8 text-center">
+            <CheckCircle2 className="size-7 text-succes" aria-hidden="true" />
+            <p className="text-sm font-semibold text-neutral-900">{t("aucunTitre")}</p>
+            <p className="text-xs text-muted-foreground">{t("aucunDescription")}</p>
+          </div>
         ) : (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {lignes.map(({ chantier, motifs }) => (
-              <li key={chantier.id} className="border-b border-neutral-100 last:border-b-0">
-                <Link
-                  href={`/projets/${chantier.id}`}
-                  aria-label={t("ouvrir", { nom: chantier.nom })}
-                  className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-3 no-underline transition-colors hover:bg-neutral-50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <HoverCard>
-                        <HoverCardTrigger asChild>
-                          <span className="truncate font-semibold text-neutral-900 group-hover:text-primary-600">
-                            {chantier.nom}
-                          </span>
-                        </HoverCardTrigger>
-                        <HoverCardContent>
-                          <p className="m-0 mb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
-                            {t("pourquoi")}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {motifs.map((motif) => (
-                              <span
-                                key={motif.type}
-                                className={cn(
-                                  "rounded-full px-2 py-0.5 text-xs font-medium",
-                                  estMotifGrave(motif)
-                                    ? "bg-erreur-fond text-erreur"
-                                    : "bg-avertissement-fond text-avertissement",
-                                )}
-                              >
-                                {libelleMotif(motif)}
-                              </span>
-                            ))}
-                          </div>
-                        </HoverCardContent>
-                      </HoverCard>
-                      <PastilleSante indice={chantier.indiceSante} />
+          <ul className="divide-y divide-neutral-100">
+            {affiches.map(({ chantier, motifs }) => {
+              const nbAlertes = alertesOuvertesParProjet.get(chantier.id) ?? 0;
+              return (
+                <li key={chantier.id}>
+                  <Link
+                    href={`/projets/${chantier.id}`}
+                    className="group flex flex-col gap-2 rounded-md py-3 no-underline transition-colors hover:bg-neutral-50 hover:no-underline"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-neutral-900 group-hover:text-primary-700">
+                          {chantier.nom}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[chantier.reference, chantier.ville].filter(Boolean).join(SEP)}
+                        </p>
+                      </div>
+                      <PastilleSante indice={chantier.indiceSante} compacte />
                     </div>
-                    <div className={cn(PROJET_DETAIL, "mt-0.5")}>{chantier.chefProjetNom || chantier.clientNom}</div>
-                  </div>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-neutral-400 group-hover:text-primary-600"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            ))}
+
+                    {(motifs.length > 0 || nbAlertes > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {motifs.slice(0, MAX_MOTIFS_PAR_LIGNE).map((motif) => (
+                          <Badge
+                            key={motif.type}
+                            variante={estMotifGrave(motif) ? "erreur" : "avertissement"}
+                          >
+                            {libelleMotif((c, v) => t(c, v), motif)}
+                          </Badge>
+                        ))}
+                        {nbAlertes > 0 && (
+                          <Badge variante="erreur">
+                            {t("motifs.alerteOuverte", { n: nbAlertes })}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </div>
-    </section>
+      </CardContent>
+
+      <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-4">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/projets?statut=EN_RETARD">
+            {t("voirRetards")}
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </Button>
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/projets/alertes">
+            {t("voirAlertes")}
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }

@@ -1,13 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Copy, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
+import { ArrowRight, Copy, Info, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EditeurModeleDecoupage } from "@/components/metier/EditeurModeleDecoupage";
-import { Alerte, Badge, Bouton, EtatChargement, EtatErreur, EtatVide, Modale } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { FiltreTableau } from "@/components/ui/tableau-liste";
@@ -172,9 +175,10 @@ export function GestionModelesDecoupagePlateforme() {
         <div className="flex flex-wrap items-center gap-2">
           <MenuExport exporter={exporter} lignes={modelesFiltres} />
           {peutAgir && (
-            <Bouton taille="sm" iconeGauche={<Plus size={16} />} onClick={demarrerCreation}>
+            <Button type="button" size="sm" onClick={demarrerCreation}>
+              <Plus className="size-4" aria-hidden="true" />
               {t("nouveauModele")}
-            </Bouton>
+            </Button>
           )}
         </div>
       </div>
@@ -228,13 +232,14 @@ export function GestionModelesDecoupagePlateforme() {
                 ]}
               />
               {filtresActifs && (
-                <Bouton
-                  variante="ghost"
-                  taille="sm"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setCriteres(CRITERES_MODELES_DECOUPAGE_VIDES)}
                 >
                   {t("reinitialiserFiltres")}
-                </Bouton>
+                </Button>
               )}
             </div>
             <span className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
@@ -531,35 +536,42 @@ function FormulaireModelePlateforme({
         actionsEnTete={
           !enCreation && detail && peutAgir ? (
             <>
-              <Bouton
-                variante="secondaire"
-                taille="sm"
-                iconeGauche={detail.estActif ? <PowerOff size={15} /> : <Power size={15} />}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 enCours={basculeStatut.isPending}
                 disabled={basculeStatut.isPending || duplication.isPending}
                 onClick={() => basculeStatut.mutate(detail)}
               >
+                {detail.estActif ? (
+                  <PowerOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Power className="size-4" aria-hidden="true" />
+                )}
                 {detail.estActif ? t("desactiver") : t("activer")}
-              </Bouton>
-              <Bouton
-                variante="secondaire"
-                taille="sm"
-                iconeGauche={<Copy size={15} />}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 enCours={duplication.isPending}
                 disabled={duplication.isPending || basculeStatut.isPending}
                 onClick={() => duplication.mutate(detail.id)}
               >
+                <Copy className="size-4" aria-hidden="true" />
                 {t("dupliquer")}
-              </Bouton>
-              <Bouton
-                variante="ghost"
-                taille="sm"
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 className="text-erreur"
-                iconeGauche={<Trash2 size={15} />}
                 onClick={() => setASupprimer(detail)}
               >
+                <Trash2 className="size-4" aria-hidden="true" />
                 {t("supprimer")}
-              </Bouton>
+              </Button>
             </>
           ) : undefined
         }
@@ -581,39 +593,26 @@ function FormulaireModelePlateforme({
       />
 
       {/* Modale de suppression informée d'un modèle plateforme */}
-      <Modale
-        ouverte={aSupprimer !== null}
+      <DialogueConfirmation
+        ouvert={aSupprimer !== null}
+        onFermer={() => !suppression.isPending && setASupprimer(null)}
         titre={t("titreSuppression")}
-        onFermer={suppression.isPending ? undefined : () => setASupprimer(null)}
-        actions={
-          <>
-            <Bouton
-              variante="ghost"
-              onClick={() => setASupprimer(null)}
-              disabled={suppression.isPending}
-            >
-              {t("annuler")}
-            </Bouton>
-            <Bouton
-              variante="danger"
-              enCours={suppression.isPending}
-              disabled={suppression.isPending}
-              onClick={() => aSupprimer && suppression.mutate(aSupprimer)}
-            >
-              {t("supprimer")}
-            </Bouton>
-          </>
-        }
+        description={t("confirmationSuppression", { nom: aSupprimer?.nom ?? "" })}
+        libelleAnnuler={t("annuler")}
+        libelleConfirmer={t("supprimer")}
+        variante="destructive"
+        enCours={suppression.isPending}
+        onConfirmer={() => aSupprimer && suppression.mutate(aSupprimer)}
       >
-        <div className="flex flex-col gap-3">
-          <p>{t("confirmationSuppression", { nom: aSupprimer?.nom ?? "" })}</p>
-          {aSupprimer && (
-            <Alerte type="information">
+        {aSupprimer && (
+          <Alert variant="information">
+            <Info aria-hidden="true" />
+            <AlertDescription>
               {t("impactSuppressionCopies", { n: aSupprimer.nombreCopiesEntreprises })}
-            </Alerte>
-          )}
-        </div>
-      </Modale>
+            </AlertDescription>
+          </Alert>
+        )}
+      </DialogueConfirmation>
     </>
   );
 }
