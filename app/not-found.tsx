@@ -56,7 +56,7 @@ export default function NotFound() {
               <p className="mb-10 text-sm font-medium text-neutral-600">{tMarque("accroche")}</p>
             </>
           ) : (
-            <span className="mb-6 flex size-16 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+            <span className="mb-6 flex size-16 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
               <Building2 className="size-8" aria-hidden="true" />
             </span>
           )}

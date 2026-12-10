@@ -385,7 +385,7 @@ export function TiroirAffectationCollaborateur({
                   if (candidat && !role) setRole(candidat.roleCode);
                 }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger size="champ" className="w-full">
                   <SelectValue placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -401,7 +401,7 @@ export function TiroirAffectationCollaborateur({
           <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
             {t("champRole")}
             <Select value={role} onValueChange={setRole}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger size="champ" className="w-full">
                 <SelectValue placeholder={t("choisirRole")} />
               </SelectTrigger>
               <SelectContent>
@@ -510,7 +510,7 @@ export function FenetreRemplacement({
         <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
           {t("champNouveauTitulaire")}
           <Select value={utilisateurId} onValueChange={setUtilisateurId}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger size="champ" className="w-full">
               <SelectValue placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")} />
             </SelectTrigger>
             <SelectContent>

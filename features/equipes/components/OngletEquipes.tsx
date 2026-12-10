@@ -77,7 +77,7 @@ function CarteEquipe({ equipe, onOuvrir }: { equipe: EquipeProjet; onOuvrir: () 
     <button
       type="button"
       onClick={onOuvrir}
-      className="flex w-full cursor-pointer flex-col gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 text-left shadow-sm transition-shadow hover:shadow-md"
+      className="flex w-full cursor-pointer flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 text-left shadow-sm transition-shadow hover:shadow-md"
     >
       <span className="flex items-start justify-between gap-2">
         <span className="flex flex-col">

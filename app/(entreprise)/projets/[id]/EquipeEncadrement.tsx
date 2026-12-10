@@ -88,7 +88,7 @@ export function EquipeEncadrement({
       {/* Le chef de projet d'abord : seul obligatoire, et c'est lui qu'on appelle. */}
       <Groupe titre={t("fonction.CHEF_PROJET")} mention={<Badge variante="primaire">{t("obligatoire")}</Badge>}>
         {chef ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-solid border-primary-200 bg-primary-50 p-4">
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-primary-200 bg-primary-50 p-4">
             <div className="flex items-start justify-between gap-2">
               <Personne
                 intervenant={chef}

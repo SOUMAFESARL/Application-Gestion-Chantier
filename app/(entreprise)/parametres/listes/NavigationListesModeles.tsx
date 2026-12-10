@@ -65,7 +65,7 @@ export function NavigationListesModeles({
               key={href}
               href={href}
               className={cn(
-                "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+                "inline-flex items-center gap-2 rounded-cadre px-3.5 py-2 text-sm font-medium transition-colors",
                 actif
                   ? "bg-primary-600 text-neutral-0 shadow-xs"
                   : "bg-neutral-100/70 text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-900",

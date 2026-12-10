@@ -32,7 +32,7 @@ export function OngletAppros({
         <div
           role="tablist"
           aria-label={t("sousVuesAria")}
-          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+          className="inline-flex rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
         >
           {onglets.map((cle) => (
             <button

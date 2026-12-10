@@ -71,7 +71,7 @@ function CarteEquipe({ equipe, rang }: { equipe: EquipeDuJour; rang: number }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-solid border-neutral-200 bg-card p-3">
+    <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-card p-3">
       <header className="flex flex-wrap items-center gap-2">
         <Users size={16} className="text-neutral-500" aria-hidden="true" />
         <span className="flex-1 font-semibold text-neutral-900">{equipe.nom}</span>

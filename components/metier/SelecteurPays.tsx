@@ -90,7 +90,7 @@ export function SelecteurPays({
           aria-expanded={ouvert}
           aria-invalid={invalide || undefined}
           disabled={disabled}
-          className="h-[var(--input-height)] w-full justify-between rounded-lg border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card"
+          className="h-[var(--input-height)] w-full justify-between rounded-md border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card"
           {...autresProps}
         >
           <span className="flex min-w-0 items-center gap-2">

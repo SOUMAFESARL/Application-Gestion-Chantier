@@ -66,7 +66,7 @@ export function CarteSection({
       id={id}
       aria-labelledby={`${id}-titre`}
       className={cn(
-        "scroll-mt-32 rounded-xl lg:scroll-mt-48 border bg-card p-4 shadow-xs sm:p-5",
+        "scroll-mt-32 rounded-cadre lg:scroll-mt-48 border bg-card p-4 shadow-xs sm:p-5",
         erreur ? "border-erreur" : "border-neutral-200",
       )}
     >
@@ -414,7 +414,7 @@ export function CarteLigne({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+    <div className="rounded-cadre border border-neutral-200 bg-neutral-50 p-3">
       <div className="mb-3 flex items-center gap-2">
         <span className="flex-1 text-sm font-semibold text-neutral-900">{titre}</span>
         {complement}
@@ -460,7 +460,7 @@ export function Signal({ ton, icone, children }: { ton: "information" | "avertis
     succes: "bg-succes-fond text-succes",
   }[ton];
   return (
-    <p className={cn("m-0 flex items-start gap-2 rounded-lg px-3 py-2 text-sm", teinte)}>
+    <p className={cn("m-0 flex items-start gap-2 rounded-cadre px-3 py-2 text-sm", teinte)}>
       {icone && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icone}</span>}
       <span>{children}</span>
     </p>

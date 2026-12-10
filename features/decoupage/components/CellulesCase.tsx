@@ -3,10 +3,12 @@
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ABSENT,
   formaterDate,
   formaterEcartAvancement,
+  formaterMilliers,
   formaterMontant,
   formaterPourcentage,
 } from "@/lib/format";
@@ -26,13 +28,46 @@ const STATUT_CLOTURE = "CLOTURE";
 export const MONTANT_MASQUE = "•••";
 
 /** Le montant d'une feuille, le poids d'un parent ; « ••• » sans le droit de les voir. */
-export function Montant({ une, voitMontants }: { une: CaseArbre; voitMontants: boolean }) {
+export function Montant({
+  une,
+  voitMontants,
+  format = "complet",
+}: {
+  une: CaseArbre;
+  voitMontants: boolean;
+  format?: "complet" | "milliers";
+}) {
   if (une.acces !== "COMPLET") return <>{ABSENT}</>;
   if (!voitMontants) return <span className="text-neutral-500">{MONTANT_MASQUE}</span>;
   const valeur = une.estFeuille ? une.montant : une.poids;
+  if (valeur === null) {
+    return (
+      <span className={cn("whitespace-nowrap tabular-nums", une.depasseEnveloppe && "text-erreur")}>
+        {ABSENT}
+      </span>
+    );
+  }
+  if (format === "milliers") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            tabIndex={0}
+            className={cn(
+              "cursor-help whitespace-nowrap font-semibold tabular-nums",
+              une.depasseEnveloppe ? "text-erreur" : "text-neutral-900",
+            )}
+          >
+            {formaterMilliers(valeur)}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="tabular-nums">{formaterMontant(valeur)}</TooltipContent>
+      </Tooltip>
+    );
+  }
   return (
     <span className={cn("whitespace-nowrap tabular-nums", une.depasseEnveloppe && "text-erreur")}>
-      {valeur === null ? ABSENT : formaterMontant(valeur)}
+      {formaterMontant(valeur)}
     </span>
   );
 }

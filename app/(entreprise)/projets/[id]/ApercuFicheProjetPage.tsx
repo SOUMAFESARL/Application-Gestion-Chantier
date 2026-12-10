@@ -291,7 +291,7 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
       <section className="w-full">
         {(!donneesPretes || generationPdf.isPending) && (
           <div
-            className="flex h-[calc(100vh-9.5rem)] min-h-[540px] flex-col items-center justify-center gap-3 rounded-lg border border-solid border-neutral-200 bg-neutral-50"
+            className="flex h-[calc(100vh-9.5rem)] min-h-[540px] flex-col items-center justify-center gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50"
             role="status"
             aria-live="polite"
           >
@@ -320,7 +320,7 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
             ref={cadrePdfRef}
             src={generationPdf.data.url}
             title={t("generation.titreApercu")}
-            className="h-[calc(100vh-9.5rem)] min-h-[540px] w-full rounded-lg border border-solid border-neutral-200 bg-neutral-100 shadow-sm"
+            className="h-[calc(100vh-9.5rem)] min-h-[540px] w-full rounded-cadre border border-solid border-neutral-200 bg-neutral-100 shadow-sm"
           />
         )}
       </section>

@@ -350,7 +350,7 @@ export function EditeurModeleDecoupage({
       </div>
 
       {afficherEstActif && libelles.champEstActif && (
-        <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-xs font-medium text-neutral-800">
+        <label className="flex items-center gap-2 rounded-cadre border border-neutral-200 bg-neutral-0 px-3 py-2 text-xs font-medium text-neutral-800">
           <Checkbox
             checked={estActif}
             disabled={desactive}
@@ -362,7 +362,7 @@ export function EditeurModeleDecoupage({
 
       {/* Types de projet associés et par défaut */}
       {typesProjet.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-0 p-3">
+        <div className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-0 p-3">
           <span className="text-xs font-semibold text-neutral-800">
             {libelles.typesProjetTitre}
           </span>
@@ -402,7 +402,7 @@ export function EditeurModeleDecoupage({
       )}
 
       {/* Niveaux du modèle (1..MAX_NIVEAUX) */}
-      <div className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-0 p-3">
+      <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-0 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-xs font-semibold text-neutral-900">{libelles.niveauxTitre}</h4>
@@ -431,7 +431,7 @@ export function EditeurModeleDecoupage({
             return (
               <div
                 key={index}
-                className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
+                className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 p-2.5"
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold text-neutral-600">
@@ -541,7 +541,7 @@ export function EditeurModeleDecoupage({
       </div>
 
       {/* Structure arborescente du modèle */}
-      <div className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-0 p-3">
+      <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-0 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-xs font-semibold text-neutral-900">

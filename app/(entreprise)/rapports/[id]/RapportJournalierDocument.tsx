@@ -25,7 +25,7 @@ import type { RapportJournalier } from "@/features/chantier";
 import { lireRapport } from "@/features/chantier/adaptateur";
 import { cleRapport } from "@/features/chantier/cles";
 import { ErreurApi } from "@/lib/api/erreurs";
-import { formaterDate, formaterDateHeure, formaterQuantite } from "@/lib/format";
+import { ABSENT, formaterDate, formaterDateHeure, formaterQuantite } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { FOND_INDICATEUR } from "../../projets/classes";
@@ -33,7 +33,6 @@ import type { FondIndicateur } from "../../projets/classes";
 import {
   TEINTE_CONDITIONS,
   TEINTE_METEO,
-  teintesChiffresRapport,
   TON_BLOCAGE,
   TON_CONFORMITE,
   TON_EQUIPEMENT,
@@ -41,9 +40,9 @@ import {
 } from "../classes";
 import { BadgeSituation } from "../composants";
 import {
+  BandeauChiffresDocument,
   BandeauDocument,
   BarreDocument,
-  ChiffreDocument,
   CircuitSignatures,
   CORPS_PAPIER,
   EnTeteDocument,
@@ -53,6 +52,7 @@ import {
   SectionDocument,
   TableauDocument,
 } from "../document";
+import type { ElementChiffreDocument } from "../document";
 import { usePdfRapportServeur } from "../GenerationDocumentPdf";
 import { SignatureRapport } from "./SignatureRapport";
 
@@ -113,18 +113,17 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
   const incidentsMajeurs = rapport.listeIncidents.filter(
     (incident) => incident.gravite !== "" && incident.gravite !== "MINEUR",
   ).length;
-  const teintes = teintesChiffresRapport({
-    retard,
-    presenceInsuffisante: presenceSuffisante(presence) === "INSUFFISANTE",
-    livraisonsPartielles,
-    incidents: rapport.listeIncidents.length,
-    incidentsMajeurs,
-    blocages: rapport.listeBlocages.length,
-  });
+  const incidentsGraves = rapport.listeIncidents.filter(
+    (incident) => incident.gravite === "GRAVE",
+  ).length;
+  const blocagesBloquants = rapport.listeBlocages.filter(
+    (blocage) => blocage.niveau === "BLOQUANT",
+  ).length;
 
   const activites = activitesDuRapport(rapport);
   const separateurNoms = t("separateurNoms");
   const sections = [
+    "identification",
     "meteo",
     rapport.equipes.length > 0 ? "equipes" : rapport.effectifs ? "effectifs" : null,
     "avancement",
@@ -148,6 +147,117 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
   };
   const { pdf, indicateur } = usePdfRapportServeur(rapport.id, t("titre"), rapport.reference);
 
+  const elementsChiffres: ElementChiffreDocument[] = [
+    {
+      libelle: t("chiffres.avancement"),
+      valeur:
+        rapport.avancement !== null
+          ? t("pourcent", { valeur: formaterQuantite(rapport.avancement) })
+          : ABSENT,
+      detail:
+        retard !== null
+          ? retard > 0
+            ? t("chiffres.retard", {
+                points: formaterQuantite(retard),
+                theorique: formaterQuantite(rapport.avancementTheorique),
+              })
+            : t("chiffres.alHeure", {
+                theorique: formaterQuantite(rapport.avancementTheorique),
+              })
+          : t("chiffres.nonMesure"),
+      ton:
+        retard !== null
+          ? retard >= 10
+            ? "erreur"
+            : retard > 0
+              ? "avertissement"
+              : "neutre"
+          : "neutre",
+    },
+    {
+      libelle: t("chiffres.effectifs"),
+      valeur:
+        rapport.effectifPresent !== null && rapport.effectifPrevu
+          ? t("fraction", { a: rapport.effectifPresent, b: rapport.effectifPrevu })
+          : rapport.effectifPresent !== null
+            ? String(rapport.effectifPresent)
+            : ABSENT,
+      detail:
+        presence !== null
+          ? t("chiffres.presence", { taux: presence })
+          : rapport.effectifPresent !== null
+            ? t("chiffres.presentsSurSite")
+            : t("chiffres.aucunPointage"),
+      ton:
+        presence !== null && presence < 65
+          ? "erreur"
+          : presence !== null && presence < 85
+            ? "avertissement"
+            : "neutre",
+    },
+    {
+      libelle: t("chiffres.heures"),
+      valeur:
+        totaux && totaux.heures > 0
+          ? t("heures", { valeur: formaterQuantite(totaux.heures) })
+          : t("heures", { valeur: 0 }),
+      detail:
+        totaux && totaux.heures > 0
+          ? t("chiffres.heuresDetail")
+          : t("chiffres.heuresSousTraitant"),
+      ton: "neutre",
+    },
+    {
+      libelle: t("chiffres.activites"),
+      valeur: t("fraction", { a: activitesActives(activites), b: activites.length }),
+      detail: t("chiffres.activitesDetail"),
+      ton: "neutre",
+    },
+    {
+      libelle: t("chiffres.livraisons"),
+      valeur: rapport.livraisons.length,
+      detail:
+        rapport.livraisons.length > 0
+          ? t("chiffres.livraisonsDetail", { n: livraisonsPartielles })
+          : t("chiffres.aucuneLivraison"),
+      ton: livraisonsPartielles > 0 ? "avertissement" : "neutre",
+    },
+    {
+      libelle: t("chiffres.incidents"),
+      valeur: rapport.listeIncidents.length,
+      detail:
+        rapport.listeIncidents.length > 0
+          ? t("chiffres.incidentsDetail", { n: incidentsMajeurs })
+          : t("chiffres.aucunIncident"),
+      ton:
+        incidentsGraves > 0
+          ? "erreur"
+          : rapport.listeIncidents.length > 0
+            ? "avertissement"
+            : "neutre",
+    },
+    {
+      libelle: t("chiffres.blocages"),
+      valeur: rapport.listeBlocages.length,
+      detail:
+        rapport.listeBlocages.length > 0
+          ? t("chiffres.blocagesDetail")
+          : t("chiffres.aucunBlocage"),
+      ton:
+        blocagesBloquants > 0
+          ? "erreur"
+          : rapport.listeBlocages.length > 0
+            ? "avertissement"
+            : "neutre",
+    },
+    {
+      libelle: t("chiffres.photos"),
+      valeur: rapport.listePhotos.length,
+      detail: t("chiffres.photosDetail"),
+      ton: "neutre",
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
       <BarreDocument
@@ -165,8 +275,18 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
 
       <article className={PAPIER}>
         <EnTeteDocument
-          titre={t("titre")}
+          etiquetteDocument={t("etiquetteDocument")}
+          titre={t("titreCartouche", {
+            chantier: rapport.chantier.projetNom,
+            jour: formaterDate(rapport.date),
+          })}
           sousTitre={t("sousTitre")}
+          badges={
+            <>
+              <BadgeSituation situation={rapport.situation} />
+              {reference && <Badge variante="neutre">{reference}</Badge>}
+            </>
+          }
           bandeau={
             rapport.arret ? (
               <BandeauDocument ton="avertissement">
@@ -184,97 +304,48 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
         />
 
         <div className={CORPS_PAPIER}>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <GrilleInfos
-              titre={t("identification")}
-              lignes={[
-                [t("projet"), rapport.chantier.projetNom],
-                [t("referenceProjet"), rapport.chantier.projetReference],
-                [t("numero"), reference],
-                [
-                  t("localisation"),
-                  <span key="loc" className="inline-flex items-center gap-1">
-                    <MapPin className="size-3.5 text-neutral-400" aria-hidden="true" />
-                    {rapport.localisation}
-                  </span>,
-                ],
-              ]}
-            />
-            <GrilleInfos
-              titre={t("intervenants")}
-              lignes={[
-                [roles.REDACTION, rapport.intervenants.redacteur],
-                [roles.VALIDATION, rapport.intervenants.validateurs],
-                [roles.APPROBATION, rapport.intervenants.approbateurs],
-                [
-                  t("date"),
-                  <span key="date" className="capitalize">
-                    {jour}
-                  </span>,
-                ],
-                [
-                  t("horaires"),
-                  rapport.heureDebut && rapport.heureFin
-                    ? t("horairesValeur", { debut: rapport.heureDebut, fin: rapport.heureFin })
-                    : t("sansObjet"),
-                ],
-                [t("statutLigne"), <BadgeSituation key="statut" situation={rapport.situation} />],
-              ]}
-            />
-          </div>
+          <SectionDocument numero={numero("identification")} titre={t("sections.identification")}>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <GrilleInfos
+                titre={t("identification")}
+                lignes={[
+                  [t("projet"), rapport.chantier.projetNom],
+                  [t("referenceProjet"), rapport.chantier.projetReference],
+                  [t("numero"), reference],
+                  [
+                    t("localisation"),
+                    <span key="loc" className="inline-flex items-center gap-1">
+                      <MapPin className="size-3.5 text-neutral-400" aria-hidden="true" />
+                      {rapport.localisation}
+                    </span>,
+                  ],
+                ]}
+              />
+              <GrilleInfos
+                titre={t("intervenants")}
+                lignes={[
+                  [roles.REDACTION, rapport.intervenants.redacteur],
+                  [roles.VALIDATION, rapport.intervenants.validateurs],
+                  [roles.APPROBATION, rapport.intervenants.approbateurs],
+                  [
+                    t("date"),
+                    <span key="date" className="capitalize">
+                      {jour}
+                    </span>,
+                  ],
+                  [
+                    t("horaires"),
+                    rapport.heureDebut && rapport.heureFin
+                      ? t("horairesValeur", { debut: rapport.heureDebut, fin: rapport.heureFin })
+                      : t("sansObjet"),
+                  ],
+                  [t("statutLigne"), <BadgeSituation key="statut" situation={rapport.situation} />],
+                ]}
+              />
+            </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
-            <ChiffreDocument
-              fond={teintes.avancement}
-              libelle={t("chiffres.avancement")}
-              valeur={t("pourcent", { valeur: rapport.avancement ?? 0 })}
-              alerte={retard !== null && retard >= 10}
-            />
-            <ChiffreDocument
-              fond={teintes.effectifs}
-              libelle={t("chiffres.effectifs")}
-              valeur={t("fraction", {
-                a: rapport.effectifPresent ?? 0,
-                b: rapport.effectifPrevu ?? 0,
-              })}
-              alerte={presenceSuffisante(presence) === "INSUFFISANTE"}
-            />
-            <ChiffreDocument
-              fond={teintes.heures}
-              libelle={t("chiffres.heures")}
-              valeur={
-                totaux ? t("heures", { valeur: formaterQuantite(totaux.heures) }) : t("sansObjet")
-              }
-            />
-            <ChiffreDocument
-              fond={teintes.activites}
-              libelle={t("chiffres.activites")}
-              valeur={t("fraction", { a: activitesActives(activites), b: activites.length })}
-            />
-            <ChiffreDocument
-              fond={teintes.livraisons}
-              alerte={livraisonsPartielles > 0}
-              libelle={t("chiffres.livraisons")}
-              valeur={rapport.livraisons.length}
-            />
-            <ChiffreDocument
-              fond={teintes.incidents}
-              libelle={t("chiffres.incidents")}
-              valeur={rapport.listeIncidents.length}
-              alerte={incidentsMajeurs > 0}
-            />
-            <ChiffreDocument
-              fond={teintes.blocages}
-              libelle={t("chiffres.blocages")}
-              valeur={rapport.listeBlocages.length}
-              alerte={rapport.listeBlocages.length > 0}
-            />
-            <ChiffreDocument
-              fond={teintes.photos}
-              libelle={t("chiffres.photos")}
-              valeur={rapport.listePhotos.length}
-            />
-          </div>
+            <BandeauChiffresDocument colonnes={4} elements={elementsChiffres} />
+          </SectionDocument>
 
           <SectionDocument numero={numero("meteo")} titre={t("sections.meteo")}>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -306,7 +377,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
                 <div
                   key={libelle}
                   className={cn(
-                    "rounded-lg border px-3 py-2 break-inside-avoid",
+                    "rounded-cadre border px-3 py-2 break-inside-avoid",
                     FOND_INDICATEUR[teinte],
                   )}
                 >
@@ -448,7 +519,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
             })}
           >
             {rapport.travaux.length === 0 ? (
-              <p className="m-0 rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+              <p className="m-0 rounded-cadre bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
                 {t("avancement.aucunLot")}
               </p>
             ) : (
@@ -750,7 +821,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
 
           <SectionDocument numero={numero("blocages")} titre={t("sections.blocages")}>
             {rapport.listeBlocages.length === 0 ? (
-              <p className="m-0 flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+              <p className="m-0 flex items-center gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
                 <CheckCircle2 className="size-4 text-succes" aria-hidden="true" />
                 {t("blocages.aucun")}
               </p>
@@ -800,7 +871,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
               {rapport.listePhotos.map((photo, rang) => (
                 <li
                   key={`${photo.heure}-${rang}`}
-                  className="overflow-hidden rounded-lg border border-neutral-200 break-inside-avoid"
+                  className="overflow-hidden rounded-cadre border border-neutral-200 break-inside-avoid"
                 >
                   {photo.url ? (
                     // L'image servie par le stockage du rapport : `next/image` ne connaît pas son domaine.
@@ -897,7 +968,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           </SectionDocument>
 
           <SectionDocument numero={numero("note")} titre={t("sections.note")}>
-            <blockquote className="m-0 rounded-lg border-l-4 border-primary-500 bg-primary-50 px-4 py-3">
+            <blockquote className="m-0 rounded-cadre border-l-4 border-primary-500 bg-primary-50 px-4 py-3">
               <p className="m-0 text-xs font-medium text-neutral-600">
                 {t("note.auteur", {
                   nom: rapport.intervenants.redacteur,

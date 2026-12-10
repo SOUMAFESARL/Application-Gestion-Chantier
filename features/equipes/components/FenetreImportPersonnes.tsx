@@ -12,13 +12,13 @@ import type { VarianteBadge } from "@/components/ui/Badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -181,13 +181,14 @@ export function FenetreImportPersonnes({ onFermer }: { onFermer: () => void }) {
   const peutEnregistrer = comptes.VALIDE > 0 && !occupe && !verificationEnCours;
 
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !occupe && onFermer()}>
-      <DialogContent className="sm:max-w-6xl">
-        <DialogHeader>
-          <DialogTitle>{t("titre")}</DialogTitle>
-          <DialogDescription>{t("description")}</DialogDescription>
-        </DialogHeader>
+    <Sheet open onOpenChange={(ouvert) => !ouvert && !occupe && onFermer()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{t("titre")}</SheetTitle>
+          <SheetDescription>{t("description")}</SheetDescription>
+        </SheetHeader>
 
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fichier}
@@ -273,8 +274,9 @@ export function FenetreImportPersonnes({ onFermer }: { onFermer: () => void }) {
         )}
 
         {lignes && lignes.length === 0 && bilan && <p className="text-sm text-neutral-600">{t("toutEnregistre")}</p>}
+        </div>
 
-        <DialogFooter className="gap-3">
+        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" onClick={onFermer} disabled={occupe}>
             {bilan && (lignes?.length ?? 0) === 0 ? t("fermer") : t("annuler")}
           </Button>
@@ -284,9 +286,9 @@ export function FenetreImportPersonnes({ onFermer }: { onFermer: () => void }) {
               {t("enregistrer", { nombre: comptes.VALIDE })}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 

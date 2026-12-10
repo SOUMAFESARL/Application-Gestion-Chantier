@@ -11,7 +11,7 @@
 import type { ModeExecutionLot } from "@/features/projets/types";
 import { api } from "@/lib/api";
 
-import { cleAlerte } from "./regles";
+import { HEURE_ALERTE_NON_SOUMIS, HEURE_ESCALADE, cleAlerte } from "./regles";
 import type {
   ActivitePreparee,
   AlerteImmediate,
@@ -176,6 +176,8 @@ interface ChargeEntree {
 interface ChargeJournal {
   aujourdhui: string;
   est_jour_ouvre?: boolean;
+  heure_alerte_non_soumis?: string | null;
+  heure_escalade?: string | null;
   jours_saisissables?: string[];
   lu_le: string;
   resultats: ChargeEntree[];
@@ -759,6 +761,8 @@ export async function lireJournal(signal?: AbortSignal): Promise<Journal> {
   return {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,
+    heureAlerteNonSoumis: charge.heure_alerte_non_soumis || HEURE_ALERTE_NON_SOUMIS,
+    heureEscalade: charge.heure_escalade || HEURE_ESCALADE,
     joursSaisissables: charge.jours_saisissables ?? [],
     luLe: charge.lu_le,
     entrees: charge.resultats.map(versEntree),

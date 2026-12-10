@@ -189,7 +189,7 @@ export function ArbreSaisie({
       </div>
 
       {racines.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-300 bg-neutral-50/60 px-4 py-8 text-center">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50/60 px-4 py-8 text-center">
           <p className="m-0 text-sm font-medium text-neutral-700">{libelles.videTitre}</p>
           <p className="m-0 max-w-md text-xs text-neutral-500">{libelles.videAide}</p>
           <Button
@@ -306,7 +306,7 @@ function BrancheNoeud({
     <div className="flex flex-col gap-1.5">
       <div
         className={cn(
-          "flex flex-col gap-2.5 rounded-lg border border-solid p-2.5 transition-colors",
+          "flex flex-col gap-2.5 rounded-cadre border border-solid p-2.5 transition-colors",
           profondeur === 0 ? "bg-neutral-50/70" : "bg-neutral-0",
           estBloquant || intituleManquant
             ? "border-erreur bg-erreur-fond/40"

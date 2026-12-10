@@ -158,7 +158,6 @@ export function DiagrammeGantt({
   const [criteresRecherche, setCriteresRecherche] = useState<CriteresRechercheElements>(
     CRITERES_RECHERCHE_ELEMENTS_VIDES,
   );
-  const [modeFiltreVue, setModeFiltreVue] = useState(false);
   const [retardsUniquement, setRetardsUniquement] = useState(false);
   const [noeudsReplies, setNoeudsReplies] = useState<Set<string>>(() => new Set());
   const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
@@ -194,7 +193,7 @@ export function DiagrammeGantt({
     [criteresRecherche, voitMontants],
   );
 
-  const vueFiltreeActive = modeFiltreVue && rechercheActive;
+  const vueFiltreeActive = rechercheActive;
 
   const casesFiltrees = useMemo(() => {
     const base = vueFiltreeActive
@@ -432,7 +431,7 @@ export function DiagrammeGantt({
   const idMarqueurNeutre = `${prefixeId}-fleche-neutre`;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-solid border-neutral-200 bg-neutral-0 shadow-sm">
+    <div className="flex flex-col overflow-hidden rounded-cadre border border-solid border-neutral-200 bg-neutral-0 shadow-sm">
       {/* Barre d'outils du Gantt */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-neutral-200 bg-neutral-50 px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -443,8 +442,6 @@ export function DiagrammeGantt({
             onCriteresChange={setCriteresRecherche}
             voitMontants={voitMontants}
             onAccederElement={surAccederElement}
-            modeFiltreVue={modeFiltreVue}
-            onModeFiltreVueChange={setModeFiltreVue}
             resultatsPrecalcules={resultatsRecherche}
             className="min-w-0 flex-1 sm:flex-initial"
           />
@@ -561,7 +558,6 @@ export function DiagrammeGantt({
                 size="sm"
                 onClick={() => {
                   setCriteresRecherche(CRITERES_RECHERCHE_ELEMENTS_VIDES);
-                  setModeFiltreVue(false);
                   setRetardsUniquement(false);
                 }}
               >
@@ -1199,7 +1195,7 @@ export function DiagrammeGantt({
       {infobulle && (
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-50 w-72 rounded-lg border border-solid border-neutral-200 bg-neutral-900 p-3 text-xs text-neutral-0 shadow-lg"
+          className="pointer-events-none fixed z-50 w-72 rounded-cadre border border-solid border-neutral-200 bg-neutral-900 p-3 text-xs text-neutral-0 shadow-lg"
           style={{
             left: Math.min(
               typeof window !== "undefined" ? window.innerWidth - 304 : infobulle.clientX + 14,

@@ -93,7 +93,7 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
   });
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
       <div>
         <h2 className="text-base font-semibold text-neutral-900">{t(`titre.${categorie}`)}</h2>
         <p className="text-sm text-neutral-600">{t("aide")}</p>

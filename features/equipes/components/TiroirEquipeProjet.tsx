@@ -22,7 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -322,7 +322,7 @@ function Identite({
         <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
           {t("entreprise")}
           <Select value={entreprise} onValueChange={changerEntreprise} disabled={!permis}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger size="champ" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -337,7 +337,7 @@ function Identite({
         </label>
 
         {!equipe && (
-          <div className="mt-2 flex flex-col gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50/50 p-3">
+          <div className="mt-2 flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-neutral-900">
                 {t("membres", { nombre: membresInitiaux.length })}
@@ -357,7 +357,7 @@ function Identite({
             {membresInitiaux.length === 0 ? (
               <p className="m-0 text-xs text-neutral-500">{t("aucunMembre")}</p>
             ) : (
-              <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-neutral-0 p-0">
+              <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-cadre border border-neutral-200 bg-neutral-0 p-0">
                 {membresInitiaux.map((membre) => {
                   const cle = cleMembre(membre);
                   const memeEntreprise = membre.entrepriseId === equipeEntrepriseId;
@@ -545,7 +545,7 @@ function Membres({ projet, equipe, permis }: { projet: Projet; equipe: EquipePro
       {equipe.membres.length === 0 ? (
         <p className="m-0 text-sm text-neutral-500">{t("aucunMembre")}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-lg border border-solid border-neutral-200 p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-cadre border border-solid border-neutral-200 p-0">
           {equipe.membres.map((membre) => {
             const memeEntreprise = membre.personne.entreprise.id === equipe.entreprise.id;
             const bloqueChef = !membre.estChef && !memeEntreprise;
@@ -968,12 +968,14 @@ function FenetreAjoutMembre({
   const totalSelectionnes = personneIds.length + utilisateurIds.length;
 
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <DialogContent className="sm:max-w-[560px]">
-        <DialogHeader>
-          <DialogTitle>{t("titreAjoutMembre", { equipe: nomEquipe })}</DialogTitle>
-          <DialogDescription>{t("descriptionAjoutMembre")}</DialogDescription>
-        </DialogHeader>
+    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{t("titreAjoutMembre", { equipe: nomEquipe })}</SheetTitle>
+          <SheetDescription>{t("descriptionAjoutMembre")}</SheetDescription>
+        </SheetHeader>
+
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
 
         <div className="grid min-w-0 grid-cols-2 gap-3 max-sm:grid-cols-1">
           <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-700">
@@ -1072,7 +1074,7 @@ function FenetreAjoutMembre({
                 />
               </div>
 
-              <div className="max-h-56 min-w-0 divide-y divide-neutral-100 overflow-x-hidden overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50/40">
+              <div className="max-h-56 min-w-0 divide-y divide-neutral-100 overflow-x-hidden overflow-y-auto rounded-cadre border border-neutral-200 bg-neutral-50/40">
                 {utilisateurs.isPending ? (
                   <p className="m-0 p-3 text-xs text-neutral-500">{t("chargement")}</p>
                 ) : utilisateursFiltres.length === 0 ? (
@@ -1122,7 +1124,7 @@ function FenetreAjoutMembre({
                 />
               </div>
 
-              <div className="max-h-56 min-w-0 divide-y divide-neutral-100 overflow-x-hidden overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50/40">
+              <div className="max-h-56 min-w-0 divide-y divide-neutral-100 overflow-x-hidden overflow-y-auto rounded-cadre border border-neutral-200 bg-neutral-50/40">
                 {registre.isPending ? (
                   <p className="m-0 p-3 text-xs text-neutral-500">{t("chargement")}</p>
                 ) : proposeesFiltrees.length === 0 ? (
@@ -1177,7 +1179,8 @@ function FenetreAjoutMembre({
             <AlertDescription>{erreur}</AlertDescription>
           </Alert>
         )}
-        <DialogFooter className="gap-3">
+        </div>
+        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
             {t("annuler")}
           </Button>
@@ -1190,7 +1193,7 @@ function FenetreAjoutMembre({
               ? t("ajouterPlusieurs", { nombre: totalSelectionnes })
               : t("ajouter")}
           </Button>
-        </DialogFooter>
+        </SheetFooter>
         {ajoutRapide && (
           <FenetrePersonne
             personne={null}
@@ -1201,8 +1204,8 @@ function FenetreAjoutMembre({
             }}
           />
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -1337,7 +1340,7 @@ function Cases({ projet, equipe, permis }: { projet: Projet; equipe: EquipeProje
         </ul>
       )}
       {choix !== null && (
-        <div className="flex flex-col gap-2 rounded-lg border border-solid border-neutral-200 p-3">
+        <div className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 p-3">
           <SelecteurPerimetre projetId={projet.id} valeur={choix} onChange={setChoix} unique />
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => setChoix(null)}>

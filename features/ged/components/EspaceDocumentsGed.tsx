@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Download,
   Eye,
-  FileCheck2,
   FolderClock,
   Lock,
   RotateCw,
@@ -51,7 +50,6 @@ import {
 import { CLE_TOUTES_LISTES_DOCUMENTS_GED, cleDetailDocumentGed, cleListeDocumentsGed } from "../cles";
 import {
   CRITERES_DOCUMENTS_GED_VIDES,
-  ORIGINES_GED,
   categoriesDeposablesGed,
   categoriesVisiblesGed,
   compterParCategorieGed,
@@ -60,7 +58,6 @@ import {
   extraireExtensionFichier,
   filtrerDocumentsGed,
   motifRefusSuppressionDocument,
-  peutDeposerCategorie,
   peutEpinglerDocument,
   peutPartagerDocument,
   peutSupprimerDocument,
@@ -70,7 +67,6 @@ import type {
   CategorieDocumentGed,
   CriteresDocumentsGed,
   DocumentGed,
-  OrigineDocumentGed,
 } from "../types";
 import { ModaleDepotDocument } from "./ModaleDepotDocument";
 import { ModaleNouvelleVersion } from "./ModaleNouvelleVersion";
@@ -123,7 +119,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
   const categoriesVisibles = useMemo(() => categoriesVisiblesGed(droits), [droits]);
   const categoriesDeposables = useMemo(() => categoriesDeposablesGed(droits), [droits]);
   const autoriseTelecharger = peutTelechargerGed(droits);
-  const peutDeposerPv = peutDeposerCategorie(droits, "PV");
   const surOngletPv = criteres.categorie === "PV";
   const projets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
 
@@ -340,21 +335,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
 
     liste.push(
       colonne.display({
-        id: "origine",
-        header: () => t("colonnes.origine"),
-        cell: ({ row }) => {
-          const doc = row.original;
-          return (
-            <Badge
-              variante={doc.estAutomatique ? "information" : "neutre"}
-              icone={doc.estAutomatique ? <Lock size={12} aria-hidden="true" /> : undefined}
-            >
-              {t(`origines.${doc.origine}`)}
-            </Badge>
-          );
-        },
-      }),
-      colonne.display({
         id: "version",
         header: () => t("colonnes.version"),
         cell: ({ row }) => {
@@ -543,7 +523,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
               },
             ]
           : []),
-        { entete: t("export.origine"), valeur: (d) => t(`origines.${d.origine}`) },
         { entete: t("export.version"), valeur: (d) => d.versionActive?.numero ?? "" },
         { entete: t("export.fichier"), valeur: (d) => d.versionActive?.nomFichier ?? "" },
         {
@@ -575,15 +554,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
         libelle: projet.reference ? `${projet.nom} (${projet.reference})` : projet.nom,
       })),
     [projets],
-  );
-
-  const optionsOrigines = useMemo(
-    () =>
-      ORIGINES_GED.map((origine) => ({
-        valeur: origine,
-        libelle: t(`origines.${origine}`),
-      })),
-    [t],
   );
 
   const filtresActifs = criteresGedActifs(criteresEffectifs, projetIdFixe);
@@ -747,32 +717,7 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
           </CardContent>
         </Card>
       ) : (
-        <>
-          {surOngletPv && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50/70 px-4 py-3">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">
-                  <FileCheck2 className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="m-0 text-sm font-semibold text-neutral-900">{t("pv.titre")}</h2>
-                  <p className="m-0 mt-0.5 text-xs text-neutral-600">{t("pv.description")}</p>
-                </div>
-              </div>
-              {peutDeposerPv && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => ouvrirModaleDepot("PV")}
-                >
-                  <Upload size={16} aria-hidden="true" />
-                  {t("actions.importerPv")}
-                </Button>
-              )}
-            </div>
-          )}
-
-          <TableauListe
+        <TableauListe
             colonnes={colonnes}
             donnees={documentsFiltres}
             cleLigne={(doc) => doc.id}
@@ -805,14 +750,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
                   options={optionsProjets}
                 />
               )}
-
-              <FiltreTableau<OrigineDocumentGed>
-                valeur={criteres.origine}
-                onChangement={(origine) => setCriteres((c) => ({ ...c, origine }))}
-                libelle={t("filtres.origineLibelle")}
-                libelleTous={t("filtres.toutesOrigines")}
-                options={optionsOrigines}
-              />
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex items-center">
@@ -880,35 +817,19 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
               </button>
             </>
           }
-            actions={
-              categoriesDeposables.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {peutDeposerPv && (
-                    <Button
-                      type="button"
-                      variant={surOngletPv ? "default" : "secondary"}
-                      size="sm"
-                      onClick={() => ouvrirModaleDepot("PV")}
-                    >
-                      <FileCheck2 size={16} aria-hidden="true" />
-                      {t("actions.importerPv")}
-                    </Button>
-                  )}
-                  {!surOngletPv && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => ouvrirModaleDepot()}
-                    >
-                      <Upload size={16} aria-hidden="true" />
-                      {t("actions.deposer")}
-                    </Button>
-                  )}
-                </div>
-              ) : undefined
-            }
-          />
-        </>
+          actions={
+            categoriesDeposables.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => ouvrirModaleDepot()}
+              >
+                <Upload size={16} aria-hidden="true" />
+                {t("actions.deposer")}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
 
       {etatModaleDepot.ouverte && (

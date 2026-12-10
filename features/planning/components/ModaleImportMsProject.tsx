@@ -25,13 +25,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { cleDecoupage } from "@/features/decoupage/cles";
@@ -101,7 +101,7 @@ export function ModaleImportMsProject({
   onSuccesImport,
 }: PropsModaleImportMsProject) {
   return (
-    <Dialog open={ouverte} onOpenChange={(visible) => !visible && onFermer()}>
+    <Sheet open={ouverte} onOpenChange={(visible) => !visible && onFermer()}>
       {ouverte && (
         <ContenuModaleImportMsProject
           key={projetId}
@@ -112,7 +112,7 @@ export function ModaleImportMsProject({
           onSuccesImport={onSuccesImport}
         />
       )}
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -245,27 +245,27 @@ function ContenuModaleImportMsProject({
     !mutationImporter.isPending;
 
   return (
-    <DialogContent
+    <SheetContent
+      side="right"
       className={cn(
-        "flex max-h-[92vh] flex-col gap-4 overflow-hidden",
-        etapeApercu ? "sm:max-w-[1120px]" : "sm:max-w-[600px]",
+        "flex w-full flex-col gap-0 overflow-hidden p-0",
+        etapeApercu ? "sm:max-w-4xl" : "sm:max-w-xl",
       )}
-      showCloseButton={!enCours}
     >
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
+      <SheetHeader className="border-b border-border px-6 py-4">
+        <SheetTitle className="flex items-center gap-2">
           <FileCode2 className="size-5 text-primary-600" aria-hidden="true" />
           <span>{etapeApercu ? t("titreApercu") : t("titre")}</span>
-        </DialogTitle>
-        <DialogDescription>
+        </SheetTitle>
+        <SheetDescription>
           {etapeApercu
             ? t("descriptionApercu", { fichier: fichierSelectionne?.name ?? nomProjet })
             : t("description", { projet: nomProjet })}
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
 
       {/* Contenu défilant */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
         {/* État verrouillé si le projet a déjà démarré */}
         {!etatEffectif.autorise && (
           <Alert variant="erreur">
@@ -301,7 +301,7 @@ function ContenuModaleImportMsProject({
               disabled={!etatEffectif.autorise || enCours}
             />
 
-            <div className="rounded-lg border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600">
+            <div className="rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600">
               <p className="m-0 font-semibold text-neutral-800">{t("aideExport.titre")}</p>
               <p className="m-0 mt-1">{t("aideExport.description")}</p>
             </div>
@@ -312,7 +312,7 @@ function ContenuModaleImportMsProject({
         {etapeApercu && analyse && planningApercu && (
           <>
             {/* Métadonnées XML, baseline, total FCFA & niveaux */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-solid border-neutral-200 bg-neutral-50 px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 px-4 py-3 text-xs">
               <div className="flex flex-col gap-0.5">
                 <span className="font-semibold text-neutral-900">
                   {analyse.projetXml.titre || nomProjet}
@@ -407,7 +407,7 @@ function ContenuModaleImportMsProject({
 
             {/* Encart montants & conversion de devise */}
             {afficherMontants && (
-              <div className="flex flex-col gap-3 rounded-lg border border-solid border-primary-200 bg-primary-50/40 p-3.5 text-xs">
+              <div className="flex flex-col gap-3 rounded-cadre border border-solid border-primary-200 bg-primary-50/40 p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-semibold text-neutral-900">
                     <Banknote className="size-4 text-primary-600" aria-hidden="true" />
@@ -556,7 +556,7 @@ function ContenuModaleImportMsProject({
             {/* Panneau Liste structurée */}
             {onglet === "LISTE" && (
               <div className="flex flex-col gap-4">
-                <div className="max-h-72 overflow-auto rounded-lg border border-solid border-neutral-200">
+                <div className="max-h-72 overflow-auto rounded-cadre border border-solid border-neutral-200">
                   <table className="w-full border-collapse text-xs">
                     <thead className="sticky top-0 bg-neutral-50 text-neutral-700">
                       <tr className="border-0 border-b border-solid border-neutral-200">
@@ -682,7 +682,7 @@ function ContenuModaleImportMsProject({
                     <h4 className="m-0 text-xs font-semibold text-neutral-700">
                       {t("liste.dependancesTitre", { nombre: analyse.dependances.length })}
                     </h4>
-                    <div className="max-h-40 overflow-auto rounded-lg border border-solid border-neutral-200">
+                    <div className="max-h-40 overflow-auto rounded-cadre border border-solid border-neutral-200">
                       <ul className="m-0 divide-y divide-neutral-100 p-0 text-xs">
                         {analyse.dependances.map((dep, idx) => (
                           <li
@@ -737,7 +737,7 @@ function ContenuModaleImportMsProject({
 
             {/* Case de confirmation obligatoire si remplacement */}
             {etatEffectif.autorise && etatEffectif.remplacementRequis && (
-              <div className="rounded-lg border border-solid border-avertissement/30 bg-avertissement-fond p-3">
+              <div className="rounded-cadre border border-solid border-avertissement/30 bg-avertissement-fond p-3">
                 <label className="flex cursor-pointer items-start gap-2.5 text-xs text-neutral-900">
                   <Checkbox
                     checked={confirmerRemplacement}
@@ -761,8 +761,8 @@ function ContenuModaleImportMsProject({
         )}
       </div>
 
-      {/* Pied de modale */}
-      <DialogFooter className="flex-row items-center justify-between gap-2 border-0 border-t border-solid border-neutral-200 pt-3 max-sm:flex-col-reverse">
+      {/* Pied de tiroir */}
+      <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border bg-neutral-50/70 px-6 py-4 max-sm:flex-col-reverse">
         <div>
           {etapeApercu && (
             <Button
@@ -818,8 +818,8 @@ function ContenuModaleImportMsProject({
             </Button>
           )}
         </div>
-      </DialogFooter>
-    </DialogContent>
+      </SheetFooter>
+    </SheetContent>
   );
 }
 
@@ -835,7 +835,7 @@ function CarteStatistique({
   return (
     <div
       className={cn(
-        "flex flex-col gap-0.5 rounded-lg border border-solid px-3 py-2",
+        "flex flex-col gap-0.5 rounded-cadre border border-solid px-3 py-2",
         ton === "succes"
           ? "border-succes/20 bg-succes-fond"
           : ton === "avertissement"

@@ -131,7 +131,7 @@ function SectionCarte({
   return (
     <Card className={cn("gap-5", className)}>
       <CardHeader className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-600">
           <Icone className="size-5" aria-hidden="true" />
         </span>
         <div className="flex flex-col gap-1">
@@ -572,7 +572,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
             <div className="flex flex-col gap-2.5">
               <Label>{t("logo")}</Label>
               {apercuLogo ? (
-                <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0 p-3">
+                <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-cadre border border-neutral-200 bg-neutral-0 p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={apercuLogo}
@@ -600,7 +600,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                   onDragLeave={() => setDepotSurvol(false)}
                   onDrop={surDepotLogo}
                   className={cn(
-                    "group flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-colors",
+                    "group flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-cadre border-2 border-dashed p-4 text-center transition-colors",
                     bloque
                       ? "cursor-not-allowed border-neutral-200 bg-neutral-50 opacity-60"
                       : depotSurvol
@@ -682,7 +682,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
           </div>
 
           {/* Couleur principale & aperçu marque blanche */}
-          <div className="mt-2 flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-50/60 p-4">
+          <div className="mt-2 flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/60 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Palette className="size-4 text-primary-600" aria-hidden="true" />
@@ -777,7 +777,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
               </div>
 
               {/* Aperçu en direct de la barre et du bouton */}
-              <div className="flex flex-col gap-1.5 rounded-lg border border-neutral-200 bg-neutral-0 px-3.5 py-2.5">
+              <div className="flex flex-col gap-1.5 rounded-cadre border border-neutral-200 bg-neutral-0 px-3.5 py-2.5">
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("couleurApercu")}
                 </span>
@@ -873,7 +873,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 {listeTelephones.map((tel, index) => (
                   <div
                     key={clesTelephones[index] ?? `ligne-${index}`}
-                    className="flex flex-col gap-2 rounded-lg border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start lg:grid-cols-[10rem_12rem_1fr_auto] lg:border-0 lg:p-0"
+                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start lg:grid-cols-[10rem_12rem_1fr_auto] lg:border-0 lg:p-0"
                   >
                     <div className="w-full">
                       <Select
@@ -883,7 +883,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                         }
                         disabled={bloque}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger size="champ" className="w-full">
                           <SelectValue placeholder={tTel("libelle")} />
                         </SelectTrigger>
                         <SelectContent>
@@ -1043,7 +1043,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
               <p className="text-xs text-muted-foreground">{t("seuilAchatDirectAide")}</p>
             </div>
 
-            <div className="flex items-start justify-between gap-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+            <div className="flex items-start justify-between gap-4 rounded-cadre border border-neutral-200 bg-neutral-50 p-4">
               <div className="flex flex-col gap-1">
                 <Label htmlFor="mode-equipe-reduite" className="text-sm font-medium text-neutral-900">
                   {t("modeEquipeReduiteLabel")}
@@ -1061,7 +1061,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
         </SectionCarte>
 
         {peutModifier && (
-          <footer className="flex flex-col-reverse items-stretch gap-3 rounded-xl border border-primary-100 bg-primary-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <footer className="flex flex-col-reverse items-stretch gap-3 rounded-cadre border border-primary-100 bg-primary-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">{t("champsObligatoires")}</p>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {modifie && (

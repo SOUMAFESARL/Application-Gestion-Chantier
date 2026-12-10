@@ -367,7 +367,7 @@ export function GestionListesDecoupagePlateforme() {
     : 0;
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-neutral-900">{t("titre")}</h2>
@@ -504,7 +504,7 @@ export function GestionListesDecoupagePlateforme() {
           </div>
 
           {/* Colonne droite : valeurs de la liste sélectionnée */}
-          <div className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
+          <div className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
             {listeActive ? (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 pb-3">

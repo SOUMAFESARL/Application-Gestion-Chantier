@@ -70,13 +70,13 @@ import {
 import { useEstColle } from "../../../projets/EnteteChantier";
 import { TON_STATUT } from "../tons";
 
-const CARTE = "rounded-lg border border-neutral-200 bg-neutral-0 p-5 shadow-md";
+const CARTE = "rounded-cadre border border-neutral-200 bg-neutral-0 p-5 shadow-md";
 const LIGNE_DEFINITION =
   "flex items-baseline justify-between gap-4 py-1.5 text-sm";
 const LIGNE_LIBELLE = "shrink-0 text-neutral-600";
 const LIGNE_VALEUR = "min-w-0 truncate text-right font-medium text-neutral-900";
 const PASTILLE_ICONE =
-  "flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600";
+  "flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-600";
 
 /**
  * La hauteur d'un élément, suivie quand elle change : les boutons de l'en-tête
@@ -531,7 +531,7 @@ function LigneProjet({
     <li>
       <Link
         href={`/projets/${projet.id}`}
-        className="group flex flex-col gap-3 rounded-lg border border-neutral-200 px-4 py-3 text-neutral-900 no-underline transition-colors hover:border-primary-200 hover:bg-primary-50 sm:flex-row sm:items-center"
+        className="group flex flex-col gap-3 rounded-cadre border border-neutral-200 px-4 py-3 text-neutral-900 no-underline transition-colors hover:border-primary-200 hover:bg-primary-50 sm:flex-row sm:items-center"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex min-w-0 items-baseline gap-2">

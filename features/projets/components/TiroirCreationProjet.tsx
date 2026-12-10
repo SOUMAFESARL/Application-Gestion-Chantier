@@ -1134,7 +1134,7 @@ export function TiroirCreationProjet({
               <DialogTitle>{t("confirmationImmuabilite.titre")}</DialogTitle>
               <DialogDescription>{t("confirmationImmuabilite.description")}</DialogDescription>
             </DialogHeader>
-            <dl className="m-0 flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 text-sm">
+            <dl className="m-0 flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 p-3.5 text-sm">
               {!budgetContractuelVerrouille &&
                 voitMontants &&
                 saisieAConfirmer.budgetContractuel.trim() !== "" && (

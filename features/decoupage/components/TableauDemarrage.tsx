@@ -41,6 +41,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
@@ -487,7 +495,7 @@ function EditeurTableau({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
+      <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
         <header className="flex flex-col gap-1">
           <h2 className="m-0 text-lg font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
@@ -598,7 +606,7 @@ function EditeurTableau({
         constats={constatsGeneraux(verdict?.bloquants ?? [])}
       />
 
-      <section className="flex flex-col gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
+      <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
         <ArbreSaisie
           racines={racines}
           niveaux={niveaux}
@@ -712,16 +720,16 @@ function EditeurTableau({
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={modaleModeleOuverte}
         onOpenChange={(ouvert) => !ouvert && !sauvegardeModele.isPending && setModaleModeleOuverte(false)}
       >
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>{t("enregistrerCommeModeleTitre")}</DialogTitle>
-            <DialogDescription>{t("enregistrerCommeModeleDescription")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3">
+        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <SheetHeader className="border-b border-border px-6 py-4">
+            <SheetTitle>{t("enregistrerCommeModeleTitre")}</SheetTitle>
+            <SheetDescription>{t("enregistrerCommeModeleDescription")}</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
             <label className="flex flex-col gap-1 text-sm font-medium text-neutral-800">
               {t("nomModele")}
               <Input
@@ -753,7 +761,7 @@ function EditeurTableau({
               </label>
             )}
           </div>
-          <DialogFooter className="gap-3">
+          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
             <Button
               variant="outline"
               disabled={sauvegardeModele.isPending}
@@ -768,9 +776,9 @@ function EditeurTableau({
               {sauvegardeModele.isPending && <LoaderCircle className="animate-spin" />}
               {t("confirmerEnregistrerModele")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -829,7 +837,7 @@ function ReglageNiveaux({
             <li
               key={index}
               className={cn(
-                "flex flex-col gap-2 rounded-lg border border-solid bg-neutral-0 p-3",
+                "flex flex-col gap-2 rounded-cadre border border-solid bg-neutral-0 p-3",
                 enErreur ? "border-erreur" : "border-neutral-200",
               )}
             >
@@ -889,7 +897,7 @@ function ReglageNiveaux({
                 }}
                 disabled={desactive}
               >
-                <SelectTrigger className="w-full" aria-label={t("niveauListe")}>
+                <SelectTrigger size="champ" className="w-full" aria-label={t("niveauListe")}>
                   <SelectValue placeholder={t("sansListe")} />
                 </SelectTrigger>
                 <SelectContent>

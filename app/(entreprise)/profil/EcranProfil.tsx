@@ -48,13 +48,13 @@ const CLE_PROFIL = ["auth", "profil"] as const;
 
 const ACCEPT_AVATAR = FORMATS_AVATAR.join(",");
 
-const CARTE = "rounded-lg border border-neutral-200 bg-neutral-0 p-5 shadow-md";
+const CARTE = "rounded-cadre border border-neutral-200 bg-neutral-0 p-5 shadow-md";
 const LIGNE_DEFINITION =
   "flex items-baseline justify-between gap-4 py-1.5 text-sm";
 const LIGNE_LIBELLE = "shrink-0 text-neutral-600";
 const LIGNE_VALEUR = "min-w-0 truncate text-right font-medium text-neutral-900";
 const PASTILLE_ICONE =
-  "flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600";
+  "flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-600";
 
 /** Le message d'une erreur, sans jamais laisser passer un `undefined`. */
 function messageDe(cause: unknown, repli: string): string {

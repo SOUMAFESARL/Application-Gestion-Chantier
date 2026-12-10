@@ -18,7 +18,7 @@ export function ContenuLegal({ document }: { document: DocumentLegal }) {
 
   return (
     <div className="flex flex-col gap-5 text-sm leading-relaxed text-neutral-700">
-      <div className="rounded-lg border border-avertissement-bord bg-avertissement-fond px-4 py-3 text-xs leading-relaxed text-avertissement-texte">
+      <div className="rounded-cadre border border-avertissement-bord bg-avertissement-fond px-4 py-3 text-xs leading-relaxed text-avertissement-texte">
         {t(`${document}.bandeauProvisoire`)}
       </div>
 

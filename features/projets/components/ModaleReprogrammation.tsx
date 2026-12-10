@@ -211,7 +211,7 @@ export function ModaleReprogrammation({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 flex flex-col gap-1">
+        <div className="rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 flex flex-col gap-1">
           <p>
             <span className="font-semibold text-neutral-900">{t("datesActuelles")} : </span>
             {datesActuelles.debut && datesActuelles.fin

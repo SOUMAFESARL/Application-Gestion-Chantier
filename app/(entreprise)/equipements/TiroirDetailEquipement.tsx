@@ -209,7 +209,7 @@ export function TiroirDetailEquipement({
         >
           <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
             <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
                 <Truck className="size-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -253,7 +253,7 @@ export function TiroirDetailEquipement({
             <div
               role="tablist"
               aria-label={t("ongletsAria")}
-              className="mt-4 grid grid-cols-3 gap-1 rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+              className="mt-4 grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
             >
               {(["fiche", "affectations", "maintenance"] as const).map((cle) => (
                 <button
@@ -284,7 +284,7 @@ export function TiroirDetailEquipement({
             )}
 
             {onglet === "fiche" && (
-              <dl className="grid gap-4 rounded-xl border border-neutral-200 bg-neutral-50/50 p-4 text-sm sm:grid-cols-2">
+              <dl className="grid gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-4 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-neutral-500">{t("detention")}</dt>
                   <dd className="font-medium text-neutral-900">
@@ -371,7 +371,7 @@ export function TiroirDetailEquipement({
                         setErreur(null);
                         mutMobiliser.mutate(v);
                       })}
-                      className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4"
+                      className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-4"
                     >
                       <FormField
                         control={formMob.control}
@@ -381,7 +381,7 @@ export function TiroirDetailEquipement({
                             <FormLabel>{t("chantier")}</FormLabel>
                             <Select value={field.value} onValueChange={field.onChange}>
                               <FormControl>
-                                <SelectTrigger className="w-full">
+                                <SelectTrigger size="champ" className="w-full">
                                   <SelectValue placeholder={t("choisirChantier")} />
                                 </SelectTrigger>
                               </FormControl>
@@ -463,7 +463,7 @@ export function TiroirDetailEquipement({
                 )}
 
                 {equipement.mobilisations.length === 0 ? (
-                  <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+                  <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
                     {t("aucuneAffectation")}
                   </p>
                 ) : (
@@ -471,7 +471,7 @@ export function TiroirDetailEquipement({
                     {equipement.mobilisations.map((mob) => (
                       <li
                         key={mob.id}
-                        className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-0 p-4"
+                        className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-0 p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -527,13 +527,13 @@ export function TiroirDetailEquipement({
               <section className="flex flex-col gap-4">
                 {voirMontants && (
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                    <div className="rounded-cadre border border-neutral-200 bg-neutral-50 p-3">
                       <p className="text-xs text-neutral-500">{t("coutLocationCumule")}</p>
                       <p className="mt-1 text-base font-bold text-neutral-900 tabular-nums">
                         {formaterMontant(equipement.coutLocationCumuleCentimes ?? 0)}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                    <div className="rounded-cadre border border-neutral-200 bg-neutral-50 p-3">
                       <p className="text-xs text-neutral-500">{t("coutEntretienCumule")}</p>
                       <p className="mt-1 text-base font-bold text-neutral-900 tabular-nums">
                         {formaterMontant(equipement.coutEntretienCumuleCentimes ?? 0)}
@@ -566,7 +566,7 @@ export function TiroirDetailEquipement({
                         setErreur(null);
                         mutIntervention.mutate(v);
                       })}
-                      className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4"
+                      className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-4"
                     >
                       <div className="grid gap-3 sm:grid-cols-2">
                         <FormField
@@ -577,7 +577,7 @@ export function TiroirDetailEquipement({
                               <FormLabel>{t("typeIntervention")}</FormLabel>
                               <Select value={field.value} onValueChange={field.onChange}>
                                 <FormControl>
-                                  <SelectTrigger className="w-full">
+                                  <SelectTrigger size="champ" className="w-full">
                                     <SelectValue />
                                   </SelectTrigger>
                                 </FormControl>
@@ -645,7 +645,7 @@ export function TiroirDetailEquipement({
                 )}
 
                 {equipement.interventions.length === 0 ? (
-                  <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+                  <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
                     {t("aucuneIntervention")}
                   </p>
                 ) : (
@@ -653,7 +653,7 @@ export function TiroirDetailEquipement({
                     {equipement.interventions.map((inter) => (
                       <li
                         key={inter.id}
-                        className="flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-neutral-0 p-4"
+                        className="flex flex-col gap-1.5 rounded-cadre border border-neutral-200 bg-neutral-0 p-4"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <Badge

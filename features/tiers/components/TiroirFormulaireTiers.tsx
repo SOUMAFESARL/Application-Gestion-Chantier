@@ -198,7 +198,7 @@ export function TiroirFormulaireTiers({
                             disabled={enCours}
                             onClick={() => field.onChange(typeOption)}
                             className={cn(
-                              "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                              "flex cursor-pointer items-center gap-2.5 rounded-cadre border px-3 py-2.5 text-left text-sm font-medium transition-colors",
                               actif
                                 ? "border-primary-600 bg-primary-50/70 text-primary-800"
                                 : "border-neutral-200 bg-neutral-0 text-neutral-700 hover:bg-neutral-50",
@@ -264,7 +264,7 @@ export function TiroirFormulaireTiers({
                             <label
                               key={role}
                               className={cn(
-                                "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
+                                "flex cursor-pointer items-center gap-2 rounded-cadre border px-3 py-2 text-xs font-medium transition-colors",
                                 coche
                                   ? "border-primary-500 bg-primary-50/60 text-primary-900"
                                   : "border-neutral-200 bg-neutral-0 text-neutral-700 hover:bg-neutral-50",

@@ -977,9 +977,29 @@ function normaliser(valeur: string): string {
 }
 
 /** Filtre de statut de la liste des chantiers (statut exact ou groupe décisionnel). */
-export type FiltreStatutProjet = StatutProjet | "ACTIFS" | "EN_RETARD" | "TERMINES" | "";
+export type FiltreStatutProjet =
+  | StatutProjet
+  | "ACTIFS"
+  | "A_SURVEILLER"
+  | "EN_RETARD"
+  | "TERMINES"
+  | "";
 
 const STATUTS_ACTIFS_FILTRE = new Set<StatutProjet>(["EN_COURS", "EN_RETARD", "CRITIQUE", "BLOQUE"]);
+const STATUTS_A_SURVEILLER = new Set<StatutProjet>(["EN_RETARD", "CRITIQUE", "SUSPENDU", "BLOQUE"]);
+
+/** Indique si un chantier mérite une attention particulière (retard, critique, suspendu ou bloqué). */
+export function estProjetASurveiller(projet: Projet): boolean {
+  if (STATUTS_A_SURVEILLER.has(projet.statut)) return true;
+  if (projet.statut === "TERMINE" || projet.statut === "RECEPTIONNE" || projet.statut === "ARCHIVE") {
+    return false;
+  }
+  const ecart =
+    projet.deltaRetard != null
+      ? -projet.deltaRetard
+      : ecartAvancement(projet.avancementReel, projet.avancementTheorique);
+  return estEnRetard(ecart);
+}
 
 /** Ce sur quoi la liste des chantiers se restreint. */
 export interface CriteresProjets {
@@ -1019,6 +1039,8 @@ export function filtrerProjets(projets: Projet[], criteres: CriteresProjets): Pr
   return projets.filter((projet) => {
     if (criteres.statut === "ACTIFS") {
       if (!STATUTS_ACTIFS_FILTRE.has(projet.statut)) return false;
+    } else if (criteres.statut === "A_SURVEILLER") {
+      if (!estProjetASurveiller(projet)) return false;
     } else if (criteres.statut === "TERMINES") {
       if (projet.statut !== "TERMINE") return false;
     } else if (criteres.statut === "EN_RETARD") {

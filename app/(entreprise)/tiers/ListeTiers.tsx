@@ -461,7 +461,7 @@ export function ListeTiers() {
             </div>
 
             {tiersFiltres.length === 0 ? (
-              <p className="rounded-xl border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
+              <p className="rounded-cadre border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
                 {filtresActifs ? t("aucunResultatFiltre") : t("aucunTiers")}
               </p>
             ) : (
@@ -472,7 +472,7 @@ export function ListeTiers() {
                   return (
                     <li
                       key={item.id}
-                      className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                      className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <button

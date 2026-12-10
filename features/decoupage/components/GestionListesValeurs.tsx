@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -250,7 +250,7 @@ export function GestionListesValeurs() {
   });
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-neutral-900">{t("titre")}</h2>
@@ -307,7 +307,7 @@ export function GestionListesValeurs() {
                         setErreurValeur(null);
                       }}
                       className={cn(
-                        "flex w-full flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+                        "flex w-full flex-col gap-1 rounded-cadre border p-3 text-left transition-colors",
                         estActive
                           ? "border-primary-600 bg-primary-50/50"
                           : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
@@ -335,7 +335,7 @@ export function GestionListesValeurs() {
           </div>
 
           {/* Colonne droite : détail et valeurs de la liste sélectionnée */}
-          <div className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
+          <div className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
             {listeActive ? (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 pb-3">
@@ -383,7 +383,7 @@ export function GestionListesValeurs() {
 
                 {peutGerer && (
                   <form
-                    className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-0 p-3"
+                    className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-0 p-3"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (saisieValeur.trim()) ajoutValeur.mutate(listeActive);
@@ -487,7 +487,7 @@ export function GestionListesValeurs() {
                     {rechercheValeur.trim() ? t("aucuneValeurRecherche") : t("aucuneValeurDansListe")}
                   </p>
                 ) : (
-                  <ul className="flex max-h-80 flex-col divide-y divide-neutral-200/70 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-0 px-3">
+                  <ul className="flex max-h-80 flex-col divide-y divide-neutral-200/70 overflow-y-auto rounded-cadre border border-neutral-200 bg-neutral-0 px-3">
                     {valeursFiltrees.map((valeur) => (
                       <li key={valeur.id} className="flex items-center justify-between gap-3 py-2">
                         <div className="min-w-0 flex-1">
@@ -526,20 +526,20 @@ export function GestionListesValeurs() {
         </div>
       )}
 
-      {/* Modale de création ou modification d'une liste */}
-      <Dialog
+      {/* Tiroir de création ou modification d'une liste */}
+      <Sheet
         open={modaleListe !== null}
         onOpenChange={(ouvert) => {
           if (!ouvert && !enregistrementListe.isPending) setModaleListe(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <SheetHeader className="border-b border-border px-6 py-4">
+            <SheetTitle>
               {modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
             <ChampFormulaire
               libelle={t("champLibelleListe")}
               placeholder={t("placeholderLibelleListe")}
@@ -578,7 +578,7 @@ export function GestionListesValeurs() {
               </Alert>
             )}
           </div>
-          <DialogFooter>
+          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="ghost"
@@ -595,9 +595,9 @@ export function GestionListesValeurs() {
             >
               {t("enregistrer")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       {/* Modale de suppression d'une liste */}
       <DialogueConfirmation

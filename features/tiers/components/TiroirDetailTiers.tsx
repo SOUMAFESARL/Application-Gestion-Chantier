@@ -230,7 +230,7 @@ export function TiroirDetailTiers({
         >
           <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
                 <IconeType className="size-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -290,7 +290,7 @@ export function TiroirDetailTiers({
             <div
               role="tablist"
               aria-label={t("ongletsAria")}
-              className="mt-4 grid grid-cols-3 gap-1 rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+              className="mt-4 grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
             >
               {(["fiche", "catalogue", "historique"] as const).map((cle) => (
                 <button
@@ -339,7 +339,7 @@ export function TiroirDetailTiers({
                   )}
                 </section>
 
-                <section className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-neutral-50/50 p-4">
+                <section className="flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-4">
                   <h3 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
                     {t("sectionCoordonnees")}
                   </h3>
@@ -390,7 +390,7 @@ export function TiroirDetailTiers({
                   </dl>
                 </section>
 
-                <section className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-neutral-0 p-4">
+                <section className="flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-0 p-4">
                   <h3 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
                     {t("sectionAdministratif")}
                   </h3>
@@ -444,11 +444,11 @@ export function TiroirDetailTiers({
                   {requeteDetail.isFetching && tiers.projetsLies.length === 0 ? (
                     <EtatChargement />
                   ) : tiers.projetsLies.length === 0 ? (
-                    <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+                    <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
                       {t("aucunProjetLie")}
                     </p>
                   ) : (
-                    <ul className="flex flex-col divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-neutral-0">
+                    <ul className="flex flex-col divide-y divide-neutral-200 rounded-cadre border border-neutral-200 bg-neutral-0">
                       {tiers.projetsLies.map((projet) => (
                         <li
                           key={projet.id}
@@ -505,7 +505,7 @@ export function TiroirDetailTiers({
                 </div>
 
                 {ajoutOuvert && peutEcrire && (
-                  <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-4">
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-medium text-neutral-700">
                         {t("catalogue.articleLabel")}
@@ -586,11 +586,11 @@ export function TiroirDetailTiers({
                 {requeteArticles.isPending ? (
                   <EtatChargement />
                 ) : articlesLies.length === 0 ? (
-                  <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+                  <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
                     {t("catalogue.vide")}
                   </p>
                 ) : (
-                  <ul className="flex flex-col divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-neutral-0">
+                  <ul className="flex flex-col divide-y divide-neutral-200 rounded-cadre border border-neutral-200 bg-neutral-0">
                     {articlesLies.map((art) => (
                       <li
                         key={art.id}
@@ -650,7 +650,7 @@ export function TiroirDetailTiers({
                 {requeteHistorique.isPending ? (
                   <EtatChargement />
                 ) : (requeteHistorique.data ?? []).length === 0 ? (
-                  <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+                  <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
                     {t("historique.vide")}
                   </p>
                 ) : (
@@ -658,7 +658,7 @@ export function TiroirDetailTiers({
                     {(requeteHistorique.data ?? []).map((achat) => (
                       <li
                         key={achat.bcId}
-                        className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-0 p-4"
+                        className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-0 p-4"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">

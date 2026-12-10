@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, FileText, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Eye, FileText, HardHat, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -30,11 +30,11 @@ import {
   criteresActifs,
   CRITERES_VIDES,
   echeanceDepassee,
+  estProjetASurveiller,
   filtrerProjets,
   largeurJauge,
   niveauAvancement,
   nomAbrege,
-  ORDRE_STATUTS,
   peutExporterRapportPortefeuille,
   peutReprendre,
   peutSuspendre,
@@ -52,10 +52,10 @@ import type { Projet, StatutProjet } from "@/features/projets/types";
 import { ABSENT, couleurIndiceSante, formaterDate, formaterMillions, formaterMontant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { useGenerationDocumentPdf } from "../rapports/GenerationDocumentPdf";
-import { FOND_STATUT, TON_SANTE, TON_STATUT } from "./classes";
+import { TON_SANTE, TON_STATUT } from "./classes";
 import { contenuPortefeuille } from "./contenuPortefeuillePdf";
-import { Indicateur } from "./EnteteChantier";
 
 /**
  * La liste des chantiers de l'entreprise.
@@ -156,7 +156,7 @@ export function ListeProjets() {
   const projetsFiltres = useMemo(() => filtrerProjets(projets, criteres), [projets, criteres]);
   const statutsOptions = useMemo(() => {
     const presents = statutsPresents(projets);
-    const ajouts: Exclude<FiltreStatutProjet, "">[] = ["ACTIFS", "EN_RETARD", "TERMINES"];
+    const ajouts: Exclude<FiltreStatutProjet, "">[] = ["ACTIFS", "A_SURVEILLER", "EN_RETARD", "TERMINES"];
     return Array.from(new Set<Exclude<FiltreStatutProjet, "">>([...ajouts, ...presents]));
   }, [projets]);
   const typeFiltre = criteres.typeProjet;
@@ -178,6 +178,10 @@ export function ListeProjets() {
   }, [projets, libelleType, typeFiltre, t]);
   const chefs = useMemo(() => chefsDeProjet(projets), [projets]);
   const parStatut = useMemo(() => compterParStatut(projets), [projets]);
+  const nombreASurveiller = useMemo(
+    () => projets.filter((projet) => estProjetASurveiller(projet)).length,
+    [projets],
+  );
   const filtresActifs = criteresActifs(criteres);
   const peutRapport = peutExporterRapportPortefeuille(droits, profil, projets);
 
@@ -483,31 +487,68 @@ export function ListeProjets() {
           <EtatVide titre={t("aucunTitre")} description={t("aucun")} action={peutCreer ? boutonNouveau : undefined} />
         ) : (
           <>
-            {/*
-              Une tuile par statut, toujours les sept et dans l'ordre
-              d'urgence : un zéro garde sa place, sans quoi la rangée
-              changerait de forme d'un portefeuille à l'autre. Les tuiles
-              comptent tout le portefeuille, pas les lignes filtrées — elles
-              disent où l'on en est, le tableau dit ce qu'on cherche.
-            */}
             <section
               aria-label={t("indicateurs.libelle")}
-              className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
-              <Indicateur
+              <TuileIndicateur
                 libelle={t("indicateurs.total")}
-                valeur={String(projets.length)}
-                fond="secondaire"
+                valeur={projets.length}
+                icone={Building2}
+                ton="primaire"
+                actif={!criteres.statut}
+                onClick={() => setCriteres({ ...criteres, statut: "" })}
               />
-              {ORDRE_STATUTS.map((statut) => (
-                <Indicateur
-                  key={statut}
-                  libelle={t(`statut.${statut}`)}
-                  valeur={String(parStatut[statut])}
-                  fond={FOND_STATUT[statut]}
-                  alerte={parStatut[statut] > 0}
-                />
-              ))}
+              <TuileIndicateur
+                libelle={t("statut.EN_COURS")}
+                valeur={parStatut.EN_COURS}
+                icone={HardHat}
+                ton="primaire"
+                actif={criteres.statut === "EN_COURS"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    statut: criteres.statut === "EN_COURS" ? "" : "EN_COURS",
+                  })
+                }
+              />
+              <TuileIndicateur
+                libelle={t("indicateurs.aSurveiller")}
+                valeur={nombreASurveiller}
+                sousLigne={
+                  nombreASurveiller > 0
+                    ? t("indicateurs.aSurveillerDetail", {
+                        critiques: parStatut.CRITIQUE + parStatut.BLOQUE,
+                        suspendus: parStatut.SUSPENDU,
+                      })
+                    : t("indicateurs.aucuneAlerte")
+                }
+                icone={AlertTriangle}
+                ton={nombreASurveiller > 0 ? "avertissement" : "neutre"}
+                actif={criteres.statut === "A_SURVEILLER"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    statut: criteres.statut === "A_SURVEILLER" ? "" : "A_SURVEILLER",
+                  })
+                }
+              />
+              <TuileIndicateur
+                libelle={t("statut.TERMINES")}
+                valeur={parStatut.TERMINE}
+                icone={CheckCircle2}
+                ton="succes"
+                actif={criteres.statut === "TERMINES" || criteres.statut === "TERMINE"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    statut:
+                      criteres.statut === "TERMINES" || criteres.statut === "TERMINE"
+                        ? ""
+                        : "TERMINES",
+                  })
+                }
+              />
             </section>
 
             <TableauListe

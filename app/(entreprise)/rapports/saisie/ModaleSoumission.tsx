@@ -91,7 +91,7 @@ export function ModaleSoumission({
           <DialogDescription>{t("description", { chantier, jour })}</DialogDescription>
         </DialogHeader>
 
-        <dl className="m-0 divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+        <dl className="m-0 divide-y divide-neutral-100 rounded-cadre border border-neutral-200">
           {lignes.map((ligne) => (
             <div key={ligne.libelle} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
               <dt className="text-neutral-600">{ligne.libelle}</dt>
@@ -107,7 +107,7 @@ export function ModaleSoumission({
           ))}
         </dl>
 
-        <p className="m-0 flex items-start gap-2 rounded-lg bg-avertissement-fond px-3 py-2 text-sm text-avertissement">
+        <p className="m-0 flex items-start gap-2 rounded-cadre bg-avertissement-fond px-3 py-2 text-sm text-avertissement">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {t("immuable")}
         </p>

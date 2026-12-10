@@ -117,7 +117,7 @@ export function ZoneDepotFichiers({
         onDragLeave={quitter}
         onDrop={deposer}
         className={cn(
-          "group flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-neutral-50 px-4 py-6 text-center transition-colors",
+          "group flex cursor-pointer flex-col items-center gap-2 rounded-cadre border-2 border-dashed border-border bg-neutral-50 px-4 py-6 text-center transition-colors",
           "hover:border-primary-300 hover:bg-primary-50 focus-within:border-primary focus-within:bg-primary-50",
           "has-[input[aria-invalid=true]]:border-erreur",
           survol && "border-primary bg-primary-50",
@@ -171,7 +171,7 @@ export function ZoneDepotFichiers({
           {fichiers.map((fichier) => (
             <li
               key={cle(fichier)}
-              className="flex items-center gap-3 rounded-lg border border-solid border-border bg-card py-2 pr-1 pl-3"
+              className="flex items-center gap-3 rounded-cadre border border-solid border-border bg-card py-2 pr-1 pl-3"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">
                 <FileText className="size-4" aria-hidden="true" />

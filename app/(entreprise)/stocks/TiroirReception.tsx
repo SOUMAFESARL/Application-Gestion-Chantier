@@ -205,7 +205,7 @@ export function TiroirReception({
                   return (
                     <div
                       key={champ.id}
-                      className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3"
+                      className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-neutral-900">

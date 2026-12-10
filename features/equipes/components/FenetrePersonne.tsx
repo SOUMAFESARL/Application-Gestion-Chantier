@@ -11,13 +11,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -173,20 +173,21 @@ export function FenetrePersonne({
   }
 
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <DialogContent className="sm:max-w-[520px]">
+    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <form
-          className="flex flex-col gap-4"
+          className="flex min-h-0 flex-1 flex-col"
           noValidate
           onSubmit={(evenement) => {
             evenement.preventDefault();
             valider();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>{personne ? t("titreModification", { nom: personne.nomComplet }) : t("titreAjout")}</DialogTitle>
-            <DialogDescription>{t("description")}</DialogDescription>
-          </DialogHeader>
+          <SheetHeader className="border-b border-border px-6 py-4">
+            <SheetTitle>{personne ? t("titreModification", { nom: personne.nomComplet }) : t("titreAjout")}</SheetTitle>
+            <SheetDescription>{t("description")}</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
               {t("prenom")}
@@ -234,7 +235,7 @@ export function FenetrePersonne({
           <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
             {t("entreprise")}
             <Select value={entreprise} onValueChange={setEntreprise}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger size="champ" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -252,7 +253,8 @@ export function FenetrePersonne({
               <AlertDescription>{erreur}</AlertDescription>
             </Alert>
           )}
-          <DialogFooter className="gap-3">
+          </div>
+          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
               {t("annuler")}
             </Button>
@@ -260,9 +262,9 @@ export function FenetrePersonne({
               {ecriture.isPending && <LoaderCircle className="animate-spin" />}
               {t("enregistrer")}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

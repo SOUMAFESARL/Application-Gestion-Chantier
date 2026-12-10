@@ -83,7 +83,7 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
             {ruptures.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-col justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex items-start justify-between gap-2">
@@ -147,7 +147,7 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
             {achatsAControler.map((ad) => (
               <div
                 key={ad.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-neutral-900 tabular-nums">
@@ -207,7 +207,7 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
             {transfertsEnTransit.map((tr) => (
               <div
                 key={tr.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-neutral-900 tabular-nums">
@@ -235,7 +235,7 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
           <h2 className="text-base font-semibold text-neutral-900">
             {t("autresTaches.titre", { n: autresTaches.length })}
           </h2>
-          <div className="flex flex-col divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-card">
+          <div className="flex flex-col divide-y divide-neutral-200 rounded-cadre border border-neutral-200 bg-card">
             {autresTaches.map((tc) => (
               <div
                 key={tc.id}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronDown, Clock, FileDown, PenLine, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -14,9 +15,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { EtapeCircuit } from "@/features/chantier";
+import { lireEntreprise } from "@/features/configuration/api";
+import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
+import { CLE_DOCUMENTS, CLE_ENTREPRISE_APERCU } from "@/features/documents/cles";
 import { formaterDateHeure } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -114,27 +117,91 @@ export function BarreDocument({
   );
 }
 
+const SEP_MENTIONS = " \u00b7 ";
+
+function useHabillageDocumentEntreprise() {
+  const requeteDocuments = useQuery({
+    queryKey: CLE_DOCUMENTS,
+    queryFn: lireDocumentsOuNull,
+    retry: false,
+  });
+  const requeteEntreprise = useQuery({
+    queryKey: CLE_ENTREPRISE_APERCU,
+    queryFn: () => lireEntreprise().catch(() => null),
+    retry: false,
+  });
+  const documents = requeteDocuments.data ?? null;
+  const entreprise = requeteEntreprise.data ?? null;
+  const logoUrl = documents
+    ? documents.entete.logoUrl
+    : (entreprise?.logo_original ?? entreprise?.logo ?? null);
+  const nomEntreprise = entreprise?.nom_commercial || entreprise?.raison_sociale || "";
+  const lignesEntete = documents?.entete.lignes ?? [];
+  const lignesPied = documents?.pied.lignes ?? [];
+  return { logoUrl, nomEntreprise, lignesEntete, lignesPied };
+}
+
 /**
- * Le cartouche du document : son titre et son sous-titre. Le
- * bandeau de statut dessous est facultatif — le rapport journalier n'en a
- * pas, son circuit de signatures dit déjà où en est la validation.
+ * Le cartouche du document : identité de l'entreprise (logo + mentions),
+ * titre, sous-titre et badges de statut, suivi d'un éventuel bandeau d'alerte.
  */
 export function EnTeteDocument({
   titre,
   sousTitre,
+  etiquetteDocument,
+  badges,
   bandeau,
 }: {
   titre: string;
   sousTitre: string;
+  etiquetteDocument?: string;
+  badges?: ReactNode;
   bandeau?: ReactNode;
 }) {
+  const { logoUrl, nomEntreprise, lignesEntete } = useHabillageDocumentEntreprise();
+  const aIdentite = Boolean(logoUrl || lignesEntete.length > 0 || nomEntreprise || etiquetteDocument);
+
   return (
-    <header className="overflow-hidden rounded-t-xl border-b border-primary-100 bg-primary-50/60">
-      <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-5 text-neutral-900 sm:px-8">
-        <div className="min-w-0">
+    <header className="overflow-hidden rounded-t-cadre border-b border-primary-100 bg-primary-50/60">
+      {aIdentite && (
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200/80 px-5 py-3.5 sm:px-8">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            {logoUrl && (
+              // Logo configuré pour l'entreprise : domaine dynamique côté serveur.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={nomEntreprise}
+                className="h-10 w-auto max-w-36 object-contain object-left"
+              />
+            )}
+            {lignesEntete.length > 0 ? (
+              <div className="flex flex-col text-xs leading-snug text-neutral-600">
+                {lignesEntete.map((ligne, rang) => (
+                  <span key={`${rang}-${ligne}`}>{ligne}</span>
+                ))}
+              </div>
+            ) : (
+              !logoUrl &&
+              nomEntreprise && (
+                <span className="text-sm font-semibold text-neutral-900">{nomEntreprise}</span>
+              )
+            )}
+          </div>
+          {etiquetteDocument && (
+            <span className="text-xs font-semibold tracking-wide text-primary-900 uppercase">
+              {etiquetteDocument}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-neutral-900 sm:px-8">
+        <div className="min-w-0 flex-1">
           <h1 className="m-0 text-h3 font-semibold text-primary-900">{titre}</h1>
           <p className="m-0 mt-1 text-sm text-neutral-600">{sousTitre}</p>
         </div>
+        {badges && <div className="flex flex-wrap items-center gap-2">{badges}</div>}
       </div>
       {bandeau}
     </header>
@@ -159,7 +226,7 @@ export function BandeauDocument({ ton, children }: { ton: "succes" | "informatio
 /** Une grille libellé / valeur : l'identification, les intervenants, la météo. */
 export function GrilleInfos({ titre, lignes }: { titre: string; lignes: [string, ReactNode][] }) {
   return (
-    <section className="min-w-0 rounded-lg border border-neutral-200 break-inside-avoid">
+    <section className="min-w-0 overflow-hidden rounded-cadre border border-neutral-200 break-inside-avoid">
       <h3 className="m-0 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-xs font-semibold tracking-wide text-neutral-600 uppercase">
         {titre}
       </h3>
@@ -172,6 +239,71 @@ export function GrilleInfos({ titre, lignes }: { titre: string; lignes: [string,
         ))}
       </dl>
     </section>
+  );
+}
+
+export interface ElementChiffreDocument {
+  libelle: string;
+  valeur: ReactNode;
+  detail?: ReactNode;
+  ton?: "neutre" | "avertissement" | "erreur";
+}
+
+const TON_CELLULE_CHIFFRE = {
+  neutre: {
+    fond: "bg-neutral-0",
+    valeur: "text-neutral-900",
+    detail: "text-neutral-500",
+  },
+  avertissement: {
+    fond: "bg-avertissement-fond/60",
+    valeur: "text-avertissement",
+    detail: "text-avertissement/90",
+  },
+  erreur: {
+    fond: "bg-erreur-fond/60",
+    valeur: "text-erreur",
+    detail: "text-erreur/90",
+  },
+} as const;
+
+/**
+ * Cadre synthétique unique divisé par des filets fins (2 rangées de 4 ou 3),
+ * avec chiffre + courte précision et mise en couleur uniquement en cas d'alerte.
+ */
+export function BandeauChiffresDocument({
+  elements,
+  colonnes = 4,
+}: {
+  elements: ElementChiffreDocument[];
+  colonnes?: 3 | 4;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid gap-px overflow-hidden rounded-cadre border border-neutral-200 bg-neutral-200",
+        colonnes === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4",
+      )}
+    >
+      {elements.map((el) => {
+        const style = TON_CELLULE_CHIFFRE[el.ton ?? "neutre"];
+
+        return (
+          <div
+            key={el.libelle}
+            className={cn("flex flex-col gap-0.5 px-3.5 py-3 break-inside-avoid", style.fond)}
+          >
+            <span className="text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">
+              {el.libelle}
+            </span>
+            <span className={cn("text-lg font-bold leading-snug tabular-nums", style.valeur)}>
+              {el.valeur}
+            </span>
+            {el.detail && <span className={cn("text-xs", style.detail)}>{el.detail}</span>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -200,7 +332,7 @@ export function ChiffreDocument({
   return (
     <div
       className={cn(
-        "flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 break-inside-avoid",
+        "flex flex-col gap-0.5 rounded-cadre-interne border px-3 py-2.5 break-inside-avoid",
         fond ? FOND_INDICATEUR[fond] : accent ? "border-primary-200 bg-primary-50" : "border-neutral-200 bg-neutral-0",
       )}
     >
@@ -227,7 +359,7 @@ export function SectionDocument({
     <section className="flex flex-col gap-3 break-inside-avoid-page">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-200 pb-2">
         <h2 className="m-0 flex items-center gap-2 text-base font-semibold text-neutral-900">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary-50 text-xs font-semibold text-primary-700 tabular-nums">
+          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-cadre-interne bg-primary-50 text-xs font-semibold text-primary-700 tabular-nums">
             {numero}
           </span>
           {titre}
@@ -265,7 +397,7 @@ export function TableauDocument({
 }) {
   const aligner = (rang: number) => (colonnes[rang]?.nombre ? "text-right tabular-nums" : "");
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200 print:overflow-visible">
+    <div className="overflow-hidden rounded-cadre border border-neutral-200 print:overflow-visible">
       <Table className="text-xs sm:text-sm print:text-xs">
         <TableHeader>
           <TableRow className="bg-neutral-50 hover:bg-neutral-50">
@@ -330,7 +462,7 @@ export function CircuitSignatures({ circuit }: { circuit: EtapeCircuit[] }) {
       {circuit.map((etape) => {
         const Icone = ICONE_ETAPE[etape.etat];
         return (
-          <li key={etape.role} className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-4 break-inside-avoid">
+          <li key={etape.role} className="flex flex-col gap-2 rounded-cadre border border-neutral-200 p-4 break-inside-avoid">
             <span className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
               {t(`role.${etape.role}`)}
             </span>
@@ -382,11 +514,14 @@ export function CircuitSignatures({ circuit }: { circuit: EtapeCircuit[] }) {
   );
 }
 
-/** Le pied du document. */
+/** Le pied du document, aligné sur les mentions légales configurées pour l'entreprise. */
 export function PiedDocument({ mention, reference }: { mention?: string; reference?: string }) {
+  const { lignesPied } = useHabillageDocumentEntreprise();
+  const gauche = lignesPied.length > 0 ? lignesPied.join(SEP_MENTIONS) : mention;
+
   return (
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 sm:px-8">
-      {mention && <span>{mention}</span>}
+      {gauche && <span>{gauche}</span>}
       {reference && <span className="font-mono">{reference}</span>}
     </footer>
   );
@@ -394,5 +529,5 @@ export function PiedDocument({ mention, reference }: { mention?: string; referen
 
 /** Le corps d'un document : le papier blanc sous le cartouche. */
 export const PAPIER =
-  "flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0 shadow-sm print:rounded-none print:border-0 print:shadow-none";
+  "flex flex-col overflow-hidden rounded-cadre border border-neutral-200 bg-neutral-0 shadow-sm print:rounded-none print:border-0 print:shadow-none";
 export const CORPS_PAPIER = "flex flex-col gap-7 px-5 py-6 sm:px-8";

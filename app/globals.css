@@ -143,6 +143,8 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
   --radius-full: var(--radius-full);
+  --radius-cadre: var(--card-radius);
+  --radius-cadre-interne: var(--card-radius-interne);
 
   /* --- Typographie -------------------------------------------------- */
   --font-sans: var(--font-family-base);
@@ -176,6 +178,8 @@
    une quatrième échelle. */
 :root {
   --radius: var(--radius-md);
+  --card-radius: var(--radius-md);
+  --card-radius-interne: max(4px, calc(var(--card-radius) - 2px));
   --color-primary-accessible: var(--color-primary-700);
 
   /* Les teintes des séries de graphiques (`components/ui/chart.tsx`).
@@ -196,6 +200,9 @@
   --color-graphique-3: var(--color-neutral-300);
   --color-graphique-4: var(--color-primary-200);
   --color-graphique-5: var(--color-secondary-400);
+  --color-graphique-6: var(--color-primary-700);
+  --color-graphique-7: var(--color-secondary-600);
+  --color-graphique-8: var(--color-terrain-sun);
 
   /* Police Inter chargée via `next/font/google` (`app/layout.tsx`) avec repli système. */
   --font-family-base: var(--font-inter), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",

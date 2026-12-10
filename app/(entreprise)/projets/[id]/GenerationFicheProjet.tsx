@@ -9,13 +9,13 @@ import { useEffect, useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { listerAvenants } from "@/features/avenants/adaptateur";
 import { cleAvenants } from "@/features/avenants/cles";
 import { indicateursJournalProjet } from "@/features/chantier";
@@ -165,38 +165,40 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
   const ouverte = generation.isPending || generation.isError || generation.isSuccess;
 
   const indicateur = (
-    <Dialog
+    <Sheet
       open={ouverte}
       onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}
     >
-      <DialogContent
+      <SheetContent
+        side="right"
         className={
           generation.isSuccess
-            ? "flex h-[90vh] flex-col sm:max-w-[960px]"
-            : "sm:max-w-[420px]"
+            ? "flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+            : "flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
         }
-        showCloseButton={!generation.isPending}
       >
-        <DialogHeader>
-          <DialogTitle>{t("generation.titre")}</DialogTitle>
-          <DialogDescription>
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{t("generation.titre")}</SheetTitle>
+          <SheetDescription>
             {generation.isPending
               ? t("generation.enCours")
               : generation.isSuccess
                 ? t("generation.apercu")
                 : t("generation.echec")}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         {generation.isSuccess ? (
           <>
-            <iframe
-              ref={cadre}
-              src={generation.data.url}
-              title={t("generation.titreApercu")}
-              className="min-h-0 w-full flex-1 rounded-md border border-solid border-neutral-200 bg-neutral-100"
-            />
-            <DialogFooter className="gap-3 sm:justify-between">
+            <div className="flex min-h-0 flex-1 flex-col p-6">
+              <iframe
+                ref={cadre}
+                src={generation.data.url}
+                title={t("generation.titreApercu")}
+                className="min-h-0 w-full flex-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-100"
+              />
+            </div>
+            <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-between">
               {projet && (
                 <Button
                   type="button"
@@ -223,30 +225,32 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
                   {t("generation.imprimer")}
                 </Button>
               </div>
-            </DialogFooter>
+            </SheetFooter>
           </>
         ) : generation.isPending ? (
-          <div className="flex justify-center py-4" role="status" aria-live="polite">
+          <div className="flex flex-1 items-center justify-center p-6" role="status" aria-live="polite">
             <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
           </div>
         ) : (
           <>
-            <Alert variant="erreur">
-              <CircleX />
-              <AlertDescription>{t("generation.erreur")}</AlertDescription>
-            </Alert>
-            <DialogFooter className="gap-3">
+            <div className="flex flex-1 flex-col p-6">
+              <Alert variant="erreur">
+                <CircleX />
+                <AlertDescription>{t("generation.erreur")}</AlertDescription>
+              </Alert>
+            </div>
+            <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => generation.reset()}>
                 {t("generation.fermer")}
               </Button>
               <Button type="button" onClick={generer}>
                 {t("generation.reessayer")}
               </Button>
-            </DialogFooter>
+            </SheetFooter>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 
   return { generer, enCours: generation.isPending, indicateur };

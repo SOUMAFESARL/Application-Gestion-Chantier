@@ -24,12 +24,14 @@ interface TuileIndicateurProps {
   icone?: LucideIcon;
   ton?: TonTuileIndicateur;
   href?: string;
+  onClick?: () => void;
+  actif?: boolean;
   className?: string;
 }
 
 /**
  * Tuile indicateur partagée (C0 / C7) : chiffre tabular-nums net, sous-ligne
- * lisible AA et navigation entière au clic lorsqu'un `href` est fourni.
+ * lisible AA et navigation entière au clic lorsqu'un `href` ou `onClick` est fourni.
  */
 export function TuileIndicateur({
   libelle,
@@ -38,13 +40,17 @@ export function TuileIndicateur({
   icone: Icone,
   ton = "neutre",
   href,
+  onClick,
+  actif = false,
   className,
 }: TuileIndicateurProps) {
+  const interactive = Boolean(href || onClick);
   const contenu = (
     <Card
       className={cn(
         "h-full gap-0 border-border py-4 shadow-none transition-colors",
-        href && "hover:border-primary-300 hover:bg-neutral-50/70",
+        interactive && "hover:border-primary-300 hover:bg-neutral-50/70",
+        actif && "border-primary-300 bg-primary-50/30",
         className,
       )}
     >
@@ -56,7 +62,7 @@ export function TuileIndicateur({
           {Icone && (
             <span
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-md",
+                "flex size-8 shrink-0 items-center justify-center rounded-cadre-interne",
                 ACCENT_TON[ton],
               )}
               aria-hidden="true"
@@ -80,14 +86,29 @@ export function TuileIndicateur({
     </Card>
   );
 
-  if (!href) return contenu;
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="block h-full rounded-cadre no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:no-underline"
+      >
+        {contenu}
+      </Link>
+    );
+  }
 
-  return (
-    <Link
-      href={href}
-      className="block h-full rounded-xl no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:no-underline"
-    >
-      {contenu}
-    </Link>
-  );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={actif}
+        className="block h-full w-full cursor-pointer appearance-none rounded-cadre border-0 bg-transparent p-0 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {contenu}
+      </button>
+    );
+  }
+
+  return contenu;
 }

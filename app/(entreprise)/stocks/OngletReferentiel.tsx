@@ -293,7 +293,7 @@ export function OngletReferentiel() {
             {articles.map((art) => (
               <div
                 key={art.id}
-                className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -503,7 +503,7 @@ function TiroirArticleCatalogue({
                       </FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
                         <FormControl>
-                          <SelectTrigger className="w-full bg-card">
+                          <SelectTrigger size="champ" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>
@@ -530,7 +530,7 @@ function TiroirArticleCatalogue({
                       </FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
                         <FormControl>
-                          <SelectTrigger className="w-full bg-card">
+                          <SelectTrigger size="champ" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>

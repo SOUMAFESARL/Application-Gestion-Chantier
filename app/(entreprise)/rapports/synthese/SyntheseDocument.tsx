@@ -29,9 +29,9 @@ import { cn } from "@/lib/utils";
 import { teintesChiffresSynthese, TON_GRAVITE } from "../classes";
 import { BadgeSituation } from "../composants";
 import {
+  BandeauChiffresDocument,
   BandeauDocument,
   BarreDocument,
-  ChiffreDocument,
   CircuitSignatures,
   CORPS_PAPIER,
   EnTeteDocument,
@@ -173,8 +173,10 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
       <article className={PAPIER}>
         <EnTeteDocument
+          etiquetteDocument={t("etiquetteDocument")}
           titre={t("titre")}
           sousTitre={t("sousTitre")}
+          badges={<Badge variante="neutre">{libellePeriode}</Badge>}
           bandeau={
             synthese.statut === "EN_COURS" ? (
               <BandeauDocument ton="avertissement">
@@ -255,53 +257,68 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            <ChiffreDocument
-              fond={teintes.presence}
-              libelle={t("chiffres.presence")}
-              valeur={presence === null ? ABSENT : tRapport("pourcent", { valeur: presence })}
-              detail={tRapport("fraction", { a: chiffres.effectifsPresents, b: chiffres.effectifsPrevus })}
-              alerte={presence !== null && presence < CIBLE_PRESENCE - 7}
-            />
-            <ChiffreDocument
-              fond={teintes.heures}
-              libelle={t("chiffres.heures")}
-              valeur={
-                synthese.effectifs.length
+          <BandeauChiffresDocument
+            colonnes={3}
+            elements={[
+              {
+                libelle: t("chiffres.presence"),
+                valeur:
+                  presence === null ? ABSENT : tRapport("pourcent", { valeur: presence }),
+                detail: tRapport("fraction", {
+                  a: chiffres.effectifsPresents,
+                  b: chiffres.effectifsPrevus,
+                }),
+                ton:
+                  presence !== null && presence < CIBLE_PRESENCE - 7
+                    ? "erreur"
+                    : teintes.presence === "erreur"
+                      ? "erreur"
+                      : "neutre",
+              },
+              {
+                libelle: t("chiffres.heures"),
+                valeur: synthese.effectifs.length
                   ? tRapport("heures", { valeur: formaterQuantite(chiffres.heures) })
-                  : ABSENT
-              }
-              detail={synthese.effectifs.length ? t("chiffres.heuresDetail") : t("chiffres.heuresSousTraitants")}
-            />
-            <ChiffreDocument
-              fond={teintes.livraisons}
-              alerte={chiffres.livraisonsPartielles > 0}
-              libelle={t("chiffres.livraisons")}
-              valeur={chiffres.livraisons}
-              detail={t("chiffres.livraisonsDetail", { n: chiffres.livraisonsPartielles })}
-            />
-            <ChiffreDocument
-              fond={teintes.incidents}
-              libelle={t("chiffres.incidents")}
-              valeur={chiffres.incidents}
-              detail={t("chiffres.incidentsDetail", { n: chiffres.incidentsMajeurs })}
-              alerte={chiffres.incidentsMajeurs > 0}
-            />
-            <ChiffreDocument
-              fond={teintes.blocages}
-              libelle={t("chiffres.blocages")}
-              valeur={chiffres.blocages}
-              detail={chiffres.blocages ? t("chiffres.blocagesDetail") : t("chiffres.aucunBlocage")}
-              alerte={chiffres.blocages > 0}
-            />
-            <ChiffreDocument
-              fond={teintes.remise}
-              libelle={t("chiffres.remise")}
-              valeur={tauxRemise === null ? ABSENT : tRapport("pourcent", { valeur: tauxRemise })}
-              detail={t("chiffres.remiseDetail", { n: manquants.length })}
-              alerte={manquants.length > 0}
-            />
-          </div>
+                  : ABSENT,
+                detail: synthese.effectifs.length
+                  ? t("chiffres.heuresDetail")
+                  : t("chiffres.heuresSousTraitants"),
+                ton: "neutre",
+              },
+              {
+                libelle: t("chiffres.livraisons"),
+                valeur: chiffres.livraisons,
+                detail: t("chiffres.livraisonsDetail", { n: chiffres.livraisonsPartielles }),
+                ton: chiffres.livraisonsPartielles > 0 ? "avertissement" : "neutre",
+              },
+              {
+                libelle: t("chiffres.incidents"),
+                valeur: chiffres.incidents,
+                detail: t("chiffres.incidentsDetail", { n: chiffres.incidentsMajeurs }),
+                ton:
+                  chiffres.incidentsMajeurs > 0
+                    ? "erreur"
+                    : chiffres.incidents > 0
+                      ? "avertissement"
+                      : "neutre",
+              },
+              {
+                libelle: t("chiffres.blocages"),
+                valeur: chiffres.blocages,
+                detail: chiffres.blocages
+                  ? t("chiffres.blocagesDetail")
+                  : t("chiffres.aucunBlocage"),
+                ton: chiffres.blocages > 0 ? "erreur" : "neutre",
+              },
+              {
+                libelle: t("chiffres.remise"),
+                valeur:
+                  tauxRemise === null ? ABSENT : tRapport("pourcent", { valeur: tauxRemise }),
+                detail: t("chiffres.remiseDetail", { n: manquants.length }),
+                ton: manquants.length > 0 ? "erreur" : "neutre",
+              },
+            ]}
+          />
 
           <SectionDocument
             numero={1}
@@ -469,7 +486,7 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
           <SectionDocument numero={3} titre={t("sections.effectifs")}>
             {synthese.effectifs.length === 0 ? (
-              <p className="m-0 rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+              <p className="m-0 rounded-cadre bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
                 {t("effectifs.sousTraitance")}
               </p>
             ) : (
@@ -614,7 +631,7 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
           <SectionDocument numero={6} titre={t("sections.appreciation")}>
             {synthese.appreciation ? (
-              <blockquote className="m-0 rounded-lg border-l-4 border-secondary-700 bg-secondary-50 px-4 py-3">
+              <blockquote className="m-0 rounded-cadre border-l-4 border-secondary-700 bg-secondary-50 px-4 py-3">
                 <p className="m-0 text-xs font-medium text-neutral-600">
                   {t("appreciation.auteur", {
                     nom: synthese.appreciation.auteur,
@@ -624,7 +641,7 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
                 <p className="m-0 mt-1.5 text-sm text-neutral-800">{synthese.appreciation.texte}</p>
               </blockquote>
             ) : (
-              <p className="m-0 flex items-start gap-2 rounded-lg bg-avertissement-fond px-3 py-2 text-sm text-avertissement">
+              <p className="m-0 flex items-start gap-2 rounded-cadre bg-avertissement-fond px-3 py-2 text-sm text-avertissement">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 {t("appreciation.enAttente")}
               </p>
@@ -658,7 +675,7 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
           <SectionDocument numero={8} titre={t("sections.circuit")}>
             {synthese.circuit.length === 0 ? (
-              <p className="m-0 rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+              <p className="m-0 rounded-cadre bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
                 {t("horsCircuit")}
               </p>
             ) : (

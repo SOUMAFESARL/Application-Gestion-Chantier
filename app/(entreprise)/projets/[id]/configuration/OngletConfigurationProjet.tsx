@@ -25,6 +25,13 @@ import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
@@ -127,8 +134,7 @@ const CLES_STATUTS_ETUDE = ["validee", "en_cours", "a_lancer"] as const;
 const CLES_GRAVITES = ["critique", "majeure", "moderee"] as const;
 const CLES_STATUTS_DIFFICULTE = ["ouvert", "en_traitement", "resolu"] as const;
 
-const CHAMP_SELECT =
-  "flex h-10 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+const VALEUR_VIDE = "__vide__";
 
 interface EtatFormulaire {
   nom: string;
@@ -286,7 +292,7 @@ function CarteRubrique({
   return (
     <section
       id={`rubrique-${id}`}
-      className="scroll-mt-36 rounded-lg border border-solid border-neutral-200 bg-white shadow-xs"
+      className="scroll-mt-36 rounded-cadre border border-solid border-neutral-200 bg-white shadow-xs"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-neutral-200 bg-neutral-50/70 px-5 py-3.5">
         <div className="flex items-center gap-3">
@@ -322,29 +328,80 @@ function ChampSelect({
   disabled?: boolean;
   onChange: (valeur: string) => void;
 }) {
+  const optionsValides = options.filter((opt) => opt.libelle.length > 0);
   const valeurHorsListe =
-    valeur && !options.some((opt) => opt.libelle === valeur || opt.cle === valeur);
+    Boolean(valeur) && !optionsValides.some((opt) => opt.libelle === valeur);
+
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id} className="text-xs font-semibold text-neutral-700">
         {label}
       </Label>
-      <select
-        id={id}
+      <Select
         value={valeur}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className={CHAMP_SELECT}
+        onValueChange={(nouvelleValeur) =>
+          onChange(nouvelleValeur === VALEUR_VIDE ? "" : nouvelleValeur)
+        }
       >
-        <option value="">{placeholder}</option>
-        {valeurHorsListe && <option value={valeur}>{valeur}</option>}
-        {options.map((opt) => (
-          <option key={opt.cle} value={opt.libelle}>
-            {opt.libelle}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger id={id} size="champ" className="w-full">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={VALEUR_VIDE} className="text-muted-foreground">
+            {placeholder}
+          </SelectItem>
+          {valeurHorsListe && <SelectItem value={valeur}>{valeur}</SelectItem>}
+          {optionsValides.map((opt) => (
+            <SelectItem key={opt.cle} value={opt.libelle}>
+              {opt.libelle}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
+  );
+}
+
+function SelecteurCellule({
+  valeur,
+  options,
+  disabled,
+  ariaLabel,
+  onChange,
+}: {
+  valeur: string;
+  options: { cle: string; libelle: string }[];
+  disabled?: boolean;
+  ariaLabel?: string;
+  onChange: (valeur: string) => void;
+}) {
+  const optionsValides = options.filter((opt) => opt.libelle.length > 0);
+  const valeurHorsListe =
+    Boolean(valeur) && !optionsValides.some((opt) => opt.libelle === valeur);
+
+  return (
+    <Select
+      value={valeur || undefined}
+      disabled={disabled}
+      onValueChange={onChange}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={ariaLabel}
+        className="w-full bg-card px-2 text-xs shadow-none"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {valeurHorsListe && <SelectItem value={valeur}>{valeur}</SelectItem>}
+        {optionsValides.map((opt) => (
+          <SelectItem key={opt.cle} value={opt.libelle}>
+            {opt.libelle}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -879,7 +936,7 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
   return (
     <div className="flex flex-col gap-6">
       {/* Barre supérieure : jauge de complétion et boutons d'action */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-solid border-neutral-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-cadre border border-solid border-neutral-200 bg-white p-4 shadow-xs">
         <div className="flex items-center gap-2.5">
           <div className="h-2 w-28 overflow-hidden rounded-full bg-neutral-200">
             <div
@@ -927,7 +984,7 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
 
       {/* Corps en 2 colonnes : sommaire latéral des 9 rubriques + panneaux de saisie */}
       <div className="grid grid-cols-[260px_1fr] items-start gap-6 max-lg:grid-cols-1">
-        <aside className="sticky top-28 flex flex-col gap-3 rounded-lg border border-solid border-neutral-200 bg-white p-3.5 shadow-xs max-lg:static">
+        <aside className="sticky top-28 flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-white p-3.5 shadow-xs max-lg:static">
           <span className="px-2 text-xs font-bold tracking-wider text-neutral-500 uppercase">
             {t("rubriquesTitre")}
           </span>
@@ -2398,18 +2455,16 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
                               />
                             </td>
                             <td className="p-1.5">
-                              <select
-                                value={ligne.statut}
-                                onChange={(e) => majLigne("statut", e.target.value)}
+                              <SelecteurCellule
+                                valeur={ligne.statut}
+                                onChange={(val) => majLigne("statut", val)}
                                 disabled={!peutModifier}
-                                className={cn(CHAMP_SELECT, "h-8 py-1 text-xs")}
-                              >
-                                {CLES_STATUTS_ETUDE.map((cle) => (
-                                  <option key={cle} value={t(`options.statutsEtude.${cle}`)}>
-                                    {t(`options.statutsEtude.${cle}`)}
-                                  </option>
-                                ))}
-                              </select>
+                                ariaLabel={t("tableaux.etudes.statut")}
+                                options={CLES_STATUTS_ETUDE.map((cle) => ({
+                                  cle,
+                                  libelle: t(`options.statutsEtude.${cle}`),
+                                }))}
+                              />
                             </td>
                             <td className="p-1.5">
                               <Input
@@ -2591,9 +2646,6 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
                           code,
                           libelle: libelleStatutComposante(code),
                         }));
-                        const statutHorsListe =
-                          ligne.statut &&
-                          !libellesStatuts.some((s) => s.libelle === ligne.statut);
                         return (
                           <tr
                             key={idx}
@@ -2651,21 +2703,16 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
                               />
                             </td>
                             <td className="p-1.5">
-                              <select
-                                value={ligne.statut}
-                                onChange={(e) => majLigne("statut", e.target.value)}
+                              <SelecteurCellule
+                                valeur={ligne.statut}
+                                onChange={(val) => majLigne("statut", val)}
                                 disabled={!peutModifier}
-                                className={cn(CHAMP_SELECT, "h-8 py-1 text-xs")}
-                              >
-                                {statutHorsListe && (
-                                  <option value={ligne.statut}>{ligne.statut}</option>
-                                )}
-                                {libellesStatuts.map((item) => (
-                                  <option key={item.code} value={item.libelle}>
-                                    {item.libelle}
-                                  </option>
-                                ))}
-                              </select>
+                                ariaLabel={t("tableaux.lots.statut")}
+                                options={libellesStatuts.map((item) => ({
+                                  cle: item.code,
+                                  libelle: item.libelle,
+                                }))}
+                              />
                             </td>
                             <td className="p-1.5">
                               <Input
@@ -2780,18 +2827,16 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
                               />
                             </td>
                             <td className="p-1.5">
-                              <select
-                                value={ligne.gravite}
-                                onChange={(e) => majLigne("gravite", e.target.value)}
+                              <SelecteurCellule
+                                valeur={ligne.gravite}
+                                onChange={(val) => majLigne("gravite", val)}
                                 disabled={!peutModifier}
-                                className={cn(CHAMP_SELECT, "h-8 py-1 text-xs")}
-                              >
-                                {CLES_GRAVITES.map((cle) => (
-                                  <option key={cle} value={t(`options.gravites.${cle}`)}>
-                                    {t(`options.gravites.${cle}`)}
-                                  </option>
-                                ))}
-                              </select>
+                                ariaLabel={t("tableaux.difficultes.gravite")}
+                                options={CLES_GRAVITES.map((cle) => ({
+                                  cle,
+                                  libelle: t(`options.gravites.${cle}`),
+                                }))}
+                              />
                             </td>
                             <td className="p-1.5">
                               <SelecteurDate
@@ -2803,18 +2848,16 @@ function FormulaireConfigurationProjet({ projet }: { projet: Projet }) {
                               />
                             </td>
                             <td className="p-1.5">
-                              <select
-                                value={ligne.statut}
-                                onChange={(e) => majLigne("statut", e.target.value)}
+                              <SelecteurCellule
+                                valeur={ligne.statut}
+                                onChange={(val) => majLigne("statut", val)}
                                 disabled={!peutModifier}
-                                className={cn(CHAMP_SELECT, "h-8 py-1 text-xs")}
-                              >
-                                {CLES_STATUTS_DIFFICULTE.map((cle) => (
-                                  <option key={cle} value={t(`options.statutsDifficulte.${cle}`)}>
-                                    {t(`options.statutsDifficulte.${cle}`)}
-                                  </option>
-                                ))}
-                              </select>
+                                ariaLabel={t("tableaux.difficultes.statut")}
+                                options={CLES_STATUTS_DIFFICULTE.map((cle) => ({
+                                  cle,
+                                  libelle: t(`options.statutsDifficulte.${cle}`),
+                                }))}
+                              />
                             </td>
                             {peutModifier && (
                               <td className="p-1.5 text-center">

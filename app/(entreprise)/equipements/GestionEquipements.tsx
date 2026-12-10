@@ -328,28 +328,28 @@ export function GestionEquipements() {
       <EnTetePage titre={t("titre")} description={t("sousTitre")} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>{t("kpi.total")}</span>
             <Truck className="size-4 text-neutral-400" aria-hidden="true" />
           </div>
           <p className="mt-1 text-2xl font-bold text-neutral-900 tabular-nums">{kpis.total}</p>
         </div>
-        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>{t("kpi.disponibles")}</span>
             <CheckCircle2 className="size-4 text-succes" aria-hidden="true" />
           </div>
           <p className="mt-1 text-2xl font-bold text-succes tabular-nums">{kpis.disponibles}</p>
         </div>
-        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>{t("kpi.affectes")}</span>
             <Truck className="size-4 text-primary-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-2xl font-bold text-primary-700 tabular-nums">{kpis.affectes}</p>
         </div>
-        <div className="rounded-xl border border-neutral-200 bg-card p-4">
+        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>{t("kpi.maintenance")}</span>
             <Wrench className="size-4 text-avertissement" aria-hidden="true" />
@@ -411,7 +411,7 @@ export function GestionEquipements() {
             </div>
 
             {filtres.length === 0 ? (
-              <p className="rounded-xl border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
+              <p className="rounded-cadre border border-neutral-200 bg-card p-4 text-center text-sm text-neutral-500">
                 {filtresActifs ? t("aucunResultatFiltre") : t("aucunEquipement")}
               </p>
             ) : (
@@ -419,7 +419,7 @@ export function GestionEquipements() {
                 {filtres.map((item) => (
                   <li
                     key={item.id}
-                    className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-card p-4"
+                    className="flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-card p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <button

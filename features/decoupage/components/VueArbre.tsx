@@ -100,7 +100,6 @@ export function VueArbre({ projet }: { projet: Projet }) {
   const [criteresRecherche, setCriteresRecherche] = useState<CriteresRechercheElements>(
     CRITERES_RECHERCHE_ELEMENTS_VIDES,
   );
-  const [modeFiltreVue, setModeFiltreVue] = useState(false);
   const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
   const [demandeScroll, setDemandeScroll] = useState<{ id: string; nonce: number } | null>(null);
 
@@ -169,7 +168,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
     [criteresRecherche, voitMontants],
   );
 
-  const vueFiltreeActive = modeFiltreVue && rechercheActive;
+  const vueFiltreeActive = rechercheActive;
 
   const surAccederElement = useCallback(
     (el: ElementRecherchable) => {
@@ -317,8 +316,6 @@ export function VueArbre({ projet }: { projet: Projet }) {
           onCriteresChange={setCriteresRecherche}
           voitMontants={voitMontants}
           onAccederElement={surAccederElement}
-          modeFiltreVue={modeFiltreVue}
-          onModeFiltreVueChange={setModeFiltreVue}
           resultatsPrecalcules={resultatsRecherche}
         />
       )}
@@ -334,7 +331,6 @@ export function VueArbre({ projet }: { projet: Projet }) {
                 size="sm"
                 onClick={() => {
                   setCriteresRecherche(CRITERES_RECHERCHE_ELEMENTS_VIDES);
-                  setModeFiltreVue(false);
                 }}
               >
                 {tRecherche("reinitialiserFiltres")}
@@ -449,7 +445,9 @@ function TableauArbre({
         colonne.display({
           id: "montant",
           header: () => t("colonnes.montant"),
-          cell: ({ row }) => <Montant une={row.original} voitMontants={voitMontants} />,
+          cell: ({ row }) => (
+            <Montant une={row.original} voitMontants={voitMontants} format="milliers" />
+          ),
         }),
         colonne.display({
           id: "physique",
@@ -492,7 +490,7 @@ function TableauArbre({
   return (
     <div
       ref={conteneurRef}
-      className="overflow-x-auto rounded-lg border border-solid border-neutral-200 bg-neutral-0"
+      className="overflow-x-auto rounded-cadre border border-solid border-neutral-200 bg-neutral-0"
     >
       <Table className="min-w-max">
         <TableHeader>

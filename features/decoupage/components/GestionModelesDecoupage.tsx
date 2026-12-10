@@ -156,7 +156,7 @@ export function GestionModelesDecoupage() {
       : "vide";
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-neutral-900">{t("titre")}</h2>
@@ -240,7 +240,7 @@ export function GestionModelesDecoupage() {
             </span>
 
             {modelesFiltres.length === 0 ? (
-              <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-center text-xs text-neutral-500">
+              <p className="rounded-cadre border border-neutral-200 bg-neutral-50 p-4 text-center text-xs text-neutral-500">
                 {t("aucunModeleFiltre")}
               </p>
             ) : (
@@ -257,7 +257,7 @@ export function GestionModelesDecoupage() {
                         type="button"
                         onClick={() => choisirModeleCatalogue(m)}
                         className={cn(
-                          "flex w-full flex-col gap-1.5 rounded-lg border p-3 text-left transition-colors",
+                          "flex w-full flex-col gap-1.5 rounded-cadre border p-3 text-left transition-colors",
                           actif
                             ? "border-primary-600 bg-primary-50/50"
                             : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
@@ -316,7 +316,7 @@ export function GestionModelesDecoupage() {
           </div>
 
           {/* Colonne droite : détail / éditeur */}
-          <div className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
+          <div className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/40 p-4 lg:col-span-8">
             {!enCreation && requeteDetail.isPending ? (
               <EtatChargement />
             ) : !enCreation && requeteDetail.isError ? (

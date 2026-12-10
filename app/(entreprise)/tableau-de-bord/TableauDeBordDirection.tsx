@@ -48,9 +48,9 @@ function SqueletteTableauDeBord() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Skeleton className="h-80 rounded-xl lg:col-span-7" />
-        <Skeleton className="h-80 rounded-xl lg:col-span-5" />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Skeleton className="h-96 rounded-cadre" />
+        <Skeleton className="h-96 rounded-cadre" />
       </div>
     </div>
   );
@@ -137,7 +137,7 @@ export function TableauDeBordDirection() {
     return (
       <div className="flex flex-col gap-6">
         <EnTeteDirection donnees={donnees} onNouveauProjet={ouvrirCreation} />
-        <section className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-primary-300 bg-neutral-50 px-6 py-16 text-center">
+        <section className="flex flex-col items-center gap-3 rounded-cadre border border-dashed border-primary-300 bg-neutral-50 px-6 py-16 text-center">
           <span className="mb-2 flex size-16 items-center justify-center rounded-full bg-primary-50 text-primary-600">
             <Building2 className="size-8" aria-hidden="true" />
           </span>
@@ -164,13 +164,13 @@ export function TableauDeBordDirection() {
 
       <IndicateursDirection donnees={donnees} voitMontants={voitMontants} />
 
-      <div className="grid items-stretch gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <GraphiqueCategoriesOuvrage donnees={donnees} voitMontants={voitMontants} />
-        </div>
-        <div className="lg:col-span-5">
-          <ChantiersAttention chantiers={donnees.chantiers} alertes={alertesVisibles} />
-        </div>
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
+        <GraphiqueCategoriesOuvrage donnees={donnees} voitMontants={voitMontants} />
+        <ChantiersAttention
+          chantiers={donnees.chantiers}
+          alertes={alertesVisibles}
+          peutLireAlertes={peutLireAlertes}
+        />
       </div>
 
       {tiroir}

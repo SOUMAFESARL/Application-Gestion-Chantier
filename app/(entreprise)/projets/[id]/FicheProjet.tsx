@@ -566,7 +566,7 @@ function CarteCle({
         // `@container` : la carte se mesure elle-même. Entre 1024 et ~1280 px,
         // trois cartes côte à côte à côté de la barre latérale n'ont que
         // ~220 px utiles — le badge d'état et les grands chiffres débordaient.
-        "@container flex min-w-0 flex-col gap-4 rounded-xl border border-solid p-4 shadow-md sm:p-5",
+        "@container flex min-w-0 flex-col gap-4 rounded-cadre border border-solid p-4 shadow-md sm:p-5",
         FOND_INDICATEUR[pastille],
       )}
     >
@@ -574,7 +574,7 @@ function CarteCle({
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             className={cn(
-              "flex size-9 items-center justify-center rounded-lg",
+              "flex size-9 items-center justify-center rounded-cadre",
               "bg-neutral-0 shadow-xs",
               ICONE[pastille],
             )}
@@ -1351,7 +1351,7 @@ function ChiffreStructure({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1 rounded-lg border border-solid p-3",
+        "flex flex-col gap-1 rounded-cadre border border-solid p-3",
         FOND_INDICATEUR[teinte],
       )}
     >

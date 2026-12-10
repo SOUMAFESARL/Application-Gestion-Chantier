@@ -86,11 +86,11 @@ function MarqueCompacte({
           <img
             src={marqueEntreprise.logo}
             alt={nomEntreprise}
-            className="size-12 rounded-xl border border-neutral-200 bg-neutral-0 object-contain p-1 shadow-xs"
+            className="size-12 rounded-cadre border border-neutral-200 bg-neutral-0 object-contain p-1 shadow-xs"
           />
         ) : (
           <span
-            className="flex size-12 items-center justify-center rounded-xl text-base font-bold text-neutral-0 shadow-xs"
+            className="flex size-12 items-center justify-center rounded-cadre text-base font-bold text-neutral-0 shadow-xs"
             style={{ backgroundColor: accent }}
             aria-hidden="true"
           >
@@ -219,11 +219,11 @@ export function PanneauMarqueDegrade({
           <img
             src={marqueEntreprise.logo}
             alt={nomEntreprise}
-            className="size-20 rounded-2xl bg-neutral-0 object-contain p-2 shadow-md"
+            className="size-20 rounded-cadre bg-neutral-0 object-contain p-2 shadow-md"
           />
         ) : (
           <span
-            className="flex size-20 items-center justify-center rounded-2xl border border-neutral-0/20 text-2xl font-bold text-neutral-0 shadow-md"
+            className="flex size-20 items-center justify-center rounded-cadre border border-neutral-0/20 text-2xl font-bold text-neutral-0 shadow-md"
             style={{ backgroundColor: accent }}
             aria-hidden="true"
           >

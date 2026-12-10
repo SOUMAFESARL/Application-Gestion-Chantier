@@ -111,7 +111,7 @@ function RedactionValidation({ synthese, demande }: { synthese: SynthesePeriodiq
   return (
     <section
       aria-labelledby="titre-redaction-synthese"
-      className="flex flex-col gap-4 rounded-xl border border-solid border-primary-200 bg-primary-50 p-4 print:hidden"
+      className="flex flex-col gap-4 rounded-cadre border border-solid border-primary-200 bg-primary-50 p-4 print:hidden"
     >
       <div className="flex items-start gap-3">
         <FilePenLine className="mt-0.5 size-5 shrink-0 text-primary-600" aria-hidden="true" />
@@ -126,7 +126,7 @@ function RedactionValidation({ synthese, demande }: { synthese: SynthesePeriodiq
       {rejet && (
         <p
           role="alert"
-          className="m-0 flex items-start gap-2 rounded-lg bg-erreur-fond px-3 py-2 text-sm text-erreur"
+          className="m-0 flex items-start gap-2 rounded-cadre bg-erreur-fond px-3 py-2 text-sm text-erreur"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {t("rejetee", { motif: rejet.commentaire ?? "" })}
@@ -245,7 +245,7 @@ function LigneObjectif({
     <div
       role="group"
       aria-label={t("objectifNumero", { n: rang + 1 })}
-      className="grid grid-cols-1 gap-2 rounded-lg border border-solid border-neutral-200 bg-card p-3 sm:grid-cols-12"
+      className="grid grid-cols-1 gap-2 rounded-cadre border border-solid border-neutral-200 bg-card p-3 sm:grid-cols-12"
     >
       <div className="flex flex-col gap-1 sm:col-span-2">
         <Label htmlFor={`${id}-lot`} className="text-xs">
@@ -378,7 +378,7 @@ function DecisionApprobation({
     <>
       <section
         aria-labelledby="titre-decision-synthese"
-        className="flex flex-col gap-3 rounded-xl border border-solid border-primary-200 bg-primary-50 p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-cadre border border-solid border-primary-200 bg-primary-50 p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-start gap-3">
           <PenLine className="mt-0.5 size-5 shrink-0 text-primary-600" aria-hidden="true" />

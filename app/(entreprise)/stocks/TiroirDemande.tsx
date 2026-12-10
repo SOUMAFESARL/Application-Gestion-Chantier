@@ -179,7 +179,7 @@ export function TiroirDemande({
                         disabled={enCours || demande !== null}
                       >
                         <FormControl>
-                          <SelectTrigger className="w-full bg-card" onBlur={field.onBlur}>
+                          <SelectTrigger size="champ" className="w-full" onBlur={field.onBlur}>
                             <SelectValue placeholder={t("choisir")} />
                           </SelectTrigger>
                         </FormControl>

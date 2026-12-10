@@ -29,7 +29,7 @@ export function CadreForfait({
     <Card
       className={cn(
         "flex flex-1 flex-col gap-5 border-0 p-6 shadow-none",
-        populaire ? "rounded-xl bg-neutral-0" : "bg-primary-50",
+        populaire ? "rounded-cadre bg-neutral-0" : "bg-primary-50",
       )}
     >
       {children}
@@ -39,7 +39,7 @@ export function CadreForfait({
   if (!populaire) return contenu;
 
   return (
-    <div className="flex flex-col rounded-2xl bg-linear-to-b from-primary-600 via-primary-500 to-primary-300 px-1 pb-1 shadow-lg shadow-primary-500/30 lg:-mt-9">
+    <div className="flex flex-col rounded-[calc(var(--card-radius)+4px)] bg-linear-to-b from-primary-600 via-primary-500 to-primary-300 px-1 pb-1 shadow-lg shadow-primary-500/30 lg:-mt-9">
       <p className="flex h-8 items-center justify-center gap-1.5 text-xs font-medium text-neutral-0">
         <Zap size={12} className="fill-current" aria-hidden="true" />
         {libellePopulaire}
@@ -62,7 +62,7 @@ export function BasculePeriodicite<T extends string>({
   // `border-0 bg-transparent` : sans preflight, un `button` garde le cadre
   // et le fond gris du navigateur.
   return (
-    <div className="inline-flex w-fit items-center gap-1 rounded-lg bg-neutral-100 p-1">
+    <div className="inline-flex w-fit items-center gap-1 rounded-cadre bg-neutral-100 p-1">
       {options.map((option) => (
         <button
           key={option.valeur}

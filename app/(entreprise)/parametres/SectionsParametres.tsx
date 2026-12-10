@@ -43,9 +43,9 @@ export function SectionsParametres() {
         <li key={href}>
           <Link
             href={href}
-            className="flex h-full items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-0 p-5 shadow-sm transition-colors hover:border-primary-500 focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none"
+            className="flex h-full items-start gap-3 rounded-cadre border border-neutral-200 bg-neutral-0 p-5 shadow-sm transition-colors hover:border-primary-500 focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-600">
               <Icone className="size-5" aria-hidden="true" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">

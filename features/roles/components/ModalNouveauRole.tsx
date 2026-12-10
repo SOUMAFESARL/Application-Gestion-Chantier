@@ -210,7 +210,7 @@ export function ModalNouveauRole({
               {t("champModele")}
             </Label>
             <Select value={modele} onValueChange={copierDepuis}>
-              <SelectTrigger id="role-modele" className="w-full data-placeholder:text-neutral-400">
+              <SelectTrigger id="role-modele" size="champ" className="w-full data-placeholder:text-neutral-400">
                 <SelectValue placeholder={t("choisirModele")} />
               </SelectTrigger>
               <SelectContent>

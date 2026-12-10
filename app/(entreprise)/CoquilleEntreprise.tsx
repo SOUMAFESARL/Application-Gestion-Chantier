@@ -47,7 +47,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
@@ -399,24 +398,6 @@ export default function LayoutApp({ children }: LayoutAppProps) {
     <FournisseurDroits droits={droits}>
       <SidebarProvider>
         <Sidebar collapsible="icon">
-          <SidebarHeader>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild>
-                  <Link href={accueil}>
-                    <BandeauMarqueEntreprise
-                      nom={nomEntreprise}
-                      logoUrl={logoUrl}
-                      logoUrlRetina={logoUrlRetina}
-                      masquerNomEnModeIcone
-                      enChargement={marqueEnChargement}
-                    />
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarHeader>
-
           <SidebarContent>
             {GROUPES_NAVIGATION.map((groupe) => {
               const entreesVisibles = groupe.entrees.filter((entree) => voit(entree.href));
@@ -522,21 +503,11 @@ export default function LayoutApp({ children }: LayoutAppProps) {
           >
             <SidebarTrigger />
 
-            <div className="min-w-0 md:hidden">
-              <BandeauMarqueEntreprise
-                nom={nomEntreprise}
-                logoUrl={logoUrl}
-                logoUrlRetina={logoUrlRetina}
-                href={accueil}
-                enChargement={marqueEnChargement}
-              />
-            </div>
-
             <div className="hidden min-w-0 items-center sm:flex">
               <FilAriane />
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-3">
               <IncarnationBarreHaut profil={profil} incarnation={incarnation} />
 
               {peutVoirAbonnement && estEnEssaiOuCritique && abonnement && (
@@ -552,13 +523,25 @@ export default function LayoutApp({ children }: LayoutAppProps) {
                   />
                 </span>
               )}
+
+              {peutVoirAbonnement && estEnEssaiOuCritique && abonnement && (
+                <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
+              )}
+
+              <BandeauMarqueEntreprise
+                nom={nomEntreprise}
+                logoUrl={logoUrl}
+                logoUrlRetina={logoUrlRetina}
+                href={accueil}
+                enChargement={marqueEnChargement}
+              />
             </div>
           </header>
 
           {afficherBanniereLogo && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/20 bg-primary-50 px-4 py-2.5 text-sm sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-cadre bg-primary text-primary-foreground">
                   <ImagePlus className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">

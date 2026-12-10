@@ -96,7 +96,7 @@ export function SignatureRapport({ rapport }: { rapport: RapportJournalier }) {
     return (
       <section
         aria-labelledby="titre-rejet-rapport"
-        className="flex flex-col gap-3 rounded-xl border border-solid border-erreur bg-erreur-fond p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-cadre border border-solid border-erreur bg-erreur-fond p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-start gap-3">
           <Undo2 className="mt-0.5 size-5 shrink-0 text-erreur" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function SignatureRapport({ rapport }: { rapport: RapportJournalier }) {
     <>
       <section
         aria-labelledby="titre-signature"
-        className="flex flex-col gap-3 rounded-xl border border-solid border-primary-200 bg-primary-50 p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-cadre border border-solid border-primary-200 bg-primary-50 p-4 print:hidden sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-start gap-3">
           <PenLine className="mt-0.5 size-5 shrink-0 text-primary-600" aria-hidden="true" />

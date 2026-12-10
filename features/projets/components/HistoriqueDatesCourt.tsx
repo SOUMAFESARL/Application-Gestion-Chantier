@@ -34,7 +34,7 @@ export function HistoriqueDatesCourt({ objet, id }: Props) {
   if (evenements.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50/50 p-3">
+    <div className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-3">
       <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
         <History className="size-3.5 text-neutral-500" aria-hidden="true" />
         <span>{t("historiqueTitre")}</span>

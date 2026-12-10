@@ -237,7 +237,7 @@ export function SectionBlocages({
       erreur={erreur}
     >
       {ouvertsDisponibles.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-avertissement/30 bg-avertissement-fond p-3">
+        <div className="flex flex-col gap-2 rounded-cadre border border-avertissement/30 bg-avertissement-fond p-3">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-avertissement">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             {t("blocages.ouvertsTitre")}
@@ -477,7 +477,7 @@ export function SectionPhotos({
             const photo = photos[rang];
             if (!photo) return null;
             return (
-              <li key={ligne.idChamp} className="overflow-hidden rounded-lg border border-neutral-200 bg-card">
+              <li key={ligne.idChamp} className="overflow-hidden rounded-cadre border border-neutral-200 bg-card">
                 <div className="relative aspect-[4/3] bg-neutral-100">
                   {photo.url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -574,7 +574,7 @@ export function SectionPhotos({
           {Array.from({ length: traitement }, (_, rang) => (
             <li
               key={`traitement-${rang}`}
-              className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed border-neutral-300 text-neutral-500"
+              className="flex aspect-[4/3] items-center justify-center rounded-cadre border border-dashed border-neutral-300 text-neutral-500"
             >
               <LoaderCircle className="size-5 animate-spin" aria-label={t("photos.traitement")} />
             </li>
@@ -637,7 +637,7 @@ export function SectionPiecesJointes() {
             const piece = pieces[rang];
             if (!piece) return null;
             return (
-              <li key={ligne.idChamp} className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-card p-2">
+              <li key={ligne.idChamp} className="flex items-center gap-3 rounded-cadre border border-neutral-200 bg-card p-2">
                 <FileText className="size-5 shrink-0 text-neutral-500" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-neutral-900">{piece.nom}</span>
@@ -659,7 +659,7 @@ export function SectionPiecesJointes() {
             );
           })}
           {traitement > 0 && (
-            <li className="flex items-center justify-center rounded-lg border border-dashed border-neutral-300 p-3 text-neutral-500">
+            <li className="flex items-center justify-center rounded-cadre border border-dashed border-neutral-300 p-3 text-neutral-500">
               <LoaderCircle className="size-5 animate-spin" aria-label={t("piecesJointes.traitement")} />
             </li>
           )}

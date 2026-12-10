@@ -64,7 +64,7 @@ export function OngletInventaires() {
   return (
     <div className="flex flex-col gap-5">
       {projetsInventaire.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <Select value={projetOuverture} onValueChange={setProjetOuverture}>
               <SelectTrigger className="w-64 bg-card">
@@ -109,7 +109,7 @@ export function OngletInventaires() {
             return (
               <div
                 key={inv.id}
-                className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

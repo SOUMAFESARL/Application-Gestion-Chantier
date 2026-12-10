@@ -199,7 +199,7 @@ export function TiroirCommande({
               className={TIROIR_CORPS}
             >
               {demande ? (
-                <dl className="grid grid-cols-2 gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm">
+                <dl className="grid grid-cols-2 gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-sm">
                   <div>
                     <dt className="text-xs text-neutral-500">{t("chantier")}</dt>
                     <dd className="font-medium text-neutral-900">{libelleProjet(demande.projetId)}</dd>
@@ -222,7 +222,7 @@ export function TiroirCommande({
                       </FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
                         <FormControl>
-                          <SelectTrigger className="w-full bg-card" onBlur={field.onBlur}>
+                          <SelectTrigger size="champ" className="w-full" onBlur={field.onBlur}>
                             <SelectValue placeholder={t("choisir")} />
                           </SelectTrigger>
                         </FormControl>
@@ -316,7 +316,7 @@ export function TiroirCommande({
                 control={form.control}
                 name="transmettre"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-2.5 space-y-0 rounded-lg border border-neutral-200 p-3">
+                  <FormItem className="flex flex-row items-center gap-2.5 space-y-0 rounded-cadre border border-neutral-200 p-3">
                     <FormControl>
                       <Checkbox
                         checked={field.value}

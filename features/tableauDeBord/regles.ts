@@ -10,16 +10,77 @@ import type {
   CategorieOuvrage,
   LigneChantier,
   MetriquesTableauDeBord,
+  NiveauRetard,
   NiveauSante,
+  ResultatChantiersPortefeuille,
   TableauDeBord,
+  TrancheChantierPortefeuille,
+  TrancheSurveillance,
 } from "./types";
 
 export { SEUIL_SANTE_BON, SEUIL_SANTE_VIGILANCE };
+
+export const SEUIL_RETARD_MODERE = 5;
+export const SEUIL_RETARD_ELEVE = 15;
+export const SEUIL_RETARD_CRITIQUE = 25;
 
 export function niveauSante(indice: number): NiveauSante {
   if (indice >= SEUIL_SANTE_BON) return "BON";
   if (indice >= SEUIL_SANTE_VIGILANCE) return "VIGILANCE";
   return "CRITIQUE";
+}
+
+export function retardPourcent(ligne: LigneChantier): number {
+  if (ligne.deltaRetard !== null) {
+    return Math.max(0, Math.round(ligne.deltaRetard * 10) / 10);
+  }
+  return Math.max(0, Math.round(-ligne.ecart * 10) / 10);
+}
+
+export function niveauRetard(ligne: LigneChantier): NiveauRetard {
+  const retard = retardPourcent(ligne);
+  if (retard > SEUIL_RETARD_CRITIQUE) return "CRITIQUE";
+  if (retard > SEUIL_RETARD_ELEVE) return "ELEVE";
+  if (retard > SEUIL_RETARD_MODERE || ligne.statut === "EN_RETARD") return "MODERE";
+  return "CONFORME";
+}
+
+const ORDRE_SANTE: NiveauSante[] = ["CRITIQUE", "VIGILANCE", "BON"];
+const ORDRE_RETARD: NiveauRetard[] = ["CRITIQUE", "ELEVE", "MODERE", "CONFORME"];
+
+export function classerParSante(lignes: LigneChantier[]): TrancheSurveillance<NiveauSante>[] {
+  const suivis = chantiersSuivis(lignes);
+  const groupes: Record<NiveauSante, LigneChantier[]> = {
+    CRITIQUE: [],
+    VIGILANCE: [],
+    BON: [],
+  };
+  for (const ligne of suivis) {
+    groupes[niveauSante(ligne.indiceSante)].push(ligne);
+  }
+  return ORDRE_SANTE.map((cle) => {
+    const chantiers = [...groupes[cle]].sort((a, b) => a.indiceSante - b.indiceSante);
+    return { cle, nombre: chantiers.length, chantiers };
+  });
+}
+
+export function classerParRetard(lignes: LigneChantier[]): TrancheSurveillance<NiveauRetard>[] {
+  const suivis = chantiersSuivis(lignes);
+  const groupes: Record<NiveauRetard, LigneChantier[]> = {
+    CRITIQUE: [],
+    ELEVE: [],
+    MODERE: [],
+    CONFORME: [],
+  };
+  for (const ligne of suivis) {
+    groupes[niveauRetard(ligne)].push(ligne);
+  }
+  return ORDRE_RETARD.map((cle) => {
+    const chantiers = [...groupes[cle]].sort(
+      (a, b) => retardPourcent(b) - retardPourcent(a),
+    );
+    return { cle, nombre: chantiers.length, chantiers };
+  });
 }
 
 const RANG_NIVEAU: Record<NiveauSante, number> = { CRITIQUE: 0, VIGILANCE: 1, BON: 2 };
@@ -216,10 +277,69 @@ export function calculerCategoriesOuvrage(
       libelle: libelleAutres,
       nombreProjets: reste.reduce((acc, c) => acc + c.nombreProjets, 0),
       montantTotal: reste.reduce((acc, c) => acc + c.montantTotal, 0),
+      codesInclus: reste.map((c) => c.code),
     });
   }
 
   return [...principales, ...nonCategorises];
+}
+
+export function calculerChantiersPortefeuille(
+  donnees: TableauDeBord,
+  options: {
+    codeCategorie?: string | null;
+    codesInclus?: readonly string[];
+    parMontant: boolean;
+  },
+): ResultatChantiersPortefeuille {
+  const { codeCategorie, codesInclus, parMontant } = options;
+
+  const filtres = donnees.chantiers.filter((ligne) => {
+    if (ligne.statut === "DESACTIVE" || ligne.statut === "RESILIE" || ligne.statut === "ARCHIVE") {
+      return false;
+    }
+    if (!codeCategorie) return true;
+    if (codeCategorie === CODE_NON_CATEGORISE) return !ligne.typeProjet;
+    if (codeCategorie === CODE_AUTRES_CATEGORIES) {
+      return ligne.typeProjet !== null && Boolean(codesInclus?.includes(ligne.typeProjet));
+    }
+    return ligne.typeProjet === codeCategorie;
+  });
+
+  const bruts = filtres.map((ligne) => ({
+    id: ligne.id,
+    nom: ligne.nom,
+    reference: ligne.reference,
+    ville: ligne.ville,
+    codeCategorie: ligne.typeProjet || CODE_NON_CATEGORISE,
+    montant: ligne.budgetInitial ?? ligne.montantMarche ?? 0,
+    avancementReel: Math.max(0, Math.round(ligne.avancementReel * 10) / 10),
+  }));
+
+  const totalMontant = bruts.reduce((acc, item) => acc + item.montant, 0);
+  const aDesMontants = totalMontant > 0;
+  const aDeLAvancement = bruts.some((item) => item.avancementReel > 0);
+
+  const modeEffectif: ResultatChantiersPortefeuille["modeEffectif"] =
+    parMontant && aDesMontants ? "montant" : aDeLAvancement ? "avancement" : "egal";
+
+  const tranches: TrancheChantierPortefeuille[] = bruts
+    .map((item) => ({
+      ...item,
+      valeurGraphique:
+        modeEffectif === "montant"
+          ? item.montant
+          : modeEffectif === "avancement"
+            ? item.avancementReel
+            : 1,
+    }))
+    .sort((a, b) => b.valeurGraphique - a.valeurGraphique || a.nom.localeCompare(b.nom, "fr"));
+
+  return {
+    tranches,
+    modeEffectif,
+    totalMontant,
+  };
 }
 
 export function restreindreTableauDeBord(

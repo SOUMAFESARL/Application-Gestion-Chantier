@@ -3,165 +3,259 @@
 import { Eye, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useMemo, useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { aideColonnes } from "@/components/ui/data-table";
+import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
+  BORD_DROIT_TABLEAU,
+  FiltreTableau,
+  RechercheTableau,
+  TableauListe,
+} from "@/components/ui/tableau-liste";
+import {
+  CRITERES_VALIDATION_INITIAUX,
   codesLots,
-  rapportsRejetes,
-  tauxPresence,
-  validationsEnAttente,
+  criteresValidationActifs,
+  filtrerCircuitValidation,
+  lignesCircuitValidation,
 } from "@/features/chantier";
-import type { EntreeJournal, Journal, ValidationEnAttente } from "@/features/chantier";
-import { formaterDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import type {
+  CriteresValidation,
+  FiltreCircuitValidation,
+  Journal,
+  LigneCircuitValidation,
+} from "@/features/chantier";
+import { formaterDate, formaterJourMoisNumerique } from "@/lib/format";
 
-import { BLOC, BLOC_CORPS, BLOC_ENTETE, BLOC_SOUS_TITRE, BLOC_TITRE } from "./classes";
 import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact } from "./composants";
+
+const colonne = aideColonnes<LigneCircuitValidation>();
+
+const FILTRES_ETAT: Exclude<FiltreCircuitValidation, "TOUS">[] = [
+  "EN_ATTENTE",
+  "HORS_DELAI",
+  "REJETE",
+];
 
 export function FileValidation({ journal, maintenant }: { journal: Journal; maintenant: Date }) {
   const t = useTranslations("journal.validations");
-  const file = validationsEnAttente(journal.entrees, maintenant);
-  const rejetes = rapportsRejetes(journal.entrees).slice(0, 5);
-  const enAttenteValidation = file.filter((ligne) => ligne.etape.role === "VALIDATION").length;
-  const horsDelai = file.filter((ligne) => ligne.horsDelai).length;
+  const tHist = useTranslations("journal.historique");
+  const tSituation = useTranslations("journal.situation");
+  const tCircuit = useTranslations("journal.circuit");
+
+  const [criteres, setCriteres] = useState<CriteresValidation>(CRITERES_VALIDATION_INITIAUX);
+
+  const toutesLignes = useMemo(
+    () => lignesCircuitValidation(journal.entrees, maintenant),
+    [journal.entrees, maintenant],
+  );
+
+  const lignes = useMemo(
+    () => filtrerCircuitValidation(toutesLignes, criteres),
+    [toutesLignes, criteres],
+  );
+
+  const chantiers = useMemo(() => {
+    const connus = new Map<string, string>();
+    for (const { entree } of toutesLignes) {
+      connus.set(entree.chantier.projetId, entree.chantier.projetNom);
+    }
+    return [...connus.entries()]
+      .map(([valeur, libelle]) => ({ valeur, libelle }))
+      .sort((a, b) => a.libelle.localeCompare(b.libelle));
+  }, [toutesLignes]);
+
+  const enAttente = useMemo(
+    () => toutesLignes.filter((ligne) => ligne.etape !== null),
+    [toutesLignes],
+  );
+  const enAttenteValidation = enAttente.filter((ligne) => ligne.etape?.role === "VALIDATION").length;
+  const horsDelaiCount = enAttente.filter((ligne) => ligne.horsDelai).length;
+
+  const exporter = useMemo<ExportTableau<LigneCircuitValidation>>(
+    () => ({
+      titre: t("export.titre"),
+      nomFichier: t("export.nomFichier"),
+      colonnes: [
+        { entete: tHist("export.date"), valeur: ({ entree }) => entree.date },
+        { entete: tHist("export.reference"), valeur: ({ entree }) => entree.reference },
+        { entete: tHist("export.chantier"), valeur: ({ entree }) => entree.chantier.projetNom },
+        { entete: tHist("export.lots"), valeur: ({ entree }) => codesLots(entree.lots) },
+        { entete: tHist("export.redacteur"), valeur: ({ entree }) => entree.chantier.redacteur },
+        { entete: tHist("export.statut"), valeur: ({ entree }) => tSituation(entree.situation) },
+        {
+          entete: t("export.etatDelai"),
+          valeur: (ligne) =>
+            ligne.horsDelai ? t("horsDelai") : ligne.etape ? t("export.aTemps") : "",
+        },
+        {
+          entete: t("export.motifRejet"),
+          valeur: (ligne) => ligne.motifRejet ?? "",
+        },
+      ],
+    }),
+    [t, tHist, tSituation],
+  );
+
+  const colonnes = useMemo(
+    () =>
+      colonne.columns([
+        colonne.display({
+          id: "date",
+          header: t("colonnes.date"),
+          cell: ({ row }) => (
+            <span className="tabular-nums" title={formaterDate(row.original.entree.date)}>
+              {formaterJourMoisNumerique(row.original.entree.date)}
+            </span>
+          ),
+        }),
+        colonne.display({
+          id: "chantier",
+          header: t("colonnes.chantier"),
+          cell: ({ row }) => {
+            const { entree, motifRejet, signataireRejet } = row.original;
+            return (
+              <span className="flex flex-col">
+                <span className="font-medium text-neutral-900">{entree.chantier.projetNom}</span>
+                {entree.lots.length > 0 && (
+                  <span className="text-xs text-neutral-600">{codesLots(entree.lots)}</span>
+                )}
+                {motifRejet && (
+                  <span className="mt-0.5 text-xs text-erreur">
+                    {t("motif", { nom: signataireRejet ?? "", motif: motifRejet })}
+                  </span>
+                )}
+              </span>
+            );
+          },
+        }),
+        colonne.display({
+          id: "redacteur",
+          header: t("colonnes.redacteur"),
+          meta: { classe: "text-neutral-700" },
+          cell: ({ row }) => row.original.entree.chantier.redacteur,
+        }),
+        colonne.display({
+          id: "statut",
+          header: t("colonnes.statut"),
+          cell: ({ row }) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <BadgeSituation situation={row.original.entree.situation} />
+              {row.original.horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
+            </div>
+          ),
+        }),
+        colonne.display({
+          id: "circuit",
+          header: t("colonnes.circuit"),
+          cell: ({ row }) => (
+            <CircuitCompact
+              circuit={row.original.entree.circuit}
+              aujourdhui={journal.aujourdhui}
+            />
+          ),
+        }),
+        colonne.display({
+          id: "actions",
+          header: t("colonnes.actions"),
+          meta: { classe: BORD_DROIT_TABLEAU },
+          cell: ({ row }) => {
+            const { entree, etape } = row.original;
+            return (
+              <div className="flex items-center justify-end gap-1">
+                {etape && (
+                  <BoutonRelance
+                    entree={entree}
+                    libelle={t("relancer", { role: tCircuit(`court.${etape.role}`) })}
+                    aujourdhui={journal.aujourdhui}
+                  />
+                )}
+                <BoutonTelechargerRapport id={entree.id} reference={entree.reference} />
+                <Button variant="ghost" size="icon-sm" asChild>
+                  <Link
+                    href={`/rapports/${entree.id}`}
+                    aria-label={tHist("voir", { reference: entree.reference ?? "" })}
+                    title={tHist("voir", { reference: entree.reference ?? "" })}
+                  >
+                    <Eye />
+                  </Link>
+                </Button>
+              </div>
+            );
+          },
+        }),
+      ]),
+    [t, tHist, tCircuit, journal.aujourdhui],
+  );
+
+  if (toutesLignes.length === 0) {
+    return (
+      <EtatVide
+        icone={<ShieldCheck className="size-8" aria-hidden="true" />}
+        titre={t("videTitre")}
+        description={t("videDescription")}
+      />
+    );
+  }
+
+  const actifs = criteresValidationActifs(criteres);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <p className="m-0 text-sm text-neutral-600">
         {t("resume", {
-          total: file.length,
+          total: enAttente.length,
           validation: enAttenteValidation,
-          approbation: file.length - enAttenteValidation,
-          horsDelai,
+          approbation: enAttente.length - enAttenteValidation,
+          horsDelai: horsDelaiCount,
         })}
       </p>
 
-      {file.length === 0 ? (
-        <EtatVide
-          icone={<ShieldCheck className="size-8" aria-hidden="true" />}
-          titre={t("videTitre")}
-          description={t("videDescription")}
-        />
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {file.map((ligne) => (
-            <LigneValidation key={ligne.entree.id} ligne={ligne} aujourdhui={journal.aujourdhui} />
-          ))}
-        </ul>
-      )}
-
-      {rejetes.length > 0 && (
-        <section className={BLOC} aria-labelledby="titre-rejetes">
-          <header className={BLOC_ENTETE}>
-            <div>
-              <h2 id="titre-rejetes" className={cn(BLOC_TITRE, "m-0")}>
-                {t("rejetesTitre")}
-              </h2>
-              <p className={cn(BLOC_SOUS_TITRE, "m-0")}>{t("rejetesSousTitre")}</p>
-            </div>
-          </header>
-          <ul className={cn(BLOC_CORPS, "m-0 flex list-none flex-col")}>
-            {rejetes.map((entree) => (
-              <LigneRejet key={entree.id} entree={entree} />
-            ))}
-          </ul>
-        </section>
-      )}
+      <TableauListe
+        colonnes={colonnes}
+        donnees={lignes}
+        cleLigne={(ligne) => ligne.entree.id}
+        messageVide={actifs ? t("aucunResultat") : t("aucuneLigne")}
+        filtresActifs={actifs}
+        onReinitialiser={() => setCriteres(CRITERES_VALIDATION_INITIAUX)}
+        cleCriteres={`${criteres.recherche}|${criteres.projetId}|${criteres.filtre}`}
+        exporter={exporter}
+        outils={
+          <>
+            <RechercheTableau
+              valeur={criteres.recherche}
+              onChangement={(recherche) => setCriteres({ ...criteres, recherche })}
+              libelle={t("recherche")}
+              placeholder={t("recherchePlaceholder")}
+            />
+            <FiltreTableau
+              valeur={criteres.projetId}
+              onChangement={(projetId) => setCriteres({ ...criteres, projetId })}
+              libelle={t("filtreChantier")}
+              libelleTous={t("filtreChantierTous")}
+              options={chantiers}
+            />
+            <FiltreTableau
+              valeur={criteres.filtre === "TOUS" ? "" : criteres.filtre}
+              onChangement={(valeur) =>
+                setCriteres({
+                  ...criteres,
+                  filtre: (valeur || "TOUS") as FiltreCircuitValidation,
+                })
+              }
+              libelle={t("filtreEtat")}
+              libelleTous={t("filtreEtatTous")}
+              options={FILTRES_ETAT.map((etat) => ({
+                valeur: etat,
+                libelle: t(`etat.${etat}`),
+              }))}
+            />
+          </>
+        }
+      />
     </div>
-  );
-}
-
-function LigneValidation({
-  ligne,
-  aujourdhui,
-}: {
-  ligne: ValidationEnAttente;
-  aujourdhui: string;
-}) {
-  const t = useTranslations("journal.validations");
-  const tCircuit = useTranslations("journal.circuit");
-  const { entree, etape, horsDelai } = ligne;
-  const presence = tauxPresence(entree.effectifPresent, entree.effectifPrevu);
-
-  return (
-    <li
-      className={cn(
-        BLOC,
-        "flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:justify-between",
-      )}
-    >
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="m-0 text-sm font-semibold text-neutral-900">
-            {t("titre", {
-              chantier: entree.chantier.projetNom,
-              lots: codesLots(entree.lots) || "aucun",
-            })}
-          </h3>
-          <BadgeSituation situation={entree.situation} />
-          {horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
-        </div>
-        <p className="m-0 text-xs text-neutral-600">
-          {t("details", {
-            date: formaterDate(entree.date),
-            redacteur: entree.chantier.redacteur,
-            presents: entree.effectifPresent ?? 0,
-            prevus: entree.effectifPrevu ?? 0,
-            taux: presence ?? 0,
-            avancement: entree.avancement ?? 0,
-            incidents: entree.incidents ?? 0,
-            blocages: entree.blocages ?? 0,
-          })}
-        </p>
-        <CircuitCompact circuit={entree.circuit} aujourdhui={aujourdhui} />
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <BoutonRelance
-          entree={entree}
-          libelle={t("relancer", { role: tCircuit(`court.${etape.role}`) })}
-          aujourdhui={aujourdhui}
-        />
-        <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/rapports/${entree.id}`}>
-            <Eye aria-hidden="true" />
-            {t("voir")}
-          </Link>
-        </Button>
-      </div>
-    </li>
-  );
-}
-
-function LigneRejet({ entree }: { entree: EntreeJournal }) {
-  const t = useTranslations("journal.validations");
-  const rejet = entree.circuit.find((etape) => etape.etat === "REJETE");
-  return (
-    <li className="flex flex-col gap-1 border-b border-neutral-100 py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <div className="min-w-0">
-        <p className="m-0 text-sm font-medium text-neutral-900">
-          {t("titre", {
-            chantier: entree.chantier.projetNom,
-            lots: codesLots(entree.lots) || "aucun",
-          })}
-          <span className="ml-2 text-xs font-normal text-neutral-500">
-            {formaterDate(entree.date)}
-          </span>
-        </p>
-        {rejet?.commentaire && (
-          <p className="m-0 mt-0.5 text-xs text-neutral-600">
-            {t("motif", { nom: rejet.signataire, motif: rejet.commentaire })}
-          </p>
-        )}
-      </div>
-      <Link
-        href={`/rapports/${entree.id}`}
-        className="shrink-0 text-sm font-medium text-primary-600 no-underline hover:underline"
-      >
-        {t("voir")}
-      </Link>
-    </li>
   );
 }

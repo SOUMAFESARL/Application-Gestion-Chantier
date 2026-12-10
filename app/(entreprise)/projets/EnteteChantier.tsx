@@ -110,7 +110,7 @@ export function Indicateur({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1 rounded-xl border border-solid p-4 shadow-md",
+        "flex flex-col gap-1 rounded-cadre border border-solid p-4 shadow-md",
         FOND_INDICATEUR[fond],
       )}
     >

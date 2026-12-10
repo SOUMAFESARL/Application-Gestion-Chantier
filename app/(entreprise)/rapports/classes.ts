@@ -20,7 +20,7 @@ import type {
 
 import type { FondIndicateur } from "../projets/classes";
 
-export const BLOC = "flex flex-col rounded-xl border border-neutral-200 bg-card shadow-sm";
+export const BLOC = "flex flex-col rounded-cadre border border-neutral-200 bg-card shadow-sm";
 export const BLOC_ENTETE = "flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-5 py-4";
 export const BLOC_TITRE = "text-base font-semibold text-neutral-900";
 export const BLOC_SOUS_TITRE = "text-xs text-neutral-600";

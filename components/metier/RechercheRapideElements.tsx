@@ -3,8 +3,6 @@
 import {
   ChevronRight,
   Diamond,
-  Filter,
-  ListFilter,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -63,8 +61,6 @@ export interface PropsRechercheRapideElements {
   onCriteresChange: (criteres: CriteresRechercheElements) => void;
   voitMontants: boolean;
   onAccederElement: (element: ElementRecherchable) => void;
-  modeFiltreVue?: boolean;
-  onModeFiltreVueChange?: (actif: boolean) => void;
   resultatsPrecalcules?: readonly ElementRecherchable[];
   className?: string;
 }
@@ -82,8 +78,6 @@ export function RechercheRapideElements({
   onCriteresChange,
   voitMontants,
   onAccederElement,
-  modeFiltreVue = false,
-  onModeFiltreVueChange,
   resultatsPrecalcules,
   className,
 }: PropsRechercheRapideElements) {
@@ -164,8 +158,7 @@ export function RechercheRapideElements({
     onCriteresChange(CRITERES_RECHERCHE_ELEMENTS_VIDES);
     setIndexActif(-1);
     setDropdownOuvert(false);
-    onModeFiltreVueChange?.(false);
-  }, [onCriteresChange, onModeFiltreVueChange]);
+  }, [onCriteresChange]);
 
   const reinitialiserFiltresAvances = useCallback(() => {
     onCriteresChange({
@@ -277,7 +270,7 @@ export function RechercheRapideElements({
 
         {/* Liste déroulante instantanée des résultats */}
         {afficherDropdown && (
-          <div className="absolute top-full left-0 z-50 mt-1.5 w-full min-w-80 overflow-hidden rounded-lg border border-solid border-neutral-200 bg-neutral-0 shadow-lg sm:w-[34rem] sm:max-w-[90vw]">
+          <div className="absolute top-full left-0 z-50 mt-1.5 w-full min-w-80 overflow-hidden rounded-cadre border border-solid border-neutral-200 bg-neutral-0 shadow-lg sm:w-[34rem] sm:max-w-[90vw]">
             <div className="flex items-center justify-between gap-2 border-0 border-b border-solid border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
               <span className="font-medium tabular-nums">
                 {resultats.length > MAX_RESULTATS_AFFICHES
@@ -617,26 +610,6 @@ export function RechercheRapideElements({
           </div>
         </PopoverContent>
       </Popover>
-
-      {/* Bascule optionnelle : Filtrer la vue */}
-      {onModeFiltreVueChange && (
-        <Button
-          type="button"
-          variant={modeFiltreVue ? "default" : "outline"}
-          size="sm"
-          aria-pressed={modeFiltreVue}
-          aria-label={t("modeFiltreVueAria")}
-          onClick={() => onModeFiltreVueChange(!modeFiltreVue)}
-          className="gap-1.5"
-        >
-          {modeFiltreVue ? (
-            <Filter className="size-3.5" aria-hidden="true" />
-          ) : (
-            <ListFilter className="size-3.5" aria-hidden="true" />
-          )}
-          <span>{t("modeFiltreVue")}</span>
-        </Button>
-      )}
     </div>
   );
 }

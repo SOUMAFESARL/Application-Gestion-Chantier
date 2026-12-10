@@ -169,7 +169,7 @@ export function SectionPrevisions({
   return (
     <SousRubrique titre={t("sections.previsions")} description={t("previsions.description")}>
       {previsionsVeille.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-information/25 bg-information-fond p-3">
+        <div className="flex flex-col gap-2 rounded-cadre border border-information/25 bg-information-fond p-3">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-information">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             {t("previsions.rappelVeille")}

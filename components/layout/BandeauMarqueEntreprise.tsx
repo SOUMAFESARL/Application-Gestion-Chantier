@@ -52,7 +52,7 @@ export function BandeauMarqueEntreprise({
   if (enChargement && !nomAffiche && !logoUrl) {
     return (
       <div className={cn("flex min-w-0 items-center gap-2.5", className)} aria-hidden="true">
-        <Skeleton className="size-8 shrink-0 rounded-lg" />
+        <Skeleton className="size-8 shrink-0 rounded-cadre" />
         <Skeleton className={cn("h-4 w-28", masquerNomEnModeIcone && "group-data-[collapsible=icon]:hidden")} />
       </div>
     );
@@ -73,7 +73,7 @@ export function BandeauMarqueEntreprise({
         />
       ) : (
         <span
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold tracking-tight text-primary-foreground shadow-xs"
+          className="flex size-8 shrink-0 items-center justify-center rounded-cadre bg-primary text-xs font-bold tracking-tight text-primary-foreground shadow-xs"
           aria-hidden="true"
         >
           {initiales || "?"}

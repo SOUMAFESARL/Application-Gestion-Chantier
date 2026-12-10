@@ -174,7 +174,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        "grid min-w-40 items-start gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 text-xs shadow-md",
+        "grid min-w-40 items-start gap-1.5 rounded-cadre border border-border bg-card px-2.5 py-2 text-xs shadow-md",
         className,
       )}
     >

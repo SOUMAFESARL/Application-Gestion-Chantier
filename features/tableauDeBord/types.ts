@@ -6,6 +6,31 @@ import type { StatutProjet } from "@/features/projets/types";
 
 export type NiveauSante = "BON" | "VIGILANCE" | "CRITIQUE";
 
+export type NiveauRetard = "CONFORME" | "MODERE" | "ELEVE" | "CRITIQUE";
+
+export interface TrancheSurveillance<TCle extends string = string> {
+  cle: TCle;
+  nombre: number;
+  chantiers: LigneChantier[];
+}
+
+export interface TrancheChantierPortefeuille {
+  id: string;
+  nom: string;
+  reference: string;
+  ville: string;
+  codeCategorie: string;
+  montant: number;
+  avancementReel: number;
+  valeurGraphique: number;
+}
+
+export interface ResultatChantiersPortefeuille {
+  tranches: TrancheChantierPortefeuille[];
+  modeEffectif: "montant" | "avancement" | "egal";
+  totalMontant: number;
+}
+
 export interface LigneChantier {
   id: string;
   reference: string;
@@ -36,6 +61,8 @@ export interface CategorieOuvrage {
   nombreProjets: number;
   /** En centimes. */
   montantTotal: number;
+  /** Codes regroupés dans cette catégorie (renseigné pour « Autres »). */
+  codesInclus?: string[];
 }
 
 export interface MetriquesTableauDeBord {

@@ -15,8 +15,8 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -26,7 +26,6 @@ import { cleProjet } from "@/features/projets/cles";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ABSENT, formaterDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 import { lirePlanningGantt } from "../adaptateur";
 import { clePlanningGantt } from "../cles";
@@ -156,7 +155,7 @@ export function EspacePlanningProjet({
   // État vide : aucune case active dans le découpage du projet
   if (planning.cases.length === 0) {
     return (
-      <div className="rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-6 shadow-sm">
+      <div className="rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-6 shadow-sm">
         <EtatVide
           icone={<CalendarRange className="size-10 text-neutral-400" strokeWidth={1.5} aria-hidden="true" />}
           titre={t("etatVide.titre")}
@@ -203,75 +202,57 @@ export function EspacePlanningProjet({
     <div className="flex flex-col gap-5">
       {/* KPIs synthétiques du planning */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <TuileKpi
+        <TuileIndicateur
           libelle={t("kpis.tachesPlanifiees")}
           valeur={t("kpis.ratioPlanifiees", {
             planifiees: indicateurs.feuillesPlanifiees,
             total: indicateurs.totalFeuilles,
           })}
-          detail={t("kpis.detailStructure", {
+          sousLigne={t("kpis.detailStructure", {
             cases: indicateurs.totalCases,
             jalons: indicateurs.jalons,
           })}
-          icone={<CalendarRange className="size-4 text-primary-600" aria-hidden="true" />}
+          icone={CalendarRange}
           ton="primaire"
         />
 
-        <TuileKpi
+        <TuileIndicateur
           libelle={t("kpis.tachesEnRetard")}
-          valeur={String(indicateurs.feuillesEnRetard)}
-          detail={
+          valeur={indicateurs.feuillesEnRetard}
+          sousLigne={
             indicateurs.feuillesEnRetard > 0
               ? t("kpis.retardsDetectes")
               : t("kpis.aucunRetard")
           }
-          icone={
-            <AlertTriangle
-              className={cn(
-                "size-4",
-                indicateurs.feuillesEnRetard > 0 ? "text-erreur" : "text-neutral-500",
-              )}
-              aria-hidden="true"
-            />
-          }
+          icone={AlertTriangle}
           ton={indicateurs.feuillesEnRetard > 0 ? "erreur" : "neutre"}
-          alerte={indicateurs.feuillesEnRetard > 0}
         />
 
-        <TuileKpi
+        <TuileIndicateur
           libelle={t("kpis.tachesTerminees")}
-          valeur={String(indicateurs.feuillesTerminees)}
-          detail={t("kpis.surFeuilles", { total: indicateurs.totalFeuilles })}
-          icone={<CheckCircle2 className="size-4 text-succes" aria-hidden="true" />}
+          valeur={indicateurs.feuillesTerminees}
+          sousLigne={t("kpis.surFeuilles", { total: indicateurs.totalFeuilles })}
+          icone={CheckCircle2}
           ton={indicateurs.feuillesTerminees > 0 ? "succes" : "neutre"}
         />
 
-        <TuileKpi
+        <TuileIndicateur
           libelle={t("kpis.dependances")}
-          valeur={String(indicateurs.dependancesTotal)}
-          detail={
+          valeur={indicateurs.dependancesTotal}
+          sousLigne={
             indicateurs.dependancesNonRespectees > 0
               ? t("kpis.dependancesEnConflit", {
                   nombre: indicateurs.dependancesNonRespectees,
                 })
               : t("kpis.dependancesConformes")
           }
-          icone={
-            <Link2
-              className={cn(
-                "size-4",
-                indicateurs.dependancesNonRespectees > 0 ? "text-erreur" : "text-secondary-600",
-              )}
-              aria-hidden="true"
-            />
-          }
-          ton={indicateurs.dependancesNonRespectees > 0 ? "avertissement" : "secondaire"}
-          alerte={indicateurs.dependancesNonRespectees > 0}
+          icone={Link2}
+          ton={indicateurs.dependancesNonRespectees > 0 ? "avertissement" : "neutre"}
         />
       </div>
 
       {/* Bandeau d'actions du planning (horizon + import MS Project + lien découpage) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 px-4 py-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-4 py-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-600">
           <span className="font-medium text-neutral-900">{t("bandeau.horizon")}</span>
           <Badge variante="neutre">
@@ -327,60 +308,6 @@ export function EspacePlanningProjet({
         ouverte={modaleImportOuverte}
         onFermer={() => setModaleImportOuverte(false)}
       />
-    </div>
-  );
-}
-
-const FOND_TUILE = {
-  primaire: "border-primary-100 bg-primary-50",
-  secondaire: "border-secondary-100 bg-secondary-50",
-  succes: "border-succes/20 bg-succes-fond",
-  erreur: "border-erreur/20 bg-erreur-fond",
-  avertissement: "border-avertissement/20 bg-avertissement-fond",
-  neutre: "border-neutral-200 bg-neutral-50",
-} as const;
-
-type TonTuile = keyof typeof FOND_TUILE;
-
-function TuileKpi({
-  libelle,
-  valeur,
-  detail,
-  icone,
-  ton,
-  alerte = false,
-}: {
-  libelle: string;
-  valeur: string;
-  detail: string;
-  icone: ReactNode;
-  ton: TonTuile;
-  alerte?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-1 rounded-xl border border-solid p-4 shadow-xs",
-        FOND_TUILE[ton],
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-neutral-700">{libelle}</span>
-        {icone}
-      </div>
-      <span
-        className={cn(
-          "text-h3 font-bold tabular-nums",
-          alerte && ton === "erreur"
-            ? "text-erreur"
-            : alerte && ton === "avertissement"
-              ? "text-avertissement"
-              : "text-neutral-900",
-        )}
-      >
-        {valeur}
-      </span>
-      <span className="text-xs text-neutral-600">{detail}</span>
     </div>
   );
 }

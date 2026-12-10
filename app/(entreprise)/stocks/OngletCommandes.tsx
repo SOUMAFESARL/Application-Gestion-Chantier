@@ -92,7 +92,7 @@ export function OngletCommandes({ recherche = "" }: { recherche?: string }) {
             return (
               <div
                 key={bc.id}
-                className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

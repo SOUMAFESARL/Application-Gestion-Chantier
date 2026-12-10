@@ -11,12 +11,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
@@ -150,18 +150,23 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
   }
 
   return (
-    <Dialog
+    <Sheet
       open={ouverte}
       onOpenChange={(ouvert) => {
         if (!ouvert && !mutation.isPending) onFermer();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{t("nouvelleVersion.titre")}</DialogTitle>
-        </DialogHeader>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{t("nouvelleVersion.titre")}</SheetTitle>
+        </SheetHeader>
 
-        <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
+        <form
+          id={idFormulaire}
+          onSubmit={soumettre}
+          noValidate
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
             <div className="min-w-0">
               <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
@@ -261,7 +266,7 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
         </label>
         </form>
 
-        <DialogFooter>
+        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="ghost"
@@ -280,8 +285,8 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
             <RefreshCw size={16} aria-hidden="true" />
             {t("nouvelleVersion.soumettre", { version: prochainNumero })}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

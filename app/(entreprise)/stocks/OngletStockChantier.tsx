@@ -187,7 +187,7 @@ export function OngletStockChantier({
         <div
           role="tablist"
           aria-label={t("sousVuesAria")}
-          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+          className="inline-flex rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
         >
           {(["soldes", "inventaires"] as const).map((cle) => (
             <button
@@ -273,7 +273,7 @@ export function OngletStockChantier({
               return (
                 <div
                   key={`${s.projetId}-${s.articleId}`}
-                  className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-card p-4"
+                  className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">

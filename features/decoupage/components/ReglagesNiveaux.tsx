@@ -48,7 +48,7 @@ export function ReglagesNiveaux({ projet, niveaux }: { projet: Projet; niveaux: 
   });
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
+    <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
       <header>
         <h3 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h3>
         <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
@@ -126,7 +126,7 @@ function LigneNiveau({
   const desactive = !permis || enregistrement.isPending;
 
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-neutral-200 p-2">
+    <li className="flex flex-wrap items-center gap-2 rounded-cadre border border-solid border-neutral-200 p-2">
       <Badge variante="neutre">{t("rang", { rang: niveau.ordre })}</Badge>
       <Input
         value={libelle}

@@ -137,7 +137,7 @@ export function TiroirMouvement({
                     </FormLabel>
                     <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
                       <FormControl>
-                        <SelectTrigger className="w-full bg-card">
+                        <SelectTrigger size="champ" className="w-full">
                           <SelectValue placeholder={t("choisir")} />
                         </SelectTrigger>
                       </FormControl>

@@ -205,11 +205,11 @@ export function PageDocumentPartage({ jeton }: Props) {
               <img
                 src={marque.logo}
                 alt={marque.nom || t("partagePublic.champs.entreprise")}
-                className="size-10 shrink-0 rounded-lg border border-neutral-200 bg-neutral-0 object-contain p-1"
+                className="size-10 shrink-0 rounded-cadre border border-neutral-200 bg-neutral-0 object-contain p-1"
               />
             ) : marque.nom ? (
               <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-neutral-0"
+                className="flex size-10 shrink-0 items-center justify-center rounded-cadre text-sm font-bold text-neutral-0"
                 style={{ backgroundColor: accent }}
                 aria-hidden="true"
               >
@@ -217,7 +217,7 @@ export function PageDocumentPartage({ jeton }: Props) {
               </span>
             ) : (
               <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600"
+                className="flex size-10 shrink-0 items-center justify-center rounded-cadre bg-neutral-100 text-neutral-600"
                 aria-hidden="true"
               >
                 <Building2 className="size-5" />
@@ -351,7 +351,7 @@ export function PageDocumentPartage({ jeton }: Props) {
                 )}
 
                 {apercuUrl && (
-                  <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100">
+                  <div className="overflow-hidden rounded-cadre border border-neutral-200 bg-neutral-100">
                     {apercuType === "image" ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -375,7 +375,7 @@ export function PageDocumentPartage({ jeton }: Props) {
                   </p>
                 )}
 
-                <dl className="m-0 grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 sm:grid-cols-2">
+                <dl className="m-0 grid grid-cols-1 gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/60 p-4 sm:grid-cols-2">
                   <div>
                     <dt className="text-xs font-medium text-neutral-500">
                       {t("partagePublic.champs.fichier")}
@@ -418,7 +418,7 @@ export function PageDocumentPartage({ jeton }: Props) {
                   </div>
                 </dl>
 
-                <details className="rounded-lg border border-neutral-200 bg-neutral-50/40 px-4 py-3">
+                <details className="rounded-cadre border border-neutral-200 bg-neutral-50/40 px-4 py-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-neutral-600 select-none">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="size-4 text-succes" aria-hidden="true" />

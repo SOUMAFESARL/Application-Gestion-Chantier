@@ -11,12 +11,12 @@ import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -203,18 +203,23 @@ export function ModaleDepotDocument({
   const estModePv = categorie === "PV";
 
   return (
-    <Dialog
+    <Sheet
       open={ouverte}
       onOpenChange={(ouvert) => {
         if (!ouvert && !mutation.isPending) onFermer();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{estModePv ? t("depot.titrePv") : t("depot.titre")}</DialogTitle>
-        </DialogHeader>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{estModePv ? t("depot.titrePv") : t("depot.titre")}</SheetTitle>
+        </SheetHeader>
 
-        <form id={idFormulaire} onSubmit={soumettre} noValidate className="flex flex-col gap-4">
+        <form
+          id={idFormulaire}
+          onSubmit={soumettre}
+          noValidate
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5"
+        >
           {erreurGlobale && (
             <Alert variant="erreur">
               <AlertCircle aria-hidden="true" />
@@ -240,7 +245,8 @@ export function ModaleDepotDocument({
             >
               <SelectTrigger
                 id="ged-depot-projet"
-                className="w-full bg-card"
+                size="champ"
+                className="w-full"
                 aria-invalid={Boolean(erreursChamps.projetId)}
               >
                 <SelectValue placeholder={t("depot.placeholderProjet")} />
@@ -285,7 +291,8 @@ export function ModaleDepotDocument({
           >
             <SelectTrigger
               id="ged-depot-categorie"
-              className="w-full bg-card"
+              size="champ"
+              className="w-full"
               aria-invalid={Boolean(erreursChamps.categorie)}
             >
               <SelectValue placeholder={t("depot.placeholderCategorie")} />
@@ -394,7 +401,7 @@ export function ModaleDepotDocument({
         </label>
         </form>
 
-        <DialogFooter>
+        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="ghost"
@@ -413,8 +420,8 @@ export function ModaleDepotDocument({
             <Upload size={16} aria-hidden="true" />
             {estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

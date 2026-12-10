@@ -125,7 +125,7 @@ export function SectionAvancement({
         <button
           type="button"
           onClick={() => setRecherche(true)}
-          className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-4 py-6 text-center transition-colors hover:bg-neutral-100"
+          className="flex cursor-pointer flex-col items-center gap-1 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50 px-4 py-6 text-center transition-colors hover:bg-neutral-100"
         >
           <Layers className="size-5 text-neutral-400" aria-hidden="true" />
           <span className="text-sm font-medium text-neutral-700">{t("avancement.aucunLotChoisi")}</span>
@@ -257,7 +257,7 @@ function PointDuLot({
       open={deplie}
       onOpenChange={onOuvrir}
       className={cn(
-        "group/lot rounded-xl border bg-card",
+        "group/lot rounded-cadre border bg-card",
         enErreur ? "border-erreur" : deplie ? "border-primary-200" : "border-neutral-200",
       )}
     >
@@ -329,7 +329,7 @@ function PointDuLot({
           <button
             type="button"
             onClick={() => setAjout(true)}
-            className="mb-3 flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-neutral-300 bg-card px-4 py-5 text-center transition-colors hover:bg-neutral-100"
+            className="mb-3 flex w-full cursor-pointer flex-col items-center gap-1 rounded-cadre border border-dashed border-neutral-300 bg-card px-4 py-5 text-center transition-colors hover:bg-neutral-100"
           >
             <span className="text-sm font-medium text-neutral-700">{t("avancement.aucuneActiviteChoisie")}</span>
             <span className="text-xs text-neutral-500">{t("avancement.aucuneActiviteChoisieAide")}</span>
@@ -347,7 +347,7 @@ function PointDuLot({
             const enRetard = avancement < activite.avancementTheorique;
 
             return (
-              <li key={activite.activiteId} className="rounded-lg border border-neutral-200 bg-card p-3">
+              <li key={activite.activiteId} className="rounded-cadre border border-neutral-200 bg-card p-3">
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">

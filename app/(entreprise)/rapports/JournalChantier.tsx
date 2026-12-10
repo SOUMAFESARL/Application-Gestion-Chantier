@@ -1,15 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FilePen, FolderPlus } from "lucide-react";
+import { ClipboardList, Clock, FileCheck2, FilePen, FileWarning, FolderPlus, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { situationDuJour, tauxSoumission, validationsEnAttente } from "@/features/chantier";
+import type { SituationRapport } from "@/features/chantier";
 import { lireJournal, SYNTHESE_DISPONIBLE } from "@/features/chantier/adaptateur";
 import { CLE_JOURNAL } from "@/features/chantier/cles";
 import {
@@ -19,8 +21,7 @@ import {
   useProjetsVisibles,
 } from "@/features/habilitations";
 
-import { Indicateur, Onglets } from "../projets/EnteteChantier";
-import { fondSiAlerte } from "./classes";
+import { Onglets } from "../projets/EnteteChantier";
 import { FileValidation } from "./FileValidation";
 import { HistoriqueRapports } from "./HistoriqueRapports";
 import { SituationDuJour } from "./SituationDuJour";
@@ -58,6 +59,14 @@ export function JournalChantier() {
   const format = useFormatter();
   const router = useRouter();
   const [onglet, setOnglet] = useState<Onglet>("jour");
+  const [filtreJourInitial, setFiltreJourInitial] = useState<SituationRapport | "">("");
+  const [filtreJourCle, setFiltreJourCle] = useState(0);
+
+  function ouvrirOngletJour(situation: SituationRapport | "") {
+    setFiltreJourInitial(situation);
+    setFiltreJourCle((c) => c + 1);
+    setOnglet("jour");
+  }
   const { droits } = useDroits();
   const peutRediger = peutRedigerJournal(droits);
   const vueRedacteur = estRedacteurJournal(droits);
@@ -159,42 +168,63 @@ export function JournalChantier() {
 
       <section
         aria-label={t("indicateurs.aria")}
-        className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
       >
-        <Indicateur
+        <TuileIndicateur
           libelle={t("indicateurs.attendus")}
           valeur={jour.attendus}
-          fond="secondaire"
-          detail={t("indicateurs.detailAttendus", { chantiers: jour.chantiers })}
+          sousLigne={t("indicateurs.detailAttendus", { chantiers: jour.chantiers })}
+          icone={ClipboardList}
+          ton="primaire"
+          actif={onglet === "jour" && filtreJourInitial === ""}
+          onClick={() => ouvrirOngletJour("")}
         />
-        <Indicateur
+        <TuileIndicateur
           libelle={t("indicateurs.deposes")}
           valeur={jour.deposes}
-          fond="information"
-          detail={
-            jour.taux === null ? t("indicateurs.sansAttente") : t("indicateurs.detailDeposes", { taux: jour.taux })
+          sousLigne={
+            jour.taux === null
+              ? t("indicateurs.sansAttente")
+              : t("indicateurs.detailDeposes", { taux: jour.taux })
           }
+          icone={FileCheck2}
+          ton="succes"
+          onClick={() => ouvrirOngletJour("")}
         />
-        <Indicateur
+        <TuileIndicateur
           libelle={t("indicateurs.manquants")}
           valeur={jour.manquants}
-          fond={fondSiAlerte(jour.manquants, "erreur")}
-          alerte={jour.manquants > 0}
-          detail={t("indicateurs.detailManquants")}
+          sousLigne={t("indicateurs.detailManquants", { heure: journal.heureAlerteNonSoumis })}
+          icone={FileWarning}
+          ton={jour.manquants > 0 ? "erreur" : "neutre"}
+          actif={onglet === "jour" && filtreJourInitial === "NON_SOUMIS"}
+          onClick={() => ouvrirOngletJour(jour.manquants > 0 ? "NON_SOUMIS" : "")}
         />
-        <Indicateur
+        <TuileIndicateur
           libelle={t("indicateurs.validations")}
           valeur={chiffres.validations}
-          fond={fondSiAlerte(chiffres.horsDelai, "avertissement")}
-          alerte={chiffres.horsDelai > 0}
-          detail={t("indicateurs.detailValidations", { n: chiffres.horsDelai })}
+          sousLigne={t("indicateurs.detailValidations", { n: chiffres.horsDelai })}
+          icone={Clock}
+          ton={chiffres.horsDelai > 0 ? "avertissement" : "neutre"}
+          actif={onglet === "validations"}
+          onClick={() => setOnglet("validations")}
         />
-        <Indicateur
+        <TuileIndicateur
           libelle={t("indicateurs.taux")}
-          valeur={semaine.taux === null ? t("indicateurs.sansDonnee") : t("pourcent", { valeur: semaine.taux })}
-          fond={semaine.taux !== null && semaine.taux < 90 ? "avertissement" : "succes"}
-          alerte={semaine.taux !== null && semaine.taux < 90}
-          detail={t("indicateurs.detailTaux", { deposes: semaine.deposes, attendus: semaine.attendus, jours: JOURS_TAUX })}
+          valeur={
+            semaine.taux === null
+              ? t("indicateurs.sansDonnee")
+              : t("pourcent", { valeur: semaine.taux })
+          }
+          sousLigne={t("indicateurs.detailTaux", {
+            deposes: semaine.deposes,
+            attendus: semaine.attendus,
+            jours: JOURS_TAUX,
+          })}
+          icone={TrendingUp}
+          ton={semaine.taux !== null && semaine.taux < 90 ? "avertissement" : "succes"}
+          actif={onglet === "historique"}
+          onClick={() => setOnglet("historique")}
         />
       </section>
 
@@ -214,7 +244,15 @@ export function JournalChantier() {
         </div>
 
         <div role="tabpanel" id={`panneau-${onglet}`} aria-labelledby={`onglet-${onglet}`}>
-          {onglet === "jour" && <SituationDuJour journal={journal} peutRediger={vueRedacteur} />}
+          {onglet === "jour" && (
+            <SituationDuJour
+              key={`jour-${filtreJourCle}`}
+              journal={journal}
+              vueRedacteur={vueRedacteur}
+              peutRediger={peutRediger}
+              filtreSituationInitial={filtreJourInitial}
+            />
+          )}
           {onglet === "validations" && <FileValidation journal={journal} maintenant={maintenant} />}
           {onglet === "historique" && <HistoriqueRapports journal={journal} />}
           {onglet === "syntheses" && <SynthesesPeriodiques journal={journal} />}

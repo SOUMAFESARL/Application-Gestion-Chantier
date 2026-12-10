@@ -18,7 +18,7 @@ export default function Page() {
         <div className="flex flex-col gap-4">
           <Skeleton className="h-9 w-64" />
           <Skeleton className="h-10 w-80" />
-          <Skeleton className="h-72 w-full rounded-xl" />
+          <Skeleton className="h-72 w-full rounded-cadre" />
         </div>
       }
     >

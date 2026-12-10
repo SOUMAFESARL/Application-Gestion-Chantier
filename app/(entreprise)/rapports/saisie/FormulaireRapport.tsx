@@ -435,7 +435,7 @@ export function FormulaireRapport({
         {preparation.rapport?.statut === "REJETE" && preparation.rapport.commentaireRejet && (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-erreur bg-erreur-fond p-4 text-sm text-erreur"
+            className="flex items-start gap-3 rounded-cadre border border-erreur bg-erreur-fond p-4 text-sm text-erreur"
           >
             <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div className="flex flex-col gap-1">

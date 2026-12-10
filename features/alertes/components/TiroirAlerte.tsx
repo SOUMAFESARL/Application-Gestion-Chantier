@@ -149,7 +149,7 @@ export function TiroirAlerte({ alerte, onFermer, peutCloturer, onCloturer }: Pro
                         })
                       : t("resolueLe", { date: formaterDateHeure(alerte.resolueLe) })}
                   </p>
-                  <p className="m-0 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm whitespace-pre-line text-neutral-800">
+                  <p className="m-0 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-sm whitespace-pre-line text-neutral-800">
                     {alerte.commentaireResolution}
                   </p>
                 </Section>

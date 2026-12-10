@@ -109,7 +109,7 @@ export function LignesArticles({
         return (
           <div
             key={champ.id}
-            className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50/70 p-3"
+            className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50/70 p-3"
           >
             <div className="flex flex-wrap items-start gap-2">
               <FormField

@@ -160,7 +160,7 @@ export function ComboboxTiers({
                   onValueChange={(v) => setRoleChoisi(v as RoleTiers)}
                   disabled={creation.isPending}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger size="champ" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

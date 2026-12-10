@@ -26,6 +26,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -196,40 +204,80 @@ function Cadre({
   children?: ReactNode;
 }) {
   const t = useTranslations("decoupage.gestes");
+  if (actionDestructive) {
+    return (
+      <Dialog open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
+        <DialogContent className="sm:max-w-[520px]">
+          <form
+            className="flex flex-col gap-4"
+            noValidate
+            onSubmit={(evenement) => {
+              evenement.preventDefault();
+              onValider();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{titre}</DialogTitle>
+              {description && <DialogDescription>{description}</DialogDescription>}
+            </DialogHeader>
+            {children}
+            {erreur && (
+              <Alert variant="erreur">
+                <CircleAlert />
+                <AlertDescription>{erreur}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter className="gap-3">
+              <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
+                {t("annuler")}
+              </Button>
+              <Button type="submit" variant="destructive" disabled={enCours} aria-busy={enCours}>
+                {enCours && <LoaderCircle className="animate-spin" />}
+                {libelleAction}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
-      <DialogContent className="sm:max-w-[520px]">
+    <Sheet open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <form
-          className="flex flex-col gap-4"
+          className="flex min-h-0 flex-1 flex-col"
           noValidate
           onSubmit={(evenement) => {
             evenement.preventDefault();
             onValider();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>{titre}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
-          </DialogHeader>
-          {children}
-          {erreur && (
-            <Alert variant="erreur">
-              <CircleAlert />
-              <AlertDescription>{erreur}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter className="gap-3">
+          <SheetHeader className="border-b border-border px-6 py-4">
+            <SheetTitle>{titre}</SheetTitle>
+            {description && <SheetDescription>{description}</SheetDescription>}
+          </SheetHeader>
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+            {children}
+            {erreur && (
+              <Alert variant="erreur">
+                <CircleAlert />
+                <AlertDescription>{erreur}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
               {t("annuler")}
             </Button>
-            <Button type="submit" variant={actionDestructive ? "destructive" : "default"} disabled={enCours} aria-busy={enCours}>
+            <Button type="submit" disabled={enCours} aria-busy={enCours}>
               {enCours && <LoaderCircle className="animate-spin" />}
               {libelleAction}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -551,7 +599,7 @@ function FenetreModification({
         <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
           <Champ libelle={t("champs.modeMesure")}>
             <Select value={modeMesure} onValueChange={(v) => setModeMesure(v as ModeMesure)} disabled={cible.commence}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger size="champ" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -569,7 +617,7 @@ function FenetreModification({
               onValueChange={(v) => setUnite(v === SANS_UNITE ? null : (v as UniteMesure))}
               disabled={cible.commence}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger size="champ" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -725,7 +773,7 @@ function FenetrePlanification({ projet, cible, onFermer }: { projet: Projet; cib
           </Alert>
           <Champ libelle={t("champs.motifReport")}>
             <Select value={motifId} onValueChange={setMotifId}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger size="champ" className="w-full">
                 <SelectValue placeholder={t("champs.choisirMotif")} />
               </SelectTrigger>
               <SelectContent>
@@ -1005,7 +1053,7 @@ function FenetreReactivation({
       onFermer={onFermer}
     >
       {nbDescendantsDesactives > 0 && (
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-solid border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-800">
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-800">
           <Checkbox
             checked={inclureDescendants}
             onCheckedChange={(v) => setInclureDescendants(v === true)}

@@ -97,6 +97,17 @@ export function formaterMontantCourt(
 }
 
 /**
+ * Montant en milliers de FCFA, sans unité — pour une colonne dont l'en-tête
+ * porte déjà « k FCFA ». `1500000000` → « 15 000 » · `45000000` → « 450 »
+ */
+export function formaterMilliers(centimes: number | null | undefined): string {
+  if (centimes === null || centimes === undefined) return ABSENT;
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 })
+    .format(centimesEnFrancs(centimes) / 1_000)
+    .replace(/\s/g, INSECABLE);
+}
+
+/**
  * Montant en millions de FCFA, sans unité — pour une colonne dont l'en-tête
  * porte déjà « M FCFA ». `120000000000` → « 1 200 » · `48550000000` → « 485,5 »
  */

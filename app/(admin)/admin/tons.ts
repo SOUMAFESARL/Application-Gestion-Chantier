@@ -88,7 +88,7 @@ export const TON_ALERTE: Record<NonNullable<AlerteClient>, string> = {
  * obligeaient chaque teinte de texte a etre choisie deux fois.
  */
 export const TUILE =
-  "relative flex flex-col gap-1 overflow-hidden rounded-xl border border-neutral-200 p-4 shadow-sm transition-shadow hover:shadow-md";
+  "relative flex flex-col gap-1 overflow-hidden rounded-cadre border border-neutral-200 p-4 shadow-sm transition-shadow hover:shadow-md";
 export const TUILE_LIBELLE = "text-xs font-medium text-neutral-600";
 export const TUILE_VALEUR = "text-h3 font-bold tabular-nums text-neutral-900";
 export const TUILE_DETAIL = "text-xs text-neutral-500";

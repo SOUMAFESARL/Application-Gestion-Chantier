@@ -1345,7 +1345,7 @@
   },
   "alertes": {
     "titre": "Alertes de retard",
-    "sousTitre": "{nombre, plural, =0 {Aucune alerte ouverte} one {# alerte ouverte} other {# alertes ouvertes}}",
+    "sousTitre": "{nombre, plural, =0 {Aucune alerte à traiter} one {# alerte à traiter} other {# alertes à traiter}}",
     "aucuneTitre": "Aucune alerte de retard",
     "aucune": "Les retards détectés sur vos lots et vos chantiers apparaîtront dans ce tableau.",
     "aucuneLigne": "Aucune alerte à afficher.",
@@ -1359,7 +1359,7 @@
     "projetOption": "{reference} — {nom}",
     "filtreEtat": "Filtrer par état",
     "filtreEtatTous": "Tous les états",
-    "etatOuvertes": "Ouvertes",
+    "etatOuvertes": "À traiter",
     "colonne": {
       "projet": "Projet",
       "lot": "Lot",
@@ -2958,7 +2958,10 @@
     },
     "indicateurs": {
       "libelle": "Répartition des projets par statut",
-      "total": "Total des projets"
+      "total": "Total des projets",
+      "aSurveiller": "À surveiller",
+      "aSurveillerDetail": "{critiques} critiques · {suspendus} suspendus",
+      "aucuneAlerte": "Aucune situation critique"
     },
     "localisation": "{quartier}, {ville}",
     "pourcentage": "{valeur} %",
@@ -3025,7 +3028,8 @@
       "TERMINES": "Terminés",
       "BLOQUE": "Bloqué",
       "DESACTIVE": "Désactivé",
-      "RESILIE": "Résilié"
+      "RESILIE": "Résilié",
+      "A_SURVEILLER": "À surveiller"
     },
     "natureProjet": {
       "PUBLIC": "Projet public",
@@ -4050,7 +4054,7 @@
         "colonneCategorie": "Catégorie documentaire",
         "badgeSuppression": "AD / CP",
         "indisponible": "—",
-        "noteSuppression": "La suppression manuelle d’un document est strictement réservée à l’Administrateur (AD) et au Chef de Projet (CP), ainsi qu’au Directeur Général (DG). Les pièces archivées automatiquement (F1 Contrats, F2 Journal, F9 Stocks) sont inaltérables et ne peuvent jamais être supprimées.",
+        "noteSuppression": "La suppression manuelle d’un document est strictement réservée à l’Administrateur (AD) et au Chef de Projet (CP), ainsi qu’au Directeur Général (DG). Les pièces archivées automatiquement (contrats, journal de chantier, bons de réception) sont protégées et ne peuvent jamais être supprimées.",
         "actions": {
           "voir": "Voir",
           "deposer": "Déposer",
@@ -4906,7 +4910,14 @@
       "aucun": "Tous les projets sont sous contrôle.",
       "aucunDescription": "Aucun retard critique ni alerte ouverte pour le moment.",
       "aucunTitre": "Tous vos chantiers sont sous contrôle",
+      "centreSuivis": "{n, plural, one {chantier suivi} other {chantiers suivis}}",
+      "critereAria": "Critère de classification",
+      "critereRetard": "Retard",
+      "critereSante": "Santé",
+      "dansLesDelais": "Dans les délais",
       "description": "Les 5 chantiers prioritaires demandant votre attention",
+      "descriptionRetard": "Répartition des chantiers suivis par niveau de retard",
+      "descriptionSante": "Répartition des chantiers suivis par indice de santé",
       "motifs": {
         "BUDGET_ALERTE": "Budget consommé à {valeur} %",
         "BUDGET_DEPASSE": "Budget dépassé ({valeur} %)",
@@ -4923,24 +4934,56 @@
         "santeCritique": "Santé {indice}/100",
         "suspendu": "Suspendu"
       },
+      "nbChantiers": "{n, plural, one {# chantier} other {# chantiers}}",
       "ouvrir": "Ouvrir {nom}",
+      "partPourcent": "{part} %",
       "pourquoi": "Pourquoi ce projet remonte",
+      "retardValeur": "Retard {valeur}",
+      "retourGraphique": "Retour au graphique",
       "sousTitre": "Ce qui justifie votre intervention",
       "titre": "Chantiers à surveiller",
+      "tranchesRetard": {
+        "CONFORME": "Dans les délais (≤ 5 %)",
+        "CRITIQUE": "Retard critique (> 25 %)",
+        "ELEVE": "Retard élevé (15–25 %)",
+        "MODERE": "Retard modéré (5–15 %)"
+      },
+      "tranchesSante": {
+        "BON": "Bon (80–100)",
+        "CRITIQUE": "Critique (< 60)",
+        "VIGILANCE": "Vigilance (60–79)"
+      },
+      "vide": "Aucun chantier suivi pour le moment.",
       "voirAlertes": "Toutes les alertes",
-      "voirRetards": "Voir les retards"
+      "voirRetards": "Voir les retards",
+      "voirRetardsEtAlertes": "Voir les retards et alertes"
     },
     "categories": {
       "autres": "Autres catégories",
+      "avancementCourt": "Avancement : {valeur}",
       "description": "Cliquez sur une catégorie pour filtrer les chantiers correspondants",
+      "descriptionCategories": "Cliquez sur une catégorie pour explorer ses chantiers",
+      "descriptionChantiers": "Cliquez sur un chantier pour ouvrir sa fiche",
+      "descriptionZoom": "Chantiers de la catégorie « {categorie} »",
       "modeAria": "Mode d'affichage du graphique",
       "modeMontant": "Montant",
       "modeProjets": "Chantiers",
       "nbChantiers": "{n, plural, one {# chantier} other {# chantiers}}",
       "nbChantiersCourt": "{n} ch.",
       "nonCategorise": "Non catégorisé",
-      "titre": "Chantiers par catégorie d'ouvrage",
-      "vide": "Aucun chantier à répartir pour le moment."
+      "partPourcent": "{part} %",
+      "retourCategories": "Toutes les catégories",
+      "sansBudgetCourt": "Budget non défini",
+      "titre": "Répartition du portefeuille",
+      "titreChantiers": "Répartition par chantier",
+      "totalCentre": "Total",
+      "vide": "Aucun chantier à répartir pour le moment.",
+      "videCategorie": "Aucun chantier dans cette catégorie.",
+      "voirListeCategorie": "Voir dans la liste",
+      "voirTousChantiers": "Voir tous les chantiers",
+      "vueAria": "Niveau de regroupement du graphique",
+      "vueCategories": "Par catégorie",
+      "vueChantiers": "Par chantier"
     },
     "echeances": {
       "aucune": "Aucune échéance dans les 30 prochains jours.",
@@ -5253,6 +5296,7 @@
     "resume": "{date} · {heure}",
     "synthese": {
       "titre": "Journal de chantier — rapport périodique",
+      "etiquetteDocument": "Synthèse périodique",
       "sousTitre": "Synthèse des rapports journaliers validés sur la période · circuit de validation et d'approbation",
       "demandeInvalide": "Cette synthèse ne peut pas être générée : le chantier ou la période est invalide.",
       "retour": "Retour au journal de chantier",
@@ -5414,7 +5458,7 @@
       "sansAttente": "Aucun rapport attendu",
       "detailDeposes": "{taux} % des chantiers actifs",
       "manquants": "Rapports manquants",
-      "detailManquants": "Relance automatique à 17h30",
+      "detailManquants": "Relance automatique à {heure}",
       "validations": "En attente de signature",
       "detailValidations": "{n, plural, =0 {Aucune hors délai} one {# hors délai} other {# hors délai}}",
       "taux": "Taux de remise",
@@ -5481,6 +5525,7 @@
       "echec": "La relance n'a pas pu être envoyée."
     },
     "jour": {
+      "aucunResultat": "Aucun rapport du jour ne correspond à ces critères.",
       "videTitre": "Aucun rapport attendu aujourd'hui",
       "videDescription": "Les rapports journaliers sont attendus sur les jours ouvrés du calendrier de l'entreprise, pour chaque chantier actif.",
       "jourNonOuvreTitre": "Jour non ouvré",
@@ -5500,7 +5545,23 @@
       "incidents": "Événements",
       "blocages": "Blocages",
       "relancerRedacteur": "Relancer le rédacteur",
+      "relancerCourt": "Relancer",
       "voirRapport": "Voir le rapport",
+      "colonnes": {
+        "chantier": "Chantier",
+        "redacteur": "Rédacteur",
+        "effectifs": "Effectifs",
+        "avancement": "Avancement",
+        "incidents": "Événements",
+        "blocages": "Blocages",
+        "statut": "Statut",
+        "circuit": "Circuit",
+        "actions": "Actions"
+      },
+      "export": {
+        "titre": "Rapports journaliers du jour",
+        "nomFichier": "rapports-du-jour"
+      },
       "redacteur": {
         "rediger": "Rédiger un rapport",
         "rattraperOuvre": "Rattraper un jour ouvré",
@@ -5517,6 +5578,34 @@
       "resume": "{total, plural, =0 {Aucun rapport n'attend de signature.} one {# rapport attend une signature} other {# rapports attendent une signature}}{total, plural, =0 {} other { : {validation} en validation, {approbation} en approbation — {horsDelai} hors délai.}}",
       "videTitre": "Le circuit est à jour",
       "videDescription": "Tous les rapports déposés ont franchi les étapes de validation et d'approbation.",
+      "aucunResultat": "Aucun rapport ne correspond à ces critères.",
+      "aucuneLigne": "Aucun rapport en attente de signature ou rejeté.",
+      "recherche": "Rechercher dans le circuit",
+      "recherchePlaceholder": "Référence, chantier, rédacteur, motif…",
+      "filtreChantier": "Filtrer par chantier",
+      "filtreChantierTous": "Tous les chantiers",
+      "filtreEtat": "Filtrer par état",
+      "filtreEtatTous": "Tous (en attente et rejetés)",
+      "etat": {
+        "EN_ATTENTE": "En attente",
+        "HORS_DELAI": "Hors délai",
+        "REJETE": "Rejetés"
+      },
+      "colonnes": {
+        "date": "Date",
+        "chantier": "Chantier",
+        "redacteur": "Rédacteur",
+        "statut": "Statut",
+        "circuit": "Circuit",
+        "actions": "Actions"
+      },
+      "export": {
+        "titre": "Circuit de validation des rapports",
+        "nomFichier": "circuit-validation-rapports",
+        "etatDelai": "Délai",
+        "aTemps": "Dans les délais",
+        "motifRejet": "Motif de rejet"
+      },
       "rejetesTitre": "Rapports rejetés",
       "rejetesSousTitre": "Renvoyés au rédacteur pour correction",
       "titre": "{chantier}{lots, select, aucun {} other { — {lots}}}",
@@ -5707,6 +5796,8 @@
     },
     "rapport": {
       "titre": "Journal de chantier quotidien",
+      "etiquetteDocument": "Journal de chantier quotidien",
+      "titreCartouche": "{chantier} — rapport du {jour}",
       "sousTitre": "Rapport journalier officiel — soumis au circuit de validation sous 24 h",
       "arretBandeau": "Journée d'arrêt déclarée — motif : {motif}",
       "arretBandeauPrecision": "Journée d'arrêt déclarée — motif : {motif} ({precision})",
@@ -5746,8 +5837,11 @@
         "avancement": "Avancement du chantier",
         "retard": "Retard {points} % · prévu {theorique} %",
         "alHeure": "Dans le planning · prévu {theorique} %",
+        "nonMesure": "Non mesuré",
         "effectifs": "Effectifs",
         "presence": "{taux} % de présence",
+        "presentsSurSite": "présents sur site",
+        "aucunPointage": "Aucun pointage",
         "heures": "Heures travaillées",
         "heuresDetail": "cumulées par les équipes",
         "heuresSousTraitant": "aucune heure pointée",
@@ -5755,8 +5849,10 @@
         "activitesDetail": "ayant avancé ce jour",
         "livraisons": "Livraisons",
         "livraisonsDetail": "{n, plural, =0 {toutes conformes} one {dont # partielle} other {dont # partielles}}",
+        "aucuneLivraison": "aucune ce jour",
         "incidents": "Événements",
         "incidentsDetail": "{n, plural, =0 {tous mineurs} one {dont # significatif} other {dont # significatifs}}",
+        "aucunIncident": "aucun ce jour",
         "blocages": "Blocages",
         "blocagesDetail": "signalés ce jour",
         "aucunBlocage": "aucun ce jour",
@@ -5764,6 +5860,7 @@
         "photosDetail": "géolocalisées"
       },
       "sections": {
+        "identification": "Identification et chiffres du jour",
         "meteo": "Conditions météorologiques et de travail",
         "equipes": "Pointage nominatif des équipes",
         "effectifs": "Effectifs présents",
@@ -6922,7 +7019,7 @@
         "element": "Élément",
         "niveau": "Niveau",
         "dates": "Dates prévues",
-        "montant": "Montant",
+        "montant": "Montant (k FCFA)",
         "physique": "Physique",
         "temporel": "Temporel",
         "ecart": "Écart",
@@ -7855,10 +7952,10 @@
       "vide": "Aucun procès-verbal importé dans cette vue. Cliquez sur « Importer un PV » pour déposer votre premier PV."
     },
     "origines": {
-      "MANUEL": "Manuel",
-      "F1_CONTRAT": "F1 Contrats",
-      "F2_RAPPORT": "F2 Journal",
-      "F9_BRV": "F9 Stock"
+      "MANUEL": "Ajout manuel",
+      "F1_CONTRAT": "Contrats",
+      "F2_RAPPORT": "Journal de chantier",
+      "F9_BRV": "Stocks"
     },
     "colonnes": {
       "document": "Document",
@@ -8006,7 +8103,9 @@
         "description": "Description",
         "noteVersionActive": "Note de la version active",
         "empreinteSha256": "Empreinte SHA-256"
-      }
+      },
+      "bandeauAutoTitreSimple": "Document généré et archivé automatiquement",
+      "automatiqueDescription": "Ce document a été archivé automatiquement depuis son module d'origine. Il est protégé pour la traçabilité et ne peut pas être supprimé."
     },
     "partage": {
       "titre": "Partage externe temporaire (72 h)",
@@ -8044,12 +8143,13 @@
       "confirmer": "Supprimer définitivement",
       "succes": "Le document « {nom} » a été supprimé.",
       "automatiqueTitre": "Suppression interdite",
-      "automatiqueDescription": "Ce document a été archivé automatiquement par le système (F1, F2 ou F9). Il est protégé pour la traçabilité et ne peut pas être supprimé.",
+      "automatiqueDescription": "Ce document a été archivé automatiquement depuis son module d'origine. Il est protégé pour la traçabilité et ne peut pas être supprimé.",
       "confirmation": "Confirmez-vous la suppression du document <fort>{nom}</fort> ainsi que de ses {versions, plural, =0 {versions} one {# version} other {# versions}} ? Cette action est consignée dans le journal d’audit.",
       "champMotif": "Motif de suppression (optionnel)",
       "placeholderMotif": "Ex. : Doublon, document déposé dans la mauvaise catégorie…",
       "verrouAutoInfobulle": "Document archivé automatiquement : suppression impossible.",
-      "verrouRoleInfobulle": "Suppression réservée à l’Administrateur (AD) ou au Chef de Projet (CP) habilité."
+      "verrouRoleInfobulle": "Suppression réservée à l’Administrateur (AD) ou au Chef de Projet (CP) habilité.",
+      "noteSuppression": "La suppression manuelle d’un document est strictement réservée aux profils habilités. Les pièces générées automatiquement (contrats, journal de chantier, bons de réception) sont protégées et ne peuvent pas être supprimées."
     },
     "partagePublic": {
       "meta": {

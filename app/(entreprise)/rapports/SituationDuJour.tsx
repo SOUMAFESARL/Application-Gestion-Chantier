@@ -1,361 +1,360 @@
 "use client";
 
-import { AlarmClock, ArrowRight, CalendarOff, FilePen } from "lucide-react";
+import { AlarmClock, CalendarOff, Eye, FilePen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useMemo, useState } from "react";
 
 import { EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { lireProfilLocal } from "@/features/auth/api";
-import { personneQuiSigne, useDroits } from "@/features/habilitations";
+import { aideColonnes } from "@/components/ui/data-table";
+import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
+  BORD_DROIT_TABLEAU,
+  FiltreTableau,
+  RechercheTableau,
+  TableauListe,
+} from "@/components/ui/tableau-liste";
+import { lireProfilLocal } from "@/features/auth/api";
+import {
+  CRITERES_JOUR_INITIAUX,
   aUnDocument,
   codesLots,
-  comparerSituations,
+  criteresJourActifs,
   estDepose,
   estManquant,
-  HEURE_ALERTE_NON_SOUMIS,
-  HEURE_ESCALADE,
-  joursSansRapport,
+  filtrerEntreesDuJour,
   retardPoints,
   tauxPresence,
 } from "@/features/chantier";
-import type { EntreeJournal, Journal } from "@/features/chantier";
-import { formaterDate } from "@/lib/format";
+import type { CriteresJour, EntreeJournal, Journal, SituationRapport } from "@/features/chantier";
+import { personneQuiSigne, useDroits } from "@/features/habilitations";
+import { ABSENT } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { BLOC } from "./classes";
-import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact, horodatageCourt } from "./composants";
-import { CircuitSignatures } from "./document";
+import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact } from "./composants";
 
-export function SituationDuJour({ journal, peutRediger }: { journal: Journal; peutRediger: boolean }) {
+const colonne = aideColonnes<EntreeJournal>();
+const SITUATIONS: SituationRapport[] = ["NON_SOUMIS", "SOUMIS", "VALIDE", "APPROUVE", "REJETE"];
+
+interface Props {
+  journal: Journal;
+  vueRedacteur: boolean;
+  peutRediger: boolean;
+  filtreSituationInitial?: SituationRapport | "";
+}
+
+export function SituationDuJour({
+  journal,
+  vueRedacteur,
+  peutRediger,
+  filtreSituationInitial = "",
+}: Props) {
   const t = useTranslations("journal.jour");
-  const duJour = journal.entrees.filter((entree) => entree.date === journal.aujourdhui);
+  const tHist = useTranslations("journal.historique");
+  const tSituation = useTranslations("journal.situation");
+  const router = useRouter();
+  const { droits } = useDroits();
 
-  if (peutRediger) {
-    return (
-      <JourDuRedacteur
-        duJour={duJour}
-        aujourdhui={journal.aujourdhui}
-        estJourOuvre={journal.estJourOuvre}
-      />
+  const [criteres, setCriteres] = useState<CriteresJour>(() => ({
+    ...CRITERES_JOUR_INITIAUX,
+    situation: filtreSituationInitial,
+  }));
+
+  const moi = vueRedacteur ? personneQuiSigne(droits, lireProfilLocal()) : null;
+
+  const baseDuJour = useMemo(() => {
+    const duJour = journal.entrees.filter((entree) => entree.date === journal.aujourdhui);
+    if (!vueRedacteur || !moi) return duJour;
+    return duJour.filter(
+      (entree) => !entree.chantier.redacteurId || entree.chantier.redacteurId === moi,
     );
-  }
+  }, [journal.entrees, journal.aujourdhui, vueRedacteur, moi]);
 
-  if (duJour.length === 0) {
+  const lignes = useMemo(() => filtrerEntreesDuJour(baseDuJour, criteres), [baseDuJour, criteres]);
+
+  const chantiers = useMemo(() => {
+    const connus = new Map<string, string>();
+    for (const entree of baseDuJour) {
+      connus.set(entree.chantier.projetId, entree.chantier.projetNom);
+    }
+    return [...connus.entries()]
+      .map(([valeur, libelle]) => ({ valeur, libelle }))
+      .sort((a, b) => a.libelle.localeCompare(b.libelle));
+  }, [baseDuJour]);
+
+  const exporter = useMemo<ExportTableau<EntreeJournal>>(
+    () => ({
+      titre: t("export.titre"),
+      nomFichier: t("export.nomFichier"),
+      colonnes: [
+        { entete: tHist("export.date"), valeur: (entree) => entree.date },
+        { entete: tHist("export.reference"), valeur: (entree) => entree.reference },
+        { entete: tHist("export.chantier"), valeur: (entree) => entree.chantier.projetNom },
+        { entete: tHist("export.lots"), valeur: (entree) => codesLots(entree.lots) },
+        { entete: tHist("export.redacteur"), valeur: (entree) => entree.chantier.redacteur },
+        { entete: tHist("export.presents"), valeur: (entree) => entree.effectifPresent },
+        { entete: tHist("export.prevus"), valeur: (entree) => entree.effectifPrevu },
+        { entete: tHist("export.avancement"), valeur: (entree) => entree.avancement },
+        { entete: tHist("export.incidents"), valeur: (entree) => entree.incidents },
+        { entete: tHist("export.blocages"), valeur: (entree) => entree.blocages },
+        { entete: tHist("export.statut"), valeur: (entree) => tSituation(entree.situation) },
+      ],
+    }),
+    [t, tHist, tSituation],
+  );
+
+  const colonnes = useMemo(
+    () =>
+      colonne.columns([
+        colonne.display({
+          id: "chantier",
+          header: t("colonnes.chantier"),
+          cell: ({ row }) => (
+            <span className="flex flex-col">
+              <Link
+                href={`/projets/${row.original.chantier.projetId}`}
+                className="font-medium text-neutral-900 no-underline hover:text-primary-600 hover:underline"
+              >
+                {row.original.chantier.projetNom}
+              </Link>
+              <span className="text-xs text-neutral-600">
+                {row.original.lots.length > 0
+                  ? codesLots(row.original.lots)
+                  : row.original.chantier.projetReference}
+              </span>
+            </span>
+          ),
+        }),
+        colonne.display({
+          id: "redacteur",
+          header: t("colonnes.redacteur"),
+          meta: { classe: "text-neutral-700" },
+          cell: ({ row }) => row.original.chantier.redacteur,
+        }),
+        colonne.display({
+          id: "effectifs",
+          header: t("colonnes.effectifs"),
+          cell: ({ row }) => {
+            const { effectifPresent, effectifPrevu, situation } = row.original;
+            if (estManquant(situation) || effectifPresent === null) return ABSENT;
+            return (
+              <span className="tabular-nums">
+                {tHist("effectifs", {
+                  presents: effectifPresent,
+                  prevus: effectifPrevu ?? 0,
+                  taux: tauxPresence(effectifPresent, effectifPrevu) ?? 0,
+                })}
+              </span>
+            );
+          },
+        }),
+        colonne.display({
+          id: "avancement",
+          header: t("colonnes.avancement"),
+          cell: ({ row }) => {
+            const { avancement, situation } = row.original;
+            if (estManquant(situation) || avancement === null) return ABSENT;
+            const retard = retardPoints(row.original);
+            return (
+              <span
+                className={cn(
+                  "tabular-nums",
+                  retard !== null && retard >= 10 && "font-semibold text-erreur",
+                )}
+              >
+                {tHist("pourcent", { valeur: avancement })}
+              </span>
+            );
+          },
+        }),
+        colonne.display({
+          id: "incidents",
+          header: t("colonnes.incidents"),
+          cell: ({ row }) => {
+            if (estManquant(row.original.situation)) return ABSENT;
+            const valeur = row.original.incidents ?? 0;
+            return (
+              <span
+                className={cn(
+                  "tabular-nums",
+                  valeur > 0 && "font-semibold text-avertissement",
+                )}
+              >
+                {valeur}
+              </span>
+            );
+          },
+        }),
+        colonne.display({
+          id: "blocages",
+          header: t("colonnes.blocages"),
+          cell: ({ row }) => {
+            if (estManquant(row.original.situation)) return ABSENT;
+            const valeur = row.original.blocages ?? 0;
+            return (
+              <span className={cn("tabular-nums", valeur > 0 && "font-semibold text-erreur")}>
+                {valeur}
+              </span>
+            );
+          },
+        }),
+        colonne.accessor("situation", {
+          header: t("colonnes.statut"),
+          cell: ({ getValue }) => <BadgeSituation situation={getValue()} />,
+        }),
+        colonne.display({
+          id: "circuit",
+          header: t("colonnes.circuit"),
+          cell: ({ row }) =>
+            estManquant(row.original.situation) ? (
+              <span className="text-neutral-500">{ABSENT}</span>
+            ) : (
+              <CircuitCompact circuit={row.original.circuit} aujourdhui={journal.aujourdhui} />
+            ),
+        }),
+        colonne.display({
+          id: "actions",
+          header: t("colonnes.actions"),
+          meta: { classe: BORD_DROIT_TABLEAU },
+          cell: ({ row }) => {
+            const entree = row.original;
+            return (
+              <div className="flex items-center justify-end gap-1">
+                {estManquant(entree.situation) && (
+                  <BoutonRelance
+                    entree={entree}
+                    libelle={t("relancerCourt")}
+                    aujourdhui={journal.aujourdhui}
+                  />
+                )}
+                {aUnDocument(entree) && (
+                  <>
+                    <BoutonTelechargerRapport id={entree.id} reference={entree.reference} />
+                    <Button variant="ghost" size="icon-sm" asChild>
+                      <Link
+                        href={`/rapports/${entree.id}`}
+                        aria-label={tHist("voir", { reference: entree.reference ?? "" })}
+                        title={tHist("voir", { reference: entree.reference ?? "" })}
+                      >
+                        <Eye />
+                      </Link>
+                    </Button>
+                  </>
+                )}
+              </div>
+            );
+          },
+        }),
+      ]),
+    [t, tHist, journal.aujourdhui],
+  );
+
+  const boutonRediger = peutRediger ? (
+    <Button
+      type="button"
+      size="sm"
+      variant={journal.estJourOuvre ? "default" : "secondary"}
+      onClick={() => router.push("/rapports/saisie")}
+    >
+      <FilePen className="size-4" aria-hidden="true" />
+      {journal.estJourOuvre ? t("redacteur.rediger") : t("redacteur.rattraperOuvre")}
+    </Button>
+  ) : undefined;
+
+  if (baseDuJour.length === 0) {
     return (
       <EtatVide
-        icone={<CalendarOff className="size-8" aria-hidden="true" />}
-        titre={journal.estJourOuvre ? t("videTitre") : t("jourNonOuvreTitre")}
-        description={journal.estJourOuvre ? t("videDescription") : t("jourNonOuvreDescription")}
+        icone={
+          vueRedacteur && journal.estJourOuvre ? (
+            <FilePen className="size-8" aria-hidden="true" />
+          ) : (
+            <CalendarOff className="size-8" aria-hidden="true" />
+          )
+        }
+        titre={
+          !journal.estJourOuvre
+            ? vueRedacteur
+              ? t("redacteur.jourNonOuvreTitre")
+              : t("jourNonOuvreTitre")
+            : vueRedacteur
+              ? t("redacteur.videTitre")
+              : t("videTitre")
+        }
+        description={
+          !journal.estJourOuvre
+            ? vueRedacteur
+              ? t("redacteur.jourNonOuvreDescription")
+              : t("jourNonOuvreDescription")
+            : vueRedacteur
+              ? t("redacteur.videDescription", { heure: journal.heureAlerteNonSoumis })
+              : t("videDescription")
+        }
+        action={boutonRediger}
       />
     );
   }
 
-  const deposes = duJour.filter((entree) => estDepose(entree.situation)).length;
+  const deposes = baseDuJour.filter((entree) => estDepose(entree.situation)).length;
+  const actifs = criteresJourActifs(criteres);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-sm text-neutral-600">
-        {t("deposesChantiers", { deposes, total: duJour.length })}
+        {t("deposesChantiers", { deposes, total: baseDuJour.length })}
       </p>
-      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...duJour].sort(comparerSituations).map((entree) => (
-          <CarteChantier key={entree.id} entree={entree} aujourdhui={journal.aujourdhui} />
-        ))}
-      </div>
 
-      <p className="m-0 flex items-start gap-2 rounded-lg border border-information/20 bg-information-fond px-4 py-3 text-sm text-neutral-700">
+      <TableauListe
+        colonnes={colonnes}
+        donnees={lignes}
+        cleLigne={(entree) => entree.id}
+        messageVide={actifs ? t("aucunResultat") : tHist("aucuneLigne")}
+        filtresActifs={actifs}
+        onReinitialiser={() => setCriteres(CRITERES_JOUR_INITIAUX)}
+        cleCriteres={`${criteres.recherche}|${criteres.projetId}|${criteres.situation}`}
+        exporter={exporter}
+        actions={boutonRediger}
+        outils={
+          <>
+            <RechercheTableau
+              valeur={criteres.recherche}
+              onChangement={(recherche) => setCriteres({ ...criteres, recherche })}
+              libelle={tHist("recherche")}
+              placeholder={tHist("recherchePlaceholder")}
+            />
+            <FiltreTableau
+              valeur={criteres.projetId}
+              onChangement={(projetId) => setCriteres({ ...criteres, projetId })}
+              libelle={tHist("filtreChantier")}
+              libelleTous={tHist("filtreChantierTous")}
+              options={chantiers}
+            />
+            <FiltreTableau
+              valeur={criteres.situation}
+              onChangement={(situation) =>
+                setCriteres({ ...criteres, situation: situation as SituationRapport | "" })
+              }
+              libelle={tHist("filtreStatut")}
+              libelleTous={tHist("filtreStatutTous")}
+              options={SITUATIONS.map((situation) => ({
+                valeur: situation,
+                libelle: tSituation(situation),
+              }))}
+            />
+          </>
+        }
+      />
+
+      <p className="m-0 flex items-start gap-2 rounded-cadre border border-information/20 bg-information-fond px-4 py-3 text-sm text-neutral-700">
         <AlarmClock className="mt-0.5 size-4 shrink-0 text-information" aria-hidden="true" />
         <span>
-          {t("alerteAutomatique", { heure: HEURE_ALERTE_NON_SOUMIS, escalade: HEURE_ESCALADE })}
+          {t("alerteAutomatique", {
+            heure: journal.heureAlerteNonSoumis,
+            escalade: journal.heureEscalade,
+          })}
         </span>
       </p>
     </div>
-  );
-}
-
-function Ligne({
-  libelle,
-  children,
-  alerte = false,
-}: {
-  libelle: string;
-  children: ReactNode;
-  alerte?: boolean;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 text-sm">
-      <dt className="text-neutral-500">{libelle}</dt>
-      <dd
-        className={cn(
-          "m-0 text-right font-medium tabular-nums",
-          alerte ? "text-erreur" : "text-neutral-800",
-        )}
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function SousTitreChantier({ entree }: { entree: EntreeJournal }) {
-  const t = useTranslations("journal.jour");
-  return (
-    <p className="m-0 mt-0.5 text-xs text-neutral-500">
-      {entree.lots.length > 0
-        ? t("lotsTravailles", { n: entree.lots.length, codes: codesLots(entree.lots) })
-        : entree.chantier.projetReference}
-    </p>
-  );
-}
-
-function CarteChantier({ entree, aujourdhui }: { entree: EntreeJournal; aujourdhui: string }) {
-  const t = useTranslations("journal.jour");
-  const manquant = estManquant(entree.situation);
-  const retard = retardPoints(entree);
-  const presence = tauxPresence(entree.effectifPresent, entree.effectifPrevu);
-  const silence = joursSansRapport(entree);
-
-  return (
-    <article className={BLOC}>
-      <header className="flex items-start justify-between gap-3 border-b border-neutral-100 px-3 py-2">
-        <div className="min-w-0">
-          <h3 className="m-0 truncate text-sm font-semibold text-neutral-900">
-            <Link
-              href={`/projets/${entree.chantier.projetId}`}
-              className="text-inherit no-underline hover:text-primary-600 hover:underline"
-            >
-              {entree.chantier.projetNom}
-            </Link>
-          </h3>
-          <SousTitreChantier entree={entree} />
-        </div>
-        <BadgeSituation situation={entree.situation} />
-      </header>
-
-      <div className="flex flex-col gap-2 px-3 py-2">
-        <dl className="m-0 flex flex-col gap-1">
-          <Ligne libelle={t("auteurRapport")}>{entree.chantier.redacteur}</Ligne>
-          {manquant ? (
-            <Ligne libelle={t("dernierRapport")} alerte={silence !== null && silence > 1}>
-              {entree.dernierRapportLe
-                ? t("dernierRapportLe", {
-                    date: formaterDate(entree.dernierRapportLe),
-                    jours: silence ?? 0,
-                  })
-                : t("jamais")}
-            </Ligne>
-          ) : (
-            <>
-              <Ligne libelle={t("effectifs")}>
-                {entree.effectifPresent === null
-                  ? t("nonRenseigne")
-                  : t("effectifsValeur", {
-                      presents: entree.effectifPresent,
-                      prevus: entree.effectifPrevu ?? 0,
-                      taux: presence ?? 0,
-                    })}
-              </Ligne>
-              <Ligne libelle={t("avancement")} alerte={retard !== null && retard >= 10}>
-                {entree.avancement === null
-                  ? t("nonRenseigne")
-                  : t("avancementValeur", {
-                      reel: entree.avancement,
-                      theorique: entree.avancementTheorique ?? 0,
-                    })}
-              </Ligne>
-              <Ligne libelle={t("incidents")} alerte={(entree.incidents ?? 0) > 0}>
-                {entree.incidents ?? 0}
-              </Ligne>
-              <Ligne libelle={t("blocages")} alerte={(entree.blocages ?? 0) > 0}>
-                {entree.blocages ?? 0}
-              </Ligne>
-            </>
-          )}
-        </dl>
-
-        {entree.noteRedacteur && !manquant && (
-          <p className="m-0 line-clamp-2 border-l-2 border-neutral-200 pl-2 text-xs text-neutral-600 italic">
-            {entree.noteRedacteur}
-          </p>
-        )}
-
-        {!manquant && <CircuitCompact circuit={entree.circuit} aujourdhui={aujourdhui} />}
-      </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 px-3 py-2">
-        {manquant ? (
-          <BoutonRelance entree={entree} libelle={t("relancerRedacteur")} aujourdhui={aujourdhui} />
-        ) : (
-          <span className="text-xs text-neutral-500">{entree.reference}</span>
-        )}
-        {aUnDocument(entree) && (
-          <div className="flex flex-wrap items-center gap-3">
-            <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
-            <Link
-              href={`/rapports/${entree.id}`}
-              className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
-            >
-              {t("voirRapport")}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
-        )}
-      </footer>
-    </article>
-  );
-}
-
-function JourDuRedacteur({
-  duJour,
-  aujourdhui,
-  estJourOuvre,
-}: {
-  duJour: EntreeJournal[];
-  aujourdhui: string;
-  estJourOuvre: boolean;
-}) {
-  const t = useTranslations("journal.jour.redacteur");
-  const router = useRouter();
-  const { droits } = useDroits();
-  const moi = personneQuiSigne(droits, lireProfilLocal());
-  const mesEntrees = moi
-    ? duJour.filter((entree) => !entree.chantier.redacteurId || entree.chantier.redacteurId === moi)
-    : duJour;
-  const deposes = mesEntrees.filter((entree) => estDepose(entree.situation));
-  const restants = mesEntrees.length - deposes.length;
-
-  const boutonRediger = (
-    <Button
-      type="button"
-      variant={estJourOuvre ? "default" : "secondary"}
-      onClick={() => router.push("/rapports/saisie")}
-    >
-      <FilePen className="size-4" aria-hidden="true" />
-      {estJourOuvre ? t("rediger") : t("rattraperOuvre")}
-    </Button>
-  );
-
-  if (!estJourOuvre && deposes.length === 0) {
-    return (
-      <EtatVide
-        icone={<CalendarOff className="size-8" aria-hidden="true" />}
-        titre={t("jourNonOuvreTitre")}
-        description={t("jourNonOuvreDescription")}
-        action={boutonRediger}
-      />
-    );
-  }
-
-  if (deposes.length === 0) {
-    return (
-      <EtatVide
-        icone={<FilePen className="size-8" aria-hidden="true" />}
-        titre={t("videTitre")}
-        description={t("videDescription", { heure: HEURE_ALERTE_NON_SOUMIS })}
-        action={boutonRediger}
-      />
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      {restants > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-avertissement/20 bg-avertissement-fond px-4 py-3">
-          <span className="text-sm text-neutral-700">
-            {t("restants", { n: restants, heure: HEURE_ALERTE_NON_SOUMIS })}
-          </span>
-          {boutonRediger}
-        </div>
-      )}
-      {deposes.map((entree) => (
-        <RecapRapport key={entree.id} entree={entree} aujourdhui={aujourdhui} />
-      ))}
-    </div>
-  );
-}
-
-function RecapRapport({ entree, aujourdhui }: { entree: EntreeJournal; aujourdhui: string }) {
-  const t = useTranslations("journal.jour");
-  const tRecap = useTranslations("journal.jour.redacteur");
-  const retard = retardPoints(entree);
-  const presence = tauxPresence(entree.effectifPresent, entree.effectifPrevu);
-
-  return (
-    <article className={BLOC}>
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="m-0 text-base font-semibold text-neutral-900">
-            {entree.chantier.projetNom}
-          </h2>
-          <SousTitreChantier entree={entree} />
-          <p className="m-0 mt-0.5 text-xs text-neutral-500">
-            {tRecap("sousTitre", {
-              chantier: entree.chantier.projetReference,
-              reference: entree.reference ?? "aucune",
-              quand: entree.soumisLe ? horodatageCourt(entree.soumisLe, aujourdhui) : "aucun",
-            })}
-          </p>
-        </div>
-        <BadgeSituation situation={entree.situation} />
-      </header>
-
-      <div className="flex flex-col gap-4 px-4 py-3">
-        <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
-          <Ligne libelle={t("effectifs")}>
-            {entree.effectifPresent === null
-              ? t("nonRenseigne")
-              : t("effectifsValeur", {
-                  presents: entree.effectifPresent,
-                  prevus: entree.effectifPrevu ?? 0,
-                  taux: presence ?? 0,
-                })}
-          </Ligne>
-          <Ligne libelle={t("avancement")} alerte={retard !== null && retard >= 10}>
-            {entree.avancement === null
-              ? t("nonRenseigne")
-              : t("avancementValeur", {
-                  reel: entree.avancement,
-                  theorique: entree.avancementTheorique ?? 0,
-                })}
-          </Ligne>
-          <Ligne libelle={t("incidents")} alerte={(entree.incidents ?? 0) > 0}>
-            {entree.incidents ?? 0}
-          </Ligne>
-          <Ligne libelle={t("blocages")} alerte={(entree.blocages ?? 0) > 0}>
-            {entree.blocages ?? 0}
-          </Ligne>
-        </dl>
-
-        {entree.noteRedacteur && (
-          <p className="m-0 border-l-2 border-neutral-200 pl-2 text-sm text-neutral-600 italic">
-            {entree.noteRedacteur}
-          </p>
-        )}
-
-        <section aria-labelledby={`circuit-${entree.id}`} className="flex flex-col gap-2">
-          <h3 id={`circuit-${entree.id}`} className="m-0 text-sm font-semibold text-neutral-800">
-            {tRecap("circuit")}
-          </h3>
-          <CircuitSignatures circuit={entree.circuit} />
-        </section>
-      </div>
-
-      <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-neutral-100 px-4 py-2">
-        {aUnDocument(entree) && (
-          <BoutonTelechargerRapport id={entree.id} reference={entree.reference} taille="sm" />
-        )}
-        <Link
-          href={`/rapports/${entree.id}`}
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 no-underline hover:underline"
-        >
-          {t("voirRapport")}
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </footer>
-    </article>
   );
 }

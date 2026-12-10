@@ -104,6 +104,8 @@ export interface EntreeJournal {
 export interface Journal {
   aujourdhui: string;
   estJourOuvre: boolean;
+  heureAlerteNonSoumis: string;
+  heureEscalade: string;
   joursSaisissables: string[];
   luLe: string;
   entrees: EntreeJournal[];

@@ -211,7 +211,7 @@ export function TiroirEquipement({
                         disabled={mutation.isPending}
                       >
                         <FormControl>
-                          <SelectTrigger className="w-full">
+                          <SelectTrigger size="champ" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>
@@ -240,7 +240,7 @@ export function TiroirEquipement({
                         disabled={mutation.isPending}
                       >
                         <FormControl>
-                          <SelectTrigger className="w-full">
+                          <SelectTrigger size="champ" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>

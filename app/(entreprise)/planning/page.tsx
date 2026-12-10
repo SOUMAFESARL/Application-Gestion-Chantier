@@ -63,7 +63,7 @@ export default function PlanningPage() {
           onReessayer={() => void requeteProjets.refetch()}
         />
       ) : projets.length === 0 || !projetActif ? (
-        <div className="rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-6 shadow-sm">
+        <div className="rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-6 shadow-sm">
           <EtatVide
             icone={<CalendarRange className="size-10 text-neutral-400" strokeWidth={1.5} aria-hidden="true" />}
             titre={t("page.aucunProjetTitre")}
@@ -77,7 +77,7 @@ export default function PlanningPage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 px-4 py-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-4 py-3 shadow-xs">
             <label htmlFor="selecteur-projet-planning" className="shrink-0 text-sm font-medium text-neutral-700">
               {t("page.selecteurProjet")}
             </label>

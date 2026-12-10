@@ -149,7 +149,7 @@ export function ChoixRapportSaisie({
           }
         />
 
-        <div className="grid gap-3 rounded-xl border border-primary-200 bg-primary-50 p-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+        <div className="grid gap-3 rounded-cadre border border-primary-200 bg-primary-50 p-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="saisie-jour" className="text-sm font-semibold text-primary-800">
               {t("choix.jour")}
@@ -200,7 +200,7 @@ export function ChoixRapportSaisie({
                 {t("choix.rapportDuJour")}
               </h2>
               {estJourNonOuvreSansRapport ? (
-                <div className="flex min-h-16 items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                <div className="flex min-h-16 items-center gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
                     <CalendarClock className="size-5" aria-hidden="true" />
                   </span>
@@ -230,7 +230,7 @@ export function ChoixRapportSaisie({
                 {t("choix.enAttente", { n: autres.length })}
               </h2>
               {autres.length === 0 ? (
-                <p className="m-0 rounded-xl border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
+                <p className="m-0 rounded-cadre border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
                   {t("choix.aucunEnAttente")}
                 </p>
               ) : (
@@ -300,7 +300,7 @@ function PanneauBrouillons({ projets }: { projets: Projet[] }) {
   return (
     <aside
       aria-labelledby="mes-brouillons"
-      className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-2"
+      className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 p-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-2"
     >
       <h2 id="mes-brouillons" className="m-0 text-sm font-semibold text-neutral-700">
         {t("choix.brouillons.titre", { n: brouillons.length })}
@@ -309,7 +309,7 @@ function PanneauBrouillons({ projets }: { projets: Projet[] }) {
       {enCours && brouillons.length === 0 ? (
         <EtatChargement />
       ) : brouillons.length === 0 ? (
-        <p className="m-0 rounded-xl border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
+        <p className="m-0 rounded-cadre border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
           {t("choix.brouillons.aucun")}
         </p>
       ) : (
@@ -370,7 +370,7 @@ function LigneBrouillon({
     </>
   );
 
-  const classe = cn("flex items-center gap-3 rounded-xl border border-neutral-200 bg-card p-3 no-underline");
+  const classe = cn("flex items-center gap-3 rounded-cadre border border-neutral-200 bg-card p-3 no-underline");
 
   return redigeable ? (
     <Link
@@ -452,7 +452,7 @@ function LigneRapport({
   );
 
   const classe = cn(
-    "flex min-h-16 items-center gap-3 rounded-xl border bg-card p-3 no-underline",
+    "flex min-h-16 items-center gap-3 rounded-cadre border bg-card p-3 no-underline",
     enAvant ? "border-primary-300" : etat === "REJETE" && !horsDelai ? "border-erreur" : "border-neutral-200",
   );
 

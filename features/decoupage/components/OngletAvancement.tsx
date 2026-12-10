@@ -131,7 +131,7 @@ export function OngletAvancement({ projet }: { projet: Projet }) {
         </Alert>
       )}
 
-      <section className="flex flex-col gap-3 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
+      <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 flex items-center gap-2 text-base font-semibold text-neutral-900">
             <TrendingUp size={18} aria-hidden="true" />
@@ -172,7 +172,7 @@ export function OngletAvancement({ projet }: { projet: Projet }) {
 
 function Tuile({ titre, children }: { titre: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
+    <div className="flex flex-col gap-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
       <span className="text-sm text-neutral-600">{titre}</span>
       <span className="text-2xl font-semibold text-neutral-900 tabular-nums">{children}</span>
     </div>
@@ -191,7 +191,7 @@ function ListeTaches({
   detail: (une: CaseArbre) => string;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
+    <section className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
       <h3 className="m-0 text-base font-semibold text-neutral-900">{titre}</h3>
       {taches.length === 0 ? (
         <p className="m-0 text-sm text-neutral-500">{vide}</p>

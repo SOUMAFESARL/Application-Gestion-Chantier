@@ -12,7 +12,7 @@ import type { StatutActivite, StatutProjet } from "@/features/projets/types";
 import type { couleurIndiceSante } from "@/lib/format";
 
 /** La carte d'un bloc d'écran. */
-export const BLOC = "rounded-xl border border-neutral-200 bg-neutral-0 shadow-sm";
+export const BLOC = "rounded-cadre border border-neutral-200 bg-neutral-0 shadow-sm";
 
 /**
  * Le sélecteur de chantier reste collé sous l'en-tête de l'application

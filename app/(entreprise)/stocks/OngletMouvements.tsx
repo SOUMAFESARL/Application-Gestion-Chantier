@@ -134,7 +134,7 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
         {mouvements.map((m) => (
           <div
             key={m.id}
-            className="flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-card p-4"
+            className="flex flex-col gap-1.5 rounded-cadre border border-neutral-200 bg-card p-4"
           >
             <div className="flex items-start justify-between gap-2">
               <span className="text-sm font-semibold text-neutral-900">

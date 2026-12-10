@@ -12,12 +12,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ErreurApi } from "@/lib/api";
@@ -170,18 +170,18 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
   const partages = requetePartages.data ?? [];
 
   return (
-    <Dialog
+    <Sheet
       open={ouverte}
       onOpenChange={(ouvert) => {
         if (!ouvert) onFermer();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{t("partage.titre")}</DialogTitle>
-        </DialogHeader>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <SheetHeader className="border-b border-border px-6 py-4">
+          <SheetTitle>{t("partage.titre")}</SheetTitle>
+        </SheetHeader>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
           <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
             <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
             <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-neutral-600">
@@ -230,7 +230,7 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
           <form
             onSubmit={soumettre}
             noValidate
-            className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-4"
+            className="flex flex-col gap-3 rounded-cadre border border-neutral-200 p-4"
           >
             <h3 className="m-0 text-sm font-semibold text-neutral-900">
               {t("partage.sectionNouveau")}
@@ -401,12 +401,12 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
           </section>
         </div>
 
-        <DialogFooter>
+        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" size="sm" onClick={onFermer}>
             {t("actions.fermer")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

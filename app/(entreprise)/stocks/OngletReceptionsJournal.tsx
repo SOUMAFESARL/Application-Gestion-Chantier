@@ -70,7 +70,7 @@ export function OngletReceptionsJournal({
         <div
           role="tablist"
           aria-label={t("sousVuesAria")}
-          className="inline-flex flex-wrap rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+          className="inline-flex flex-wrap rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
         >
           {(["brv", "flux", "mouvements"] as const).map((cle) => (
             <button
@@ -140,7 +140,7 @@ export function OngletReceptionsJournal({
                   return (
                     <div
                       key={ad.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +236,7 @@ export function OngletReceptionsJournal({
                   return (
                     <div
                       key={tr.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-card p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">

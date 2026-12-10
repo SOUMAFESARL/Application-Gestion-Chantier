@@ -358,6 +358,24 @@ function normaliser(valeur: string): string {
     .trim();
 }
 
+function correspondRechercheEntree(
+  entree: EntreeJournal,
+  rechercheNormalisee: string,
+  extras: string[] = [],
+): boolean {
+  if (!rechercheNormalisee) return true;
+  return normaliser(
+    [
+      entree.reference ?? "",
+      entree.chantier.projetNom,
+      entree.chantier.projetReference,
+      entree.chantier.redacteur,
+      ...entree.lots.flatMap((lot) => [lot.code, lot.nom]),
+      ...extras,
+    ].join(" "),
+  ).includes(rechercheNormalisee);
+}
+
 /** Le premier jour couvert par une fenêtre d'historique. */
 export function debutFenetre(fenetre: FenetreHistorique, aujourdhui: string): string | null {
   if (fenetre === "SEMAINE") return ajouterJours(aujourdhui, -6);
@@ -377,19 +395,7 @@ export function filtrerEntrees(
     .filter((entree) => !criteres.projetId || entree.chantier.projetId === criteres.projetId)
     .filter((entree) => !criteres.situation || entree.situation === criteres.situation)
     .filter((entree) => !debut || entree.date >= debut)
-    .filter(
-      (entree) =>
-        !recherche ||
-        normaliser(
-          [
-            entree.reference ?? "",
-            entree.chantier.projetNom,
-            entree.chantier.projetReference,
-            entree.chantier.redacteur,
-            ...entree.lots.flatMap((lot) => [lot.code, lot.nom]),
-          ].join(" "),
-        ).includes(recherche),
-    )
+    .filter((entree) => correspondRechercheEntree(entree, recherche))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || a.chantier.projetNom.localeCompare(b.chantier.projetNom),
@@ -402,6 +408,129 @@ export function criteresActifs(criteres: CriteresJournal): boolean {
     criteres.projetId !== "" ||
     criteres.situation !== "" ||
     criteres.fenetre !== CRITERES_JOURNAL_INITIAUX.fenetre
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * La situation du jour et le circuit de validation (tableaux filtrables).
+ * ------------------------------------------------------------------ */
+
+export interface CriteresJour {
+  recherche: string;
+  projetId: string;
+  situation: SituationRapport | "";
+}
+
+export const CRITERES_JOUR_INITIAUX: CriteresJour = {
+  recherche: "",
+  projetId: "",
+  situation: "",
+};
+
+export function filtrerEntreesDuJour(
+  entrees: EntreeJournal[],
+  criteres: CriteresJour,
+): EntreeJournal[] {
+  const recherche = normaliser(criteres.recherche);
+  return entrees
+    .filter((entree) => !criteres.projetId || entree.chantier.projetId === criteres.projetId)
+    .filter((entree) => !criteres.situation || entree.situation === criteres.situation)
+    .filter((entree) => correspondRechercheEntree(entree, recherche))
+    .sort(comparerSituations);
+}
+
+export function criteresJourActifs(criteres: CriteresJour): boolean {
+  return (
+    criteres.recherche.trim() !== "" ||
+    criteres.projetId !== "" ||
+    criteres.situation !== ""
+  );
+}
+
+export type FiltreCircuitValidation = "EN_ATTENTE" | "HORS_DELAI" | "REJETE" | "TOUS";
+
+export interface LigneCircuitValidation {
+  entree: EntreeJournal;
+  etape: EtapeCircuit | null;
+  horsDelai: boolean;
+  motifRejet: string | null;
+  signataireRejet: string | null;
+}
+
+export interface CriteresValidation {
+  recherche: string;
+  projetId: string;
+  filtre: FiltreCircuitValidation;
+}
+
+export const CRITERES_VALIDATION_INITIAUX: CriteresValidation = {
+  recherche: "",
+  projetId: "",
+  filtre: "EN_ATTENTE",
+};
+
+export function lignesCircuitValidation(
+  entrees: EntreeJournal[],
+  maintenant: Date,
+): LigneCircuitValidation[] {
+  const attentes: LigneCircuitValidation[] = validationsEnAttente(entrees, maintenant).map(
+    ({ entree, etape, horsDelai }) => ({
+      entree,
+      etape,
+      horsDelai,
+      motifRejet: null,
+      signataireRejet: null,
+    }),
+  );
+
+  const rejetes: LigneCircuitValidation[] = rapportsRejetes(entrees).map((entree) => {
+    const rejet = entree.circuit.find((etape) => etape.etat === "REJETE");
+    return {
+      entree,
+      etape: null,
+      horsDelai: false,
+      motifRejet: rejet?.commentaire ?? null,
+      signataireRejet: rejet?.signataire ?? null,
+    };
+  });
+
+  return [...attentes, ...rejetes];
+}
+
+export function filtrerCircuitValidation(
+  lignes: LigneCircuitValidation[],
+  criteres: CriteresValidation,
+): LigneCircuitValidation[] {
+  const recherche = normaliser(criteres.recherche);
+  return lignes
+    .filter((ligne) => {
+      switch (criteres.filtre) {
+        case "EN_ATTENTE":
+          return ligne.etape !== null;
+        case "HORS_DELAI":
+          return ligne.horsDelai;
+        case "REJETE":
+          return ligne.entree.situation === "REJETE";
+        case "TOUS":
+          return true;
+      }
+    })
+    .filter(
+      (ligne) => !criteres.projetId || ligne.entree.chantier.projetId === criteres.projetId,
+    )
+    .filter((ligne) =>
+      correspondRechercheEntree(ligne.entree, recherche, [
+        ligne.motifRejet ?? "",
+        ligne.signataireRejet ?? "",
+      ]),
+    );
+}
+
+export function criteresValidationActifs(criteres: CriteresValidation): boolean {
+  return (
+    criteres.recherche.trim() !== CRITERES_VALIDATION_INITIAUX.recherche ||
+    criteres.projetId !== CRITERES_VALIDATION_INITIAUX.projetId ||
+    criteres.filtre !== CRITERES_VALIDATION_INITIAUX.filtre
   );
 }
 

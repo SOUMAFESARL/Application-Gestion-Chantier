@@ -51,7 +51,7 @@ function JaugeQuota({
   const alerte = aUsage && limite !== null && limite > 0 && ratio >= 0.85;
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-neutral-50/70 p-4">
+    <div className="flex flex-col gap-2.5 rounded-cadre border border-border bg-neutral-50/70 p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-neutral-700">
           <span className="text-neutral-500" aria-hidden="true">
@@ -215,7 +215,7 @@ export function MonForfaitQuotas({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-border bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
             <span className="inline-flex items-center gap-2">
               <Calendar className="size-4 text-neutral-500" aria-hidden="true" />
               {abo.date_debut

@@ -11,7 +11,6 @@ import {
   FileText,
   History,
   Info,
-  Lock,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -264,12 +263,6 @@ export function TiroirDetailDocument({
         <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variante="neutre">{t(`categories.${docCourant.categorie}`)}</Badge>
-            <Badge
-              variante={docCourant.estAutomatique ? "information" : "neutre"}
-              icone={docCourant.estAutomatique ? <Lock size={12} aria-hidden="true" /> : undefined}
-            >
-              {t(`origines.${docCourant.origine}`)}
-            </Badge>
             {docCourant.estReference && (
               <Badge
                 variante="avertissement"
@@ -335,9 +328,7 @@ export function TiroirDetailDocument({
                 <Alert variant="information">
                   <Info aria-hidden="true" />
                   <AlertTitle>
-                    {t("detail.bandeauAutoTitre", {
-                      origine: t(`origines.${docCourant.origine}`),
-                    })}
+                    {t("detail.bandeauAutoTitreSimple")}
                   </AlertTitle>
                   <AlertDescription className="w-full">
                     <div className="flex w-full flex-col gap-2">
@@ -429,7 +420,7 @@ export function TiroirDetailDocument({
                 )}
               </div>
 
-              <dl className="m-0 grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-neutral-50/50 p-4 sm:grid-cols-2">
+              <dl className="m-0 grid grid-cols-1 gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-4 sm:grid-cols-2">
                 <div>
                   <dt className="text-xs font-medium text-neutral-500">{t("detail.champs.categorie")}</dt>
                   <dd className="m-0 mt-1 text-sm font-medium text-neutral-900">
@@ -568,7 +559,7 @@ export function TiroirDetailDocument({
                       <li
                         key={version.id}
                         className={cn(
-                          "flex flex-col gap-2.5 rounded-lg border p-3.5",
+                          "flex flex-col gap-2.5 rounded-cadre border p-3.5",
                           estActive
                             ? "border-primary-200 bg-primary-50/40"
                             : "border-neutral-200 bg-card",

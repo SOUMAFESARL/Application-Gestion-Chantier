@@ -390,7 +390,7 @@ function ContenuPanneauTache({
 
       <div className="flex flex-col gap-6 px-6 py-5">
         {/* Synthèse rapide */}
-        <div className="grid grid-cols-3 gap-3 rounded-lg border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs">
+        <div className="grid grid-cols-3 gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs">
           <div className="flex flex-col gap-0.5">
             <span className="text-neutral-500">{t("tiroir.avancementPhysique")}</span>
             <span className="text-sm font-semibold text-neutral-900 tabular-nums">
@@ -550,7 +550,7 @@ function ContenuPanneauTache({
                     onValueChange={setMotifId}
                     disabled={enCoursDates || requeteMotifs.isPending}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger size="champ" className="w-full">
                       <SelectValue placeholder={t("tiroir.motifPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -642,7 +642,7 @@ function ContenuPanneauTache({
                 </span>
 
                 {predecesseurs.length === 0 ? (
-                  <p className="m-0 rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-500">
+                  <p className="m-0 rounded-cadre border border-dashed border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-500">
                     {t("tiroir.aucunPredecesseur")}
                   </p>
                 ) : (
@@ -652,7 +652,7 @@ function ContenuPanneauTache({
                       return (
                         <li
                           key={lien.lienId}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="flex items-center gap-1.5">
@@ -715,7 +715,7 @@ function ContenuPanneauTache({
 
               {/* Ajout d'un prédécesseur (FS / SS / FF / SF + décalage) */}
               {peutPlanifier && (
-                <div className="flex flex-col gap-2.5 rounded-lg border border-solid border-neutral-200 bg-neutral-50 p-3">
+                <div className="flex flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3">
                   <label className="text-xs font-medium text-neutral-700">
                     {t("tiroir.ajouterPredecesseur")}
                   </label>
@@ -724,7 +724,7 @@ function ContenuPanneauTache({
                     onValueChange={setPredecesseurChoisi}
                     disabled={mutationAjouterDependance.isPending || candidats.length === 0}
                   >
-                    <SelectTrigger className="w-full bg-neutral-0">
+                    <SelectTrigger size="champ" className="w-full">
                       <SelectValue
                         placeholder={
                           candidats.length > 0
@@ -753,7 +753,7 @@ function ContenuPanneauTache({
                         onValueChange={(v) => setTypeLienChoisi(v as TypeDependance)}
                         disabled={mutationAjouterDependance.isPending || candidats.length === 0}
                       >
-                        <SelectTrigger className="w-full bg-neutral-0">
+                        <SelectTrigger size="champ" className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -833,7 +833,7 @@ function ContenuPanneauTache({
                     {successeurs.map((lien) => (
                       <li
                         key={lien.lienId}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-solid border-neutral-100 bg-neutral-50 px-3 py-2 text-xs text-neutral-700"
+                        className="flex items-center justify-between gap-2 rounded-cadre border border-solid border-neutral-100 bg-neutral-50 px-3 py-2 text-xs text-neutral-700"
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <ArrowRight className="size-3.5 shrink-0 text-neutral-400" aria-hidden="true" />
