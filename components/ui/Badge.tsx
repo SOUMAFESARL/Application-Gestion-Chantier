@@ -13,6 +13,8 @@ export type VarianteBadge =
 
 interface Props {
   variante?: VarianteBadge;
+  taille?: "sm" | "md";
+  className?: string;
   children: ReactNode;
   icone?: ReactNode;
   title?: string;
@@ -32,6 +34,11 @@ const VARIANTES: Record<VarianteBadge, string> = {
   information: "text-information",
 };
 
+const TAILLES: Record<NonNullable<Props["taille"]>, string> = {
+  sm: "text-xs leading-relaxed",
+  md: "text-sm leading-snug",
+};
+
 /**
  * Badge — charte §7.7.
  *
@@ -42,13 +49,22 @@ const VARIANTES: Record<VarianteBadge, string> = {
  * (charte §8.4) : un chantier « en retard » doit se lire, pas se deviner
  * à la teinte d'une pastille.
  */
-export function Badge({ variante = "neutre", children, icone, title }: Props) {
+export function Badge({
+  variante = "neutre",
+  taille = "sm",
+  className,
+  children,
+  icone,
+  title,
+}: Props) {
   return (
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 py-0.5 text-xs leading-relaxed font-semibold whitespace-nowrap",
+        "inline-flex items-center gap-1.5 py-0.5 font-semibold whitespace-nowrap",
+        TAILLES[taille],
         VARIANTES[variante],
+        className,
       )}
     >
       {icone}

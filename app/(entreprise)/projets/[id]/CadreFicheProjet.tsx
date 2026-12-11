@@ -2,11 +2,18 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Archive,
   ArrowLeft,
   Ban,
+  Building2,
+  CheckCircle2,
   ChevronDown,
+  Clock,
+  ClockAlert,
   FileText,
+  HardHat,
+  Landmark,
   LoaderCircle,
   Pause,
   Pencil,
@@ -15,6 +22,7 @@ import {
   PowerOff,
   Printer,
   RotateCcw,
+  Tag,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +33,7 @@ import type { ReactNode } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,12 +56,27 @@ import {
   projetModifiable,
 } from "@/features/projets/regles";
 import type { ChangementStatut } from "@/features/projets/regles";
+import type { StatutProjet } from "@/features/projets/types";
 import { cn } from "@/lib/utils";
 
 import { BARRE_PROJET, BARRE_PROJET_COLLEE, TON_STATUT } from "../classes";
 import { useEstColle } from "../EnteteChantier";
 import { useGenerationFicheProjet } from "./GenerationFicheProjet";
 import { OngletsProjet } from "./OngletsProjet";
+
+const ICONE_STATUT_PROJET: Record<StatutProjet, ReactNode> = {
+  EN_ATTENTE: <Clock className="size-4" aria-hidden="true" />,
+  EN_COURS: <HardHat className="size-4" aria-hidden="true" />,
+  EN_RETARD: <ClockAlert className="size-4" aria-hidden="true" />,
+  CRITIQUE: <AlertTriangle className="size-4" aria-hidden="true" />,
+  SUSPENDU: <Pause className="size-4" aria-hidden="true" />,
+  RECEPTIONNE: <PackageCheck className="size-4" aria-hidden="true" />,
+  TERMINE: <CheckCircle2 className="size-4" aria-hidden="true" />,
+  BLOQUE: <Ban className="size-4" aria-hidden="true" />,
+  DESACTIVE: <PowerOff className="size-4" aria-hidden="true" />,
+  RESILIE: <Ban className="size-4" aria-hidden="true" />,
+  ARCHIVE: <Archive className="size-4" aria-hidden="true" />,
+};
 
 const ICONE_CHANGEMENT: Record<ChangementStatut, ReactNode> = {
   receptionner: <PackageCheck aria-hidden="true" />,
@@ -175,14 +199,44 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
           )}
           titre={projet.nom}
           description={
-            <span className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
               {projet.natureProjet && (
-                <Badge variante={projet.natureProjet === "PUBLIC" ? "secondaire" : "primaire"}>
+                <Badge
+                  variante={projet.natureProjet === "PUBLIC" ? "secondaire" : "primaire"}
+                  taille="md"
+                  icone={
+                    projet.natureProjet === "PUBLIC" ? (
+                      <Landmark className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Building2 className="size-4" aria-hidden="true" />
+                    )
+                  }
+                >
                   {tProjets(`natureProjet.${projet.natureProjet}`)}
                 </Badge>
               )}
-              {projet.typeProjet && <Badge variante="neutre">{libelleType(projet.typeProjet)}</Badge>}
-              <Badge variante={TON_STATUT[projet.statut]}>{tProjets(`statut.${projet.statut}`)}</Badge>
+              {projet.typeProjet && (
+                <Badge
+                  variante="neutre"
+                  taille="md"
+                  className="text-neutral-800"
+                  icone={<Tag className="size-4 text-neutral-500" aria-hidden="true" />}
+                >
+                  {libelleType(projet.typeProjet)}
+                </Badge>
+              )}
+              <Badge
+                variante={TON_STATUT[projet.statut]}
+                taille="md"
+                className={
+                  projet.statut === "CRITIQUE" || projet.statut === "BLOQUE"
+                    ? "font-bold"
+                    : undefined
+                }
+                icone={ICONE_STATUT_PROJET[projet.statut]}
+              >
+                {tProjets(`statut.${projet.statut}`)}
+              </Badge>
               {/* « +45 j sur l'origine, dont 30 accordés » (décision P9). */}
               <span className="text-sm">
                 <Derive
@@ -268,6 +322,18 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
           }
         />
       </div>
+
+      {(projet.statut === "CRITIQUE" || projet.statut === "BLOQUE") && (
+        <Alert variant="erreur">
+          {projet.statut === "BLOQUE" ? (
+            <Ban aria-hidden="true" />
+          ) : (
+            <AlertTriangle aria-hidden="true" />
+          )}
+          <AlertTitle>{t(`alerteStatut.${projet.statut}.titre`)}</AlertTitle>
+          <AlertDescription>{t(`alerteStatut.${projet.statut}.description`)}</AlertDescription>
+        </Alert>
+      )}
 
       <OngletsProjet projetId={projet.id} />
 

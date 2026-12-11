@@ -3,9 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
-  Check,
   Clock,
-  Copy,
   Download,
   Eye,
   FileText,
@@ -13,7 +11,6 @@ import {
   Info,
   RefreshCw,
   Share2,
-  ShieldCheck,
   Star,
   Trash2,
   Upload,
@@ -25,7 +22,7 @@ import { toast } from "sonner";
 
 import { Badge, EtatChargement, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -35,7 +32,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDateHeure, formaterTailleFichier } from "@/lib/format";
@@ -57,7 +53,6 @@ import {
 import {
   estApiGedIndisponible,
   extraireExtensionFichier,
-  formaterEmpreinteCourte,
   lienSourceDocument,
   peutAjouterVersionDocument,
   peutEpinglerDocument,
@@ -145,7 +140,6 @@ export function TiroirDetailDocument({
 
   const [ongletActif, setOngletActif] = useState<OngletDetailGed>(ongletInitial);
   const [telechargementId, setTelechargementId] = useState<string | null>(null);
-  const [hashCopie, setHashCopie] = useState<string | null>(null);
 
   const documentId = document?.id ?? "";
 
@@ -194,20 +188,6 @@ export function TiroirDetailDocument({
   const autoriseEpingler = peutEpinglerDocument(droits, docCourant);
   const autoriseSupprimer = peutSupprimerDocument(droits, docCourant);
   const lienSource = lienSourceDocument(docCourant);
-
-  async function copierHash(valeur: string) {
-    if (!valeur) return;
-    try {
-      await navigator.clipboard.writeText(valeur);
-      setHashCopie(valeur);
-      toast.success(t("detail.hashCopie"));
-      window.setTimeout(() => {
-        setHashCopie((courant) => (courant === valeur ? null : courant));
-      }, 2000);
-    } catch {
-      toast.error(t("partage.erreurCopie"));
-    }
-  }
 
   async function telechargerActive() {
     if (!docCourant || !autoriseTelecharger) return;
@@ -324,30 +304,6 @@ export function TiroirDetailDocument({
         <div className={cn("flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5", ASCENSEUR_FIN)}>
           {ongletEffectif === "metadonnees" && (
             <>
-              {docCourant.estAutomatique && (
-                <Alert variant="information">
-                  <Info aria-hidden="true" />
-                  <AlertTitle>
-                    {t("detail.bandeauAutoTitreSimple")}
-                  </AlertTitle>
-                  <AlertDescription className="w-full">
-                    <div className="flex w-full flex-col gap-2">
-                      <span>{t("detail.bandeauAutoDescription")}</span>
-                      {lienSource && (
-                        <div>
-                          <Button variant="outline" size="xs" asChild>
-                            <Link href={lienSource} onClick={onFermer}>
-                              <span>{t(`detail.lienSource.${docCourant.origine}`)}</span>
-                              <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                            </Link>
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              )}
-
               <div className="flex flex-wrap items-center gap-2">
                 {autoriseTelecharger && versionActive && (
                   <Button
@@ -358,6 +314,15 @@ export function TiroirDetailDocument({
                   >
                     <Download size={16} aria-hidden="true" />
                     {t("detail.telechargerVersion", { version: versionActive.numero })}
+                  </Button>
+                )}
+
+                {lienSource && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={lienSource} onClick={onFermer}>
+                      <span>{t(`detail.lienSource.${docCourant.origine}`)}</span>
+                      <ArrowUpRight className="size-4" aria-hidden="true" />
+                    </Link>
                   </Button>
                 )}
 
@@ -459,13 +424,6 @@ export function TiroirDetailDocument({
                 </div>
 
                 <div>
-                  <dt className="text-xs font-medium text-neutral-500">{t("detail.champs.mimeType")}</dt>
-                  <dd className="m-0 mt-1 font-mono text-xs text-neutral-700">
-                    {versionActive?.mimeType || ABSENT}
-                  </dd>
-                </div>
-
-                <div>
                   <dt className="text-xs font-medium text-neutral-500">{t("detail.champs.auteurEtDate")}</dt>
                   <dd className="m-0 mt-1 text-sm text-neutral-800">
                     <div>{versionActive?.auteur?.nomComplet || docCourant.createur?.nomComplet || ABSENT}</div>
@@ -490,33 +448,6 @@ export function TiroirDetailDocument({
                     <dd className="m-0 mt-1 text-sm text-neutral-800">{versionActive.commentaire}</dd>
                   </div>
                 )}
-
-                <div className="sm:col-span-2">
-                  <dt className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-                    <ShieldCheck className="size-3.5 text-succes" aria-hidden="true" />
-                    <span>{t("detail.champs.empreinteSha256")}</span>
-                  </dt>
-                  <dd className="m-0 mt-1.5 flex items-start gap-2 rounded border border-neutral-200 bg-card px-2.5 py-2">
-                    <code className="min-w-0 flex-1 break-all font-mono text-xs text-neutral-700">
-                      {versionActive?.hashSha256 || ABSENT}
-                    </code>
-                    {versionActive?.hashSha256 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t("detail.copierHash")}
-                        onClick={() => void copierHash(versionActive.hashSha256)}
-                      >
-                        {hashCopie === versionActive.hashSha256 ? (
-                          <Check className="size-3.5 text-succes" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5" aria-hidden="true" />
-                        )}
-                      </Button>
-                    )}
-                  </dd>
-                </div>
               </dl>
             </>
           )}
@@ -602,25 +533,6 @@ export function TiroirDetailDocument({
                           <span className="tabular-nums">
                             {formaterTailleFichier(version.taille)}
                           </span>
-                          {version.hashSha256 && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={() => void copierHash(version.hashSha256)}
-                                  className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-mono text-xs text-neutral-600 hover:text-primary-600"
-                                >
-                                  <span>{formaterEmpreinteCourte(version.hashSha256, 10)}</span>
-                                  {hashCopie === version.hashSha256 ? (
-                                    <Check className="size-3 text-succes" aria-hidden="true" />
-                                  ) : (
-                                    <Copy className="size-3" aria-hidden="true" />
-                                  )}
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>{version.hashSha256}</TooltipContent>
-                            </Tooltip>
-                          )}
                         </div>
                       </li>
                     );

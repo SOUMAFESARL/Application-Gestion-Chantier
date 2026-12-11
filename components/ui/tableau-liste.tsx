@@ -126,18 +126,21 @@ export function TableauListe<T extends RowData>({
 
   return (
     <Card className="gap-0 overflow-hidden p-0">
-      <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-4 py-3 sm:px-6 sm:py-4">
-        {outils}
-        {onReinitialiser && filtresActifs && (
-          <Button type="button" variant="ghost" size="sm" onClick={onReinitialiser}>
-            {t("reinitialiserFiltres")}
-          </Button>
-        )}
-        <span className="ml-auto flex items-center gap-3">
-          <MenuExport exporter={exporter} lignes={donnees} />
-          {actions}
-        </span>
+      <div className="flex flex-wrap items-center justify-end gap-3 border-b border-neutral-200 px-4 py-3 sm:px-6">
+        <MenuExport exporter={exporter} lignes={donnees} />
+        {actions}
       </div>
+
+      {(outils || (onReinitialiser && filtresActifs)) && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-neutral-50/40 px-4 py-3 sm:px-6">
+          {outils}
+          {onReinitialiser && filtresActifs && (
+            <Button type="button" variant="ghost" size="sm" onClick={onReinitialiser}>
+              {t("reinitialiserFiltres")}
+            </Button>
+          )}
+        </div>
+      )}
 
       <DataTable
         key={cleCriteres}
