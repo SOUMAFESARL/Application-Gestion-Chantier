@@ -15,6 +15,7 @@ import { MenuExport } from "./export-tableau";
 import type { ExportTableau } from "./export-tableau";
 import { Input } from "./input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
+export { LARGEUR_MAX_CELLULE_LISTE, TexteTronque } from "./texte-tronque";
 
 /**
  * Le tableau de liste de la plateforme — un seul gabarit, dans les deux

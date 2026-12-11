@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -127,9 +127,10 @@ export function JournalPlateforme() {
           id: "agent",
           header: t("journal.colonnes.agent"),
           cell: ({ row }) => (
-            <span className="font-medium text-neutral-900">
-              {row.original.agent}
-            </span>
+            <TexteTronque
+              texte={row.original.agent}
+              className="font-medium text-neutral-900"
+            />
           ),
         }),
         colonne.accessor("action", {
@@ -140,7 +141,7 @@ export function JournalPlateforme() {
             const libelle = t.has(`journal.actions.${code}`)
               ? t(`journal.actions.${code}`)
               : code;
-            return <span className="text-neutral-800">{libelle}</span>;
+            return <TexteTronque texte={libelle} className="text-neutral-800" />;
           },
         }),
         colonne.accessor("entreprise", {
@@ -148,9 +149,10 @@ export function JournalPlateforme() {
           header: t("journal.colonnes.entreprise"),
           cell: ({ row }) =>
             row.original.entreprise ? (
-              <span className="text-neutral-700">
-                {row.original.entreprise}
-              </span>
+              <TexteTronque
+                texte={row.original.entreprise}
+                className="text-neutral-700"
+              />
             ) : (
               <span className="text-neutral-400">{ABSENT}</span>
             ),

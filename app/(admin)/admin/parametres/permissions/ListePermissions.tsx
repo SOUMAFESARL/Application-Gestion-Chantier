@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
   EtatChargement,
   EtatErreur,
+  TexteTronque,
 } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -321,14 +322,16 @@ export function ListePermissions() {
           id: "libelle",
           header: t("permissions.colonnes.libelle"),
           cell: ({ row }) => (
-            <div className="flex flex-col">
-              <span className="font-medium text-neutral-900">
-                {row.original.libelle}
-              </span>
+            <div className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.libelle}
+                className="font-medium text-neutral-900"
+              />
               {row.original.description && (
-                <span className="text-xs text-neutral-500">
-                  {row.original.description}
-                </span>
+                <TexteTronque
+                  texte={row.original.description}
+                  className="text-xs text-neutral-500"
+                />
               )}
             </div>
           ),
@@ -337,12 +340,12 @@ export function ListePermissions() {
           id: "modules",
           header: t("permissions.colonnes.modules"),
           cell: ({ row }) => (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-x-2.5 gap-y-1">
               {row.original.modules.length > 0 ? (
                 row.original.modules.map((m: ModulePermission) => (
                   <span
                     key={m.id || m.code}
-                    className={`${BADGE} border border-neutral-200 bg-neutral-100 text-neutral-800`}
+                    className={`${BADGE} text-neutral-700`}
                   >
                     {m.libelle}
                   </span>

@@ -125,8 +125,8 @@ function ReglageActuel({ reglage }: { reglage: ReglageMessagerie }) {
           <span
             className={
               effectif.source === "application"
-                ? `${BADGE} border border-succes/30 bg-succes-fond text-succes`
-                : `${BADGE} border border-neutral-200 bg-neutral-100 text-neutral-800`
+                ? `${BADGE} text-succes`
+                : `${BADGE} text-neutral-600`
             }
           >
             {t(`source.${effectif.source}`)}

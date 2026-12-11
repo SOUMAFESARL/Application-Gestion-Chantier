@@ -10,7 +10,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -77,7 +77,7 @@ export function OngletStockChantier({
           id: "chantier",
           header: t("colonnes.chantier"),
           cell: ({ row }) => (
-            <span className="font-medium text-neutral-900">{row.original.projetNom}</span>
+            <TexteTronque texte={row.original.projetNom} className="font-medium text-neutral-900" />
           ),
         }),
         colonne.display({
@@ -86,10 +86,11 @@ export function OngletStockChantier({
           cell: ({ row }) => {
             const art = article(row.original.articleId);
             return (
-              <div className="flex flex-col">
-                <span className="font-semibold text-neutral-900">
-                  {art?.designation ?? libelleArticle(row.original.articleId)}
-                </span>
+              <div className="flex flex-col items-start">
+                <TexteTronque
+                  texte={art?.designation ?? libelleArticle(row.original.articleId)}
+                  className="font-semibold text-neutral-900"
+                />
                 <span className="text-xs text-neutral-500 tabular-nums">
                   {art ? [art.code, art.unite].join(SEP) : ""}
                 </span>

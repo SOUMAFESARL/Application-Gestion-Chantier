@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
+import { TexteTronque } from "@/components/ui";
 import {
   Card,
   CardAction,
@@ -59,10 +60,12 @@ export function DerniersAbonnements({ clients }: { clients: ClientPlateforme[] }
         colonne.accessor("nomCommercial", {
           header: t("derniersAbonnements.colonneClient"),
           cell: ({ row }) => (
-            <Link href={`/admin/clients/${row.original.id}`} className="flex flex-col">
-              <span className="font-medium text-neutral-900 hover:underline">
-                {row.original.nomCommercial}
-              </span>
+            <Link href={`/admin/clients/${row.original.id}`} className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.nomCommercial}
+                dansElementInteractif
+                className="font-medium text-neutral-900 hover:underline"
+              />
               <span className="text-xs text-neutral-600">
                 {t("clients.villePays", {
                   ville: row.original.ville,

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -109,10 +109,13 @@ export function OngletReferentiel() {
           id: "designation",
           header: t("colonnes.designation"),
           cell: ({ row }) => (
-            <div className="flex flex-col">
-              <span className="font-medium text-neutral-900">{row.original.designation}</span>
+            <div className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.designation}
+                className="font-medium text-neutral-900"
+              />
               {row.original.famille && (
-                <span className="text-xs text-neutral-500">{row.original.famille}</span>
+                <TexteTronque texte={row.original.famille} className="text-xs text-neutral-500" />
               )}
             </div>
           ),

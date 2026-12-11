@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -86,11 +86,13 @@ export function ListeAbonnements() {
           cell: ({ row }) => (
             <Link
               href={`/admin/clients/${row.original.id}`}
-              className="flex flex-col no-underline"
+              className="flex flex-col items-start no-underline"
             >
-              <span className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline">
-                {row.original.nomCommercial}
-              </span>
+              <TexteTronque
+                texte={row.original.nomCommercial}
+                dansElementInteractif
+                className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+              />
               <span className="text-xs text-neutral-600">{row.original.slug}</span>
             </Link>
           ),

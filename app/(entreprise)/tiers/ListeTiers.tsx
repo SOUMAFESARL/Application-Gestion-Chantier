@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -167,13 +167,13 @@ export function ListeTiers() {
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700">
                   {initialesTiers(item.raisonSociale)}
                 </div>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col items-start">
                   <button
                     type="button"
                     onClick={() => setTiersDetail(item)}
-                    className="cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                    className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                   >
-                    {item.raisonSociale}
+                    <TexteTronque texte={item.raisonSociale} dansElementInteractif />
                   </button>
                   <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
                     <IconeType className="size-3 shrink-0" aria-hidden="true" />
@@ -195,7 +195,7 @@ export function ListeTiers() {
             const visibles = roles.slice(0, 2);
             const reste = roles.length - visibles.length;
             return (
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 {visibles.map((role) => (
                   <Badge key={role} variante="information">
                     {t(`roles.${role}`)}
@@ -215,12 +215,12 @@ export function ListeTiers() {
             const item = row.original;
             const tel = afficherTelephone(item.telephone, paysEffectif);
             return (
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start">
                 <span className="text-sm whitespace-nowrap text-neutral-900 tabular-nums">
                   {tel || t("sansDonnee")}
                 </span>
                 {item.email && (
-                  <span className="truncate text-xs text-neutral-500">{item.email}</span>
+                  <TexteTronque texte={item.email} className="text-xs text-neutral-500" />
                 )}
               </div>
             );

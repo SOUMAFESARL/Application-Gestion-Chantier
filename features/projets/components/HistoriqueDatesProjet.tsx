@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { aideColonnes } from "@/components/ui/data-table";
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
   BORD_DROIT_TABLEAU,
@@ -72,9 +72,10 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
         id: "objet",
         header: t("colonnes.objet"),
         cell: ({ row }) => (
-          <span className="font-medium text-neutral-900 text-xs">
-            {row.original.objet}
-          </span>
+          <TexteTronque
+            texte={row.original.objet}
+            className="text-xs font-medium text-neutral-900"
+          />
         ),
       }),
       colonne.display({
@@ -107,21 +108,20 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
         id: "motif",
         header: t("colonnes.motif"),
         cell: ({ row }) => (
-          <span className="text-xs text-neutral-800 font-medium">
-            {row.original.motif}
-          </span>
+          <TexteTronque
+            texte={row.original.motif}
+            className="text-xs font-medium text-neutral-800"
+          />
         ),
       }),
       colonne.display({
         id: "justification",
         header: t("colonnes.justification"),
         cell: ({ row }) => (
-          <p
-            className="text-xs text-neutral-600 max-w-xs truncate"
-            title={row.original.justification}
-          >
-            {row.original.justification}
-          </p>
+          <TexteTronque
+            texte={row.original.justification}
+            className="text-xs text-neutral-600"
+          />
         ),
       }),
       colonne.display({

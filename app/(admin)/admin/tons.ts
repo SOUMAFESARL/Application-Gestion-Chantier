@@ -26,13 +26,13 @@ import type {
 } from "@/features/administration";
 
 export const BADGE =
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap";
+  "inline-flex items-center gap-1.5 py-0.5 text-xs leading-relaxed font-semibold whitespace-nowrap";
 
-const NEUTRE = "border border-neutral-200 bg-neutral-100 text-neutral-800";
-const BON = "border border-succes/30 bg-succes-fond text-succes";
-const ATTENTION = "border border-avertissement/30 bg-avertissement-fond text-avertissement";
-const GRAVE = "border border-erreur/30 bg-erreur-fond text-erreur";
-const INFO = "border border-information/30 bg-information-fond text-information";
+const NEUTRE = "text-neutral-600";
+const BON = "text-succes";
+const ATTENTION = "text-avertissement";
+const GRAVE = "text-erreur";
+const INFO = "text-information";
 
 export const TON_STATUT_CLIENT: Record<StatutClient, string> = {
   EN_ATTENTE: NEUTRE,
@@ -52,7 +52,7 @@ export const TON_STATUT_ABONNEMENT: Record<StatutAbonnement, string> = {
 
 /** Le superviseur se distingue d'un coup d'oeil : c'est lui qui peut agir. */
 export const TON_ROLE_ADMINISTRATEUR: Record<RoleAdministrateur, string> = {
-  SUPERVISEUR: "border border-secondary-200 bg-secondary-50 text-secondary-800",
+  SUPERVISEUR: "text-secondary-700",
   SUPPORT: NEUTRE,
 };
 

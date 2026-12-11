@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -133,8 +133,11 @@ export function ListeRolesSysteme() {
           id: "libelle",
           header: t("colonneRole"),
           cell: ({ row }) => (
-            <div className="flex flex-col">
-              <span className="font-medium text-neutral-900">{row.original.libelle}</span>
+            <div className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.libelle}
+                className="font-medium text-neutral-900"
+              />
               <span className="text-xs text-neutral-500">{row.original.code}</span>
             </div>
           ),

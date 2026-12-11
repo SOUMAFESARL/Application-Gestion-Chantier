@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
+import { TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -97,10 +98,16 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
           id: "chantier",
           header: t("colonnes.chantier"),
           cell: ({ row }) => (
-            <span className="flex flex-col">
-              <span className="font-medium text-neutral-900">{row.original.chantier.projetNom}</span>
+            <span className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.chantier.projetNom}
+                className="font-medium text-neutral-900"
+              />
               {row.original.lots.length > 0 && (
-                <span className="text-xs text-neutral-600">{codesLots(row.original.lots)}</span>
+                <TexteTronque
+                  texte={codesLots(row.original.lots)}
+                  className="text-xs text-neutral-600"
+                />
               )}
             </span>
           ),
@@ -109,7 +116,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
           id: "redacteur",
           header: t("colonnes.redacteur"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => row.original.chantier.redacteur,
+          cell: ({ row }) => <TexteTronque texte={row.original.chantier.redacteur} />,
         }),
         colonne.display({
           id: "effectifs",

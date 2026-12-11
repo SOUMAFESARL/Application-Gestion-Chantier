@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { EtatVide } from "@/components/ui";
+import { EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -112,18 +112,25 @@ export function SituationDuJour({
           id: "chantier",
           header: t("colonnes.chantier"),
           cell: ({ row }) => (
-            <span className="flex flex-col">
+            <span className="flex flex-col items-start">
               <Link
                 href={`/projets/${row.original.chantier.projetId}`}
-                className="font-medium text-neutral-900 no-underline hover:text-primary-600 hover:underline"
+                className="no-underline hover:underline"
               >
-                {row.original.chantier.projetNom}
+                <TexteTronque
+                  texte={row.original.chantier.projetNom}
+                  dansElementInteractif
+                  className="font-medium text-neutral-900 hover:text-primary-600 hover:underline"
+                />
               </Link>
-              <span className="text-xs text-neutral-600">
-                {row.original.lots.length > 0
-                  ? codesLots(row.original.lots)
-                  : row.original.chantier.projetReference}
-              </span>
+              <TexteTronque
+                texte={
+                  row.original.lots.length > 0
+                    ? codesLots(row.original.lots)
+                    : row.original.chantier.projetReference
+                }
+                className="text-xs text-neutral-600"
+              />
             </span>
           ),
         }),
@@ -131,7 +138,7 @@ export function SituationDuJour({
           id: "redacteur",
           header: t("colonnes.redacteur"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => row.original.chantier.redacteur,
+          cell: ({ row }) => <TexteTronque texte={row.original.chantier.redacteur} />,
         }),
         colonne.display({
           id: "effectifs",

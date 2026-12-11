@@ -287,7 +287,7 @@ function CarteTarif({
           </span>
         </div>
         {saisie.remiseAnnuelle > 0 && (
-          <p className="mt-2 inline-flex rounded-full border border-succes/30 bg-succes-fond px-2 py-0.5 text-xs font-medium text-succes">
+          <p className="mt-2 inline-flex py-0.5 text-xs font-semibold text-succes">
             {tVente("remiseAnnuelle", { valeur: saisie.remiseAnnuelle })}
           </p>
         )}
