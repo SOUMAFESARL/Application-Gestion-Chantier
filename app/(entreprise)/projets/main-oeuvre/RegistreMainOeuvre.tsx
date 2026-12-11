@@ -81,6 +81,7 @@ export function RegistreMainOeuvre() {
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.entreprise.interne ? t("notreEntreprise") : row.original.entreprise.nom}
+            variante="secondaire"
           />
         ),
       }),

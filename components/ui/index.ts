@@ -13,4 +13,9 @@ export { EtatChargement, EtatErreur, EtatVide } from "./Etats";
 
 export { Pagination } from "./pagination";
 
-export { LARGEUR_MAX_CELLULE_LISTE, TexteTronque } from "./texte-tronque";
+export {
+  LARGEUR_MAX_CELLULE_LISTE,
+  LARGEUR_MAX_CELLULE_SECONDAIRE,
+  TexteTronque,
+} from "./texte-tronque";
+export type { VarianteLargeurTexteTronque } from "./texte-tronque";

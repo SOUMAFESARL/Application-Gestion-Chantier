@@ -141,7 +141,13 @@ export function JournalPlateforme() {
             const libelle = t.has(`journal.actions.${code}`)
               ? t(`journal.actions.${code}`)
               : code;
-            return <TexteTronque texte={libelle} className="text-neutral-800" />;
+            return (
+              <TexteTronque
+                texte={libelle}
+                variante="secondaire"
+                className="text-neutral-800"
+              />
+            );
           },
         }),
         colonne.accessor("entreprise", {
@@ -151,6 +157,7 @@ export function JournalPlateforme() {
             row.original.entreprise ? (
               <TexteTronque
                 texte={row.original.entreprise}
+                variante="secondaire"
                 className="text-neutral-700"
               />
             ) : (

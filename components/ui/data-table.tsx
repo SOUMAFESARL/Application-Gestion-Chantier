@@ -48,10 +48,10 @@ export interface MetaColonne {
   /** Classes posées sur l'en-tête *et* les cellules : alignement, gouttière. */
   classe?: string;
   /**
-   * Limite automatiquement la largeur d'une colonne textuelle simple à
-   * `--table-cell-max-width` avec points de suspension et infobulle au survol.
+   * Limite automatiquement la largeur d'une colonne textuelle simple au
+   * réglage responsive (`principale` par défaut, ou `secondaire`).
    */
-  tronquer?: boolean;
+  tronquer?: boolean | "principale" | "secondaire";
 }
 
 export const FONCTIONNALITES_TABLEAU = tableFeatures({
@@ -188,7 +188,10 @@ export function DataTable<T extends RowData>({
                     >
                       {tronquer &&
                       (typeof valeurTexte === "string" || typeof valeurTexte === "number") ? (
-                        <TexteTronque texte={String(valeurTexte)} />
+                        <TexteTronque
+                          texte={String(valeurTexte)}
+                          variante={tronquer === "secondaire" ? "secondaire" : "principale"}
+                        />
                       ) : (
                         <table.FlexRender cell={cellule} />
                       )}

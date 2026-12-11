@@ -324,6 +324,7 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
             <div className="flex flex-col items-start">
               <TexteTronque
                 texte={row.original.projetNom || ABSENT}
+                variante="secondaire"
                 className="text-sm font-medium text-neutral-800"
               />
               {row.original.projetReference && (

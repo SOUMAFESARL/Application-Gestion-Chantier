@@ -179,7 +179,11 @@ export function GestionEquipements() {
                   {t(`detention.${item.typeDetention}`)}
                 </span>
                 {item.typeDetention === "LOCATION" && item.loueurNom && (
-                  <TexteTronque texte={item.loueurNom} className="text-xs text-neutral-500" />
+                  <TexteTronque
+                    texte={item.loueurNom}
+                    variante="secondaire"
+                    className="text-xs text-neutral-500"
+                  />
                 )}
               </div>
             );
@@ -199,7 +203,7 @@ export function GestionEquipements() {
           header: t("colonnes.chantier"),
           cell: ({ row }) =>
             row.original.projetActuelNom ? (
-              <TexteTronque texte={row.original.projetActuelNom} />
+              <TexteTronque texte={row.original.projetActuelNom} variante="secondaire" />
             ) : (
               <span className="text-neutral-400">{t("sansDonnee")}</span>
             ),
