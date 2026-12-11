@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FolderPlus } from "lucide-react";
+import { AlertTriangle, Banknote, Clock, FolderPlus, Package } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +30,7 @@ import { lireStock } from "@/features/stocks/adaptateur";
 import { CLE_STOCK } from "@/features/stocks/cles";
 import { formaterMontantCourt } from "@/lib/format";
 
-import { Indicateur, Onglets } from "../projets/EnteteChantier";
+import { Onglets } from "../projets/EnteteChantier";
 import { FournisseurStock, type Intention } from "./contexte";
 import { OngletAFaire } from "./OngletAFaire";
 import { OngletAppros } from "./OngletAppros";
@@ -184,34 +185,40 @@ export function GestionStock({
 
         <section
           aria-label={t("indicateurs.aria")}
-          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
-          <Indicateur
+          <TuileIndicateur
             libelle={t("indicateurs.articlesSuivis")}
             valeur={kpis.articlesSuivis}
-            fond="information"
-            detail={t("indicateurs.detailArticlesSuivis")}
+            sousLigne={t("indicateurs.detailArticlesSuivis")}
+            icone={Package}
+            ton="primaire"
+            onClick={() => changerOnglet("stock")}
           />
-          <Indicateur
+          <TuileIndicateur
             libelle={t("indicateurs.alertesRuptures")}
             valeur={kpis.alertesEtRuptures}
-            fond={kpis.alertesEtRuptures > 0 ? "erreur" : "succes"}
-            alerte={kpis.alertesEtRuptures > 0}
-            detail={t("indicateurs.detailAlertesRuptures")}
+            sousLigne={t("indicateurs.detailAlertesRuptures")}
+            icone={AlertTriangle}
+            ton={kpis.alertesEtRuptures > 0 ? "erreur" : "succes"}
+            onClick={() => changerOnglet("afaire")}
           />
-          <Indicateur
+          <TuileIndicateur
             libelle={t("indicateurs.actionsAttente")}
             valeur={kpis.actionsEnAttente}
-            fond={kpis.actionsEnAttente > 0 ? "avertissement" : "neutre"}
-            alerte={kpis.actionsEnAttente > 0}
-            detail={t("indicateurs.detailActionsAttente")}
+            sousLigne={t("indicateurs.detailActionsAttente")}
+            icone={Clock}
+            ton={kpis.actionsEnAttente > 0 ? "avertissement" : "neutre"}
+            onClick={() => changerOnglet("afaire")}
           />
           {donnees.peutVoirMontants && kpis.valeurTotaleCentimes !== undefined && (
-            <Indicateur
+            <TuileIndicateur
               libelle={t("indicateurs.valeurStock")}
               valeur={formaterMontantCourt(kpis.valeurTotaleCentimes)}
-              fond="primaire"
-              detail={t("indicateurs.detailValeurStock")}
+              sousLigne={t("indicateurs.detailValeurStock")}
+              icone={Banknote}
+              ton="neutre"
+              onClick={() => changerOnglet("stock")}
             />
           )}
         </section>

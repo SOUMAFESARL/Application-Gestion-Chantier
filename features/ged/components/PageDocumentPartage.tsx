@@ -3,11 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
-  Check,
-  ChevronDown,
   Clock,
   ClockAlert,
-  Copy,
   Download,
   Eye,
   EyeOff,
@@ -15,7 +12,6 @@ import {
   FileX2,
   FolderKanban,
   Info,
-  ShieldCheck,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -71,7 +67,6 @@ export function PageDocumentPartage({ jeton }: Props) {
   const [apercuEnCours, setApercuEnCours] = useState(false);
   const [apercuUrl, setApercuUrl] = useState<string | null>(null);
   const [apercuType, setApercuType] = useState<"pdf" | "image" | null>(null);
-  const [hashCopie, setHashCopie] = useState(false);
 
   const requete = useQuery({
     queryKey: clePartagePublicGed(jeton),
@@ -170,18 +165,6 @@ export function PageDocumentPartage({ jeton }: Props) {
       toast.error(erreur instanceof ErreurApi ? erreur.message : t("partagePublic.apercuErreur"));
     } finally {
       setApercuEnCours(false);
-    }
-  }
-
-  async function copierHash(hash: string) {
-    if (!hash) return;
-    try {
-      await navigator.clipboard.writeText(hash);
-      setHashCopie(true);
-      toast.success(t("detail.hashCopie"));
-      window.setTimeout(() => setHashCopie(false), 2000);
-    } catch {
-      toast.error(t("partage.erreurCopie"));
     }
   }
 
@@ -417,52 +400,6 @@ export function PageDocumentPartage({ jeton }: Props) {
                     </dd>
                   </div>
                 </dl>
-
-                <details className="rounded-cadre border border-neutral-200 bg-neutral-50/40 px-4 py-3">
-                  <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-neutral-600 select-none">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="size-4 text-succes" aria-hidden="true" />
-                      {t("partagePublic.detailsTechniques")}
-                    </span>
-                    <ChevronDown className="size-4 text-neutral-400" aria-hidden="true" />
-                  </summary>
-                  <div className="mt-3 flex flex-col gap-3 border-t border-neutral-200 pt-3">
-                    <div>
-                      <p className="m-0 text-xs font-medium text-neutral-500">
-                        {t("partagePublic.champs.mimeType")}
-                      </p>
-                      <p className="m-0 mt-1 font-mono text-xs text-neutral-700">
-                        {donnees.document.mimeType || ABSENT}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="m-0 text-xs font-medium text-neutral-500">
-                        {t("detail.champs.empreinteSha256")}
-                      </p>
-                      <div className="mt-1 flex items-center gap-2 rounded border border-neutral-200 bg-card px-2.5 py-1.5">
-                        <code className="min-w-0 flex-1 break-all font-mono text-xs text-neutral-700">
-                          {donnees.document.hashSha256 || ABSENT}
-                        </code>
-                        {donnees.document.hashSha256 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-11 shrink-0"
-                            aria-label={t("detail.copierHash")}
-                            onClick={() => void copierHash(donnees.document.hashSha256)}
-                          >
-                            {hashCopie ? (
-                              <Check className="size-4 text-succes" aria-hidden="true" />
-                            ) : (
-                              <Copy className="size-4" aria-hidden="true" />
-                            )}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </details>
 
                 <p className="m-0 border-t border-border pt-3 text-xs text-neutral-500">
                   {t("partagePublic.mentionSecurite")}

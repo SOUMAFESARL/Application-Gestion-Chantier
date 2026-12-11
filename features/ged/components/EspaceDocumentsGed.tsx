@@ -544,7 +544,6 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
           entete: t("export.auteur"),
           valeur: (d) => d.versionActive?.auteur?.nomComplet || d.createur?.nomComplet || "",
         },
-        { entete: t("export.sha256"), valeur: (d) => d.versionActive?.hashSha256 ?? "" },
       ],
     }),
     [projetIdFixe, t],

@@ -1849,6 +1849,16 @@
     "supprimer": "Supprimer",
     "exporterPdf": "Imprimer",
     "actions": "Actions",
+    "alerteStatut": {
+      "CRITIQUE": {
+        "titre": "Chantier en situation critique",
+        "description": "Ce chantier accumule un retard important ou rencontre des blocages majeurs nécessitant une décision rapide."
+      },
+      "BLOQUE": {
+        "titre": "Chantier bloqué",
+        "description": "L’avancement de ce chantier est actuellement interrompu dans l’attente d’une résolution."
+      }
+    },
     "pdf": {
       "generation": {
         "titre": "Fiche projet PDF",
@@ -8074,18 +8084,16 @@
       "bandeauAutoDescription": "Cette pièce a été archivée automatiquement pour la piste d’audit : elle ne peut ni être remplacée manuellement ni supprimée.",
       "telechargerVersion": "Télécharger {version}",
       "totalVersions": "{count, plural, =0 {0 version} one {# version au total} other {# versions au total}}",
-      "versionsDescription": "Toutes les versions sont conservées sans perte avec leur empreinte SHA-256.",
+      "versionsDescription": "Toutes les versions sont conservées et restent téléchargeables à tout moment.",
       "aucuneVersion": "Aucune version disponible.",
       "journalDescription": "Historique chronologique des consultations, téléchargements, dépôts, partages et suppressions.",
-      "journalIndisponible": "Le journal des consultations n’est pas encore disponible sur le serveur.",
+      "journalIndisponible": "L’historique des consultations n’est pas encore disponible sur le serveur.",
       "journalVideTitre": "Aucun événement enregistré",
       "journalVideDescription": "Les consultations, téléchargements et partages de ce document apparaîtront ici.",
-      "copierHash": "Copier l’empreinte SHA-256",
-      "hashCopie": "Empreinte SHA-256 copiée dans le presse-papiers.",
       "onglets": {
-        "metadonnees": "Métadonnées",
+        "metadonnees": "Informations",
         "versions": "Versions",
-        "journal": "Journal d’audit"
+        "journal": "Historique"
       },
       "lienSource": {
         "F1_CONTRAT": "Ouvrir dans le projet",
@@ -8142,12 +8150,12 @@
       "titre": "Supprimer le document",
       "confirmer": "Supprimer définitivement",
       "succes": "Le document « {nom} » a été supprimé.",
-      "automatiqueTitre": "Suppression interdite",
-      "automatiqueDescription": "Ce document a été archivé automatiquement depuis son module d'origine. Il est protégé pour la traçabilité et ne peut pas être supprimé.",
-      "confirmation": "Confirmez-vous la suppression du document <fort>{nom}</fort> ainsi que de ses {versions, plural, =0 {versions} one {# version} other {# versions}} ? Cette action est consignée dans le journal d’audit.",
+      "automatiqueTitre": "Suppression impossible",
+      "automatiqueDescription": "Ce document provient directement d’un contrat, d’un rapport ou d’une réception officielle : il est protégé et ne peut pas être supprimé.",
+      "confirmation": "Confirmez-vous la suppression du document <fort>{nom}</fort> ainsi que de ses {versions, plural, =0 {versions} one {# version} other {# versions}} ? Cette action est enregistrée dans l’historique.",
       "champMotif": "Motif de suppression (optionnel)",
       "placeholderMotif": "Ex. : Doublon, document déposé dans la mauvaise catégorie…",
-      "verrouAutoInfobulle": "Document archivé automatiquement : suppression impossible.",
+      "verrouAutoInfobulle": "Document officiel issu d’un autre module : suppression impossible.",
       "verrouRoleInfobulle": "Suppression réservée à l’Administrateur (AD) ou au Chef de Projet (CP) habilité.",
       "noteSuppression": "La suppression manuelle d’un document est strictement réservée aux profils habilités. Les pièces générées automatiquement (contrats, journal de chantier, bons de réception) sont protégées et ne peuvent pas être supprimées."
     },
@@ -8165,7 +8173,7 @@
       "destinataireTitre": "Destiné à : {destinataire}",
       "noteTitre": "Message de l’émetteur",
       "accesTemporaire": "Accès temporaire en lecture seule sans compte requis.",
-      "mentionSecurite": "Lien sécurisé temporaire (72 h) — vérifiez l’empreinte SHA-256 pour garantir l’intégrité du fichier.",
+      "mentionSecurite": "Lien sécurisé temporaire, valable 72 heures en lecture seule.",
       "champs": {
         "entreprise": "Entreprise émettrice",
         "fichier": "Fichier",
