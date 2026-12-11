@@ -988,7 +988,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           </SectionDocument>
         </div>
 
-        <PiedDocument reference={reference} />
+        <PiedDocument />
       </article>
       {indicateur}
     </div>

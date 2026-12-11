@@ -364,8 +364,6 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   let y = MARGE;
   const mentionsEntete = contenu.entete.lignes ?? [];
   const mentionsPied = contenu.pied.lignes ?? [];
-  /** Le pied porte des lignes de mention : le contenu s'arrête plus haut d'autant. */
-  const limiteBas = LIMITE_BAS - mentionsPied.length * LIGNE_MENTION;
 
   /* --- Les primitives --- */
 
@@ -387,6 +385,13 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   function couper(texte: string, largeur: number): string[] {
     return doc.splitTextToSize(propre(texte), largeur) as string[];
   }
+
+  police(6.5, "normal", palette.attenue);
+  const lignesEnteteCoupees = mentionsEntete.flatMap((ligne) => couper(ligne, LARGEUR - 8));
+  const lignesPiedCoupees = mentionsPied.flatMap((ligne) => couper(ligne, LARGEUR - 28));
+  /** Le pied porte des mentions : le contenu s'arrête plus haut d'autant. */
+  const limiteBas =
+    LIMITE_BAS - Math.max(0, lignesPiedCoupees.length - 1) * LIGNE_MENTION;
 
   function remplir(couleur: Rvb) {
     doc.setFillColor(...couleur);
@@ -415,14 +420,11 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     }
   }
 
-  /** Une pastille d'état ; renvoie sa largeur. */
+  /** Une mention d'état sans fond coloré (charte §7.7) ; renvoie sa largeur. */
   function pastille({ texte, ton }: PastillePdf, x: number, ordonnee: number): number {
-    police(7.5, "bold", palette.tons[ton].encre);
-    const largeur = doc.getTextWidth(propre(texte)) + 4;
-    remplir(palette.tons[ton].fond);
-    doc.roundedRect(x, ordonnee, largeur, 5, 1, 1, "F");
-    ecrire(texte, x + 2, ordonnee + 3.5);
-    return largeur;
+    police(8, "bold", palette.tons[ton].encre);
+    ecrire(texte, x, ordonnee + 3.2);
+    return doc.getTextWidth(propre(texte)) + 2;
   }
 
   /* --- L'en-tête --- */
@@ -432,76 +434,101 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   function dessinerEntete() {
     const { entete, objet } = contenu;
     if (estJournal) {
-      // Cartouche unifié fidèle à `EnTeteDocument` (#FFF7ED + bordure #E6E3DC)
+      // En-tête pure d'entreprise (fond blanc) + bloc titre proéminent dessous (#FFF7ED), fidèle à `EnTeteDocument`.
       const haut = y;
-      const lignesObjet = couper(objet.titre, objet.indicateur ? LARGEUR - 56 : LARGEUR - 10);
-      const hauteurLogo = entete.logo ? 14 : 12;
-      const hauteurMentions = mentionsEntete.length * LIGNE_MENTION;
-      const hauteurTitreObj = lignesObjet.length * interligne(13) + 10;
-      const hauteurCartouche = Math.max(hauteurLogo, 10) + hauteurMentions + hauteurTitreObj + 16;
+      const largeurTitre = objet.indicateur ? LARGEUR - 54 : LARGEUR - 8;
+
+      police(15, "bold");
+      const lignesType = couper(entete.titre, largeurTitre);
+      police(10.5, "bold");
+      const lignesObjet = couper(objet.titre, largeurTitre);
+      police(7.5, "normal");
+      const lignesSous = entete.sousTitre ? couper(entete.sousTitre, largeurTitre) : [];
+
+      const aIdentite = Boolean(entete.logo || lignesEnteteCoupees.length > 0 || entete.emetteur);
+      const hauteurLogo = entete.logo ? 14 : !aIdentite ? 0 : lignesEnteteCoupees.length > 0 ? 0 : 7;
+      const hauteurMentions = lignesEnteteCoupees.length * LIGNE_MENTION;
+      const hauteurIdentite = aIdentite
+        ? 4 + hauteurLogo + (entete.logo && hauteurMentions > 0 ? 2 : 0) + hauteurMentions + 3
+        : 0;
+
+      const hauteurPastilles = objet.pastilles.length > 0 || entete.reference ? 6 : 0;
+      const hauteurBlocTitre =
+        Math.max(
+          lignesType.length * interligne(15) +
+            lignesObjet.length * interligne(10.5) +
+            lignesSous.length * interligne(7.5) +
+            hauteurPastilles +
+            8,
+          objet.indicateur ? 24 : 0,
+        );
+      const hauteurCartouche = hauteurIdentite + hauteurBlocTitre;
 
       remplir(palette.accentFond);
+      doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "F");
+
+      if (aIdentite) {
+        remplir(palette.blanc);
+        doc.roundedRect(MARGE, haut, LARGEUR, hauteurIdentite, 2, 2, "F");
+        if (entete.logo) {
+          const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
+          doc.addImage(
+            entete.logo.donnees,
+            "PNG",
+            MARGE + 4,
+            haut + 4,
+            entete.logo.largeur * echelle,
+            entete.logo.hauteur * echelle,
+          );
+        } else if (lignesEnteteCoupees.length === 0 && entete.emetteur) {
+          police(9.5, "bold", palette.texte);
+          ecrire(couper(entete.emetteur, LARGEUR - 8)[0], MARGE + 4, haut + 8);
+        }
+
+        if (lignesEnteteCoupees.length > 0) {
+          const debutMentions = haut + 4 + (entete.logo ? hauteurLogo + 1.5 : 2.5);
+          police(6.5, "normal", palette.attenue);
+          lignesEnteteCoupees.forEach((ligne, rang) => {
+            ecrire(ligne, MARGE + 4, debutMentions + rang * LIGNE_MENTION);
+          });
+        }
+
+        tracer(palette.filet, 0.3);
+        doc.line(MARGE, haut + hauteurIdentite, DROITE, haut + hauteurIdentite);
+      }
+
       tracer(palette.filet, 0.35);
-      doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "FD");
+      doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "S");
 
-      if (entete.logo) {
-        const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
-        doc.addImage(
-          entete.logo.donnees,
-          "PNG",
-          MARGE + 4,
-          haut + 4,
-          entete.logo.largeur * echelle,
-          entete.logo.hauteur * echelle,
-        );
-      } else {
-        police(9, "bold", palette.texte);
-        ecrire(couper(entete.emetteur, LARGEUR * 0.55)[0], MARGE + 4, haut + 8);
+      let yCourant = haut + hauteurIdentite + 6;
+      police(15, "bold", palette.accentFonce);
+      ecrire(lignesType, MARGE + 4, yCourant);
+      yCourant += lignesType.length * interligne(15) + 0.5;
+
+      police(10.5, "bold", palette.texte);
+      ecrire(lignesObjet, MARGE + 4, yCourant);
+      yCourant += lignesObjet.length * interligne(10.5) + 0.5;
+
+      if (lignesSous.length > 0) {
+        police(7.5, "normal", palette.attenue);
+        ecrire(lignesSous, MARGE + 4, yCourant);
+        yCourant += lignesSous.length * interligne(7.5) + 1;
       }
-
-      if (entete.marque) {
-        police(7.5, "bold", palette.accentFonce);
-        ecrire(entete.marque, DROITE - 4, haut + 7.5, { align: "right" });
-      }
-      police(7, "bold", palette.accent);
-      ecrire(entete.titre, DROITE - 4, haut + 12, { align: "right" });
-
-      let yCourant = haut + 4 + hauteurLogo;
-      if (mentionsEntete.length > 0) {
-        police(6.5, "normal", palette.attenue);
-        mentionsEntete.forEach((ligne, rang) => {
-          ecrire(couper(ligne, LARGEUR - 8)[0], MARGE + 4, yCourant + rang * LIGNE_MENTION);
-        });
-        yCourant += hauteurMentions;
-      }
-
-      yCourant += 2;
-      tracer(palette.filet, 0.3);
-      doc.line(MARGE + 4, yCourant, DROITE - 4, yCourant);
-      yCourant += 5.5;
-
-      const largeurTitre = objet.indicateur ? LARGEUR - 54 : LARGEUR - 8;
-      police(13, "bold", palette.texte);
-      const lignes = couper(objet.titre, largeurTitre);
-      ecrire(lignes, MARGE + 4, yCourant);
-      let bas = yCourant + (lignes.length - 1) * interligne(13) + 4;
-      police(7.5, "normal", palette.attenue);
-      ecrire(entete.sousTitre, MARGE + 4, bas);
-      bas += 4;
 
       let x = MARGE + 4;
       for (const element of objet.pastilles) {
-        x += pastille(element, x, bas) + 2;
+        x += pastille(element, x, yCourant) + 2;
       }
       if (entete.reference) {
-        pastille({ texte: entete.reference, ton: "neutre" }, x, bas);
+        pastille({ texte: entete.reference, ton: "neutre" }, x, yCourant);
       }
 
       if (objet.indicateur) {
         const { libelle, valeur, detail, ton } = objet.indicateur;
         const gauche = DROITE - 46;
-        const yTuile = yCourant - 3;
-        remplir(palette.tons[ton].fond);
+        const yTuile = haut + hauteurIdentite + 3;
+        const teinter = ton === "avertissement" || ton === "erreur";
+        remplir(teinter ? palette.tons[ton].fond : palette.blanc);
         tracer(palette.filet, 0.25);
         doc.roundedRect(gauche, yTuile, 42, 18, 1.5, 1.5, "FD");
         police(6.5, "bold", palette.attenue);
@@ -520,65 +547,64 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
 
     const { entete: ent } = contenu;
     const haut = y;
+    let curseur = haut;
 
-    // Le logo de l'entreprise, ou son nom dans un cartouche à sa place.
+    // En-tête pure d'entreprise (logo + mentions configurées), sans titre de document dedans.
     if (ent.logo) {
       const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
       const largeur = ent.logo.largeur * echelle;
       const hauteur = ent.logo.hauteur * echelle;
-      doc.addImage(ent.logo.donnees, "PNG", MARGE, haut + (16 - hauteur) / 2, largeur, hauteur);
-    } else {
+      doc.addImage(ent.logo.donnees, "PNG", MARGE, haut, largeur, hauteur);
+      curseur = haut + hauteur + 2;
+    } else if (lignesEnteteCoupees.length === 0 && ent.emetteur) {
       remplir(palette.accent);
       doc.roundedRect(MARGE, haut + 1, 34, 14, 1.5, 1.5, "F");
       police(8, "bold", palette.blanc);
       const lignes = couper(ent.emetteur, 30).slice(0, 2);
       const debut = haut + 8 - ((lignes.length - 1) * interligne(8)) / 2 + 1;
       ecrire(lignes, MARGE + 17, debut, { align: "center" });
+      curseur = haut + 17;
     }
 
-    const centre = PAGE_LARGEUR / 2;
-    police(13, "bold", palette.sombre);
-    ecrire(ent.titre.toUpperCase(), centre, haut + 5, { align: "center" });
-    police(7.5, "normal", palette.attenue);
-    ecrire(ent.sousTitre, centre, haut + 9.5, { align: "center" });
-
-    if (ent.reference) {
-      police(8, "bold", palette.blanc);
-      const largeurReference = doc.getTextWidth(propre(ent.reference)) + 6;
-      remplir(palette.sombre);
-      doc.roundedRect(centre - largeurReference / 2, haut + 11.5, largeurReference, 5, 1, 1, "F");
-      ecrire(ent.reference, centre, haut + 15, { align: "center" });
+    if (lignesEnteteCoupees.length > 0) {
+      police(6.5, "normal", palette.attenue);
+      lignesEnteteCoupees.forEach((ligne, rang) => {
+        ecrire(ligne, MARGE, curseur + 2.5 + rang * LIGNE_MENTION);
+      });
+      curseur += lignesEnteteCoupees.length * LIGNE_MENTION + 3;
     }
 
-    if (ent.marque) {
-      police(10, "bold", palette.accent);
-      ecrire(ent.marque, DROITE, haut + 7, { align: "right" });
-    }
-
-    // Les mentions de l'entreprise, sous le logo ou le cartouche du nom.
-    const decalage = mentionsEntete.length * LIGNE_MENTION;
-    police(6.5, "normal", palette.attenue);
-    mentionsEntete.forEach((ligne, rang) => {
-      ecrire(couper(ligne, LARGEUR)[0], MARGE, haut + 19.5 + rang * LIGNE_MENTION);
-    });
-
+    const ordonneeFilet = Math.max(curseur, haut + 6);
     tracer(palette.accent, 0.8);
-    doc.line(MARGE, haut + 20 + decalage, DROITE, haut + 20 + decalage);
-    y = haut + 26 + decalage;
+    doc.line(MARGE, ordonneeFilet, DROITE, ordonneeFilet);
+    y = ordonneeFilet + 6;
   }
 
   /* --- L'objet du document --- */
 
   function dessinerObjet() {
     if (estJournal) return;
-    const { objet } = contenu;
+    const { entete, objet } = contenu;
     const haut = y;
     const largeurTitre = objet.indicateur ? LARGEUR - 48 : LARGEUR;
 
-    police(16, "bold");
+    police(15, "bold", palette.accent);
+    const lignesType = couper(entete.titre, largeurTitre);
+    ecrire(lignesType, MARGE, haut + 4.5);
+    let bas = haut + 4.5 + lignesType.length * interligne(15);
+
+    police(11.5, "bold", palette.texte);
     const lignes = couper(objet.titre, largeurTitre);
-    ecrire(lignes, MARGE, haut + 5);
-    let bas = haut + 5 + (lignes.length - 1) * interligne(16) + 3;
+    ecrire(lignes, MARGE, bas);
+    bas += lignes.length * interligne(11.5);
+
+    const meta = [entete.sousTitre, entete.reference].filter(Boolean).join(" · ");
+    if (meta) {
+      police(7.5, "normal", palette.attenue);
+      const lignesMeta = couper(meta, largeurTitre);
+      ecrire(lignesMeta, MARGE, bas);
+      bas += lignesMeta.length * interligne(7.5) + 1;
+    }
 
     let x = MARGE;
     for (const element of objet.pastilles) {
@@ -589,8 +615,10 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     if (objet.indicateur) {
       const { libelle, valeur, detail, ton } = objet.indicateur;
       const gauche = DROITE - 42;
-      remplir(palette.tons[ton].fond);
-      doc.roundedRect(gauche, haut, 42, 20, 2, 2, "F");
+      const teinter = ton === "avertissement" || ton === "erreur";
+      remplir(teinter ? palette.tons[ton].fond : palette.blanc);
+      tracer(palette.filet, 0.25);
+      doc.roundedRect(gauche, haut, 42, 20, 2, 2, "FD");
       police(7, "bold", palette.attenue);
       ecrire(libelle.toUpperCase(), gauche + 21, haut + 4.5, { align: "center" });
       police(15, "bold", palette.tons[ton].encre);
@@ -614,9 +642,9 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       let decalageX = MARGE;
       let libelle = titre;
       if (m) {
-        remplir(palette.accent);
+        remplir(palette.accentFond);
         doc.roundedRect(MARGE, y, 5.5, 5.2, 1, 1, "F");
-        police(7.5, "bold", palette.blanc);
+        police(7.5, "bold", palette.accentFonce);
         ecrire(m[1], MARGE + 2.75, y + 3.8, { align: "center" });
         decalageX = MARGE + 7.5;
         libelle = m[2];
@@ -679,8 +707,10 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     tuiles.forEach((tuile, rang) => {
       const x = MARGE + rang * (largeur + ecart);
       const centre = x + largeur / 2;
-      remplir(palette.tons[tuile.ton].fond);
-      doc.roundedRect(x, y, largeur, hauteur, 1.5, 1.5, "F");
+      const teinter = tuile.ton === "avertissement" || tuile.ton === "erreur";
+      remplir(teinter ? palette.tons[tuile.ton].fond : palette.blanc);
+      tracer(palette.filet, 0.25);
+      doc.roundedRect(x, y, largeur, hauteur, 1.5, 1.5, "FD");
       police(6.5, "bold", palette.attenue);
       ecrire(couper(tuile.libelle.toUpperCase(), largeur - 4).slice(0, 2), centre, y + 4.2, {
         align: "center",
@@ -758,22 +788,6 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       columnStyles: Object.fromEntries(
         (largeurs ?? []).map((part, rang) => [rang, { cellWidth: part * LARGEUR }]),
       ),
-      willDrawCell: (donnees: CellHookData) => {
-        if (!estJournal || donnees.section !== "body") return;
-        const cellule = lignes[donnees.row.index]?.[donnees.column.index];
-        if (!cellule?.badge || !cellule.ton) return;
-        const { fond } = palette.tons[cellule.ton];
-        doc.setFillColor(...fond);
-        doc.roundedRect(
-          donnees.cell.x + 1,
-          donnees.cell.y + 1,
-          Math.max(donnees.cell.width - 2, 4),
-          Math.max(donnees.cell.height - 2, 3),
-          1,
-          1,
-          "F",
-        );
-      },
       didDrawCell: (donnees: CellHookData) => {
         if (donnees.section !== "body") return;
         const cellule = lignes[donnees.row.index]?.[donnees.column.index];
@@ -866,21 +880,19 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       const x = MARGE + rang * (largeur + ecart);
       const centre = x + largeur / 2;
       if (estJournal) {
-        remplir(element.accent ? palette.tons.succes.fond : palette.fondLigne);
-        doc.roundedRect(x, y, largeur, 7.5, 1.5, 1.5, "F");
-        tracer(element.accent ? palette.tons.succes.encre : palette.filet, 0.3);
+        tracer(palette.filet, 0.3);
         doc.roundedRect(x, y, largeur, hauteur, 1.5, 1.5, "S");
-        police(7.5, "bold", element.accent ? palette.tons.succes.encre : palette.texte);
-        ecrire(couper(element.role, largeur - 4)[0], centre, y + 5, { align: "center" });
-        police(7, "italic", element.accent ? palette.tons.succes.encre : palette.attenue);
-        ecrire(couper(element.mention, largeur - 4)[0], centre, y + 12.5, { align: "center" });
-        tracer(palette.filet, 0.25);
-        doc.line(x + 4, y + 20, x + largeur - 4, y + 20);
+        police(7, "bold", palette.attenue);
+        ecrire(couper(element.role.toUpperCase(), largeur - 4)[0], centre, y + 5, { align: "center" });
+        police(7.5, "bold", element.accent ? palette.tons.succes.encre : palette.attenue);
+        ecrire(couper(element.mention, largeur - 4)[0], centre, y + 10.5, { align: "center" });
         police(8, "bold", palette.texte);
-        ecrire(couper(element.nom, largeur - 4)[0], centre, y + 24.5, { align: "center" });
+        ecrire(couper(element.nom, largeur - 4)[0], centre, y + 16, { align: "center" });
+        tracer(palette.filet, 0.25);
+        doc.line(x + 4, y + 22, x + largeur - 4, y + 22);
         if (element.detail) {
-          police(6.5, "normal", palette.attenue);
-          ecrire(couper(element.detail, largeur - 4)[0], centre, y + 28, { align: "center" });
+          police(6.5, "normal", palette.discret);
+          ecrire(couper(element.detail, largeur - 4)[0], centre, y + 26.5, { align: "center" });
         }
         return;
       }
@@ -904,26 +916,20 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
 
   function dessinerPied() {
     const total = doc.getNumberOfPages();
+    const hauteurMentions = Math.max(lignesPiedCoupees.length, 1) * LIGNE_MENTION;
     for (let page = 1; page <= total; page += 1) {
       doc.setPage(page);
-      const haut = PAGE_HAUTEUR - 13 - mentionsPied.length * LIGNE_MENTION;
+      const haut = PAGE_HAUTEUR - 10 - hauteurMentions;
       tracer(palette.filet);
       doc.line(MARGE, haut, DROITE, haut);
-      police(7, "bold", palette.accent);
-      ecrire(couper(contenu.pied.gauche, LARGEUR - 50)[0], MARGE, haut + 4);
+      if (lignesPiedCoupees.length > 0) {
+        police(6.5, "normal", palette.attenue);
+        lignesPiedCoupees.forEach((ligne, rang) => {
+          ecrire(ligne, MARGE, haut + 4 + rang * LIGNE_MENTION);
+        });
+      }
       police(7, "normal", palette.attenue);
       ecrire(contenu.pied.droite(page, total), DROITE, haut + 4, { align: "right" });
-      if (contenu.pied.centre) {
-        police(6.5, "italic", palette.tons.erreur.encre);
-        ecrire(couper(contenu.pied.centre, LARGEUR)[0], PAGE_LARGEUR / 2, haut + 8, { align: "center" });
-      }
-      police(6.5, "normal", palette.attenue);
-      mentionsPied.forEach((ligne, rang) => {
-        const base = contenu.pied.centre ? 8 : 4;
-        ecrire(couper(ligne, LARGEUR)[0], PAGE_LARGEUR / 2, haut + base + (rang + 1) * LIGNE_MENTION, {
-          align: "center",
-        });
-      });
     }
   }
 

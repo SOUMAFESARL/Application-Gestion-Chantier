@@ -546,7 +546,7 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
     entete: {
       emetteur,
       logo,
-      titre: s("titre"),
+      titre: s("etiquetteDocument"),
       sousTitre: t("rapport.pdf.dateGeneration", { date: formaterDateHeure(maintenant) }),
     },
     objet: {

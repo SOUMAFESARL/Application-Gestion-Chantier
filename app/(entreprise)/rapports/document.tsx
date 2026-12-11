@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { BARRE_PROJET, BARRE_PROJET_COLLEE, CHIFFRE_ALERTE, FOND_INDICATEUR } from "../projets/classes";
 import type { FondIndicateur } from "../projets/classes";
 import { useEstColle } from "../projets/EnteteChantier";
-import { PASTILLE_ETAPE } from "./classes";
+import { COULEUR_ETAPE } from "./classes";
 
 /**
  * Les pièces des deux documents du journal — le rapport journalier et la
@@ -159,12 +159,12 @@ export function EnTeteDocument({
   bandeau?: ReactNode;
 }) {
   const { logoUrl, nomEntreprise, lignesEntete } = useHabillageDocumentEntreprise();
-  const aIdentite = Boolean(logoUrl || lignesEntete.length > 0 || nomEntreprise || etiquetteDocument);
+  const aIdentite = Boolean(logoUrl || lignesEntete.length > 0 || nomEntreprise);
 
   return (
-    <header className="overflow-hidden rounded-t-cadre border-b border-primary-100 bg-primary-50/60">
+    <header className="overflow-hidden rounded-t-cadre border-b border-primary-100 bg-neutral-0">
       {aIdentite && (
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200/80 px-5 py-3.5 sm:px-8">
+        <div className="border-b border-neutral-200/80 bg-neutral-0 px-5 py-4 sm:px-8">
           <div className="flex min-w-0 flex-col gap-1.5">
             {logoUrl && (
               // Logo configuré pour l'entreprise : domaine dynamique côté serveur.
@@ -172,7 +172,7 @@ export function EnTeteDocument({
               <img
                 src={logoUrl}
                 alt={nomEntreprise}
-                className="h-10 w-auto max-w-36 object-contain object-left"
+                className="h-11 w-auto max-w-40 object-contain object-left"
               />
             )}
             {lignesEntete.length > 0 ? (
@@ -188,20 +188,28 @@ export function EnTeteDocument({
               )
             )}
           </div>
-          {etiquetteDocument && (
-            <span className="text-xs font-semibold tracking-wide text-primary-900 uppercase">
-              {etiquetteDocument}
-            </span>
-          )}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-neutral-900 sm:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 bg-primary-50/60 px-5 py-5 text-neutral-900 sm:px-8">
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-h3 font-semibold text-primary-900">{titre}</h1>
+          {etiquetteDocument ? (
+            <>
+              <h1 className="m-0 text-2xl font-bold tracking-tight text-primary-900 sm:text-3xl">
+                {etiquetteDocument}
+              </h1>
+              <h2 className="m-0 mt-1.5 text-base font-semibold text-neutral-900 sm:text-lg">
+                {titre}
+              </h2>
+            </>
+          ) : (
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-primary-900 sm:text-3xl">
+              {titre}
+            </h1>
+          )}
           <p className="m-0 mt-1 text-sm text-neutral-600">{sousTitre}</p>
         </div>
-        {badges && <div className="flex flex-wrap items-center gap-2">{badges}</div>}
+        {badges && <div className="flex flex-wrap items-center gap-2 pt-0.5">{badges}</div>}
       </div>
       {bandeau}
     </header>
@@ -468,8 +476,8 @@ export function CircuitSignatures({ circuit }: { circuit: EtapeCircuit[] }) {
             </span>
             <span
               className={cn(
-                "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                PASTILLE_ETAPE[etape.etat],
+                "inline-flex w-fit items-center gap-1.5 text-xs font-semibold",
+                COULEUR_ETAPE[etape.etat],
               )}
             >
               <Icone className="size-3.5" aria-hidden="true" />
@@ -514,15 +522,14 @@ export function CircuitSignatures({ circuit }: { circuit: EtapeCircuit[] }) {
   );
 }
 
-/** Le pied du document, aligné sur les mentions légales configurées pour l'entreprise. */
-export function PiedDocument({ mention, reference }: { mention?: string; reference?: string }) {
+/** Le pied du document, exclusivement aligné sur les mentions configurées par l'entreprise. */
+export function PiedDocument() {
   const { lignesPied } = useHabillageDocumentEntreprise();
-  const gauche = lignesPied.length > 0 ? lignesPied.join(SEP_MENTIONS) : mention;
+  if (lignesPied.length === 0) return null;
 
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 sm:px-8">
-      {gauche && <span>{gauche}</span>}
-      {reference && <span className="font-mono">{reference}</span>}
+    <footer className="border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 sm:px-8">
+      <span>{lignesPied.join(SEP_MENTIONS)}</span>
     </footer>
   );
 }

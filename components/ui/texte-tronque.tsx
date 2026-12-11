@@ -12,9 +12,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  * `--table-cell-secondary-max-width` (180 / 240 px) dans `styles/tokens.css`.
  * Modifier ces jetons met à jour toutes les listes du produit d'un seul geste.
  */
-export const LARGEUR_MAX_CELLULE_LISTE = "max-w-[min(100%,var(--table-cell-max-width))]";
-export const LARGEUR_MAX_CELLULE_SECONDAIRE =
-  "max-w-[min(100%,var(--table-cell-secondary-max-width))]";
+export const LARGEUR_MAX_CELLULE_LISTE = "max-w-[var(--table-cell-max-width)]";
+export const LARGEUR_MAX_CELLULE_SECONDAIRE = "max-w-[var(--table-cell-secondary-max-width)]";
 
 export type VarianteLargeurTexteTronque = "principale" | "secondaire";
 
