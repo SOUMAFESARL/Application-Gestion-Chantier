@@ -7,15 +7,22 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /**
- * Largeur maximale par défaut des libellés principaux dans les tableaux de liste,
- * pilotée par le jeton `--table-cell-max-width` (`styles/tokens.css`).
- * Modifier ce jeton met à jour toutes les listes du produit d'un seul geste.
+ * Largeurs maximales adaptatives des libellés dans les tableaux de liste,
+ * pilotées par les jetons `--table-cell-max-width` (240 / 360 / 480 px) et
+ * `--table-cell-secondary-max-width` (180 / 240 px) dans `styles/tokens.css`.
+ * Modifier ces jetons met à jour toutes les listes du produit d'un seul geste.
  */
 export const LARGEUR_MAX_CELLULE_LISTE = "max-w-[min(100%,var(--table-cell-max-width))]";
+export const LARGEUR_MAX_CELLULE_SECONDAIRE =
+  "max-w-[min(100%,var(--table-cell-secondary-max-width))]";
+
+export type VarianteLargeurTexteTronque = "principale" | "secondaire";
 
 interface PropsTexteTronque {
   /** Texte intégral à afficher sur une ligne, coupé par points de suspension s'il dépasse. */
   texte: string;
+  /** `principale` (480 px sur grand écran) ou `secondaire` (240 px sur grand écran). */
+  variante?: VarianteLargeurTexteTronque;
   className?: string;
   /**
    * Indiquer `true` lorsque le texte se trouve déjà dans un `<button>` ou `<Link>`,
@@ -27,13 +34,14 @@ interface PropsTexteTronque {
 }
 
 /**
- * Affiche un texte sur une seule ligne bornée par `--table-cell-max-width`
- * (points de suspension si la largeur est dépassée) et n'ouvre l'infobulle de
- * l'application au survol ou au focus clavier que si le texte est réellement
- * tronqué.
+ * Affiche un texte sur une seule ligne bornée par les jetons responsive du
+ * tableau (points de suspension si la largeur est dépassée) et n'ouvre
+ * l'infobulle de l'application au survol ou au focus clavier que si le texte
+ * est réellement tronqué.
  */
 export function TexteTronque({
   texte,
+  variante = "principale",
   className,
   dansElementInteractif = false,
   coteInfobulle = "top",
@@ -60,7 +68,7 @@ export function TexteTronque({
     });
     observateur.observe(element);
     return () => observateur.disconnect();
-  }, [mesurer, texte, className]);
+  }, [mesurer, texte, variante, className]);
 
   const surChangementOuverture = useCallback(
     (prochain: boolean) => {
@@ -83,7 +91,9 @@ export function TexteTronque({
           tabIndex={estTronque && !dansElementInteractif ? 0 : undefined}
           className={cn(
             "inline-block truncate align-bottom",
-            LARGEUR_MAX_CELLULE_LISTE,
+            variante === "secondaire"
+              ? LARGEUR_MAX_CELLULE_SECONDAIRE
+              : LARGEUR_MAX_CELLULE_LISTE,
             estTronque && !dansElementInteractif && "cursor-help",
             className,
           )}

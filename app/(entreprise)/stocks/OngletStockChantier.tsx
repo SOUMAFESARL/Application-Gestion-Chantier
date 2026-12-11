@@ -89,6 +89,7 @@ export function OngletStockChantier({
               <div className="flex flex-col items-start">
                 <TexteTronque
                   texte={art?.designation ?? libelleArticle(row.original.articleId)}
+                  variante="secondaire"
                   className="font-semibold text-neutral-900"
                 />
                 <span className="text-xs text-neutral-500 tabular-nums">

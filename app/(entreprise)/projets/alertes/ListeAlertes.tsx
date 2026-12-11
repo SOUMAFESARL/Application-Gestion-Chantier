@@ -153,7 +153,11 @@ export function ListeAlertes() {
             row.original.lot ? (
               <span className="flex flex-col items-start">
                 <span className="font-medium text-neutral-900">{row.original.lot.code}</span>
-                <TexteTronque texte={row.original.lot.libelle} className="text-xs text-neutral-600" />
+                <TexteTronque
+                  texte={row.original.lot.libelle}
+                  variante="secondaire"
+                  className="text-xs text-neutral-600"
+                />
               </span>
             ) : (
               <span className="text-neutral-600">{t("lotProjet")}</span>

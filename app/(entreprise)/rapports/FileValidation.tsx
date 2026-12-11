@@ -143,7 +143,9 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           id: "redacteur",
           header: t("colonnes.redacteur"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => <TexteTronque texte={row.original.entree.chantier.redacteur} />,
+          cell: ({ row }) => (
+            <TexteTronque texte={row.original.entree.chantier.redacteur} variante="secondaire" />
+          ),
         }),
         colonne.display({
           id: "statut",

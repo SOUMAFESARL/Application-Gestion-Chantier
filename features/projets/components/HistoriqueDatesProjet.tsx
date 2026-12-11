@@ -110,6 +110,7 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.motif}
+            variante="secondaire"
             className="text-xs font-medium text-neutral-800"
           />
         ),
@@ -120,6 +121,7 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.justification}
+            variante="secondaire"
             className="text-xs text-neutral-600"
           />
         ),

@@ -59,7 +59,7 @@ const LIGNES: LigneDemo[] = [
   {
     id: "2",
     reference: "PRJ-2026-021",
-    nom: "Réhabilitation complète et extension du complexe logistique Zone 4C",
+    nom: "Réhabilitation complète et extension du complexe logistique industriel et entrepôt frigorifique Zone 4C",
     statut: "EN_RETARD",
     budget: 12_000_000_000,
     avancement: "18.00",

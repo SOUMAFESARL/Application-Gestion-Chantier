@@ -220,7 +220,11 @@ export function ListeTiers() {
                   {tel || t("sansDonnee")}
                 </span>
                 {item.email && (
-                  <TexteTronque texte={item.email} className="text-xs text-neutral-500" />
+                  <TexteTronque
+                    texte={item.email}
+                    variante="secondaire"
+                    className="text-xs text-neutral-500"
+                  />
                 )}
               </div>
             );

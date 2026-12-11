@@ -116,7 +116,9 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
           id: "redacteur",
           header: t("colonnes.redacteur"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => <TexteTronque texte={row.original.chantier.redacteur} />,
+          cell: ({ row }) => (
+            <TexteTronque texte={row.original.chantier.redacteur} variante="secondaire" />
+          ),
         }),
         colonne.display({
           id: "effectifs",

@@ -51,7 +51,9 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
         colonne.display({
           id: "article",
           header: t("colonnes.article"),
-          cell: ({ row }) => <TexteTronque texte={libelleArticle(row.original.articleId)} />,
+          cell: ({ row }) => (
+            <TexteTronque texte={libelleArticle(row.original.articleId)} variante="secondaire" />
+          ),
         }),
         colonne.display({
           id: "type",
