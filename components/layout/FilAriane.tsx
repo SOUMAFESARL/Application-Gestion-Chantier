@@ -155,7 +155,8 @@ export function FilAriane() {
 
   const cheminParent =
     segments.length > 1 ? "/" + segments.slice(0, -1).join("/") : routeAccueil(droits);
-  const parentAutorise = routeAutorisee(droits, cheminParent);
+  // Avant le chargement des droits, ne pas rabattre une route imbriquee vers « Mon profil ».
+  const parentAutorise = !droits ? segments.length > 1 : routeAutorisee(droits, cheminParent);
   const cibleRetour = parentAutorise ? cheminParent : routeAccueil(droits);
   const parent = {
     chemin: cibleRetour,

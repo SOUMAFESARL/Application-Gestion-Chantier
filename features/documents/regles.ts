@@ -7,6 +7,7 @@
  */
 
 import type { DonneesEntreprise } from "@/features/configuration/api";
+import { afficherTelephone } from "@/features/referentiels/telephone";
 import type { DocumentPdf } from "@/lib/export/documentPdf";
 
 import { CODES_MENTIONS } from "./types";
@@ -124,6 +125,7 @@ export function valeursMentions(
   libelles: LibellesMentions,
 ): Record<CodeMention, string> {
   const principal = entreprise.telephones?.find((telephone) => telephone.principal)?.numero;
+  const telAffiche = afficherTelephone(principal || entreprise.telephone_contact || "", entreprise.pays);
   return {
     raison_sociale: propre(entreprise.raison_sociale),
     nom_commercial: propre(entreprise.nom_commercial),
@@ -131,10 +133,25 @@ export function valeursMentions(
     nif: avecLibelle(libelles.nif, entreprise.nif),
     adresse: propre(entreprise.adresse),
     ville: propre(entreprise.ville),
-    telephone: avecLibelle(libelles.telephone, principal || entreprise.telephone_contact),
+    telephone: avecLibelle(libelles.telephone, telAffiche),
     email: avecLibelle(libelles.email, entreprise.email_contact),
-    site_web: avecLibelle(libelles.siteWeb, ""),
+    site_web: avecLibelle(libelles.siteWeb, entreprise.site_web),
   };
+}
+
+/** Evite de repeter le nom d'entreprise juste sous son propre titre de repli (sans logo). */
+export function filtrerMentionsSansNom(
+  lignes: readonly string[],
+  nomEntreprise: string,
+): string[] {
+  const nom = propre(nomEntreprise).toLocaleLowerCase();
+  if (!nom) return [...lignes];
+  return lignes.filter((ligne) => propre(ligne).toLocaleLowerCase() !== nom);
+}
+
+/** Formate les mentions de pied de page sur une ligne unique separee par un point median. */
+export function joindreMentionsPied(lignes: readonly string[]): string {
+  return lignes.map((ligne) => propre(ligne)).filter(Boolean).join(" \u00b7 ");
 }
 
 /** Les lignes d'un bloc : les mentions choisies sans valeur sont omises, puis le texte libre. */

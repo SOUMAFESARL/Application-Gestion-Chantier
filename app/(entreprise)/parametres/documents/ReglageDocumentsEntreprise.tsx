@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { lireEntreprise } from "@/features/configuration/api";
 import type { DonneesEntreprise } from "@/features/configuration/api";
 import {
+  filtrerMentionsSansNom,
+  joindreMentionsPied,
   PERMISSION_GERER_DOCUMENTS,
   reglagesIdentiques,
   resoudreLignes,
@@ -112,6 +114,7 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
       setBrouillon(null);
       cache.setQueryData(CLE_DOCUMENTS, resultat);
       void cache.invalidateQueries({ queryKey: CLE_DOCUMENTS });
+      void cache.invalidateQueries({ queryKey: ["entreprise-documents-pdf"] });
       toast.success(t("actions.succes"));
     },
     onError: (cause) => {
@@ -194,12 +197,12 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
       <Apercu reglage={affiche} enregistres={enregistres} entreprise={entreprise} />
 
       {peutGerer && (
-        <div className="flex justify-end gap-3">
+        <footer className="flex flex-wrap items-center justify-end gap-2 rounded-cadre border border-primary-100 bg-primary-50 px-5 py-4">
           {modifie && (
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="lg"
               disabled={enregistrement.isPending}
               onClick={() => setBrouillon(null)}
             >
@@ -208,14 +211,14 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
           )}
           <Button
             type="button"
-            size="sm"
+            size="lg"
             disabled={!modifie}
             enCours={enregistrement.isPending}
             onClick={() => enregistrement.mutate(affiche)}
           >
             {enregistrement.isPending ? t("actions.enCours") : t("actions.enregistrer")}
           </Button>
-        </div>
+        </footer>
       )}
     </div>
   );
@@ -273,7 +276,7 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
       })
     : null;
 
-  const lignesEntete = valeurs
+  const lignesEnteteBrutes = valeurs
     ? resoudreLignes(reglage.mentionsEntete, valeurs, reglage.texteLibreEntete)
     : enregistres.entete.lignes;
   const lignesPied = valeurs
@@ -282,6 +285,11 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
 
   const urlLogo = entreprise ? (entreprise.logo_original ?? entreprise.logo ?? null) : enregistres.entete.logoUrl;
   const nom = entreprise?.nom_commercial || entreprise?.raison_sociale || "";
+  const afficherImageLogo = Boolean(reglage.afficherLogo && urlLogo);
+  const lignesEntete = afficherImageLogo
+    ? lignesEnteteBrutes
+    : filtrerMentionsSansNom(lignesEnteteBrutes, nom);
+  const textePied = joindreMentionsPied(lignesPied);
 
   return (
     <Card>
@@ -291,27 +299,36 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
       <CardContent>
         <p className="mb-4 text-sm text-neutral-600">{t("apercu.aide")}</p>
 
-        <div className="flex flex-col gap-4 sm:flex-row">
-          <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
+        <div className="flex flex-col gap-4">
+          <section className="rounded-md border border-neutral-200 bg-neutral-0 p-4">
             <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">
               {t("apercu.entete")}
             </h3>
-            <div className="mb-2 flex h-12 items-center">
-              {reglage.afficherLogo && urlLogo ? (
+            <div className="flex flex-col gap-1.5 border-b-2 border-primary-600 pb-3">
+              {afficherImageLogo && urlLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={urlLogo} alt={t("apercu.logoAlt")} className="max-h-12 max-w-40 object-contain" />
+                <img src={urlLogo} alt={t("apercu.logoAlt")} className="max-h-12 max-w-40 object-contain object-left" />
               ) : (
-                <span className="rounded-md bg-primary-500 px-3 py-2 text-xs font-bold text-neutral-0">
-                  {nom}
-                </span>
+                nom && (
+                  <span className="text-sm font-bold text-neutral-900">
+                    {nom}
+                  </span>
+                )
               )}
+              <Lignes lignes={lignesEntete} />
             </div>
-            <Lignes lignes={lignesEntete} />
           </section>
 
-          <section className="flex-1 rounded-md border border-neutral-200 bg-neutral-0 p-4">
+          <section className="rounded-md border border-neutral-200 bg-neutral-0 p-4">
             <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">{t("apercu.pied")}</h3>
-            <Lignes lignes={lignesPied} centre />
+            <div className="flex items-start justify-between gap-4 border-t border-neutral-200 pt-2.5 text-xs text-neutral-600">
+              <span className="min-w-0 leading-relaxed">
+                {textePied || t("apercu.vide")}
+              </span>
+              <span className="shrink-0 text-neutral-500 tabular-nums">
+                {t("apercu.pageExemple")}
+              </span>
+            </div>
           </section>
         </div>
       </CardContent>
@@ -319,11 +336,11 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
   );
 }
 
-function Lignes({ lignes, centre = false }: { lignes: string[]; centre?: boolean }) {
+function Lignes({ lignes }: { lignes: string[] }) {
   const t = useTranslations("reglageDocuments");
-  if (lignes.length === 0) return <p className="text-xs text-neutral-500">{t("apercu.vide")}</p>;
+  if (lignes.length === 0) return <p className="m-0 text-xs text-neutral-500">{t("apercu.vide")}</p>;
   return (
-    <ul className={centre ? "flex flex-col gap-0.5 text-center" : "flex flex-col gap-0.5"}>
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {lignes.map((ligne, rang) => (
         <li key={`${rang}-${ligne}`} className="text-xs text-neutral-700">
           {ligne}

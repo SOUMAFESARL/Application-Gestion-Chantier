@@ -184,7 +184,6 @@ export function contenuBrv(t: Traduire, donnees: DonneesBrv): DocumentPdf {
                 type: "cles",
                 elements: [
                   { libelle: t("fichier"), valeur: livraison.justificatif.nom },
-                  { libelle: t("empreinte"), valeur: livraison.justificatif.hash, large: true },
                 ],
               }
             : { type: "paragraphe", texte: t("sansJustificatif") },

@@ -136,7 +136,11 @@ export function statutsPresentsTiers(
 }
 
 export function initialesTiers(raisonSociale: string): string {
-  const mots = raisonSociale.trim().split(/\s+/).filter(Boolean);
+  const mots = raisonSociale
+    .trim()
+    .split(/[\s—–-]+/)
+    .map((m) => m.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
   if (mots.length === 0) return "?";
   if (mots.length === 1) return mots[0].slice(0, 2).toUpperCase();
   return `${mots[0][0] ?? ""}${mots[1][0] ?? ""}`.toUpperCase();

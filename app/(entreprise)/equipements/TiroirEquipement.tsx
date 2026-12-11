@@ -43,6 +43,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CLES_EQUIPEMENTS,
@@ -302,7 +303,13 @@ export function TiroirEquipement({
                     <FormItem>
                       <FormLabel>{t("prochaineRevision")}</FormLabel>
                       <FormControl>
-                        <Input {...field} type="date" disabled={mutation.isPending} />
+                        <SelecteurDate
+                          valeur={field.value ?? ""}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          placeholder={t("choisirDate")}
+                          disabled={mutation.isPending}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

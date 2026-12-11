@@ -33,7 +33,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
       {choisies.length === 0 ? (
         <p className="text-sm text-neutral-600">{t("mentions.aucune")}</p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="m-0 flex list-none flex-col gap-2 p-0">
           {choisies.map((code, rang) => {
             const nom = t(`codes.${code}`);
             return (
@@ -88,7 +88,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
       {!lectureSeule && disponibles.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-neutral-800">{t("mentions.ajouter")}</p>
-          <ul className="flex flex-wrap gap-2">
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {disponibles.map((code) => (
               <li key={code}>
                 <Button

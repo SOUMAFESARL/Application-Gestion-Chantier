@@ -53,6 +53,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CLES_EQUIPEMENTS,
@@ -405,7 +406,12 @@ export function TiroirDetailEquipement({
                             <FormItem>
                               <FormLabel>{t("dateDebut")}</FormLabel>
                               <FormControl>
-                                <Input {...field} type="date" />
+                                <SelecteurDate
+                                  valeur={field.value ?? ""}
+                                  onChange={field.onChange}
+                                  onBlur={field.onBlur}
+                                  placeholder={t("choisirDate")}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -418,7 +424,12 @@ export function TiroirDetailEquipement({
                             <FormItem>
                               <FormLabel>{t("dateFinPrevue")}</FormLabel>
                               <FormControl>
-                                <Input {...field} type="date" />
+                                <SelecteurDate
+                                  valeur={field.value ?? ""}
+                                  onChange={field.onChange}
+                                  onBlur={field.onBlur}
+                                  placeholder={t("choisirDate")}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -600,7 +611,12 @@ export function TiroirDetailEquipement({
                             <FormItem>
                               <FormLabel>{t("dateIntervention")}</FormLabel>
                               <FormControl>
-                                <Input {...field} type="date" />
+                                <SelecteurDate
+                                  valeur={field.value ?? ""}
+                                  onChange={field.onChange}
+                                  onBlur={field.onBlur}
+                                  placeholder={t("choisirDate")}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

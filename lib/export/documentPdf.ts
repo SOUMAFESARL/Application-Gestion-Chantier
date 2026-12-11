@@ -154,7 +154,7 @@ export interface DocumentPdf {
  * La charte, lue sur la page.
  * ------------------------------------------------------------------ */
 
-type Rvb = [number, number, number];
+export type Rvb = [number, number, number];
 
 /** `#EA580C`, `#fff` ou `rgb(234, 88, 12)` → `[234, 88, 12]`. */
 function versRvb(valeur: string): Rvb | null {
@@ -190,7 +190,7 @@ interface Palette {
   tons: Record<TonPdf, { encre: Rvb; fond: Rvb }>;
 }
 
-function lirePalette(): Palette {
+export function lirePaletteCharte(): Palette {
   return {
     texte: jeton("neutral-900"),
     attenue: jeton("neutral-600"),
@@ -285,8 +285,23 @@ function interligne(taille: number): number {
  * glyphe parasite. On la ramène à une espace insécable ordinaire. La flèche
  * n'y existe pas davantage (« CC → CT » sortait en « CC !' CT ») : un chevron.
  */
-function propre(texte: string): string {
+export function propreTextePdf(texte: string): string {
   return texte.replace(/[   ]/g, " ").replace(/→/g, ">");
+}
+
+function propre(texte: string): string {
+  return propreTextePdf(texte);
+}
+
+/** Supprime la mention identique au nom d'entreprise lorsque celui-ci remplace le logo. */
+export function filtrerMentionsEntetePdf(
+  lignes: readonly string[],
+  nomEntreprise: string,
+  avecLogo: boolean,
+): string[] {
+  if (avecLogo || !nomEntreprise.trim()) return [...lignes];
+  const ref = propre(nomEntreprise.trim()).toLowerCase();
+  return lignes.filter((l) => propre(l.trim()).toLowerCase() !== ref);
 }
 
 /** Télécharge le document, sous `contenu.nomFichier`. */
@@ -360,9 +375,15 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     import("jspdf-autotable"),
   ]);
   const doc = new JsPdf({ orientation: "portrait", unit: "mm", format: "a4" });
-  const palette = lirePalette();
+  const palette = lirePaletteCharte();
   let y = MARGE;
-  const mentionsEntete = contenu.entete.lignes ?? [];
+  const aLogo = Boolean(contenu.entete.logo);
+  const nomFallback = !aLogo ? (contenu.entete.emetteur || "").trim() : "";
+  const mentionsEntete = filtrerMentionsEntetePdf(
+    contenu.entete.lignes ?? [],
+    contenu.entete.emetteur,
+    aLogo,
+  );
   const mentionsPied = contenu.pied.lignes ?? [];
 
   /* --- Les primitives --- */
@@ -388,8 +409,20 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
 
   police(6.5, "normal", palette.attenue);
   const lignesEnteteCoupees = mentionsEntete.flatMap((ligne) => couper(ligne, LARGEUR - 8));
-  const lignesPiedCoupees = mentionsPied.flatMap((ligne) => couper(ligne, LARGEUR - 28));
-  /** Le pied porte des mentions : le contenu s'arrête plus haut d'autant. */
+  const textePiedInline = [
+    ...mentionsPied.map((l) => l.trim()).filter(Boolean),
+    ...(contenu.pied.centre ? [contenu.pied.centre.trim()] : []),
+  ]
+    .filter(Boolean)
+    .join(" \u00b7 ");
+  police(7, "normal", palette.attenue);
+  const largeurPagination = doc.getTextWidth(propre(contenu.pied.droite(999, 999))) + 6;
+  const largeurPiedGauche = Math.max(LARGEUR - largeurPagination, 60);
+  police(6.5, "normal", palette.attenue);
+  const lignesPiedCoupees = textePiedInline
+    ? couper(textePiedInline, largeurPiedGauche).slice(0, 3)
+    : [];
+  /** Le pied porte des mentions : le contenu s'arrete plus haut d'autant. */
   const limiteBas =
     LIMITE_BAS - Math.max(0, lignesPiedCoupees.length - 1) * LIGNE_MENTION;
 
@@ -445,11 +478,11 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       police(7.5, "normal");
       const lignesSous = entete.sousTitre ? couper(entete.sousTitre, largeurTitre) : [];
 
-      const aIdentite = Boolean(entete.logo || lignesEnteteCoupees.length > 0 || entete.emetteur);
-      const hauteurLogo = entete.logo ? 14 : !aIdentite ? 0 : lignesEnteteCoupees.length > 0 ? 0 : 7;
+      const aIdentite = Boolean(entete.logo || lignesEnteteCoupees.length > 0 || nomFallback);
+      const hauteurLogo = entete.logo ? 14 : nomFallback ? 5.5 : 0;
       const hauteurMentions = lignesEnteteCoupees.length * LIGNE_MENTION;
       const hauteurIdentite = aIdentite
-        ? 4 + hauteurLogo + (entete.logo && hauteurMentions > 0 ? 2 : 0) + hauteurMentions + 3
+        ? 4 + hauteurLogo + (hauteurLogo > 0 && hauteurMentions > 0 ? 2 : 0) + hauteurMentions + 3
         : 0;
 
       const hauteurPastilles = objet.pastilles.length > 0 || entete.reference ? 6 : 0;
@@ -480,13 +513,13 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
             entete.logo.largeur * echelle,
             entete.logo.hauteur * echelle,
           );
-        } else if (lignesEnteteCoupees.length === 0 && entete.emetteur) {
-          police(9.5, "bold", palette.texte);
-          ecrire(couper(entete.emetteur, LARGEUR - 8)[0], MARGE + 4, haut + 8);
+        } else if (nomFallback) {
+          police(10, "bold", palette.texte);
+          ecrire(couper(nomFallback, LARGEUR - 8)[0], MARGE + 4, haut + 7.5);
         }
 
         if (lignesEnteteCoupees.length > 0) {
-          const debutMentions = haut + 4 + (entete.logo ? hauteurLogo + 1.5 : 2.5);
+          const debutMentions = haut + 4 + (hauteurLogo > 0 ? hauteurLogo + 2 : 2);
           police(6.5, "normal", palette.attenue);
           lignesEnteteCoupees.forEach((ligne, rang) => {
             ecrire(ligne, MARGE + 4, debutMentions + rang * LIGNE_MENTION);
@@ -549,21 +582,17 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     const haut = y;
     let curseur = haut;
 
-    // En-tête pure d'entreprise (logo + mentions configurées), sans titre de document dedans.
+    // En-tete pure d'entreprise (logo ou nom + mentions configurees), sans titre de document dedans.
     if (ent.logo) {
       const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
       const largeur = ent.logo.largeur * echelle;
       const hauteur = ent.logo.hauteur * echelle;
       doc.addImage(ent.logo.donnees, "PNG", MARGE, haut, largeur, hauteur);
       curseur = haut + hauteur + 2;
-    } else if (lignesEnteteCoupees.length === 0 && ent.emetteur) {
-      remplir(palette.accent);
-      doc.roundedRect(MARGE, haut + 1, 34, 14, 1.5, 1.5, "F");
-      police(8, "bold", palette.blanc);
-      const lignes = couper(ent.emetteur, 30).slice(0, 2);
-      const debut = haut + 8 - ((lignes.length - 1) * interligne(8)) / 2 + 1;
-      ecrire(lignes, MARGE + 17, debut, { align: "center" });
-      curseur = haut + 17;
+    } else if (nomFallback) {
+      police(10.5, "bold", palette.texte);
+      ecrire(couper(nomFallback, LARGEUR)[0], MARGE, haut + 4.5);
+      curseur = haut + 7;
     }
 
     if (lignesEnteteCoupees.length > 0) {

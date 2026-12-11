@@ -849,3 +849,46 @@ export async function validerInventaire(id: string, commentaire = ""): Promise<v
     commentaire: commentaire.trim(),
   });
 }
+
+export interface ParametresStockEntreprise {
+  seuilAchatDirectCentimes: number;
+  modeEquipeReduite: boolean;
+}
+
+interface ChargeConfigurationEntreprise {
+  seuil_achat_direct_centimes?: number;
+  mode_equipe_reduite?: boolean;
+}
+
+export async function lireParametresStock(
+  signal?: AbortSignal,
+): Promise<ParametresStockEntreprise> {
+  const charge = await api.lire<ChargeConfigurationEntreprise>(
+    "/parametres/configuration/",
+    undefined,
+    signal,
+  );
+  return {
+    seuilAchatDirectCentimes: charge.seuil_achat_direct_centimes ?? 25_000_000,
+    modeEquipeReduite: Boolean(charge.mode_equipe_reduite),
+  };
+}
+
+export async function enregistrerParametresStock(
+  parametres: ParametresStockEntreprise,
+): Promise<ParametresStockEntreprise> {
+  const charge = await api.modifier<ChargeConfigurationEntreprise>(
+    "/parametres/configuration/",
+    {
+      seuil_achat_direct_centimes: parametres.seuilAchatDirectCentimes,
+      mode_equipe_reduite: parametres.modeEquipeReduite,
+    },
+  );
+  return {
+    seuilAchatDirectCentimes:
+      charge.seuil_achat_direct_centimes ?? parametres.seuilAchatDirectCentimes,
+    modeEquipeReduite: Boolean(
+      charge.mode_equipe_reduite ?? parametres.modeEquipeReduite,
+    ),
+  };
+}

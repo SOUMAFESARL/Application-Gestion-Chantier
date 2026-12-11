@@ -1547,6 +1547,8 @@
       "champsObligatoires": "Les champs marqués d’un * sont obligatoires.",
       "champAdresseExemple": "Zone industrielle, Treichville",
       "champEmail": "Email de contact",
+      "champSiteWeb": "Site web",
+      "champSiteWebExemple": "https://monentreprise.ci",
       "champNif": "Numéro NIF",
       "champNomCommercial": "Nom commercial (affiché dans l’application)",
       "champNomCommercialAide": "Facultatif. Remplace la raison sociale dans la barre de navigation et les en-têtes.",
@@ -1573,6 +1575,7 @@
       "erreurAdresse": "L’adresse est requise.",
       "erreurCouleur": "Saisissez un code couleur hexadécimal valide (ex. : #EA580C).",
       "erreurEmail": "Format d’email invalide.",
+      "erreurSiteWeb": "Saisissez une adresse de site web valide (ex. : https://monentreprise.ci).",
       "erreurNom": "Le nom de l’entreprise est requis.",
       "erreurTelephone": "Le téléphone est requis.",
       "erreurTelephoneIncomplet": "Ce numéro est incomplet pour le pays choisi.",
@@ -1598,20 +1601,14 @@
       "sectionCouleur": "Couleur principale de votre espace",
       "sectionCouleurAide": "Appliquée aux boutons, liens actifs et badges dans tout votre espace.",
       "sectionIdentite": "Identité visuelle",
-      "sectionIdentiteAide": "Votre logo et les informations reprises sur vos devis et factures.",
+      "sectionIdentiteAide": "Votre logo et les informations reprises sur vos documents et rapports officiels.",
       "succes": "Les informations de votre entreprise ont été mises à jour.",
       "succesTitre": "Informations enregistrées",
-      "titre": "Identité & Entreprise",
-      "sectionStock": "Paramètres de gestion des stocks",
-      "sectionStockAide": "Contrôle des achats directs sur le terrain et circuit de validation des réceptions.",
-      "seuilAchatDirectLabel": "Seuil de contrôle des achats directs (FCFA)",
-      "seuilAchatDirectAide": "Tout achat direct dépassant ce montant passe en contrôle. Saisir 0 pour tout contrôler.",
-      "modeEquipeReduiteLabel": "Mode équipe réduite",
-      "modeEquipeReduiteAide": "Autorise un collaborateur à valider une réception qu’il a lui-même enregistrée."
+      "titre": "Identité & Entreprise"
     },
     "telephones": {
       "titre": "Numéros de contact",
-      "aide": "Jusqu’à cinq numéros. Le principal figure sur les factures et les documents.",
+      "aide": "Jusqu’à cinq numéros. Le principal figure sur vos documents officiels.",
       "libelle": "Usage",
       "nom": "Nom du contact (facultatif)",
       "nomPlaceholder": "Nom (ex. : Service achats)",
@@ -1694,7 +1691,8 @@
         "telecharger": "Télécharger",
         "imprimer": "Imprimer"
       },
-      "sousTitrePdf": "Édité le {date} — {nombre, plural, one {# ligne} other {# lignes}}"
+      "sousTitrePdf": "Édité le {date} — {nombre, plural, one {# ligne} other {# lignes}}",
+      "page": "Page {page} / {total}"
     }
   },
   "erreurs": {
@@ -1904,9 +1902,9 @@
       },
       "identification": {
         "natureProjet": "Type de projet",
-        "client": "Client (maître d'ouvrage)",
+        "client": "Maître d'ouvrage",
         "maitreOuvrage": "Maître d'ouvrage (MOA)",
-        "contactClient": "Contact client",
+        "contactClient": "Contact maître d'ouvrage",
         "maitreOeuvre": "Maître d'œuvre",
         "delegue": "Maître d'ouvrage délégué (MOD)",
         "tutelle": "Ministère / Tutelle technique",
@@ -2215,8 +2213,8 @@
         "ville": "Ville / Localité",
         "quartier": "Commune / Quartier / Site",
         "quartierPlaceholder": "Ex : Cocody Riviera, Zone Industrielle…",
-        "maitreOuvrage": "Maître d'ouvrage (MOA) / Client",
-        "contact": "Contact MOA / Client (téléphone, email)",
+        "maitreOuvrage": "Maître d'ouvrage (MOA)",
+        "contact": "Contact maître d'ouvrage (téléphone, email)",
         "contactPlaceholder": "Ex : +225 07 00 00 00 00 · contact@moa.ci",
         "maitreOeuvre": "Maître d'œuvre (MOE) / Bureau d'études",
         "delegue": "Maître d'ouvrage délégué (MOD)",
@@ -2681,7 +2679,7 @@
       "CC": "Chef de Chantier",
       "CP": "Chef de Projet",
       "CT": "Conducteur de Travaux",
-      "MOA": "Maître d’Ouvrage (Client)",
+      "MOA": "Maître d’ouvrage",
       "MOE": "Maître d’Œuvre",
       "VI": "Visiteur / Consultation"
     },
@@ -2943,7 +2941,7 @@
       "colonnes": {
         "reference": "Référence",
         "nom": "Nom du projet",
-        "client": "Client",
+        "client": "Maître d'ouvrage",
         "ville": "Ville",
         "typeProjet": "Catégorie d'ouvrage",
         "chefProjet": "Chef de projet",
@@ -3021,7 +3019,7 @@
       }
     },
     "recherche": "Rechercher un projet",
-    "recherchePlaceholder": "Référence, projet, client, ville…",
+    "recherchePlaceholder": "Référence, projet, maître d'ouvrage, ville…",
     "sansChefProjet": "Non désigné",
     "santeSur100": "Indice de santé : {indice} sur 100",
     "sousTitre": "{nombre, plural, one {# projet suivi} other {# projets suivis}}",
@@ -3966,11 +3964,11 @@
     },
     "entete": {
       "titre": "En-tête",
-      "aide": "Le logo et les mentions choisies figurent en haut de la première page, sous le nom de l’entreprise."
+      "aide": "Le logo (ou, à défaut, le nom de l’entreprise) et les mentions choisies figurent en haut de vos documents."
     },
     "pied": {
       "titre": "Pied de page",
-      "aide": "Les mentions choisies figurent en bas de chaque page, sous la pagination."
+      "aide": "Les mentions choisies figurent en ligne en bas de chaque page, face à la pagination."
     },
     "logo": {
       "libelle": "Afficher le logo de l’entreprise",
@@ -4014,6 +4012,7 @@
       "entete": "En-tête",
       "pied": "Pied de page",
       "logoAlt": "Logo de l’entreprise",
+      "pageExemple": "Page 1 / 1",
       "vide": "Aucune ligne à imprimer."
     },
     "actions": {
@@ -4235,6 +4234,19 @@
   },
   "stocks": {
     "titre": "Stock de chantier",
+    "parametres": {
+      "bouton": "Paramètres",
+      "titre": "Paramètres de gestion des stocks",
+      "description": "Contrôle des achats directs sur le terrain et circuit de validation des réceptions.",
+      "seuilLabel": "Seuil de contrôle des achats directs (FCFA)",
+      "seuilAide": "Tout achat direct dépassant ce montant passe en contrôle. Saisir 0 pour tout contrôler.",
+      "modeEquipeReduiteLabel": "Mode équipe réduite",
+      "modeEquipeReduiteAide": "Autorise un collaborateur à valider une réception qu’il a lui-même enregistrée.",
+      "annuler": "Annuler",
+      "enregistrer": "Enregistrer",
+      "succes": "Les paramètres de gestion des stocks ont été enregistrés.",
+      "erreur": "Impossible d’enregistrer les paramètres de stock."
+    },
     "resume": "{taches, plural, =0 {Aucune action en attente} one {# action à traiter} other {# actions à traiter}} · {alertes, plural, =0 {aucune alerte} one {# alerte ou rupture} other {# alertes ou ruptures}} · {chantiers, plural, one {# chantier} other {# chantiers}}",
     "erreurChargement": "Impossible de charger le stock pour le moment.",
     "erreurGenerique": "L’opération n’a pas abouti. Réessayez.",
@@ -4761,6 +4773,7 @@
       "aucunArticle": "Aucun article.",
       "quantite": "Quantité achetée",
       "dateAchat": "Date d’achat",
+      "choisirDate": "Sélectionner une date…",
       "prixUnitaire": "Prix unitaire (FCFA)",
       "montantEstime": "Montant total estimé : {montant}",
       "alerteSeuil": "Ce montant dépasse le seuil de {seuil} : un contrôle a posteriori sera requis.",
@@ -5110,7 +5123,7 @@
       "descQhse": "Sécurité, conformité & incidents",
       "descRh": "Pointage ouvriers & effectifs",
       "descStocks": "Entrées, sorties & inventaires",
-      "descTiers": "Clients, partenaires & intervenants",
+      "descTiers": "Maîtres d'ouvrage, partenaires & intervenants",
       "documents": "Documents",
       "documentsPdf": "En-tête et pied des documents",
       "equipements": "Parc Engins & Matériel",
@@ -5776,7 +5789,7 @@
         "APPROBATION": "Approbateur projet",
         "MAITRE_OEUVRE": "Maître d'œuvre",
         "BUREAU_CONTROLE": "Bureau de contrôle",
-        "CLIENT": "Client / maître d'ouvrage",
+        "CLIENT": "Maître d'ouvrage",
         "AUTORITE": "Autorité administrative"
       },
       "gravite": {
@@ -6675,7 +6688,7 @@
     "rechercher": "Rechercher ou saisir un nom…",
     "aucun": "Aucun résultat.",
     "ajouter": "Ajouter « {saisie} »",
-    "titreDefaut": "Nouveau tiers",
+    "titreDefaut": "Nouveau partenaire",
     "titre": {
       "CLIENT_MOA": "Nouveau maître d’ouvrage",
       "MAITRE_OEUVRE": "Nouveau maître d’œuvre",
@@ -6697,11 +6710,11 @@
   },
   "tiers": {
     "meta": {
-      "titre": "Fournisseurs & Partenaires"
+      "titre": "Partenaires & Tiers"
     },
-    "titre": "Fournisseurs & Partenaires",
+    "titre": "Partenaires & Tiers",
     "sousTitre": "Répertoire de vos fournisseurs, loueurs d’engins, bureaux d’études, sous-traitants et partenaires de chantier.",
-    "chargement": "Chargement des tiers…",
+    "chargement": "Chargement des partenaires…",
     "aucunTiers": "Aucun partenaire enregistré pour le moment.",
     "aucunResultatFiltre": "Aucun partenaire ne correspond à ces critères.",
     "boutonAjouter": "Nouveau partenaire",
@@ -6713,7 +6726,7 @@
       "PERSONNE": "Personne physique"
     },
     "roles": {
-      "CLIENT_MOA": "Client / Maître d’ouvrage",
+      "CLIENT_MOA": "Maître d’ouvrage",
       "MAITRE_OEUVRE": "Maître d’œuvre",
       "FOURNISSEUR": "Fournisseur",
       "SOUS_TRAITANT": "Sous-traitant",
@@ -6728,7 +6741,7 @@
       "INACTIF": "Inactif"
     },
     "colonnes": {
-      "tiers": "Tiers",
+      "tiers": "Partenaire",
       "roles": "Rôles",
       "contact": "Contact",
       "ville": "Ville",
@@ -6745,8 +6758,8 @@
       "consulterCourt": "Consulter"
     },
     "filtres": {
-      "rechercheLabel": "Rechercher un tiers",
-      "recherchePlaceholder": "Raison sociale, téléphone, email, ville, RCCM…",
+      "rechercheLabel": "Rechercher un partenaire",
+      "recherchePlaceholder": "Nom, téléphone, email, ville…",
       "roleLabel": "Filtrer par rôle",
       "roleTous": "Tous les rôles",
       "typeLabel": "Filtrer par type",
@@ -6770,9 +6783,9 @@
       "statut": "Statut"
     },
     "formulaire": {
-      "titreCreation": "Nouveau tiers",
+      "titreCreation": "Nouveau partenaire",
       "titreModification": "Modifier {nom}",
-      "description": "Renseignez l’identité, les rôles, les coordonnées et les références administratives du tiers.",
+      "description": "Renseignez l’identité, les rôles, les coordonnées et les références administratives du partenaire.",
       "typeTiers": "Type de tiers",
       "raisonSociale": "Raison sociale / Nom complet",
       "raisonSocialePlaceholder": "Ex. : SOGEA SATOM Côte d’Ivoire, Koné Moussa…",
@@ -6791,7 +6804,7 @@
       "notePlaceholder": "Ex. : 4.5",
       "estActif": "Partenaire actif (proposé sur les chantiers)",
       "annuler": "Annuler",
-      "creer": "Créer le tiers",
+      "creer": "Créer le partenaire",
       "enregistrer": "Enregistrer",
       "enregistrement": "Enregistrement…",
       "succesCreation": "Le tiers « {nom} » a été créé.",
@@ -8340,6 +8353,7 @@
       "loueur": "Loueur / Prestataire",
       "immatriculation": "Immatriculation / N° série",
       "prochaineRevision": "Prochaine révision",
+      "choisirDate": "Sélectionner une date…",
       "tarifJour": "Tarif journalier (FCFA)",
       "observation": "Observation",
       "annuler": "Annuler",
@@ -8368,6 +8382,7 @@
       "chantierActuel": "Chantier actuel",
       "nonAffecte": "Disponible au parc",
       "prochaineRevision": "Prochaine révision",
+      "choisirDate": "Sélectionner une date…",
       "tarifJour": "Tarif journalier",
       "observation": "Observation",
       "nonRenseigne": "Non renseigné",
@@ -8377,6 +8392,7 @@
       "choisirChantier": "Choisir un chantier…",
       "dateDebut": "Date de début",
       "dateFinPrevue": "Fin prévue",
+      "choisirDate": "Sélectionner une date…",
       "tarifJourOptionnel": "Tarif journalier spécifique (FCFA)",
       "validerMobilisation": "Confirmer l’affectation",
       "aucuneAffectation": "Cet engin n’a encore jamais été affecté à un chantier.",

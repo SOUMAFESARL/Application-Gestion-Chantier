@@ -38,6 +38,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetContent,
@@ -507,9 +508,7 @@ export function TiroirDetailTiers({
                 {ajoutOuvert && peutEcrire && (
                   <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-4">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium text-neutral-700">
-                        {t("catalogue.articleLabel")}
-                      </span>
+                      <Label>{t("catalogue.articleLabel")}</Label>
                       <Combobox
                         options={optionsCatalogue}
                         valeur={articleChoisi}
@@ -520,13 +519,10 @@ export function TiroirDetailTiers({
                       />
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor="ref-fournisseur"
-                          className="text-xs font-medium text-neutral-700"
-                        >
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="ref-fournisseur">
                           {t("catalogue.referenceLabel")}
-                        </label>
+                        </Label>
                         <Input
                           id="ref-fournisseur"
                           value={referenceFournisseur}
@@ -534,13 +530,10 @@ export function TiroirDetailTiers({
                           placeholder={t("catalogue.referencePlaceholder")}
                         />
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor="delai-fournisseur"
-                          className="text-xs font-medium text-neutral-700"
-                        >
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="delai-fournisseur">
                           {t("catalogue.delaiLabel")}
-                        </label>
+                        </Label>
                         <Input
                           id="delai-fournisseur"
                           type="number"
@@ -551,13 +544,10 @@ export function TiroirDetailTiers({
                       </div>
                     </div>
                     {peutVoirMontants && (
-                      <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor="prix-fournisseur"
-                          className="text-xs font-medium text-neutral-700"
-                        >
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="prix-fournisseur">
                           {t("catalogue.prixLabel")}
-                        </label>
+                        </Label>
                         <Input
                           id="prix-fournisseur"
                           type="number"
@@ -567,7 +557,7 @@ export function TiroirDetailTiers({
                         />
                       </div>
                     )}
-                    <label className="flex min-h-[44px] items-center justify-between gap-3 text-sm text-neutral-800">
+                    <label className="flex min-h-[var(--input-height)] cursor-pointer items-center justify-between gap-3 rounded-md border border-input bg-card px-3 text-sm font-medium text-neutral-800">
                       <span>{t("catalogue.prefereLabel")}</span>
                       <Switch checked={estPrefere} onCheckedChange={setEstPrefere} />
                     </label>

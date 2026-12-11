@@ -77,6 +77,7 @@ export interface DonneesEntreprise {
   /** Liste complète des numéros de contact de l'entreprise (1 à 5). */
   telephones?: TelephoneEntreprise[];
   email_contact: string;
+  site_web?: string;
   /**
    * Les trois variantes du logo, en **URL absolues**, en lecture seule.
    *
@@ -93,6 +94,7 @@ export interface DonneesEntreprise {
    * appliquée sur `:root` via `appliquerCouleurPrimaire`.
    */
   couleur_primaire?: string;
+  extraire_couleur_logo?: boolean;
   statut?: string;
   seuil_achat_direct_centimes?: number;
   mode_equipe_reduite?: boolean;
@@ -172,7 +174,10 @@ export function enregistrerEntreprise(
       } else if (
         valeur !== undefined &&
         valeur !== null &&
-        (valeur !== "" || cle === "nom_commercial" || cle === "couleur_primaire")
+        (valeur !== "" ||
+          cle === "nom_commercial" ||
+          cle === "couleur_primaire" ||
+          cle === "site_web")
       ) {
         formData.append(cle, String(valeur));
       }

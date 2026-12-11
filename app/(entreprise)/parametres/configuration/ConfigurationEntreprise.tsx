@@ -7,7 +7,6 @@ import {
   Check,
   Info,
   MapPin,
-  PackageCheck,
   Palette,
   Plus,
   RotateCcw,
@@ -16,6 +15,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -41,7 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import {
   enregistrerEntreprise,
   lireEntreprise,
@@ -62,6 +61,7 @@ import {
   TELEPHONES_MAX,
   telephonesInitiaux,
 } from "@/features/configuration/regles";
+import { CLE_DOCUMENTS, CLE_ENTREPRISE_APERCU } from "@/features/documents/cles";
 import { peutCode, useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 import { nomDePays } from "@/lib/format";
@@ -91,6 +91,7 @@ const VIDE: DonneesEntreprise = {
   nif: "",
   telephones: [],
   email_contact: "",
+  site_web: "",
 };
 
 const FOND_ENREGISTRE =
@@ -100,9 +101,11 @@ function normaliser(donnees: DonneesEntreprise) {
   return {
     ...donnees,
     nom_commercial: donnees.nom_commercial ?? "",
+    site_web: donnees.site_web ?? "",
     couleur_primaire: (donnees.couleur_primaire ?? "").toUpperCase(),
     telephones: undefined,
     retirer_logo: undefined,
+    extraire_couleur_logo: undefined,
   };
 }
 
@@ -150,6 +153,7 @@ function SectionCarte({
 export function ConfigurationEntreprise({ integre = false }: { integre?: boolean } = {}) {
   const t = useTranslations("configuration.entreprise");
   const tTel = useTranslations("configuration.telephones");
+  const cache = useQueryClient();
   const idVille = useId();
   const idCouleur = useId();
   const { droits } = useDroits();
@@ -193,6 +197,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
       const initialises: DonneesEntreprise = {
         ...entreprise,
         nom_commercial: entreprise.nom_commercial ?? "",
+        site_web: entreprise.site_web ?? "",
         couleur_primaire: entreprise.couleur_primaire ?? "",
         telephones: telephonesInitiaux(entreprise),
       };
@@ -406,11 +411,43 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
     if (apercuLogo && apercuLogo.startsWith("blob:")) {
       URL.revokeObjectURL(apercuLogo);
     }
+    setFondNonDetoure(false);
     setFichierLogo(null);
     setApercuLogo(null);
     setLogo(null);
     setCouleurApercue(null);
     modifier("retirer_logo", true);
+    modifier("couleur_primaire", "");
+  }
+
+  async function extraireDepuisLogoActuel() {
+    if (bloque) return;
+    if (fichierLogo) {
+      const couleur = await extraireCouleurDominante(fichierLogo);
+      setCouleurApercue(couleur);
+      appliquerCouleurManuelle(couleur);
+      return;
+    }
+    if (!apercuLogo || !reference.logo) return;
+    setEnvoi(true);
+    setEchec(null);
+    try {
+      const reponse = await enregistrerEntreprise({
+        ...donnees,
+        couleur_primaire: "",
+        extraire_couleur_logo: true,
+      });
+      appliquerReponseEntreprise(reponse);
+      const couleurFinale = reponse.couleur_primaire || null;
+      appliquerCouleurPrimaire(couleurFinale);
+      void cache.invalidateQueries({ queryKey: CLE_ENTREPRISE_APERCU });
+      void cache.invalidateQueries({ queryKey: CLE_DOCUMENTS });
+      toast.success(t("couleurExtraite"));
+    } catch (cause) {
+      setEchec(cause instanceof ErreurApi ? cause.message : t("echecTitre"));
+    } finally {
+      setEnvoi(false);
+    }
   }
 
   function annulerModifications() {
@@ -454,6 +491,11 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
       trouvees.email_contact = t("erreurEmail");
     }
 
+    const siteWeb = (donnees.site_web ?? "").trim();
+    if (siteWeb && (/\s/.test(siteWeb) || !/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}/i.test(siteWeb))) {
+      trouvees.site_web = t("erreurSiteWeb");
+    }
+
     const erreursTel = erreursTelephones(donnees.telephones ?? [], pays);
     Object.assign(trouvees, erreursTel);
 
@@ -469,9 +511,11 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
         ...donnees,
         ...reponse,
         nom_commercial: reponse.nom_commercial ?? donnees.nom_commercial ?? "",
+        site_web: reponse.site_web ?? donnees.site_web ?? "",
         couleur_primaire: reponse.couleur_primaire ?? donnees.couleur_primaire ?? "",
         telephones: reponse.telephones ?? donnees.telephones,
         retirer_logo: undefined,
+        extraire_couleur_logo: undefined,
       };
       setDonnees(enregistrees);
       setReference(enregistrees);
@@ -487,6 +531,10 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
       setCouleurApercue(couleurFinale);
       appliquerCouleurPrimaire(couleurFinale);
       setFichierLogo(null);
+      void cache.invalidateQueries({ queryKey: CLE_ENTREPRISE_APERCU });
+      void cache.invalidateQueries({ queryKey: CLE_DOCUMENTS });
+      void cache.invalidateQueries({ queryKey: ["entreprise-configuration"] });
+      void cache.invalidateQueries({ queryKey: ["entreprise-documents-pdf"] });
       toast.success(t("succesTitre"), { description: t("succes") });
     } catch (cause) {
       if (cause instanceof ErreurApi && cause.details) {
@@ -747,23 +795,24 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                       disabled={bloque}
                       placeholder={COULEUR_DEFAUT_BTP}
                       aria-label={t("couleurCodeHex")}
-                      className="w-28 font-mono text-sm uppercase"
+                      className={cn(
+                        "w-28 font-mono text-sm uppercase",
+                        classeEnregistre(
+                          (donnees.couleur_primaire ?? "").toUpperCase(),
+                          (reference.couleur_primaire ?? "").toUpperCase(),
+                        ),
+                      )}
                       onChange={(e) => appliquerCouleurManuelle(e.target.value)}
                     />
                   </div>
 
-                  {peutModifier && fichierLogo && (
+                  {peutModifier && (fichierLogo || apercuLogo) && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       disabled={bloque}
-                      onClick={() => {
-                        void extraireCouleurDominante(fichierLogo).then((couleur) => {
-                          setCouleurApercue(couleur);
-                          appliquerCouleurManuelle(couleur);
-                        });
-                      }}
+                      onClick={() => void extraireDepuisLogoActuel()}
                     >
                       <Sparkles className="size-3.5" aria-hidden="true" />
                       {t("couleurExtraireLogo")}
@@ -845,7 +894,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 onChange={(e) => modifier("adresse", e.target.value)}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <ChampFormulaire
                 libelle={t("champEmail")}
                 type="email"
@@ -855,6 +904,19 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 disabled={bloque}
                 className="mb-0"
                 onChange={(e) => modifier("email_contact", e.target.value)}
+              />
+            </div>
+            <div>
+              <ChampFormulaire
+                libelle={t("champSiteWeb")}
+                type="url"
+                placeholder={t("champSiteWebExemple")}
+                value={donnees.site_web ?? ""}
+                data-pre-rempli={estEnregistre(donnees.site_web, reference.site_web)}
+                erreur={erreurs.site_web}
+                disabled={bloque}
+                className="mb-0"
+                onChange={(e) => modifier("site_web", e.target.value)}
               />
             </div>
 
@@ -873,7 +935,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 {listeTelephones.map((tel, index) => (
                   <div
                     key={clesTelephones[index] ?? `ligne-${index}`}
-                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start lg:grid-cols-[10rem_12rem_1fr_auto] lg:border-0 lg:p-0"
+                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start lg:grid-cols-[10rem_12rem_1fr_13rem] lg:border-0 lg:p-0"
                   >
                     <div className="w-full">
                       <Select
@@ -1013,49 +1075,6 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                   )}
                 </div>
               )}
-            </div>
-          </div>
-        </SectionCarte>
-
-        <SectionCarte
-          icone={PackageCheck}
-          titre={t("sectionStock")}
-          aide={t("sectionStockAide")}
-        >
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="seuil-achat-direct">{t("seuilAchatDirectLabel")}</Label>
-              <Input
-                id="seuil-achat-direct"
-                type="number"
-                min={0}
-                step={1000}
-                disabled={bloque}
-                value={String(Math.round((donnees.seuil_achat_direct_centimes ?? 25_000_000) / 100))}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  modifier(
-                    "seuil_achat_direct_centimes",
-                    Number.isNaN(val) || val < 0 ? 0 : Math.round(val) * 100,
-                  );
-                }}
-              />
-              <p className="text-xs text-muted-foreground">{t("seuilAchatDirectAide")}</p>
-            </div>
-
-            <div className="flex items-start justify-between gap-4 rounded-cadre border border-neutral-200 bg-neutral-50 p-4">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="mode-equipe-reduite" className="text-sm font-medium text-neutral-900">
-                  {t("modeEquipeReduiteLabel")}
-                </Label>
-                <p className="text-xs text-muted-foreground">{t("modeEquipeReduiteAide")}</p>
-              </div>
-              <Switch
-                id="mode-equipe-reduite"
-                checked={Boolean(donnees.mode_equipe_reduite)}
-                disabled={bloque}
-                onCheckedChange={(v) => modifier("mode_equipe_reduite", v)}
-              />
             </div>
           </div>
         </SectionCarte>

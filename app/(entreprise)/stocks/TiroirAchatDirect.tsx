@@ -43,6 +43,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -250,7 +251,13 @@ export function TiroirAchatDirect({
                     <FormItem>
                       <FormLabel>{t("dateAchat")}</FormLabel>
                       <FormControl>
-                        <Input {...field} type="date" disabled={enCours} />
+                        <SelecteurDate
+                          valeur={field.value ?? ""}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          placeholder={t("choisirDate")}
+                          disabled={enCours}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

@@ -1,7 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Banknote, Clock, FolderPlus, Package } from "lucide-react";
+import {
+  AlertTriangle,
+  Banknote,
+  Clock,
+  FolderPlus,
+  Package,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -18,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDroits, useProjetsVisibles } from "@/features/habilitations";
+import { peutCode } from "@/features/habilitations/regles";
 import {
   calculerKpisStock,
   filtrerStockParProjet,
@@ -37,6 +45,7 @@ import { OngletAppros } from "./OngletAppros";
 import { OngletReceptionsJournal } from "./OngletReceptionsJournal";
 import { OngletReferentiel } from "./OngletReferentiel";
 import { OngletStockChantier } from "./OngletStockChantier";
+import { TiroirParametresStock } from "./TiroirParametresStock";
 
 const TOUS = "__tous__";
 
@@ -54,6 +63,8 @@ export function GestionStock({
   const { droits } = useDroits();
 
   const [intention, setIntention] = useState<Intention | null>(null);
+  const [parametresOuverts, setParametresOuverts] = useState(false);
+  const peutConfigurerStock = peutCode(droits, "administration.entreprise_modifier");
 
   const ongletParam = params.get("onglet");
   const ongletActif: OngletStock =
@@ -181,6 +192,19 @@ export function GestionStock({
             alertes: kpis.alertesEtRuptures,
             chantiers: projets.length,
           })}
+          actions={
+            peutConfigurerStock ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setParametresOuverts(true)}
+              >
+                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                <span>{t("parametres.bouton")}</span>
+              </Button>
+            ) : undefined
+          }
         />
 
         <section
@@ -293,6 +317,15 @@ export function GestionStock({
           </div>
         </div>
       </div>
+
+      {parametresOuverts && (
+        <TiroirParametresStock
+          ouverte={parametresOuverts}
+          seuilInitialCentimes={donnees.reglages.seuilAchatDirectCentimes ?? 25_000_000}
+          modeEquipeReduiteInitial={donnees.reglages.modeEquipeReduite}
+          onFermer={() => setParametresOuverts(false)}
+        />
+      )}
     </FournisseurStock>
   );
 }

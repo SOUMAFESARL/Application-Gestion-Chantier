@@ -2,10 +2,14 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, CircleX, Download, FileSpreadsheet, LoaderCircle, Printer } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
+import { lireEntreprise } from "@/features/configuration/api";
+import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { telechargerCsv, versCsv } from "@/lib/export/csv";
+import { chargerImagePdf } from "@/lib/export/documentPdf";
 import { genererPdfTableau } from "@/lib/export/pdf";
 import { ABSENT, formaterDate } from "@/lib/format";
 
@@ -75,6 +79,8 @@ interface Props<T> {
 
 export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
   const t = useTranslations("dataTable.export");
+  const pathname = usePathname();
+  const estAdministration = pathname?.startsWith("/admin") ?? false;
 
   function preparer() {
     const aujourdhui = new Date();
@@ -98,11 +104,40 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
   const generation = useMutation({
     mutationFn: async () => {
       const { entetes, valeurs, nomFichier, date } = preparer();
+      let entetePdf:
+        | { emetteur?: string; logo?: Awaited<ReturnType<typeof chargerImagePdf>>; lignes?: string[] }
+        | undefined;
+      let piedLignes: string[] | undefined;
+
+      if (!estAdministration) {
+        const [entreprise, documents] = await Promise.all([
+          lireEntreprise().catch(() => null),
+          lireDocumentsOuNull(),
+        ]);
+        const emetteur =
+          entreprise?.nom_commercial || entreprise?.raison_sociale || undefined;
+        const urlLogo = documents
+          ? documents.entete.logoUrl
+          : (entreprise?.logo_original ?? entreprise?.logo ?? null);
+        const logo = await chargerImagePdf(urlLogo);
+        entetePdf = {
+          emetteur,
+          logo,
+          lignes: documents?.entete.lignes ?? [],
+        };
+        piedLignes = documents?.pied.lignes ?? [];
+      }
+
       const blob = await genererPdfTableau({
         titre: exporter.titre,
         sousTitre: t("sousTitrePdf", { date, nombre: valeurs.length }),
         entetes,
         lignes: valeurs,
+        entete: entetePdf,
+        pied: {
+          lignes: piedLignes,
+          pageLibelle: (page, total) => t("page", { page, total }),
+        },
       });
       return {
         url: URL.createObjectURL(blob),

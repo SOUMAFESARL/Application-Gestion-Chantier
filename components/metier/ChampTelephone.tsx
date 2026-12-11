@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { Drapeau } from "./Drapeau";
 
 interface Props {
+  id?: string;
   libelle?: string;
   /** La valeur enregistrée — numéro international, `+2250700000000`. */
   valeur: string;
@@ -72,6 +73,7 @@ interface Props {
  * indicatif que le produit ne connaît pas.
  */
 export function ChampTelephone({
+  id,
   libelle,
   valeur,
   onChange,
@@ -85,7 +87,8 @@ export function ChampTelephone({
   refChamp,
 }: Props) {
   const t = useTranslations("telephone");
-  const identifiant = useId();
+  const idAuto = useId();
+  const identifiant = id ?? idAuto;
   const [listeOuverte, setListeOuverte] = useState(false);
   const idAide = `${identifiant}-aide`;
   // Le pays choisi à la main, **lié à la valeur qu'il a produite**. Tant que le
@@ -170,14 +173,14 @@ export function ChampTelephone({
               aria-expanded={listeOuverte}
               aria-label={t("choisirPays")}
               disabled={disabled}
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 border-0 border-r border-solid border-input bg-neutral-50 pr-2 pl-3 outline-none disabled:cursor-not-allowed @max-[260px]:px-2"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 border-0 border-r border-solid border-input bg-neutral-50 pr-2 pl-3 outline-none disabled:cursor-not-allowed @max-[185px]:px-2"
             >
               {estModeIntl ? (
                 <Globe className="size-5 shrink-0 text-neutral-500" aria-hidden="true" />
               ) : (
                 <Drapeau code={pays} largeur={22} />
               )}
-              <span className="text-base whitespace-nowrap text-neutral-900 tabular-nums @max-[260px]:hidden">
+              <span className="text-base whitespace-nowrap text-neutral-900 tabular-nums @max-[185px]:hidden">
                 {indicatif}
               </span>
               <ChevronsUpDown className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />

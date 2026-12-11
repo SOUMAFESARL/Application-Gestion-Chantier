@@ -179,7 +179,7 @@ export function RechercheTableau({
   placeholder,
 }: PropsRechercheTableau) {
   return (
-    <div className="relative flex w-full items-center sm:w-60">
+    <div className="relative flex w-full items-center sm:w-72">
       <Search
         size={16}
         className="pointer-events-none absolute left-3 text-neutral-500"

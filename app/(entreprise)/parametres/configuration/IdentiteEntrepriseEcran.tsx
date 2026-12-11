@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,11 +22,18 @@ export function IdentiteEntrepriseEcran() {
   const router = useRouter();
   const params = useSearchParams();
 
-  const ongletActif: OngletIdentite =
+  const ongletUrl: OngletIdentite =
     params.get("onglet") === "documents" ? "documents" : "identite";
+  const [selection, setSelection] = useState<{
+    cible: OngletIdentite;
+    depuisUrl: OngletIdentite;
+  } | null>(null);
+  const ongletActif =
+    selection && selection.depuisUrl === ongletUrl ? selection.cible : ongletUrl;
 
   function changerOnglet(valeur: string) {
     const cible: OngletIdentite = valeur === "documents" ? "documents" : "identite";
+    setSelection({ cible, depuisUrl: ongletUrl });
     router.replace(
       cible === "documents"
         ? "/parametres/configuration?onglet=documents"

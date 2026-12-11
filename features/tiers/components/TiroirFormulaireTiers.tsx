@@ -257,17 +257,17 @@ export function TiroirFormulaireTiers({
                       <FormLabel>
                         {t("roles")} <Requis />
                       </FormLabel>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                         {ROLES_TIERS.map((role) => {
                           const coche = selection.includes(role);
                           return (
                             <label
                               key={role}
                               className={cn(
-                                "flex cursor-pointer items-center gap-2 rounded-cadre border px-3 py-2 text-xs font-medium transition-colors",
+                                "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors",
                                 coche
                                   ? "border-primary-500 bg-primary-50/60 text-primary-900"
-                                  : "border-neutral-200 bg-neutral-0 text-neutral-700 hover:bg-neutral-50",
+                                  : "border-input bg-card text-neutral-700 hover:bg-neutral-50",
                               )}
                             >
                               <Checkbox
@@ -287,21 +287,27 @@ export function TiroirFormulaireTiers({
               />
 
               {/* Téléphone & Email */}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid items-start gap-4 sm:grid-cols-2">
                 <FormField
                   control={form.control}
                   name="telephone"
                   render={({ field, fieldState }) => (
-                    <ChampTelephone
-                      libelle={t("telephone")}
-                      paysDefaut={paysEffectif}
-                      international
-                      required
-                      valeur={field.value}
-                      onChange={field.onChange}
-                      erreur={fieldState.error?.message}
-                      disabled={enCours}
-                    />
+                    <FormItem>
+                      <FormLabel>
+                        {t("telephone")} <Requis />
+                      </FormLabel>
+                      <FormControl>
+                        <ChampTelephone
+                          paysDefaut={paysEffectif}
+                          international
+                          required
+                          valeur={field.value}
+                          onChange={field.onChange}
+                          erreur={fieldState.error?.message}
+                          disabled={enCours}
+                        />
+                      </FormControl>
+                    </FormItem>
                   )}
                 />
 
@@ -442,7 +448,7 @@ export function TiroirFormulaireTiers({
                     name="estActif"
                     render={({ field }) => (
                       <FormItem className="flex flex-col justify-end">
-                        <label className="flex h-[var(--input-height)] cursor-pointer items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm font-medium text-neutral-800">
+                        <label className="flex h-[var(--input-height)] cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium text-neutral-800">
                           <Checkbox
                             checked={field.value}
                             disabled={enCours}

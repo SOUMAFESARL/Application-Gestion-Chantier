@@ -18,6 +18,7 @@ import {
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { EtapeCircuit } from "@/features/chantier";
 import { lireEntreprise } from "@/features/configuration/api";
+import { filtrerMentionsSansNom, joindreMentionsPied } from "@/features/documents";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { CLE_DOCUMENTS, CLE_ENTREPRISE_APERCU } from "@/features/documents/cles";
 import { formaterDateHeure } from "@/lib/format";
@@ -117,8 +118,6 @@ export function BarreDocument({
   );
 }
 
-const SEP_MENTIONS = " \u00b7 ";
-
 function useHabillageDocumentEntreprise() {
   const requeteDocuments = useQuery({
     queryKey: CLE_DOCUMENTS,
@@ -159,33 +158,35 @@ export function EnTeteDocument({
   bandeau?: ReactNode;
 }) {
   const { logoUrl, nomEntreprise, lignesEntete } = useHabillageDocumentEntreprise();
-  const aIdentite = Boolean(logoUrl || lignesEntete.length > 0 || nomEntreprise);
+  const lignesAffichees = logoUrl
+    ? lignesEntete
+    : filtrerMentionsSansNom(lignesEntete, nomEntreprise);
+  const aIdentite = Boolean(logoUrl || lignesAffichees.length > 0 || nomEntreprise);
 
   return (
     <header className="overflow-hidden rounded-t-cadre border-b border-primary-100 bg-neutral-0">
       {aIdentite && (
         <div className="border-b border-neutral-200/80 bg-neutral-0 px-5 py-4 sm:px-8">
           <div className="flex min-w-0 flex-col gap-1.5">
-            {logoUrl && (
-              // Logo configuré pour l'entreprise : domaine dynamique côté serveur.
+            {logoUrl ? (
+              // Logo configure pour l'entreprise : domaine dynamique cote serveur.
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={logoUrl}
                 alt={nomEntreprise}
                 className="h-11 w-auto max-w-40 object-contain object-left"
               />
+            ) : (
+              nomEntreprise && (
+                <span className="text-base font-bold text-neutral-900">{nomEntreprise}</span>
+              )
             )}
-            {lignesEntete.length > 0 ? (
+            {lignesAffichees.length > 0 && (
               <div className="flex flex-col text-xs leading-snug text-neutral-600">
-                {lignesEntete.map((ligne, rang) => (
+                {lignesAffichees.map((ligne, rang) => (
                   <span key={`${rang}-${ligne}`}>{ligne}</span>
                 ))}
               </div>
-            ) : (
-              !logoUrl &&
-              nomEntreprise && (
-                <span className="text-sm font-semibold text-neutral-900">{nomEntreprise}</span>
-              )
             )}
           </div>
         </div>
@@ -529,7 +530,7 @@ export function PiedDocument() {
 
   return (
     <footer className="border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 sm:px-8">
-      <span>{lignesPied.join(SEP_MENTIONS)}</span>
+      <span>{joindreMentionsPied(lignesPied)}</span>
     </footer>
   );
 }
