@@ -36,12 +36,21 @@ export const TON_SITUATION: Record<SituationRapport, VarianteBadge> = {
   APPROUVE: "succes",
 };
 
-/** Une étape du circuit REDACTION → VALIDATION → APPROBATION. */
-export const PASTILLE_ETAPE: Record<EtatEtape, string> = {
-  SIGNE: "bg-succes-fond text-succes",
-  EN_ATTENTE: "bg-primary-50 text-primary-700 ring-1 ring-primary-200",
-  REJETE: "bg-erreur-fond text-erreur",
-  A_VENIR: "bg-neutral-100 text-neutral-500",
+/** Couleur d'icône sans fond par statut, toujours associée à une icône dédiée (charte §8.4). */
+export const COULEUR_SITUATION: Record<SituationRapport, string> = {
+  NON_SOUMIS: "text-erreur",
+  REJETE: "text-erreur",
+  SOUMIS: "text-information",
+  VALIDE: "text-primary-700",
+  APPROUVE: "text-succes",
+};
+
+/** Une étape du circuit REDACTION → VALIDATION → APPROBATION, sans fond coloré (charte §7.7). */
+export const COULEUR_ETAPE: Record<EtatEtape, string> = {
+  SIGNE: "text-succes",
+  EN_ATTENTE: "text-primary-700",
+  REJETE: "text-erreur",
+  A_VENIR: "text-neutral-500",
 };
 
 export const TON_GRAVITE: Record<GraviteIncident, VarianteBadge> = {

@@ -1,11 +1,23 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Check, Clock, FileDown, LoaderCircle, X } from "lucide-react";
+import {
+  BellRing,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock,
+  FileDown,
+  LoaderCircle,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { jourDe } from "@/features/chantier";
 import type { EntreeJournal, EtapeCircuit, SituationRapport } from "@/features/chantier";
 import { relancer, telechargerPdfRapport } from "@/features/chantier/adaptateur";
@@ -15,7 +27,7 @@ import { telechargerBlobPdf } from "@/lib/export/documentPdf";
 import { formaterHeure, formaterJourMoisNumerique } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { PASTILLE_ETAPE, TON_SITUATION } from "./classes";
+import { COULEUR_ETAPE, COULEUR_SITUATION, TON_SITUATION } from "./classes";
 
 /**
  * Les pièces que les onglets du journal et les documents partagent : le
@@ -25,6 +37,39 @@ import { PASTILLE_ETAPE, TON_SITUATION } from "./classes";
 export function BadgeSituation({ situation }: { situation: SituationRapport }) {
   const t = useTranslations("journal.situation");
   return <Badge variante={TON_SITUATION[situation]}>{t(situation)}</Badge>;
+}
+
+const ICONE_SITUATION = {
+  NON_SOUMIS: CircleAlert,
+  SOUMIS: Clock,
+  VALIDE: Check,
+  APPROUVE: CircleCheck,
+  REJETE: CircleX,
+} as const;
+
+/** Icône seule par statut (tableau « Aujourd'hui ») avec libellé complet au survol. */
+export function IconeSituation({ situation }: { situation: SituationRapport }) {
+  const t = useTranslations("journal.situation");
+  const Icone = ICONE_SITUATION[situation];
+  const libelle = t(situation);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          role="img"
+          aria-label={libelle}
+          className={cn(
+            "inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            COULEUR_SITUATION[situation],
+          )}
+        >
+          <Icone className="size-4" aria-hidden="true" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{libelle}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 /** « 28/09 17:15 » — le jour n'est omis que pour aujourd'hui. */
@@ -38,41 +83,54 @@ const ICONE_ETAPE = {
   SIGNE: Check,
   REJETE: X,
   EN_ATTENTE: Clock,
-  A_VENIR: null,
+  A_VENIR: CircleDashed,
 } as const;
 
 /**
- * Le circuit CC → CT → CP en pastilles : qui a signé, qui est attendu. Le
- * rôle est toujours écrit en toutes lettres à côté de la couleur (charte §8.4).
+ * Le circuit CC → CT → CP en indicateurs sobres (icône + rôle, sans fond coloré
+ * ni date apparente). Le signataire et l'échéance s'affichent au survol.
  */
 export function CircuitCompact({ circuit, aujourdhui }: { circuit: EtapeCircuit[]; aujourdhui: string }) {
   const t = useTranslations("journal.circuit");
   return (
-    <ol aria-label={t("aria")} className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
+    <ol aria-label={t("aria")} className="m-0 flex list-none items-center gap-1.5 p-0">
       {circuit.map((etape, rang) => {
         const Icone = ICONE_ETAPE[etape.etat];
         const quand = etape.signeLe ?? (etape.etat === "EN_ATTENTE" ? etape.echeance : null);
+        const detailEtat = t(`etat.${etape.etat}`, {
+          role: t(`role.${etape.role}`),
+          nom: etape.signataire,
+        });
+        const detailDate = quand
+          ? etape.etat === "EN_ATTENTE"
+            ? t("delai", { quand: horodatageCourt(quand, aujourdhui) })
+            : t("signeLe", { quand: horodatageCourt(quand, aujourdhui) })
+          : null;
         return (
-          <li key={etape.role} className="flex items-center gap-1">
+          <li key={etape.role} className="flex items-center gap-1.5">
             {rang > 0 && <span aria-hidden="true" className="h-px w-2 bg-neutral-300" />}
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
-                PASTILLE_ETAPE[etape.etat],
-              )}
-              title={t(`etat.${etape.etat}`, { role: t(`role.${etape.role}`), nom: etape.signataire })}
-            >
-              {Icone && <Icone className="size-3" aria-hidden="true" />}
-              {t(`court.${etape.role}`)}
-              {quand && (
-                <span className="font-normal tabular-nums">
-                  {etape.etat === "EN_ATTENTE"
-                    ? t("avant", { quand: horodatageCourt(quand, aujourdhui) })
-                    : horodatageCourt(quand, aujourdhui)}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  tabIndex={0}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-sm text-xs font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    COULEUR_ETAPE[etape.etat],
+                  )}
+                >
+                  <Icone className="size-3.5" aria-hidden="true" />
+                  {t(`court.${etape.role}`)}
+                  <span className="sr-only">
+                    {detailEtat}
+                    {detailDate ? ` — ${detailDate}` : ""}
+                  </span>
                 </span>
-              )}
-              <span className="sr-only">{t(`etat.${etape.etat}`, { role: t(`role.${etape.role}`), nom: etape.signataire })}</span>
-            </span>
+              </TooltipTrigger>
+              <TooltipContent className="flex flex-col gap-0.5 text-left">
+                <span>{detailEtat}</span>
+                {detailDate && <span className="text-neutral-300 tabular-nums">{detailDate}</span>}
+              </TooltipContent>
+            </Tooltip>
           </li>
         );
       })}
@@ -90,8 +148,8 @@ export function useRelance() {
 }
 
 /**
- * Relancer la personne qui bloque une ligne. Une relance déjà envoyée se
- * dit, avec son heure, plutôt que de se renvoyer d'un clic distrait.
+ * Relancer par icône seule (cloche), puis coche verte avec l'heure au survol
+ * une fois la relance envoyée.
  */
 export function BoutonRelance({
   entree,
@@ -109,28 +167,50 @@ export function BoutonRelance({
   const peutRelancer = peutRelancerJournal(useDroits().droits);
 
   if (entree.relanceLe) {
+    const confirmation = t("envoyee", { quand: horodatageCourt(entree.relanceLe, aujourdhui) });
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-succes">
-        <Check className="size-3.5" aria-hidden="true" />
-        {t("envoyee", { quand: horodatageCourt(entree.relanceLe, aujourdhui) })}
-      </span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            tabIndex={0}
+            role="img"
+            aria-label={confirmation}
+            className="inline-flex size-8 items-center justify-center rounded-md text-succes focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Check className="size-4" aria-hidden="true" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{confirmation}</TooltipContent>
+      </Tooltip>
     );
   }
 
   if (!peutRelancer) return null;
 
+  const infobulle = enCours ? t("envoi") : libelle;
+
   return (
-    <span className="inline-flex flex-col gap-1">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={() => relance.mutate(entree.id)}
-        disabled={enCours}
-      >
-        <BellRing className="size-4" aria-hidden="true" />
-        {enCours ? t("envoi") : libelle}
-      </Button>
+    <span className="inline-flex items-center gap-1">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={infobulle}
+            onClick={() => relance.mutate(entree.id)}
+            disabled={enCours}
+            className="text-neutral-700 hover:text-primary-700"
+          >
+            {enCours ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <BellRing className="size-4" aria-hidden="true" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{infobulle}</TooltipContent>
+      </Tooltip>
       {relance.isError && relance.variables === entree.id && (
         <span role="alert" className="text-xs text-erreur">
           {t("echec")}

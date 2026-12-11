@@ -190,11 +190,17 @@ export function contenuBrv(t: Traduire, donnees: DonneesBrv): DocumentPdf {
             : { type: "paragraphe", texte: t("sansJustificatif") },
         ],
       },
-      { titre: t("sectionSignatures"), accent: true, blocs: [{ type: "signatures", cases: signatures }] },
+      {
+        titre: t("sectionSignatures"),
+        accent: true,
+        blocs: [
+          { type: "signatures", cases: signatures },
+          { type: "paragraphe", texte: t("mentionPied") },
+        ],
+      },
     ],
     pied: {
       gauche: pied,
-      centre: t("mentionPied"),
       droite: (page, total) => t("page", { page, total }),
     },
   };

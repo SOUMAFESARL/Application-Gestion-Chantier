@@ -33,7 +33,12 @@ import { personneQuiSigne, useDroits } from "@/features/habilitations";
 import { ABSENT } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact } from "./composants";
+import {
+  BoutonRelance,
+  BoutonTelechargerRapport,
+  CircuitCompact,
+  IconeSituation,
+} from "./composants";
 
 const colonne = aideColonnes<EntreeJournal>();
 const SITUATIONS: SituationRapport[] = ["NON_SOUMIS", "SOUMIS", "VALIDE", "APPROUVE", "REJETE"];
@@ -211,7 +216,7 @@ export function SituationDuJour({
         }),
         colonne.accessor("situation", {
           header: t("colonnes.statut"),
-          cell: ({ getValue }) => <BadgeSituation situation={getValue()} />,
+          cell: ({ getValue }) => <IconeSituation situation={getValue()} />,
         }),
         colonne.display({
           id: "circuit",

@@ -687,10 +687,13 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
                 {t("immuable")}
               </p>
             )}
+            <p className="m-0 text-xs text-neutral-500">
+              {t("mention", { n: chiffres.rapportsRecus })}
+            </p>
           </SectionDocument>
         </div>
 
-        <PiedDocument mention={t("mention", { n: chiffres.rapportsRecus })} />
+        <PiedDocument />
       </article>
       {indicateur}
     </div>
