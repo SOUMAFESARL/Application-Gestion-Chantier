@@ -18,7 +18,7 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -287,18 +287,19 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
                 </span>
               )}
 
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 flex flex-col items-start">
                 <button
                   type="button"
                   onClick={() => ouvrirDetail(doc, "metadonnees")}
-                  className="cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-semibold text-neutral-900 transition-colors hover:text-primary-600 hover:underline"
+                  className="max-w-full cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-semibold text-neutral-900 transition-colors hover:text-primary-600 hover:underline"
                 >
-                  {doc.nom}
+                  <TexteTronque texte={doc.nom} dansElementInteractif />
                 </button>
                 {sousElements && (
-                  <p className="m-0 mt-0.5 line-clamp-1 text-xs text-neutral-500">
-                    {sousElements}
-                  </p>
+                  <TexteTronque
+                    texte={sousElements}
+                    className="mt-0.5 text-xs text-neutral-500"
+                  />
                 )}
               </div>
             </div>
@@ -320,10 +321,11 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
           id: "projet",
           header: () => t("colonnes.projet"),
           cell: ({ row }) => (
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-neutral-800">
-                {row.original.projetNom || ABSENT}
-              </span>
+            <div className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.projetNom || ABSENT}
+                className="text-sm font-medium text-neutral-800"
+              />
               {row.original.projetReference && (
                 <span className="text-xs text-neutral-500">{row.original.projetReference}</span>
               )}

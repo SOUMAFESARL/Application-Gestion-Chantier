@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -176,16 +176,16 @@ export function ListeComptes() {
           id: "agent",
           header: t("parametres.comptes.colonneAgent"),
           cell: ({ row }) => (
-            <span className="flex flex-col">
+            <span className="flex flex-col items-start">
               <span className="flex items-center gap-2 font-semibold text-neutral-900">
-                {row.original.nomComplet}
+                <TexteTronque texte={row.original.nomComplet} />
                 {row.original.id === profil?.id && (
-                  <span className={`${BADGE} border border-primary-200 bg-primary-50 text-primary-700`}>
+                  <span className={`${BADGE} text-primary-800`}>
                     {t("parametres.comptes.vous")}
                   </span>
                 )}
               </span>
-              <span className="text-xs text-neutral-600">{row.original.email}</span>
+              <TexteTronque texte={row.original.email} className="text-xs text-neutral-600" />
             </span>
           ),
         }),

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -114,7 +114,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
       colonne.display({
         id: "objet",
         header: t("colonnes.objet"),
-        cell: ({ row }) => <span className="line-clamp-2 max-w-md">{row.original.objet}</span>,
+        cell: ({ row }) => <TexteTronque texte={row.original.objet} />,
       }),
       colonne.display({
         id: "jours",
@@ -143,16 +143,20 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                 type="button"
                 onClick={() => document.mutate(row.original)}
                 disabled={document.isPending}
-                title={row.original.document.nom}
-                className="inline-flex max-w-44 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
               >
                 <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{row.original.document.nom}</span>
+                <TexteTronque
+                  texte={row.original.document.nom}
+                  dansElementInteractif
+                  className="max-w-44"
+                />
               </button>
             ) : (
-              <span className="inline-block max-w-44 truncate text-xs text-neutral-500">
-                {row.original.document.nom}
-              </span>
+              <TexteTronque
+                texte={row.original.document.nom}
+                className="max-w-44 text-xs text-neutral-500"
+              />
             )
           ) : (
             ABSENT
@@ -168,16 +172,20 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                 type="button"
                 onClick={() => ordreService.mutate(row.original)}
                 disabled={ordreService.isPending}
-                title={row.original.ordreService.nom}
-                className="inline-flex max-w-44 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
               >
                 <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{row.original.ordreService.nom}</span>
+                <TexteTronque
+                  texte={row.original.ordreService.nom}
+                  dansElementInteractif
+                  className="max-w-44"
+                />
               </button>
             ) : (
-              <span className="inline-block max-w-44 truncate text-xs text-neutral-500">
-                {row.original.ordreService.nom}
-              </span>
+              <TexteTronque
+                texte={row.original.ordreService.nom}
+                className="max-w-44 text-xs text-neutral-500"
+              />
             )
           ) : (
             ABSENT

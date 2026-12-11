@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
-import { Badge, EtatChargement } from "@/components/ui";
+import { Badge, EtatChargement, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -237,14 +237,18 @@ export default function PageCollaborateurs() {
               <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-[13px] font-bold text-primary-700">
                 {initiales(nom)}
               </div>
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start">
                 <Link
                   href={`/parametres/collaborateurs/${row.original.id}`}
-                  className="font-semibold text-neutral-900 no-underline hover:text-primary-600 hover:underline"
+                  className="no-underline hover:underline"
                 >
-                  {nom}
+                  <TexteTronque
+                    texte={nom}
+                    dansElementInteractif
+                    className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                  />
                 </Link>
-                <span className="text-xs text-neutral-500">{row.original.email}</span>
+                <TexteTronque texte={row.original.email} className="text-xs text-neutral-500" />
               </div>
             </div>
           );

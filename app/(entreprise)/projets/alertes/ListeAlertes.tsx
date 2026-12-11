@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -135,11 +135,13 @@ export function ListeAlertes() {
             <button
               type="button"
               onClick={() => setDetailId(row.original.id)}
-              className="flex cursor-pointer appearance-none flex-col border-0 bg-transparent p-0 text-left"
+              className="flex cursor-pointer appearance-none flex-col items-start border-0 bg-transparent p-0 text-left"
             >
-              <span className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline">
-                {row.original.projet.nom}
-              </span>
+              <TexteTronque
+                texte={row.original.projet.nom}
+                dansElementInteractif
+                className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+              />
               <span className="text-xs text-neutral-600">{row.original.projet.reference}</span>
             </button>
           ),
@@ -149,9 +151,9 @@ export function ListeAlertes() {
           header: t("colonne.lot"),
           cell: ({ row }) =>
             row.original.lot ? (
-              <span className="flex flex-col">
+              <span className="flex flex-col items-start">
                 <span className="font-medium text-neutral-900">{row.original.lot.code}</span>
-                <span className="text-xs text-neutral-600">{row.original.lot.libelle}</span>
+                <TexteTronque texte={row.original.lot.libelle} className="text-xs text-neutral-600" />
               </span>
             ) : (
               <span className="text-neutral-600">{t("lotProjet")}</span>

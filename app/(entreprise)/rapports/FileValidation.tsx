@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -118,15 +118,22 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           cell: ({ row }) => {
             const { entree, motifRejet, signataireRejet } = row.original;
             return (
-              <span className="flex flex-col">
-                <span className="font-medium text-neutral-900">{entree.chantier.projetNom}</span>
+              <span className="flex flex-col items-start">
+                <TexteTronque
+                  texte={entree.chantier.projetNom}
+                  className="font-medium text-neutral-900"
+                />
                 {entree.lots.length > 0 && (
-                  <span className="text-xs text-neutral-600">{codesLots(entree.lots)}</span>
+                  <TexteTronque
+                    texte={codesLots(entree.lots)}
+                    className="text-xs text-neutral-600"
+                  />
                 )}
                 {motifRejet && (
-                  <span className="mt-0.5 text-xs text-erreur">
-                    {t("motif", { nom: signataireRejet ?? "", motif: motifRejet })}
-                  </span>
+                  <TexteTronque
+                    texte={t("motif", { nom: signataireRejet ?? "", motif: motifRejet })}
+                    className="mt-0.5 text-xs text-erreur"
+                  />
                 )}
               </span>
             );
@@ -136,13 +143,13 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           id: "redacteur",
           header: t("colonnes.redacteur"),
           meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => row.original.entree.chantier.redacteur,
+          cell: ({ row }) => <TexteTronque texte={row.original.entree.chantier.redacteur} />,
         }),
         colonne.display({
           id: "statut",
           header: t("colonnes.statut"),
           cell: ({ row }) => (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <BadgeSituation situation={row.original.entree.situation} />
               {row.original.horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
             </div>

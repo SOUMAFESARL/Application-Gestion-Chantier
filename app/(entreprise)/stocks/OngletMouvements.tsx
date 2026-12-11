@@ -4,7 +4,7 @@ import { History } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { TableauListe } from "@/components/ui/tableau-liste";
@@ -46,11 +46,12 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
         colonne.accessor("projetNom", {
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { tronquer: true },
         }),
         colonne.display({
           id: "article",
           header: t("colonnes.article"),
-          cell: ({ row }) => libelleArticle(row.original.articleId),
+          cell: ({ row }) => <TexteTronque texte={libelleArticle(row.original.articleId)} />,
         }),
         colonne.display({
           id: "type",

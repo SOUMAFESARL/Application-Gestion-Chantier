@@ -8,7 +8,7 @@ import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -222,8 +222,11 @@ export function ListeModules() {
         colonne.accessor("libelle", {
           header: t("parametres.modules.colonneModule"),
           cell: ({ row }) => (
-            <span className="flex flex-col">
-              <span className="font-semibold text-neutral-900">{row.original.libelle}</span>
+            <span className="flex flex-col items-start">
+              <TexteTronque
+                texte={row.original.libelle}
+                className="font-semibold text-neutral-900"
+              />
               <code className="text-xs text-neutral-600">{row.original.code}</code>
             </span>
           ),

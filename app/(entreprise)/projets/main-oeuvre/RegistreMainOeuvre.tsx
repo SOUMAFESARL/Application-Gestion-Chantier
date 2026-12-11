@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -65,7 +65,7 @@ export function RegistreMainOeuvre() {
         header: t("colonnes.personne"),
         cell: ({ row }) => (
           <span className="flex items-center gap-2">
-            <span className="font-medium text-neutral-900">{row.original.nomComplet}</span>
+            <TexteTronque texte={row.original.nomComplet} className="font-medium text-neutral-900" />
             {row.original.aUnCompte && <Badge variante="information">{t("compte")}</Badge>}
           </span>
         ),
@@ -78,7 +78,11 @@ export function RegistreMainOeuvre() {
       colonne.display({
         id: "entreprise",
         header: t("colonnes.entreprise"),
-        cell: ({ row }) => (row.original.entreprise.interne ? t("notreEntreprise") : row.original.entreprise.nom),
+        cell: ({ row }) => (
+          <TexteTronque
+            texte={row.original.entreprise.interne ? t("notreEntreprise") : row.original.entreprise.nom}
+          />
+        ),
       }),
       colonne.display({
         id: "telephone",

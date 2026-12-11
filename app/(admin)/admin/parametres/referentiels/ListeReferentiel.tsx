@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SelecteurModeBase } from "@/components/metier/SelecteurModeBase";
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -159,7 +159,10 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
           id: "libelle",
           header: tCommun("colonneLibelle"),
           cell: ({ row }) => (
-            <span className="font-medium text-neutral-900">{row.original.libelle}</span>
+            <TexteTronque
+              texte={row.original.libelle}
+              className="font-medium text-neutral-900"
+            />
           ),
         }),
         colonne.accessor("groupe", {

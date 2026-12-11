@@ -14,7 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -150,19 +150,20 @@ export function GestionEquipements() {
           cell: ({ row }) => {
             const item = row.original;
             return (
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start">
                 <button
                   type="button"
                   onClick={() => setEquipementDetailId(item.id)}
-                  className="cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                  className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                 >
-                  {item.designation}
+                  <TexteTronque texte={item.designation} dansElementInteractif />
                 </button>
-                <span className="text-xs text-neutral-500 tabular-nums">
-                  {[item.code, item.categorie, item.immatriculationSerie]
+                <TexteTronque
+                  texte={[item.code, item.categorie, item.immatriculationSerie]
                     .filter(Boolean)
                     .join(SEP)}
-                </span>
+                  className="text-xs text-neutral-500 tabular-nums"
+                />
               </div>
             );
           },
@@ -173,12 +174,12 @@ export function GestionEquipements() {
           cell: ({ row }) => {
             const item = row.original;
             return (
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start">
                 <span className="text-sm font-medium text-neutral-900">
                   {t(`detention.${item.typeDetention}`)}
                 </span>
                 {item.typeDetention === "LOCATION" && item.loueurNom && (
-                  <span className="truncate text-xs text-neutral-500">{item.loueurNom}</span>
+                  <TexteTronque texte={item.loueurNom} className="text-xs text-neutral-500" />
                 )}
               </div>
             );
@@ -197,7 +198,9 @@ export function GestionEquipements() {
           id: "chantier",
           header: t("colonnes.chantier"),
           cell: ({ row }) =>
-            row.original.projetActuelNom || (
+            row.original.projetActuelNom ? (
+              <TexteTronque texte={row.original.projetActuelNom} />
+            ) : (
               <span className="text-neutral-400">{t("sansDonnee")}</span>
             ),
         }),

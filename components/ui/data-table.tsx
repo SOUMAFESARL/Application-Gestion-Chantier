@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "./table";
+import { TexteTronque } from "./texte-tronque";
 
 /**
  * Data table shadcn — le tableau piloté par une définition de colonnes
@@ -46,6 +47,11 @@ import {
 export interface MetaColonne {
   /** Classes posées sur l'en-tête *et* les cellules : alignement, gouttière. */
   classe?: string;
+  /**
+   * Limite automatiquement la largeur d'une colonne textuelle simple à
+   * `--table-cell-max-width` avec points de suspension et infobulle au survol.
+   */
+  tronquer?: boolean;
 }
 
 export const FONCTIONNALITES_TABLEAU = tableFeatures({
@@ -172,14 +178,23 @@ export function DataTable<T extends RowData>({
           ) : (
             lignes.map((ligne) => (
               <TableRow key={ligne.id}>
-                {ligne.getAllCells().map((cellule) => (
-                  <TableCell
-                    key={cellule.id}
-                    className={cn(cellule.column.columnDef.meta?.classe)}
-                  >
-                    <table.FlexRender cell={cellule} />
-                  </TableCell>
-                ))}
+                {ligne.getAllCells().map((cellule) => {
+                  const tronquer = cellule.column.columnDef.meta?.tronquer;
+                  const valeurTexte = tronquer ? cellule.getValue() : undefined;
+                  return (
+                    <TableCell
+                      key={cellule.id}
+                      className={cn(cellule.column.columnDef.meta?.classe)}
+                    >
+                      {tronquer &&
+                      (typeof valeurTexte === "string" || typeof valeurTexte === "number") ? (
+                        <TexteTronque texte={String(valeurTexte)} />
+                      ) : (
+                        <table.FlexRender cell={cellule} />
+                      )}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             ))
           )}

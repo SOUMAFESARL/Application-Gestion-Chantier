@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle2, CircleX, Info, Plus, Search } from "lucide-react";
 import { useState } from "react";
 
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,7 +59,7 @@ const LIGNES: LigneDemo[] = [
   {
     id: "2",
     reference: "PRJ-2026-021",
-    nom: "Entrepôt Zone 4C",
+    nom: "Réhabilitation complète et extension du complexe logistique Zone 4C",
     statut: "EN_RETARD",
     budget: 12_000_000_000,
     avancement: "18.00",
@@ -282,7 +282,9 @@ export default function Page() {
               {LIGNES.map((l) => (
                 <TableRow key={l.id}>
                   <TableCell>{l.reference}</TableCell>
-                  <TableCell className="font-medium">{l.nom}</TableCell>
+                  <TableCell className="font-medium">
+                    <TexteTronque texte={l.nom} />
+                  </TableCell>
                   <TableCell>
                     <Badge variante={VARIANTE_STATUT[l.statut as keyof typeof VARIANTE_STATUT]}>
                       {LIBELLE_STATUT[l.statut]}

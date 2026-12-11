@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -290,20 +290,26 @@ export function ListeProjets() {
         colonne.accessor("nom", {
           header: t("colonneNom"),
           cell: ({ row }) => (
-            <Link href={`/projets/${row.original.id}`} className="flex flex-col no-underline">
+            <Link href={`/projets/${row.original.id}`} className="flex flex-col items-start no-underline">
               <span className="flex items-center gap-2">
-                <span className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline">
-                  {row.original.nom}
-                </span>
+                <TexteTronque
+                  texte={row.original.nom}
+                  dansElementInteractif
+                  className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                />
                 {row.original.statut === "CRITIQUE" && (
                   <Badge variante="erreur">{t("statut.CRITIQUE")}</Badge>
                 )}
               </span>
-              <span className="text-xs text-neutral-600">
-                {row.original.quartier
-                  ? t("localisation", { quartier: row.original.quartier, ville: row.original.ville })
-                  : row.original.ville}
-              </span>
+              <TexteTronque
+                texte={
+                  row.original.quartier
+                    ? t("localisation", { quartier: row.original.quartier, ville: row.original.ville })
+                    : row.original.ville
+                }
+                dansElementInteractif
+                className="text-xs text-neutral-600"
+              />
             </Link>
           ),
         }),
@@ -316,7 +322,7 @@ export function ListeProjets() {
               return <span className="text-neutral-500">{ABSENT}</span>;
             }
             return (
-              <span className="flex flex-wrap items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {nature && (
                   <Badge variante={nature === "PUBLIC" ? "secondaire" : "primaire"}>
                     {t(`natureProjet.${nature}`)}
