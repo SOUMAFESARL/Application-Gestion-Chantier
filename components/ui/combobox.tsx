@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { TexteTronque } from "@/components/ui/texte-tronque"
 import {
   Command,
   CommandEmpty,
@@ -108,7 +109,6 @@ function Combobox({
           role="combobox"
           aria-expanded={ouvert}
           disabled={disabled}
-          title={props.title ?? (affichage || undefined)}
           className={cn(
             "h-[var(--input-height)] w-full max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
@@ -116,14 +116,14 @@ function Combobox({
           )}
           {...props}
         >
-          <span
+          <TexteTronque
+            texte={affichage || placeholder}
+            dansElementInteractif
             className={cn(
-              "min-w-0 flex-1 truncate text-left",
+              "min-w-0 flex-1 max-w-none text-left",
               !affichage && "text-muted-foreground"
             )}
-          >
-            {affichage || placeholder}
-          </span>
+          />
           <ChevronsUpDownIcon className="shrink-0 text-neutral-500" />
         </Button>
       </PopoverTrigger>
