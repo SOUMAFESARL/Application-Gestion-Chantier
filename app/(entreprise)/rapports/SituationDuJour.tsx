@@ -22,7 +22,6 @@ import {
   aUnDocument,
   codesLots,
   criteresJourActifs,
-  estDepose,
   estManquant,
   filtrerEntreesDuJour,
   retardPoints,
@@ -310,16 +309,10 @@ export function SituationDuJour({
     );
   }
 
-  const deposes = baseDuJour.filter((entree) => estDepose(entree.situation)).length;
   const actifs = criteresJourActifs(criteres);
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 text-sm text-neutral-600">
-        {t("deposesChantiers", { deposes, total: baseDuJour.length })}
-      </p>
-
-      <TableauListe
+    <TableauListe
         colonnes={colonnes}
         donnees={lignes}
         cleLigne={(entree) => entree.id}
@@ -359,6 +352,5 @@ export function SituationDuJour({
           </>
         }
       />
-    </div>
   );
 }

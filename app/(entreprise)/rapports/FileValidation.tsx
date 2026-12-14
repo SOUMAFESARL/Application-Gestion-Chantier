@@ -68,13 +68,6 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
       .sort((a, b) => a.libelle.localeCompare(b.libelle));
   }, [toutesLignes]);
 
-  const enAttente = useMemo(
-    () => toutesLignes.filter((ligne) => ligne.etape !== null),
-    [toutesLignes],
-  );
-  const enAttenteValidation = enAttente.filter((ligne) => ligne.etape?.role === "VALIDATION").length;
-  const horsDelaiCount = enAttente.filter((ligne) => ligne.horsDelai).length;
-
   const exporter = useMemo<ExportTableau<LigneCircuitValidation>>(
     () => ({
       titre: t("export.titre"),
@@ -213,17 +206,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
   const actifs = criteresValidationActifs(criteres);
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 text-sm text-neutral-600">
-        {t("resume", {
-          total: enAttente.length,
-          validation: enAttenteValidation,
-          approbation: enAttente.length - enAttenteValidation,
-          horsDelai: horsDelaiCount,
-        })}
-      </p>
-
-      <TableauListe
+    <TableauListe
         colonnes={colonnes}
         donnees={lignes}
         cleLigne={(ligne) => ligne.entree.id}
@@ -265,6 +248,5 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           </>
         }
       />
-    </div>
   );
 }
