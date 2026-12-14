@@ -108,8 +108,9 @@ function Combobox({
           role="combobox"
           aria-expanded={ouvert}
           disabled={disabled}
+          title={props.title ?? (affichage || undefined)}
           className={cn(
-            "h-[var(--input-height)] w-full justify-between rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+            "h-[var(--input-height)] w-full max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
             className
           )}
@@ -117,7 +118,7 @@ function Combobox({
         >
           <span
             className={cn(
-              "truncate",
+              "min-w-0 flex-1 truncate text-left",
               !affichage && "text-muted-foreground"
             )}
           >

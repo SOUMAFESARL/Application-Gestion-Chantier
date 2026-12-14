@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
 
+const SELECTEUR_VALEUR = '[data-slot="select-value"]'
+
 /**
  * Primitive `select` de shadcn, posée par `npx shadcn@latest add select`.
  *
@@ -46,6 +48,7 @@ function SelectTrigger({
   className,
   size = "default",
   children,
+  onMouseEnter,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default" | "champ"
@@ -55,15 +58,25 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-champ=""
       data-size={size}
+      onMouseEnter={(e) => {
+        const el = e.currentTarget
+        const val = el.querySelector<HTMLElement>(SELECTEUR_VALEUR)
+        if (val && val.scrollWidth > val.clientWidth) {
+          el.title = val.textContent?.trim() ?? ""
+        } else if (!props.title) {
+          el.removeAttribute("title")
+        }
+        onMouseEnter?.(e)
+      }}
       className={cn(
-        "flex w-fit cursor-pointer appearance-none items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none",
+        "flex w-fit max-w-full min-w-0 cursor-pointer appearance-none items-center justify-between gap-2 overflow-hidden rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none",
         "data-[size=default]:h-[var(--button-height-md)] data-[size=sm]:h-[var(--button-height-sm)]",
         "data-[size=champ]:h-[var(--input-height)] data-[size=champ]:bg-card data-[size=champ]:px-[var(--input-padding-x)] data-[size=champ]:text-base data-[size=champ]:shadow-none",
         "data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-        "*:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 *:data-[slot=select-value]:overflow-hidden *:data-[slot=select-value]:text-ellipsis",
+        "*:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate",
         className
       )}
       {...props}
