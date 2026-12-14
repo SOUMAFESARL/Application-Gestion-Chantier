@@ -4242,6 +4242,8 @@
       "seuilAide": "Tout achat direct dépassant ce montant passe en contrôle. Saisir 0 pour tout contrôler.",
       "modeEquipeReduiteLabel": "Mode équipe réduite",
       "modeEquipeReduiteAide": "Autorise un collaborateur à valider une réception qu’il a lui-même enregistrée.",
+      "etatActive": "Activé",
+      "etatDesactive": "Désactivé",
       "annuler": "Annuler",
       "enregistrer": "Enregistrer",
       "succes": "Les paramètres de gestion des stocks ont été enregistrés.",

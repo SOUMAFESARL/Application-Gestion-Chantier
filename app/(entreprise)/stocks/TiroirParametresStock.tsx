@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { enregistrerParametresStock } from "@/features/stocks/adaptateur";
 import { CLE_STOCK } from "@/features/stocks/cles";
 import { ErreurApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 import { TIROIR_CORPS, TIROIR_ENTETE, TIROIR_PIED } from "./composants";
 
@@ -108,11 +110,23 @@ export function TiroirParametresStock({
               <p className="m-0 text-xs text-neutral-500">{t("seuilAide")}</p>
             </div>
 
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-cadre border border-input bg-card p-4">
-              <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-neutral-900">
-                  {t("modeEquipeReduiteLabel")}
-                </span>
+            <label
+              className={cn(
+                "flex cursor-pointer items-center justify-between gap-4 rounded-cadre border p-4 transition-colors",
+                modeEquipeReduite
+                  ? "border-primary/40 bg-primary-50/40"
+                  : "border-input bg-card hover:bg-neutral-50/60",
+              )}
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-neutral-900">
+                    {t("modeEquipeReduiteLabel")}
+                  </span>
+                  <Badge variante={modeEquipeReduite ? "succes" : "neutre"}>
+                    {modeEquipeReduite ? t("etatActive") : t("etatDesactive")}
+                  </Badge>
+                </div>
                 <span className="text-xs text-neutral-500">
                   {t("modeEquipeReduiteAide")}
                 </span>
