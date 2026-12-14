@@ -39,7 +39,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
             return (
               <li
                 key={code}
-                className="flex items-center gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-1.5"
+                className="flex min-h-[var(--input-height-md)] items-center gap-2 rounded-md border border-input bg-card px-3 py-1"
               >
                 <span className="w-5 text-sm font-semibold text-neutral-500">{rang + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">{nom}</span>
@@ -48,7 +48,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon-sm"
                       disabled={rang === 0}
                       aria-label={t("mentions.monter", { mention: nom })}
                       title={t("mentions.monter", { mention: nom })}
@@ -59,7 +59,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon-sm"
                       disabled={rang === choisies.length - 1}
                       aria-label={t("mentions.descendre", { mention: nom })}
                       title={t("mentions.descendre", { mention: nom })}
@@ -70,7 +70,7 @@ export function ChoixMentions({ choisies, onChange, lectureSeule }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon-sm"
                       aria-label={t("mentions.retirer", { mention: nom })}
                       title={t("mentions.retirer", { mention: nom })}
                       onClick={() => onChange(retirerMention(choisies, code))}

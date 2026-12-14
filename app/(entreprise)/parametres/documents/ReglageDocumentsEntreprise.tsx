@@ -251,7 +251,6 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
             <Button
               type="button"
               variant="ghost"
-              size="lg"
               disabled={enregistrement.isPending}
               onClick={() => setBrouillon(null)}
             >
@@ -260,7 +259,6 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
           )}
           <Button
             type="button"
-            size="lg"
             disabled={!modifie}
             enCours={enregistrement.isPending}
             onClick={() => enregistrement.mutate(affiche)}
@@ -313,7 +311,7 @@ function SelecteurAlignement({
             key={code}
             type="button"
             variant={valeur === code ? "secondary" : "ghost"}
-            size="xs"
+            size="sm"
             disabled={lectureSeule}
             aria-pressed={valeur === code}
             onClick={() => onChange(code)}
@@ -361,7 +359,7 @@ function SelecteurPositionVerticale({
             key={code}
             type="button"
             variant={valeur === code ? "secondary" : "ghost"}
-            size="xs"
+            size="sm"
             disabled={lectureSeule}
             aria-pressed={valeur === code}
             onClick={() => onChange(code)}
@@ -385,6 +383,7 @@ function TexteLibre({ id, valeur, max, aide, lectureSeule, onChange }: PropsText
         value={valeur}
         maxLength={max}
         disabled={lectureSeule}
+        className="h-[var(--input-height-md)] text-sm"
         onChange={(evenement) => onChange(evenement.target.value)}
       />
       <div className="flex justify-between gap-3 text-xs text-neutral-600">
