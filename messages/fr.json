@@ -4127,6 +4127,21 @@
       }
     },
     "role": "Rôle",
+    "filtres": {
+      "rechercheLibelle": "Rechercher un rôle",
+      "recherchePlaceholder": "Nom ou description du rôle…",
+      "typeLibelle": "Type",
+      "tousTypes": "Tous les types",
+      "aucunResultat": "Aucun rôle ne correspond à votre recherche.",
+      "aucunRole": "Aucun rôle disponible."
+    },
+    "export": {
+      "titre": "Rôles et permissions",
+      "nomFichier": "roles",
+      "type": "Type",
+      "utilisateurs": "Utilisateurs",
+      "description": "Description"
+    },
     "sousTitre": "Personnalisez les rôles de votre entreprise et configurez la matrice d’accès. Ces habilitations constituent le standard par défaut appliqué à l’ensemble de vos chantiers.",
     "sousTitreModification": "Modifiez l’intitulé, la description et les accès par module de ce rôle.",
     "sousTitreConsultation": "Les droits de ce rôle, en lecture.",
