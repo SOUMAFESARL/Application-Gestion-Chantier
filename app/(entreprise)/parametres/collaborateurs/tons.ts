@@ -11,3 +11,9 @@ export const TON_STATUT: Record<StatutCollaborateur, VarianteBadge> = {
   INVITE: "avertissement",
   DESACTIVE: "erreur",
 };
+
+export const COULEUR_STATUT: Record<StatutCollaborateur, string> = {
+  ACTIF: "text-succes",
+  INVITE: "text-avertissement",
+  DESACTIVE: "text-erreur",
+};

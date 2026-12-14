@@ -40,6 +40,7 @@ import {
   RechercheTableau,
   TableauListe,
 } from "@/components/ui/tableau-liste";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { obtenirProfilMoi } from "@/features/auth/api";
 import type { ProfilUtilisateur } from "@/features/auth/api";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -74,8 +75,40 @@ import {
 import { PAYS_TELEPHONE_DEFAUT, afficherTelephone } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { formaterDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-import { TON_STATUT } from "./tons";
+import { COULEUR_STATUT } from "./tons";
+
+const ICONE_STATUT = {
+  ACTIF: CheckCircle2,
+  INVITE: Clock,
+  DESACTIVE: Ban,
+} as const;
+
+function IconeStatutCollaborateur({ statut }: { statut: StatutCollaborateur }) {
+  const t = useTranslations("collaborateurs");
+  const Icone = ICONE_STATUT[statut];
+  const libelle = t(`statut.${statut}`);
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          role="img"
+          aria-label={libelle}
+          className={cn(
+            "inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            COULEUR_STATUT[statut],
+          )}
+        >
+          <Icone className="size-4" aria-hidden="true" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{libelle}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 const FORM_AJOUT_ID = "form-ajout-collaborateur";
 
@@ -265,14 +298,7 @@ export default function PageCollaborateurs() {
       }),
       colonne.accessor("statut", {
         header: t("colonneStatut"),
-        cell: ({ getValue }) => (
-          <Badge variante={TON_STATUT[getValue()]}>
-            {getValue() === "ACTIF" && <CheckCircle2 size={14} aria-hidden="true" />}
-            {getValue() === "INVITE" && <Clock size={14} aria-hidden="true" />}
-            {getValue() === "DESACTIVE" && <Ban size={14} aria-hidden="true" />}
-            {t(`statut.${getValue()}`)}
-          </Badge>
-        ),
+        cell: ({ getValue }) => <IconeStatutCollaborateur statut={getValue()} />,
       }),
       colonne.accessor("creeLe", {
         header: t("colonneDate"),
