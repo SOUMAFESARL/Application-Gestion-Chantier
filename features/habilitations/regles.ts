@@ -129,7 +129,8 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
   ["/achats", accesModule("achats")],
   ["/stocks", accesModule("stock")],
   ["/rh", accesModule("rh")],
-  ["/equipements", accesModule("equipements")],
+  // Le parc d'engins & matériel partage les droits du module `stock` (`stock.lire`, `stock.bc_emettre`, `stock.reception_saisir`).
+  ["/equipements", accesModule("stock")],
   ["/qhse", accesModule("qhse")],
   ["/contrats", accesModule("contrats")],
   ["/tiers", accesModule("tiers")],
