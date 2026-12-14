@@ -50,9 +50,14 @@ export function MatricePermissionsTable({
       if (typeFiltre === "SYSTEME" && !role.est_systeme) return false;
       if (typeFiltre === "PERSONNALISE" && role.est_systeme) return false;
       if (!terme) return true;
+      const libellesModules = role.modules
+        .filter((m) => m.permissions.length > 0)
+        .map((m) => normaliser(m.libelle))
+        .join(" ");
       return (
         normaliser(role.libelle).includes(terme) ||
-        normaliser(role.description ?? "").includes(terme)
+        normaliser(role.description ?? "").includes(terme) ||
+        libellesModules.includes(terme)
       );
     });
   }, [roles, recherche, typeFiltre]);
@@ -84,6 +89,11 @@ export function MatricePermissionsTable({
           header: t("role"),
           cell: ({ row }) => {
             const role = row.original;
+            const modulesActifs = [...role.modules]
+              .filter((m) => m.permissions.length > 0)
+              .sort((a, b) => a.ordre - b.ordre)
+              .map((m) => m.libelle);
+
             return (
               <div className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-900">
@@ -109,6 +119,12 @@ export function MatricePermissionsTable({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                   <span>{t("utilisateursCount", { n: role.nb_utilisateurs })}</span>
+                  {modulesActifs.length > 0 && (
+                    <>
+                      <span>•</span>
+                      <span className="text-neutral-600">{modulesActifs.join(", ")}</span>
+                    </>
+                  )}
                   {role.description && (
                     <>
                       <span>•</span>
