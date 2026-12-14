@@ -128,6 +128,8 @@ export interface DocumentPdf {
      * l'émetteur ; absentes ou vides, l'en-tête garde sa hauteur d'origine.
      */
     lignes?: string[];
+    elements?: { texte: string; h: "GAUCHE" | "CENTRE" | "DROITE"; v: "HAUT" | "BAS" }[];
+    logoPlacement?: { h: "GAUCHE" | "CENTRE" | "DROITE"; v: "HAUT" | "BAS" };
     alignement?: "GAUCHE" | "CENTRE" | "DROITE";
     positionLogo?: "HAUT" | "BAS";
   };
@@ -148,6 +150,7 @@ export interface DocumentPdf {
      * le contenu s'arrête plus haut.
      */
     lignes?: string[];
+    elements?: { texte: string; h: "GAUCHE" | "CENTRE" | "DROITE"; v: "HAUT" | "BAS" }[];
     alignement?: "GAUCHE" | "CENTRE" | "DROITE";
     position?: "HAUT" | "BAS";
     droite: (page: number, total: number) => string;
@@ -482,11 +485,63 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       police(7.5, "normal");
       const lignesSous = entete.sousTitre ? couper(entete.sousTitre, largeurTitre) : [];
 
+      const elementsEntete = entete.elements ?? [];
+      const zoneLargeur = (LARGEUR - 12) / 3;
+      const grouperZonesEntete = () => {
+        const zones: Record<
+          "HAUT" | "BAS",
+          Record<"GAUCHE" | "CENTRE" | "DROITE", string[]>
+        > = {
+          HAUT: { GAUCHE: [], CENTRE: [], DROITE: [] },
+          BAS: { GAUCHE: [], CENTRE: [], DROITE: [] },
+        };
+        const source =
+          elementsEntete.length > 0
+            ? elementsEntete
+            : lignesEnteteCoupees.map((texte) => ({
+                texte,
+                h: entete.alignement ?? ("GAUCHE" as const),
+                v: "HAUT" as const,
+              }));
+        for (const el of source) {
+          const t = propre(el.texte).trim();
+          if (!t) continue;
+          if (!aLogo && nomFallback && t.toLowerCase() === propre(nomFallback).toLowerCase()) continue;
+          zones[el.v][el.h].push(...couper(t, zoneLargeur));
+        }
+        return zones;
+      };
+      const zonesEntete = grouperZonesEntete();
+      const logoPlace = entete.logoPlacement ?? {
+        h: entete.alignement ?? ("GAUCHE" as const),
+        v: entete.positionLogo ?? ("HAUT" as const),
+      };
       const aIdentite = Boolean(entete.logo || lignesEnteteCoupees.length > 0 || nomFallback);
       const hauteurLogo = entete.logo ? 14 : nomFallback ? 5.5 : 0;
-      const hauteurMentions = lignesEnteteCoupees.length * LIGNE_MENTION;
+      const maxLignesHaut = Math.max(
+        zonesEntete.HAUT.GAUCHE.length,
+        zonesEntete.HAUT.CENTRE.length,
+        zonesEntete.HAUT.DROITE.length,
+      );
+      const maxLignesBas = Math.max(
+        zonesEntete.BAS.GAUCHE.length,
+        zonesEntete.BAS.CENTRE.length,
+        zonesEntete.BAS.DROITE.length,
+      );
+      const hauteurRangeeHaut = Math.max(
+        logoPlace.v === "HAUT" ? hauteurLogo : 0,
+        maxLignesHaut * LIGNE_MENTION,
+      );
+      const hauteurRangeeBas = Math.max(
+        logoPlace.v === "BAS" ? hauteurLogo : 0,
+        maxLignesBas * LIGNE_MENTION,
+      );
       const hauteurIdentite = aIdentite
-        ? 4 + hauteurLogo + (hauteurLogo > 0 && hauteurMentions > 0 ? 2 : 0) + hauteurMentions + 3
+        ? 4 +
+          hauteurRangeeHaut +
+          (hauteurRangeeHaut > 0 && hauteurRangeeBas > 0 ? 2 : 0) +
+          hauteurRangeeBas +
+          3
         : 0;
 
       const hauteurPastilles = objet.pastilles.length > 0 || entete.reference ? 6 : 0;
@@ -505,55 +560,60 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "F");
 
       if (aIdentite) {
-        const alignEntete = entete.alignement ?? "GAUCHE";
-        const posLogo = entete.positionLogo ?? "HAUT";
-        const alignJs: "left" | "center" | "right" =
-          alignEntete === "CENTRE" ? "center" : alignEntete === "DROITE" ? "right" : "left";
-        const xTexte =
-          alignEntete === "CENTRE"
-            ? MARGE + LARGEUR / 2
-            : alignEntete === "DROITE"
-              ? DROITE - 4
-              : MARGE + 4;
-
         remplir(palette.blanc);
         doc.roundedRect(MARGE, haut, LARGEUR, hauteurIdentite, 2, 2, "F");
 
-        const dessinerLogoOuNom = (yBloc: number) => {
-          if (entete.logo) {
-            const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
-            const largLogo = entete.logo.largeur * echelle;
-            const hautLogo = entete.logo.hauteur * echelle;
-            const xLogo =
-              alignEntete === "CENTRE"
-                ? MARGE + (LARGEUR - largLogo) / 2
-                : alignEntete === "DROITE"
-                  ? DROITE - 4 - largLogo
-                  : MARGE + 4;
-            doc.addImage(entete.logo.donnees, "PNG", xLogo, yBloc, largLogo, hautLogo);
-          } else if (nomFallback) {
-            police(10, "bold", palette.texte);
-            ecrire(couper(nomFallback, LARGEUR - 8)[0], xTexte, yBloc + 3.5, { align: alignJs });
-          }
-        };
+        const xPourAlign = (h: "GAUCHE" | "CENTRE" | "DROITE") =>
+          h === "CENTRE" ? MARGE + LARGEUR / 2 : h === "DROITE" ? DROITE - 4 : MARGE + 4;
+        const alignPour = (h: "GAUCHE" | "CENTRE" | "DROITE"): "left" | "center" | "right" =>
+          h === "CENTRE" ? "center" : h === "DROITE" ? "right" : "left";
 
-        const dessinerMentionsBloc = (yBloc: number) => {
-          if (lignesEnteteCoupees.length === 0) return;
-          police(6.5, "normal", palette.attenue);
-          lignesEnteteCoupees.forEach((ligne, rang) => {
-            ecrire(ligne, xTexte, yBloc + rang * LIGNE_MENTION, { align: alignJs });
+        const dessinerRangeeEntete = (
+          v: "HAUT" | "BAS",
+          yDebut: number,
+        ) => {
+          (["GAUCHE", "CENTRE", "DROITE"] as const).forEach((h) => {
+            let yCur = yDebut;
+            if (logoPlace.v === v && logoPlace.h === h) {
+              if (entete.logo) {
+                const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
+                const largLogo = entete.logo.largeur * echelle;
+                const hautLogo = entete.logo.hauteur * echelle;
+                const xLogo =
+                  h === "CENTRE"
+                    ? MARGE + (LARGEUR - largLogo) / 2
+                    : h === "DROITE"
+                      ? DROITE - 4 - largLogo
+                      : MARGE + 4;
+                doc.addImage(entete.logo.donnees, "PNG", xLogo, yCur, largLogo, hautLogo);
+                yCur += hautLogo + 2;
+              } else if (nomFallback) {
+                police(10, "bold", palette.texte);
+                ecrire(couper(nomFallback, zoneLargeur)[0], xPourAlign(h), yCur + 3.5, {
+                  align: alignPour(h),
+                });
+                yCur += 5.5;
+              }
+            }
+            const lignesZone = zonesEntete[v][h];
+            if (lignesZone.length > 0) {
+              police(6.5, "normal", palette.attenue);
+              lignesZone.forEach((ligne, rang) => {
+                ecrire(ligne, xPourAlign(h), yCur + 2 + rang * LIGNE_MENTION, {
+                  align: alignPour(h),
+                });
+              });
+            }
           });
         };
 
-        if (posLogo === "BAS" && lignesEnteteCoupees.length > 0) {
-          const debutMentions = haut + 5.5;
-          dessinerMentionsBloc(debutMentions);
-          const yLogo = debutMentions + hauteurMentions + 1;
-          dessinerLogoOuNom(yLogo);
-        } else {
-          dessinerLogoOuNom(haut + 4);
-          const debutMentions = haut + 4 + (hauteurLogo > 0 ? hauteurLogo + 2 : 2);
-          dessinerMentionsBloc(debutMentions);
+        let yRangee = haut + 4;
+        if (hauteurRangeeHaut > 0) {
+          dessinerRangeeEntete("HAUT", yRangee);
+          yRangee += hauteurRangeeHaut + 2;
+        }
+        if (hauteurRangeeBas > 0) {
+          dessinerRangeeEntete("BAS", yRangee);
         }
 
         tracer(palette.filet, 0.3);
@@ -611,54 +671,78 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     const { entete: ent } = contenu;
     const haut = y;
     let curseur = haut;
-    const alignEntete = ent.alignement ?? "GAUCHE";
-    const posLogo = ent.positionLogo ?? "HAUT";
-    const alignJs: "left" | "center" | "right" =
-      alignEntete === "CENTRE" ? "center" : alignEntete === "DROITE" ? "right" : "left";
-    const xTexte =
-      alignEntete === "CENTRE"
-        ? MARGE + LARGEUR / 2
-        : alignEntete === "DROITE"
-          ? DROITE
-          : MARGE;
-
-    const dessinerLogoOuNomStd = () => {
-      if (ent.logo) {
-        const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
-        const largeur = ent.logo.largeur * echelle;
-        const hauteur = ent.logo.hauteur * echelle;
-        const xLogo =
-          alignEntete === "CENTRE"
-            ? MARGE + (LARGEUR - largeur) / 2
-            : alignEntete === "DROITE"
-              ? DROITE - largeur
-              : MARGE;
-        doc.addImage(ent.logo.donnees, "PNG", xLogo, curseur, largeur, hauteur);
-        curseur += hauteur + 2;
-      } else if (nomFallback) {
-        police(10.5, "bold", palette.texte);
-        ecrire(couper(nomFallback, LARGEUR)[0], xTexte, curseur + 4.5, { align: alignJs });
-        curseur += 7;
-      }
+    const zoneLargStd = (LARGEUR - 8) / 3;
+    const logoPlaceStd = ent.logoPlacement ?? {
+      h: ent.alignement ?? ("GAUCHE" as const),
+      v: ent.positionLogo ?? ("HAUT" as const),
     };
+    const elementsStd =
+      ent.elements && ent.elements.length > 0
+        ? ent.elements
+        : lignesEnteteCoupees.map((texte) => ({
+            texte,
+            h: ent.alignement ?? ("GAUCHE" as const),
+            v: "HAUT" as const,
+          }));
 
-    const dessinerMentionsStd = () => {
-      if (lignesEnteteCoupees.length === 0) return;
-      police(6.5, "normal", palette.attenue);
-      lignesEnteteCoupees.forEach((ligne, rang) => {
-        ecrire(ligne, xTexte, curseur + 2.5 + rang * LIGNE_MENTION, { align: alignJs });
-      });
-      curseur += lignesEnteteCoupees.length * LIGNE_MENTION + 3;
+    const zonesStd: Record<"HAUT" | "BAS", Record<"GAUCHE" | "CENTRE" | "DROITE", string[]>> = {
+      HAUT: { GAUCHE: [], CENTRE: [], DROITE: [] },
+      BAS: { GAUCHE: [], CENTRE: [], DROITE: [] },
     };
-
-    // En-tete pure d'entreprise (logo ou nom + mentions configurees), selon sa disposition.
-    if (posLogo === "BAS") {
-      dessinerMentionsStd();
-      dessinerLogoOuNomStd();
-    } else {
-      dessinerLogoOuNomStd();
-      dessinerMentionsStd();
+    for (const el of elementsStd) {
+      const t = propre(el.texte).trim();
+      if (!t) continue;
+      if (!aLogo && nomFallback && t.toLowerCase() === propre(nomFallback).toLowerCase()) continue;
+      zonesStd[el.v][el.h].push(...couper(t, zoneLargStd));
     }
+
+    const xPourStd = (h: "GAUCHE" | "CENTRE" | "DROITE") =>
+      h === "CENTRE" ? MARGE + LARGEUR / 2 : h === "DROITE" ? DROITE : MARGE;
+    const alignPourStd = (h: "GAUCHE" | "CENTRE" | "DROITE"): "left" | "center" | "right" =>
+      h === "CENTRE" ? "center" : h === "DROITE" ? "right" : "left";
+
+    const dessinerRangeeStd = (v: "HAUT" | "BAS") => {
+      let maxHauteur = 0;
+      (["GAUCHE", "CENTRE", "DROITE"] as const).forEach((h) => {
+        let hCol = 0;
+        if (logoPlaceStd.v === v && logoPlaceStd.h === h) {
+          if (ent.logo) {
+            const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
+            const largLogo = ent.logo.largeur * echelle;
+            const hautLogo = ent.logo.hauteur * echelle;
+            const xLogo =
+              h === "CENTRE"
+                ? MARGE + (LARGEUR - largLogo) / 2
+                : h === "DROITE"
+                  ? DROITE - largLogo
+                  : MARGE;
+            doc.addImage(ent.logo.donnees, "PNG", xLogo, curseur, largLogo, hautLogo);
+            hCol += hautLogo + 2;
+          } else if (nomFallback) {
+            police(10.5, "bold", palette.texte);
+            ecrire(couper(nomFallback, zoneLargStd)[0], xPourStd(h), curseur + 4.5, {
+              align: alignPourStd(h),
+            });
+            hCol += 7;
+          }
+        }
+        const lignesZone = zonesStd[v][h];
+        if (lignesZone.length > 0) {
+          police(6.5, "normal", palette.attenue);
+          lignesZone.forEach((ligne, rang) => {
+            ecrire(ligne, xPourStd(h), curseur + hCol + 2.5 + rang * LIGNE_MENTION, {
+              align: alignPourStd(h),
+            });
+          });
+          hCol += lignesZone.length * LIGNE_MENTION + 3;
+        }
+        if (hCol > maxHauteur) maxHauteur = hCol;
+      });
+      curseur += maxHauteur;
+    };
+
+    dessinerRangeeStd("HAUT");
+    dessinerRangeeStd("BAS");
 
     const ordonneeFilet = Math.max(curseur, haut + 6);
     tracer(palette.accent, 0.8);
@@ -1002,43 +1086,89 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
 
   function dessinerPied() {
     const total = doc.getNumberOfPages();
-    const hauteurMentions = Math.max(lignesPiedCoupees.length, 1) * LIGNE_MENTION;
-    const alignPied = contenu.pied.alignement ?? "GAUCHE";
-    const posPied = contenu.pied.position ?? "BAS";
-    const alignJs: "left" | "center" | "right" =
-      alignPied === "CENTRE" ? "center" : alignPied === "DROITE" ? "right" : "left";
-    const xMentions =
-      alignPied === "CENTRE" ? MARGE + LARGEUR / 2 : alignPied === "DROITE" ? DROITE : MARGE;
+    const elementsPied = contenu.pied.elements ?? [];
+    const zonePiedLargeur = LARGEUR / 2.2;
+    const zonesPied: Record<"HAUT" | "BAS", Record<"GAUCHE" | "CENTRE" | "DROITE", string[]>> = {
+      HAUT: { GAUCHE: [], CENTRE: [], DROITE: [] },
+      BAS: { GAUCHE: [], CENTRE: [], DROITE: [] },
+    };
+
+    if (elementsPied.length > 0) {
+      for (const el of elementsPied) {
+        const t = propre(el.texte).trim();
+        if (t) zonesPied[el.v][el.h].push(t);
+      }
+    } else if (lignesPiedCoupees.length > 0) {
+      const h = contenu.pied.alignement ?? "GAUCHE";
+      const v = contenu.pied.position ?? "BAS";
+      zonesPied[v][h] = [...lignesPiedCoupees];
+    }
+
+    const coupesPied: Record<"HAUT" | "BAS", Record<"GAUCHE" | "CENTRE" | "DROITE", string[]>> = {
+      HAUT: { GAUCHE: [], CENTRE: [], DROITE: [] },
+      BAS: { GAUCHE: [], CENTRE: [], DROITE: [] },
+    };
+    (["HAUT", "BAS"] as const).forEach((v) => {
+      (["GAUCHE", "CENTRE", "DROITE"] as const).forEach((h) => {
+        const brut = zonesPied[v][h].join(" \u00b7 ");
+        if (brut) {
+          police(6.5, "normal", palette.attenue);
+          coupesPied[v][h] = couper(brut, zonePiedLargeur).slice(0, 2);
+        }
+      });
+    });
+
+    const nbHaut = Math.max(
+      coupesPied.HAUT.GAUCHE.length,
+      coupesPied.HAUT.CENTRE.length,
+      coupesPied.HAUT.DROITE.length,
+    );
+    const nbBas = Math.max(
+      1,
+      coupesPied.BAS.GAUCHE.length,
+      coupesPied.BAS.CENTRE.length,
+      coupesPied.BAS.DROITE.length,
+    );
+
+    const xPourPied = (h: "GAUCHE" | "CENTRE" | "DROITE") =>
+      h === "CENTRE" ? MARGE + LARGEUR / 2 : h === "DROITE" ? DROITE : MARGE;
+    const alignPourPied = (h: "GAUCHE" | "CENTRE" | "DROITE"): "left" | "center" | "right" =>
+      h === "CENTRE" ? "center" : h === "DROITE" ? "right" : "left";
 
     for (let page = 1; page <= total; page += 1) {
       doc.setPage(page);
-      if (posPied === "HAUT" && lignesPiedCoupees.length > 0) {
-        const yMentions = PAGE_HAUTEUR - 14 - hauteurMentions;
-        const yFilet = yMentions + hauteurMentions + 1.5;
+      const yBasDebut = PAGE_HAUTEUR - 6 - nbBas * LIGNE_MENTION;
+      const yFilet = yBasDebut - 3;
+
+      if (nbHaut > 0) {
+        const yHautDebut = yFilet - 2 - nbHaut * LIGNE_MENTION;
         police(6.5, "normal", palette.attenue);
-        lignesPiedCoupees.forEach((ligne, rang) => {
-          ecrire(ligne, xMentions, yMentions + rang * LIGNE_MENTION, { align: alignJs });
-        });
-        tracer(palette.filet);
-        doc.line(MARGE, yFilet, DROITE, yFilet);
-        police(7, "normal", palette.attenue);
-        ecrire(contenu.pied.droite(page, total), DROITE, yFilet + 4, { align: "right" });
-      } else {
-        const haut = PAGE_HAUTEUR - 10 - hauteurMentions;
-        tracer(palette.filet);
-        doc.line(MARGE, haut, DROITE, haut);
-        if (lignesPiedCoupees.length > 0) {
-          police(6.5, "normal", palette.attenue);
-          lignesPiedCoupees.forEach((ligne, rang) => {
-            ecrire(ligne, xMentions, haut + 4 + rang * LIGNE_MENTION, { align: alignJs });
+        (["GAUCHE", "CENTRE", "DROITE"] as const).forEach((h) => {
+          coupesPied.HAUT[h].forEach((ligne, rang) => {
+            ecrire(ligne, xPourPied(h), yHautDebut + rang * LIGNE_MENTION, {
+              align: alignPourPied(h),
+            });
           });
-        }
-        police(7, "normal", palette.attenue);
-        if (alignPied === "DROITE" && lignesPiedCoupees.length > 0) {
-          ecrire(contenu.pied.droite(page, total), MARGE, haut + 4, { align: "left" });
-        } else {
-          ecrire(contenu.pied.droite(page, total), DROITE, haut + 4, { align: "right" });
-        }
+        });
+      }
+
+      tracer(palette.filet);
+      doc.line(MARGE, yFilet, DROITE, yFilet);
+
+      police(6.5, "normal", palette.attenue);
+      (["GAUCHE", "CENTRE", "DROITE"] as const).forEach((h) => {
+        coupesPied.BAS[h].forEach((ligne, rang) => {
+          ecrire(ligne, xPourPied(h), yBasDebut + rang * LIGNE_MENTION, {
+            align: alignPourPied(h),
+          });
+        });
+      });
+
+      police(7, "normal", palette.attenue);
+      if (coupesPied.BAS.DROITE.length > 0) {
+        ecrire(contenu.pied.droite(page, total), MARGE, yBasDebut, { align: "left" });
+      } else {
+        ecrire(contenu.pied.droite(page, total), DROITE, yBasDebut, { align: "right" });
       }
     }
   }

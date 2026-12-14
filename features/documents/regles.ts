@@ -11,7 +11,15 @@ import { afficherTelephone } from "@/features/referentiels/telephone";
 import type { DocumentPdf } from "@/lib/export/documentPdf";
 
 import { CODES_MENTIONS } from "./types";
-import type { CodeMention, DocumentsResolus, ReglageDocuments } from "./types";
+import type {
+  AlignementDocument,
+  CodeMention,
+  DocumentsResolus,
+  ElementDocumentResolu,
+  PlacementElementDocument,
+  PositionVerticaleDocument,
+  ReglageDocuments,
+} from "./types";
 
 /** Le droit qui ouvre l'écriture du réglage : DG et AD. */
 export const PERMISSION_GERER_DOCUMENTS = "administration.documents_gerer";
@@ -44,7 +52,9 @@ export function appliquerDocumentsAuPdf(
     entete: {
       ...contenu.entete,
       logo: documents.entete.logoUrl ? contenu.entete.logo : null,
+      logoPlacement: documents.entete.logoPlacement,
       lignes: documents.entete.lignes,
+      elements: documents.entete.elements,
       alignement: documents.reglage.enteteAlignement,
       positionLogo: documents.reglage.entetePositionLogo,
     },
@@ -52,6 +62,7 @@ export function appliquerDocumentsAuPdf(
       ...contenu.pied,
       gauche: contenu.entete.emetteur,
       lignes: documents.pied.lignes,
+      elements: documents.pied.elements,
       alignement: documents.reglage.piedAlignement,
       position: documents.reglage.piedPosition,
     },
@@ -90,6 +101,51 @@ export function deplacerMention(
 }
 
 /** Le brouillon diffère-t-il du réglage enregistré ? L'ordre des mentions compte. */
+function placementsIdentiques(
+  a: Record<string, PlacementElementDocument>,
+  b: Record<string, PlacementElementDocument>,
+): boolean {
+  const clesA = Object.keys(a).sort();
+  const clesB = Object.keys(b).sort();
+  if (clesA.length !== clesB.length) return false;
+  return clesA.every(
+    (cle, i) => cle === clesB[i] && a[cle]?.h === b[cle]?.h && a[cle]?.v === b[cle]?.v,
+  );
+}
+
+export function placementElement(
+  placements: Record<string, PlacementElementDocument>,
+  cle: string,
+  defautH: AlignementDocument,
+  defautV: PositionVerticaleDocument,
+): PlacementElementDocument {
+  return placements[cle] ?? { h: defautH, v: defautV };
+}
+
+export function resoudreElements(
+  codes: readonly CodeMention[],
+  valeurs: Record<CodeMention, string>,
+  texteLibre: string,
+  placements: Record<string, PlacementElementDocument>,
+  defautH: AlignementDocument,
+  defautV: PositionVerticaleDocument,
+): ElementDocumentResolu[] {
+  const items: ElementDocumentResolu[] = [];
+  for (const code of codes) {
+    const texte = valeurs[code];
+    if (texte) {
+      const pos = placementElement(placements, code, defautH, defautV);
+      items.push({ code, texte, h: pos.h, v: pos.v });
+    }
+  }
+  const libre = texteLibre.trim().replace(/\s+/g, " ");
+  if (libre) {
+    const pos = placementElement(placements, "texte_libre", defautH, defautV);
+    items.push({ code: "texte_libre", texte: libre, h: pos.h, v: pos.v });
+  }
+  return items;
+}
+
 export function reglagesIdentiques(a: ReglageDocuments, b: ReglageDocuments): boolean {
   return (
     a.afficherLogo === b.afficherLogo &&
@@ -99,6 +155,8 @@ export function reglagesIdentiques(a: ReglageDocuments, b: ReglageDocuments): bo
     a.entetePositionLogo === b.entetePositionLogo &&
     a.piedAlignement === b.piedAlignement &&
     a.piedPosition === b.piedPosition &&
+    placementsIdentiques(a.entetePlacements, b.entetePlacements) &&
+    placementsIdentiques(a.piedPlacements, b.piedPlacements) &&
     a.mentionsEntete.join("|") === b.mentionsEntete.join("|") &&
     a.mentionsPied.join("|") === b.mentionsPied.join("|")
   );

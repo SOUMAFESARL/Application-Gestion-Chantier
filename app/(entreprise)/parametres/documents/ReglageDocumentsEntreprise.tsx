@@ -1,14 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ArrowDownToLine,
-  ArrowUpToLine,
-  Info,
-} from "lucide-react";
+import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -24,11 +17,11 @@ import { Label } from "@/components/ui/label";
 import { lireEntreprise } from "@/features/configuration/api";
 import type { DonneesEntreprise } from "@/features/configuration/api";
 import {
-  filtrerMentionsSansNom,
   joindreMentionsPied,
+  placementElement,
   PERMISSION_GERER_DOCUMENTS,
   reglagesIdentiques,
-  resoudreLignes,
+  resoudreElements,
   TEXTE_LIBRE_ENTETE_MAX,
   TEXTE_LIBRE_PIED_MAX,
   valeursMentions,
@@ -36,16 +29,29 @@ import {
 import type {
   AlignementDocument,
   DocumentsResolus,
-  PositionVerticaleDocument,
+  ElementDocumentResolu,
+  PlacementElementDocument,
   ReglageDocuments,
 } from "@/features/documents";
+
+const CLASSE_ALIGN_ENTETE: Record<AlignementDocument, string> = {
+  GAUCHE: "items-start text-left",
+  CENTRE: "items-center text-center",
+  DROITE: "items-end text-right",
+};
+
+const CLASSE_ALIGN_PIED: Record<AlignementDocument, string> = {
+  GAUCHE: "text-left",
+  CENTRE: "text-center",
+  DROITE: "text-right",
+};
 import { lireDocuments, modifierDocuments } from "@/features/documents/adaptateur";
 import { CLE_DOCUMENTS, CLE_ENTREPRISE_APERCU } from "@/features/documents/cles";
 import { useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { ChoixMentions } from "./ChoixMentions";
+import { ChoixMentions, SelecteurPlacementElement } from "./ChoixMentions";
 
 /**
  * Réglage de l'en-tête et du pied des documents PDF — écran de paramètres.
@@ -139,7 +145,37 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
     setBrouillon({ ...affiche, ...partiel });
   }
 
+  function changerPlacementEntete(cle: string, placement: PlacementElementDocument) {
+    changer({
+      entetePlacements: { ...affiche.entetePlacements, [cle]: placement },
+    });
+  }
+
+  function changerPlacementPied(cle: string, placement: PlacementElementDocument) {
+    changer({
+      piedPlacements: { ...affiche.piedPlacements, [cle]: placement },
+    });
+  }
+
   const lectureSeule = !peutGerer || enregistrement.isPending;
+  const placementLogo = placementElement(
+    affiche.entetePlacements,
+    "logo",
+    affiche.enteteAlignement,
+    affiche.entetePositionLogo,
+  );
+  const placementTexteEntete = placementElement(
+    affiche.entetePlacements,
+    "texte_libre",
+    affiche.enteteAlignement,
+    "HAUT",
+  );
+  const placementTextePied = placementElement(
+    affiche.piedPlacements,
+    "texte_libre",
+    affiche.piedAlignement,
+    affiche.piedPosition,
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -151,42 +187,38 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
           <CardContent>
             <p className="mb-4 text-sm text-neutral-600">{t("entete.aide")}</p>
 
-            <div className="mb-5 flex items-start gap-2">
-              <Checkbox
-                id={`${idBase}-logo`}
-                className="mt-0.5 bg-card"
-                checked={affiche.afficherLogo}
-                disabled={lectureSeule}
-                onCheckedChange={(coche) => changer({ afficherLogo: coche === true })}
-              />
-              <div className="flex flex-col gap-0.5">
-                <Label htmlFor={`${idBase}-logo`}>{t("logo.libelle")}</Label>
-                <span className="text-xs text-neutral-600">{t("logo.aide")}</span>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-input bg-card px-3 py-2">
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id={`${idBase}-logo`}
+                  className="mt-0.5 bg-card"
+                  checked={affiche.afficherLogo}
+                  disabled={lectureSeule}
+                  onCheckedChange={(coche) => changer({ afficherLogo: coche === true })}
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor={`${idBase}-logo`}>{t("logo.libelle")}</Label>
+                  <span className="text-xs text-neutral-600">{t("logo.aide")}</span>
+                </div>
               </div>
-            </div>
-
-            <div className="mb-5 grid gap-4 sm:grid-cols-2">
-              <SelecteurAlignement
-                libelle={t("disposition.alignement")}
-                valeur={affiche.enteteAlignement}
-                lectureSeule={lectureSeule}
-                onChange={(enteteAlignement) => changer({ enteteAlignement })}
-              />
-              <SelecteurPositionVerticale
-                libelle={t("disposition.positionLogo")}
-                libelleHaut={t("disposition.logoHaut")}
-                libelleBas={t("disposition.logoBas")}
-                valeur={affiche.entetePositionLogo}
-                lectureSeule={lectureSeule}
-                onChange={(entetePositionLogo) => changer({ entetePositionLogo })}
-              />
+              {affiche.afficherLogo && (
+                <SelecteurPlacementElement
+                  valeur={placementLogo}
+                  lectureSeule={lectureSeule}
+                  onChange={(p) => changerPlacementEntete("logo", p)}
+                />
+              )}
             </div>
 
             <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
             <ChoixMentions
               choisies={affiche.mentionsEntete}
+              placements={affiche.entetePlacements}
+              defautH={affiche.enteteAlignement}
+              defautV="HAUT"
               lectureSeule={lectureSeule}
               onChange={(mentionsEntete) => changer({ mentionsEntete })}
+              onChangePlacement={changerPlacementEntete}
             />
 
             <TexteLibre
@@ -194,8 +226,10 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
               valeur={affiche.texteLibreEntete}
               max={TEXTE_LIBRE_ENTETE_MAX}
               aide={t("texteLibre.aideEntete")}
+              placement={placementTexteEntete}
               lectureSeule={lectureSeule}
               onChange={(texteLibreEntete) => changer({ texteLibreEntete })}
+              onChangePlacement={(p) => changerPlacementEntete("texte_libre", p)}
             />
           </CardContent>
         </Card>
@@ -207,28 +241,15 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
           <CardContent>
             <p className="mb-4 text-sm text-neutral-600">{t("pied.aide")}</p>
 
-            <div className="mb-5 grid gap-4 sm:grid-cols-2">
-              <SelecteurAlignement
-                libelle={t("disposition.alignement")}
-                valeur={affiche.piedAlignement}
-                lectureSeule={lectureSeule}
-                onChange={(piedAlignement) => changer({ piedAlignement })}
-              />
-              <SelecteurPositionVerticale
-                libelle={t("disposition.positionPied")}
-                libelleHaut={t("disposition.piedHaut")}
-                libelleBas={t("disposition.piedBas")}
-                valeur={affiche.piedPosition}
-                lectureSeule={lectureSeule}
-                onChange={(piedPosition) => changer({ piedPosition })}
-              />
-            </div>
-
             <h3 className="mb-2 text-sm font-semibold text-neutral-800">{t("mentions.titre")}</h3>
             <ChoixMentions
               choisies={affiche.mentionsPied}
+              placements={affiche.piedPlacements}
+              defautH={affiche.piedAlignement}
+              defautV={affiche.piedPosition}
               lectureSeule={lectureSeule}
               onChange={(mentionsPied) => changer({ mentionsPied })}
+              onChangePlacement={changerPlacementPied}
             />
 
             <TexteLibre
@@ -236,8 +257,10 @@ function FormulaireDocuments({ enregistres, entreprise, peutGerer }: PropsFormul
               valeur={affiche.texteLibrePied}
               max={TEXTE_LIBRE_PIED_MAX}
               aide={t("texteLibre.aidePied")}
+              placement={placementTextePied}
               lectureSeule={lectureSeule}
               onChange={(texteLibrePied) => changer({ texteLibrePied })}
+              onChangePlacement={(p) => changerPlacementPied("texte_libre", p)}
             />
           </CardContent>
         </Card>
@@ -276,108 +299,33 @@ interface PropsTexteLibre {
   valeur: string;
   max: number;
   aide: string;
+  placement: PlacementElementDocument;
   lectureSeule: boolean;
   onChange: (valeur: string) => void;
+  onChangePlacement: (placement: PlacementElementDocument) => void;
 }
 
-function SelecteurAlignement({
-  libelle,
+function TexteLibre({
+  id,
   valeur,
+  max,
+  aide,
+  placement,
   lectureSeule,
   onChange,
-}: {
-  libelle: string;
-  valeur: AlignementDocument;
-  lectureSeule: boolean;
-  onChange: (valeur: AlignementDocument) => void;
-}) {
-  const t = useTranslations("reglageDocuments.disposition");
-  const options: { code: AlignementDocument; texte: string; icone: typeof AlignLeft }[] = [
-    { code: "GAUCHE", texte: t("gauche"), icone: AlignLeft },
-    { code: "CENTRE", texte: t("centre"), icone: AlignCenter },
-    { code: "DROITE", texte: t("droite"), icone: AlignRight },
-  ];
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-neutral-700">{libelle}</span>
-      <div
-        role="group"
-        aria-label={libelle}
-        className="inline-flex w-fit rounded-cadre-interne border border-border bg-muted/60 p-0.5"
-      >
-        {options.map(({ code, texte, icone: Icone }) => (
-          <Button
-            key={code}
-            type="button"
-            variant={valeur === code ? "secondary" : "ghost"}
-            size="sm"
-            disabled={lectureSeule}
-            aria-pressed={valeur === code}
-            onClick={() => onChange(code)}
-          >
-            <Icone className="size-3.5" aria-hidden="true" />
-            <span>{texte}</span>
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SelecteurPositionVerticale({
-  libelle,
-  libelleHaut,
-  libelleBas,
-  valeur,
-  lectureSeule,
-  onChange,
-}: {
-  libelle: string;
-  libelleHaut: string;
-  libelleBas: string;
-  valeur: PositionVerticaleDocument;
-  lectureSeule: boolean;
-  onChange: (valeur: PositionVerticaleDocument) => void;
-}) {
-  const options: { code: PositionVerticaleDocument; texte: string; icone: typeof ArrowUpToLine }[] =
-    [
-      { code: "HAUT", texte: libelleHaut, icone: ArrowUpToLine },
-      { code: "BAS", texte: libelleBas, icone: ArrowDownToLine },
-    ];
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-neutral-700">{libelle}</span>
-      <div
-        role="group"
-        aria-label={libelle}
-        className="inline-flex w-fit rounded-cadre-interne border border-border bg-muted/60 p-0.5"
-      >
-        {options.map(({ code, texte, icone: Icone }) => (
-          <Button
-            key={code}
-            type="button"
-            variant={valeur === code ? "secondary" : "ghost"}
-            size="sm"
-            disabled={lectureSeule}
-            aria-pressed={valeur === code}
-            onClick={() => onChange(code)}
-          >
-            <Icone className="size-3.5" aria-hidden="true" />
-            <span>{texte}</span>
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TexteLibre({ id, valeur, max, aide, lectureSeule, onChange }: PropsTexteLibre) {
+  onChangePlacement,
+}: PropsTexteLibre) {
   const t = useTranslations("reglageDocuments");
   return (
-    <div className="mt-5 flex max-w-xl flex-col gap-1">
-      <Label htmlFor={id}>{t("texteLibre.libelle")}</Label>
+    <div className="mt-5 flex max-w-xl flex-col gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id}>{t("texteLibre.libelle")}</Label>
+        <SelecteurPlacementElement
+          valeur={placement}
+          lectureSeule={lectureSeule}
+          onChange={onChangePlacement}
+        />
+      </div>
       <Input
         id={id}
         value={valeur}
@@ -400,9 +348,21 @@ interface PropsApercu {
   entreprise: DonneesEntreprise | null;
 }
 
+function grouperParZone(elements: readonly ElementDocumentResolu[]) {
+  const zones: Record<"HAUT" | "BAS", Record<"GAUCHE" | "CENTRE" | "DROITE", string[]>> = {
+    HAUT: { GAUCHE: [], CENTRE: [], DROITE: [] },
+    BAS: { GAUCHE: [], CENTRE: [], DROITE: [] },
+  };
+  for (const el of elements) {
+    if (el.texte.trim()) {
+      zones[el.v][el.h].push(el.texte);
+    }
+  }
+  return zones;
+}
+
 /**
- * L'aperçu de l'en-tête et du pied avec les valeurs de l'entreprise. Il suit le brouillon dès
- * que l'entreprise est lue ; sinon il montre les lignes que le serveur a résolues.
+ * L'aperçu en direct (6 zones : Gauche/Centre/Droite × Haut/Bas) avec les valeurs de l'entreprise.
  */
 function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
   const t = useTranslations("reglageDocuments");
@@ -417,34 +377,46 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
       })
     : null;
 
-  const lignesEnteteBrutes = valeurs
-    ? resoudreLignes(reglage.mentionsEntete, valeurs, reglage.texteLibreEntete)
-    : enregistres.entete.lignes;
-  const lignesPied = valeurs
-    ? resoudreLignes(reglage.mentionsPied, valeurs, reglage.texteLibrePied)
-    : enregistres.pied.lignes;
+  const elementsEnteteBruts = valeurs
+    ? resoudreElements(
+        reglage.mentionsEntete,
+        valeurs,
+        reglage.texteLibreEntete,
+        reglage.entetePlacements,
+        reglage.enteteAlignement,
+        "HAUT",
+      )
+    : enregistres.entete.elements;
 
-  const urlLogo = entreprise ? (entreprise.logo_original ?? entreprise.logo ?? null) : enregistres.entete.logoUrl;
+  const elementsPied = valeurs
+    ? resoudreElements(
+        reglage.mentionsPied,
+        valeurs,
+        reglage.texteLibrePied,
+        reglage.piedPlacements,
+        reglage.piedAlignement,
+        reglage.piedPosition,
+      )
+    : enregistres.pied.elements;
+
+  const urlLogo = entreprise
+    ? (entreprise.logo_original ?? entreprise.logo ?? null)
+    : enregistres.entete.logoUrl;
   const nom = entreprise?.nom_commercial || entreprise?.raison_sociale || "";
   const afficherImageLogo = Boolean(reglage.afficherLogo && urlLogo);
-  const lignesEntete = afficherImageLogo
-    ? lignesEnteteBrutes
-    : filtrerMentionsSansNom(lignesEnteteBrutes, nom);
-  const textePied = joindreMentionsPied(lignesPied);
 
-  const alignEnteteClasse =
-    reglage.enteteAlignement === "CENTRE"
-      ? "items-center text-center"
-      : reglage.enteteAlignement === "DROITE"
-        ? "items-end text-right"
-        : "items-start text-left";
+  const elementsEntete = afficherImageLogo
+    ? elementsEnteteBruts
+    : elementsEnteteBruts.filter((el) => el.texte.trim().toLowerCase() !== nom.trim().toLowerCase());
 
-  const alignPiedClasse =
-    reglage.piedAlignement === "CENTRE"
-      ? "text-center"
-      : reglage.piedAlignement === "DROITE"
-        ? "text-right"
-        : "text-left";
+  const placementLogo = placementElement(
+    reglage.entetePlacements,
+    "logo",
+    reglage.enteteAlignement,
+    reglage.entetePositionLogo,
+  );
+  const zonesEntete = grouperParZone(elementsEntete);
+  const zonesPied = grouperParZone(elementsPied);
 
   const blocLogoApercu =
     afficherImageLogo && urlLogo ? (
@@ -454,16 +426,26 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
         alt={t("apercu.logoAlt")}
         className={cn(
           "max-h-12 max-w-40 object-contain",
-          reglage.enteteAlignement === "CENTRE"
-            ? "object-center"
-            : reglage.enteteAlignement === "DROITE"
-              ? "object-right"
-              : "object-left",
+          placementLogo.h === "CENTRE"
+            ? "mx-auto"
+            : placementLogo.h === "DROITE"
+              ? "ml-auto"
+              : "mr-auto",
         )}
       />
     ) : (
       nom && <span className="text-sm font-bold text-neutral-900">{nom}</span>
     );
+
+  const aRangeeBasEntete =
+    placementLogo.v === "BAS" ||
+    zonesEntete.BAS.GAUCHE.length > 0 ||
+    zonesEntete.BAS.CENTRE.length > 0 ||
+    zonesEntete.BAS.DROITE.length > 0;
+  const aRangeeHautPied =
+    zonesPied.HAUT.GAUCHE.length > 0 ||
+    zonesPied.HAUT.CENTRE.length > 0 ||
+    zonesPied.HAUT.DROITE.length > 0;
 
   return (
     <Card>
@@ -478,84 +460,67 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
             <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">
               {t("apercu.entete")}
             </h3>
-            <div
-              className={cn(
-                "flex flex-col gap-1.5 border-b-2 border-primary-600 pb-3",
-                alignEnteteClasse,
-              )}
-            >
-              {reglage.entetePositionLogo === "BAS" ? (
-                <>
-                  <Lignes lignes={lignesEntete} alignement={reglage.enteteAlignement} />
-                  {blocLogoApercu}
-                </>
-              ) : (
-                <>
-                  {blocLogoApercu}
-                  <Lignes lignes={lignesEntete} alignement={reglage.enteteAlignement} />
-                </>
-              )}
+            <div className="flex flex-col gap-2 border-b-2 border-primary-600 pb-3">
+              {(["HAUT", "BAS"] as const).map((v) => {
+                if (v === "BAS" && !aRangeeBasEntete) return null;
+                return (
+                  <div key={v} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {(["GAUCHE", "CENTRE", "DROITE"] as const).map((h) => {
+                      const aLogoIci = placementLogo.v === v && placementLogo.h === h;
+                      const lignes = zonesEntete[v][h];
+                      return (
+                        <div key={h} className={cn("flex min-w-0 flex-col gap-1", CLASSE_ALIGN_ENTETE[h])}>
+                          {aLogoIci && blocLogoApercu}
+                          {lignes.map((ligne, idx) => (
+                            <span key={`${idx}-${ligne}`} className="text-xs text-neutral-700">
+                              {ligne}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           </section>
 
           <section className="rounded-md border border-neutral-200 bg-neutral-0 p-4">
             <h3 className="mb-3 text-xs font-semibold uppercase text-neutral-500">{t("apercu.pied")}</h3>
-            {reglage.piedPosition === "HAUT" ? (
-              <div className="flex flex-col gap-2">
-                <span className={cn("min-w-0 text-xs leading-relaxed text-neutral-600", alignPiedClasse)}>
-                  {textePied || t("apercu.vide")}
-                </span>
-                <div className="flex justify-end border-t border-neutral-200 pt-2 text-xs text-neutral-500 tabular-nums">
-                  <span>{t("apercu.pageExemple")}</span>
+            <div className="flex flex-col gap-2">
+              {aRangeeHautPied && (
+                <div className="grid grid-cols-1 gap-3 text-xs text-neutral-600 sm:grid-cols-3">
+                  {(["GAUCHE", "CENTRE", "DROITE"] as const).map((h) => (
+                    <div
+                      key={h}
+                      className={cn("min-w-0 leading-relaxed", CLASSE_ALIGN_PIED[h])}
+                    >
+                      {joindreMentionsPied(zonesPied.HAUT[h])}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 items-start gap-3 border-t border-neutral-200 pt-2.5 text-xs text-neutral-600 sm:grid-cols-3">
+                <div className="min-w-0 text-left leading-relaxed">
+                  {joindreMentionsPied(zonesPied.BAS.GAUCHE) ||
+                    (zonesPied.BAS.DROITE.length > 0 ? t("apercu.pageExemple") : "")}
+                </div>
+                <div className="min-w-0 text-center leading-relaxed">
+                  {joindreMentionsPied(zonesPied.BAS.CENTRE)}
+                </div>
+                <div className="min-w-0 text-right leading-relaxed tabular-nums">
+                  {zonesPied.BAS.DROITE.length > 0 ? (
+                    <span>{joindreMentionsPied(zonesPied.BAS.DROITE)}</span>
+                  ) : (
+                    <span className="text-neutral-500">{t("apercu.pageExemple")}</span>
+                  )}
                 </div>
               </div>
-            ) : (
-              <div
-                className={cn(
-                  "flex items-start justify-between gap-4 border-t border-neutral-200 pt-2.5 text-xs text-neutral-600",
-                  reglage.piedAlignement === "DROITE" && "flex-row-reverse",
-                )}
-              >
-                <span className={cn("min-w-0 flex-1 leading-relaxed", alignPiedClasse)}>
-                  {textePied || t("apercu.vide")}
-                </span>
-                <span className="shrink-0 text-neutral-500 tabular-nums">
-                  {t("apercu.pageExemple")}
-                </span>
-              </div>
-            )}
+            </div>
           </section>
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function Lignes({
-  lignes,
-  alignement,
-}: {
-  lignes: string[];
-  alignement: AlignementDocument;
-}) {
-  const t = useTranslations("reglageDocuments");
-  if (lignes.length === 0) return <p className="m-0 text-xs text-neutral-500">{t("apercu.vide")}</p>;
-  return (
-    <ul
-      className={cn(
-        "m-0 flex list-none flex-col gap-0.5 p-0",
-        alignement === "CENTRE"
-          ? "text-center"
-          : alignement === "DROITE"
-            ? "text-right"
-            : "text-left",
-      )}
-    >
-      {lignes.map((ligne, rang) => (
-        <li key={`${rang}-${ligne}`} className="text-xs text-neutral-700">
-          {ligne}
-        </li>
-      ))}
-    </ul>
   );
 }

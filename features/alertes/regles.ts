@@ -25,9 +25,8 @@ import type {
 /** Du plus grave au moins grave : l'ordre du filtre de niveau. */
 export const ORDRE_NIVEAUX: readonly NiveauAlerte[] = ["CRITIQUE", "ELEVE", "MODERE"];
 
-/** Les états du filtre, « ouvertes » en tête : c'est le choix par défaut de l'écran. */
+/** Les états du filtre. */
 export const ORDRE_ETATS: readonly FiltreEtatAlerte[] = [
-  "OUVERTES",
   "OUVERTE",
   "EN_COURS",
   "RESOLUE",
@@ -85,7 +84,7 @@ export const CRITERES_PAR_DEFAUT: CriteresAlertes = {
   recherche: "",
   niveau: "",
   projetId: "",
-  etat: "OUVERTES",
+  etat: "",
 };
 
 /**

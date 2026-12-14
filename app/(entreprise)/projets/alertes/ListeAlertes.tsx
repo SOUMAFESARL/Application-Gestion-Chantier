@@ -270,7 +270,7 @@ export function ListeAlertes() {
                   libelleTous={t("filtreEtatTous")}
                   options={ORDRE_ETATS.map((etat) => ({
                     valeur: etat,
-                    libelle: etat === "OUVERTES" ? t("etatOuvertes") : t(`statut.${etat}`),
+                    libelle: t(`statut.${etat}`),
                   }))}
                 />
               </>

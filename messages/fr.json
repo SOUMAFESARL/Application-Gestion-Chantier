@@ -1345,7 +1345,7 @@
   },
   "alertes": {
     "titre": "Alertes de retard",
-    "sousTitre": "{nombre, plural, =0 {Aucune alerte à traiter} one {# alerte à traiter} other {# alertes à traiter}}",
+    "sousTitre": "{nombre, plural, =0 {Aucune alerte ouverte} one {# alerte ouverte} other {# alertes ouvertes}}",
     "aucuneTitre": "Aucune alerte de retard",
     "aucune": "Les retards détectés sur vos lots et vos chantiers apparaîtront dans ce tableau.",
     "aucuneLigne": "Aucune alerte à afficher.",

@@ -16,6 +16,8 @@ import type {
   AlignementDocument,
   CodeMention,
   DocumentsResolus,
+  ElementDocumentResolu,
+  PlacementElementDocument,
   PositionVerticaleDocument,
   ReglageDocuments,
 } from "./types";
@@ -30,16 +32,26 @@ interface ChargeReglage {
   entete_texte_libre: string;
   entete_alignement?: AlignementDocument;
   entete_position_logo?: PositionVerticaleDocument;
+  entete_placements?: Record<string, PlacementElementDocument>;
   pied_mentions: string[];
   pied_texte_libre: string;
   pied_alignement?: AlignementDocument;
   pied_position?: PositionVerticaleDocument;
+  pied_placements?: Record<string, PlacementElementDocument>;
 }
 
 interface ChargeDocuments {
   reglage: ChargeReglage;
-  entete: { logo_url: string | null; lignes: string[] };
-  pied: { lignes: string[] };
+  entete: {
+    logo_url: string | null;
+    logo_placement?: PlacementElementDocument;
+    lignes: string[];
+    elements?: ElementDocumentResolu[];
+  };
+  pied: {
+    lignes: string[];
+    elements?: ElementDocumentResolu[];
+  };
 }
 
 /* ------------------------------------------------------------------ *
@@ -53,10 +65,12 @@ function versReglage(charge: ChargeReglage): ReglageDocuments {
     texteLibreEntete: charge.entete_texte_libre ?? "",
     enteteAlignement: charge.entete_alignement ?? "GAUCHE",
     entetePositionLogo: charge.entete_position_logo ?? "HAUT",
+    entetePlacements: charge.entete_placements ?? {},
     mentionsPied: charge.pied_mentions as CodeMention[],
     texteLibrePied: charge.pied_texte_libre ?? "",
     piedAlignement: charge.pied_alignement ?? "GAUCHE",
     piedPosition: charge.pied_position ?? "BAS",
+    piedPlacements: charge.pied_placements ?? {},
   };
 }
 
@@ -67,18 +81,32 @@ function versCharge(reglage: ReglageDocuments): ChargeReglage {
     entete_texte_libre: reglage.texteLibreEntete,
     entete_alignement: reglage.enteteAlignement,
     entete_position_logo: reglage.entetePositionLogo,
+    entete_placements: reglage.entetePlacements,
     pied_mentions: reglage.mentionsPied,
     pied_texte_libre: reglage.texteLibrePied,
     pied_alignement: reglage.piedAlignement,
     pied_position: reglage.piedPosition,
+    pied_placements: reglage.piedPlacements,
   };
 }
 
 function versDocuments(charge: ChargeDocuments): DocumentsResolus {
+  const reglage = versReglage(charge.reglage);
   return {
-    reglage: versReglage(charge.reglage),
-    entete: { logoUrl: charge.entete.logo_url ?? null, lignes: charge.entete.lignes ?? [] },
-    pied: { lignes: charge.pied.lignes ?? [] },
+    reglage,
+    entete: {
+      logoUrl: charge.entete.logo_url ?? null,
+      logoPlacement: charge.entete.logo_placement ?? {
+        h: reglage.enteteAlignement,
+        v: reglage.entetePositionLogo,
+      },
+      lignes: charge.entete.lignes ?? [],
+      elements: charge.entete.elements ?? [],
+    },
+    pied: {
+      lignes: charge.pied.lignes ?? [],
+      elements: charge.pied.elements ?? [],
+    },
   };
 }
 
