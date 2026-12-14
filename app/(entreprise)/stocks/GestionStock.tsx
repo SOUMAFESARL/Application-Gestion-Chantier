@@ -35,7 +35,7 @@ import {
   type OngletStock,
 } from "@/features/stocks";
 import { lireStock } from "@/features/stocks/adaptateur";
-import { CLE_STOCK } from "@/features/stocks/cles";
+import { CLES_STOCKS } from "@/features/stocks/cles";
 import { formaterMontantCourt } from "@/lib/format";
 
 import { Onglets } from "../projets/EnteteChantier";
@@ -76,14 +76,15 @@ export function GestionStock({
 
   const requeteProjets = useProjetsVisibles();
   const sansProjet = requeteProjets.isSuccess && requeteProjets.data.length === 0;
+  const tousProjets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
+  const projetChoisi = tousProjets.some((p) => p.id === projetParam) ? projetParam : "";
+  const lectureDetaillee = peutCode(droits, "stock.lire");
   const requete = useQuery({
-    queryKey: CLE_STOCK,
-    queryFn: ({ signal }) => lireStock(signal),
+    queryKey: CLES_STOCKS.etat(projetChoisi, lectureDetaillee),
+    queryFn: ({ signal }) => lireStock(signal, projetChoisi, lectureDetaillee),
     enabled: !requeteProjets.isPending && !sansProjet,
   });
 
-  const tousProjets = useMemo(() => requeteProjets.data ?? [], [requeteProjets.data]);
-  const projetChoisi = tousProjets.some((p) => p.id === projetParam) ? projetParam : "";
   const projets = useMemo(
     () => (projetChoisi ? tousProjets.filter((p) => p.id === projetChoisi) : tousProjets),
     [tousProjets, projetChoisi],

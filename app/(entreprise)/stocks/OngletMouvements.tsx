@@ -1,14 +1,17 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import { Badge, EtatVide, TexteTronque } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { TableauListe } from "@/components/ui/tableau-liste";
-import { correspondRechercheStock, type MouvementStock } from "@/features/stocks";
+import { peutCode } from "@/features/habilitations/regles";
+import { CLES_STOCKS, correspondRechercheStock, type MouvementStock } from "@/features/stocks";
+import { lireJournalStock } from "@/features/stocks/adaptateur";
 import { formaterDateHeure, formaterMontant, formaterQuantite } from "@/lib/format";
 
 import { SEP } from "./composants";
@@ -18,11 +21,24 @@ const colonne = aideColonnes<MouvementStock>();
 
 export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
   const t = useTranslations("stocks.mouvements");
-  const { donnees, voirMontants, libelleArticle } = useStock();
+  const tStock = useTranslations("stocks");
+  const { donnees, voirMontants, libelleArticle, projets, droits } = useStock();
+  const projetId = projets.length === 1 ? projets[0].id : undefined;
+  const lectureDetaillee = peutCode(droits, "stock.lire");
+  const journal = useQuery({
+    queryKey: CLES_STOCKS.journal(projetId),
+    queryFn: ({ signal }) => lireJournalStock(projetId, signal),
+    enabled: lectureDetaillee,
+  });
+  const lignes = useMemo(() => {
+    if (!lectureDetaillee) return donnees.mouvements;
+    const visibles = new Set(projets.map((p) => p.id));
+    return (journal.data ?? []).filter((m) => visibles.has(m.projetId));
+  }, [lectureDetaillee, donnees.mouvements, journal.data, projets]);
 
   const mouvements = useMemo(
     () =>
-      donnees.mouvements.filter((m) =>
+      lignes.filter((m) =>
         correspondRechercheStock(
           recherche,
           m.reference,
@@ -31,7 +47,7 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
           m.motif,
         ),
       ),
-    [donnees.mouvements, recherche, libelleArticle],
+    [lignes, recherche, libelleArticle],
   );
 
   const colonnes = useMemo(
@@ -107,6 +123,16 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
     }),
     [t, libelleArticle],
   );
+
+  if (lectureDetaillee && journal.isPending) return <EtatChargement />;
+  if (lectureDetaillee && journal.isError) {
+    return (
+      <EtatErreur
+        message={tStock("erreurChargement")}
+        onReessayer={() => void journal.refetch()}
+      />
+    );
+  }
 
   if (mouvements.length === 0) {
     return (
