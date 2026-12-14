@@ -935,7 +935,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 {listeTelephones.map((tel, index) => (
                   <div
                     key={clesTelephones[index] ?? `ligne-${index}`}
-                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start lg:grid-cols-[10rem_12rem_1fr_13rem] lg:border-0 lg:p-0"
+                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-3 lg:grid-cols-[9.5rem_11.5rem_minmax(0,1fr)_15.5rem] lg:border-0 lg:p-0"
                   >
                     <div className="w-full">
                       <Select
@@ -1080,8 +1080,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
         </SectionCarte>
 
         {peutModifier && (
-          <footer className="flex flex-col-reverse items-stretch gap-3 rounded-cadre border border-primary-100 bg-primary-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">{t("champsObligatoires")}</p>
+          <footer className="flex flex-col-reverse items-stretch gap-3 rounded-cadre border border-primary-100 bg-primary-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-end">
             <div className="flex flex-wrap items-center justify-end gap-2">
               {modifie && (
                 <Button
