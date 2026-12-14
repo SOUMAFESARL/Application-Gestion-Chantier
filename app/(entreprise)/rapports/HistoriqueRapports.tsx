@@ -33,7 +33,7 @@ import type {
 import { ABSENT, formaterDate, formaterJourMoisNumerique } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { BadgeSituation, BoutonTelechargerRapport } from "./composants";
+import { BoutonTelechargerRapport, IconeSituation } from "./composants";
 
 const colonne = aideColonnes<EntreeJournal>();
 
@@ -171,7 +171,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         }),
         colonne.accessor("situation", {
           header: t("colonnes.statut"),
-          cell: ({ getValue }) => <BadgeSituation situation={getValue()} />,
+          cell: ({ getValue }) => <IconeSituation situation={getValue()} />,
         }),
         colonne.display({
           id: "actions",

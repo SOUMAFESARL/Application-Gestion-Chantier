@@ -566,7 +566,7 @@ export default function LayoutApp({ children }: LayoutAppProps) {
             </div>
           )}
 
-          <main className="flex-1 px-4 py-4 sm:p-6">
+          <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-4 sm:p-6">
             <GardeRoute>{children}</GardeRoute>
           </main>
         </SidebarInset>

@@ -177,9 +177,9 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
   const hrefAction = peutLireAlertes ? "/projets/alertes" : "/projets?statut=EN_RETARD";
 
   return (
-    <Card className="flex h-full flex-col gap-4">
+    <Card className="flex h-full min-w-0 flex-col gap-4 overflow-hidden">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre-interne bg-avertissement-fond text-avertissement">
             <AlertTriangle className="size-4" aria-hidden="true" />
           </span>
@@ -259,8 +259,8 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
                       href={`/projets/${chantier.id}`}
                       className="group flex flex-col gap-1.5 rounded-md px-2 py-2.5 no-underline transition-colors hover:bg-neutral-50 hover:no-underline"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-neutral-900 group-hover:text-primary-700">
                             {chantier.nom}
                           </p>
@@ -294,8 +294,8 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
             </ul>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
-            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0">
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
+            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0 overflow-hidden">
               <ChartContainer config={chartConfig} className="aspect-auto h-full w-full">
                 <PieChart>
                   <ChartTooltip
@@ -356,11 +356,11 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
               </div>
             </div>
 
-            <ul className="flex w-full flex-1 flex-col gap-1.5">
+            <ul className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
               {tranches.map((tranche) => {
                 const cliquable = tranche.nombre > 0;
                 return (
-                  <li key={tranche.cle}>
+                  <li key={tranche.cle} className="min-w-0">
                     <button
                       type="button"
                       disabled={!cliquable}

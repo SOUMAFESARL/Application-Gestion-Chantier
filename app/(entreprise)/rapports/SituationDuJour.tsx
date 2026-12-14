@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, CalendarOff, Eye, FilePen } from "lucide-react";
+import { CalendarOff, Eye, FilePen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -359,16 +359,6 @@ export function SituationDuJour({
           </>
         }
       />
-
-      <p className="m-0 flex items-start gap-2 rounded-cadre border border-information/20 bg-information-fond px-4 py-3 text-sm text-neutral-700">
-        <AlarmClock className="mt-0.5 size-4 shrink-0 text-information" aria-hidden="true" />
-        <span>
-          {t("alerteAutomatique", {
-            heure: journal.heureAlerteNonSoumis,
-            escalade: journal.heureEscalade,
-          })}
-        </span>
-      </p>
     </div>
   );
 }

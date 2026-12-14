@@ -271,9 +271,9 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
       : "/projets";
 
   return (
-    <Card className="flex h-full flex-col gap-4">
+    <Card className="flex h-full min-w-0 flex-col gap-4 overflow-hidden">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre-interne bg-primary-50 text-primary-700">
             <IconeCamembert className="size-4" aria-hidden="true" />
           </span>
@@ -285,7 +285,7 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label={t("vueAria")}
@@ -366,8 +366,8 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
             </p>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
-            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0">
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
+            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0 overflow-hidden">
               <ChartContainer config={chartConfig} className="aspect-auto h-full w-full">
                 <PieChart>
                   <ChartTooltip
@@ -427,9 +427,9 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
               </div>
             </div>
 
-            <ul className="flex max-h-[220px] w-full flex-1 flex-col gap-1 overflow-y-auto pr-1">
+            <ul className="flex max-h-[220px] w-full min-w-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
               {tranches.map((tranche) => (
-                <li key={tranche.cle}>
+                <li key={tranche.cle} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => gererClicTranche(tranche)}

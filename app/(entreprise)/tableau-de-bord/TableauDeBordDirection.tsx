@@ -159,12 +159,12 @@ export function TableauDeBordDirection() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <EnTeteDirection donnees={donnees} onNouveauProjet={ouvrirCreation} />
 
       <IndicateursDirection donnees={donnees} voitMontants={voitMontants} />
 
-      <div className="grid items-stretch gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <GraphiqueCategoriesOuvrage donnees={donnees} voitMontants={voitMontants} />
         <ChantiersAttention
           chantiers={donnees.chantiers}

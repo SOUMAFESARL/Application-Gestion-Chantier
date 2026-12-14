@@ -30,7 +30,7 @@ import type {
 } from "@/features/chantier";
 import { formaterDate, formaterJourMoisNumerique } from "@/lib/format";
 
-import { BadgeSituation, BoutonRelance, BoutonTelechargerRapport, CircuitCompact } from "./composants";
+import { BoutonRelance, BoutonTelechargerRapport, CircuitCompact, IconeSituation } from "./composants";
 
 const colonne = aideColonnes<LigneCircuitValidation>();
 
@@ -152,7 +152,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           header: t("colonnes.statut"),
           cell: ({ row }) => (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <BadgeSituation situation={row.original.entree.situation} />
+              <IconeSituation situation={row.original.entree.situation} />
               {row.original.horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
             </div>
           ),
