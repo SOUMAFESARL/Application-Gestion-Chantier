@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -334,38 +335,52 @@ export function GestionEquipements() {
     <div className="flex flex-col gap-5">
       <EnTetePage titre={t("titre")} description={t("sousTitre")} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span>{t("kpi.total")}</span>
-            <Truck className="size-4 text-neutral-400" aria-hidden="true" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-neutral-900 tabular-nums">{kpis.total}</p>
-        </div>
-        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span>{t("kpi.disponibles")}</span>
-            <CheckCircle2 className="size-4 text-succes" aria-hidden="true" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-succes tabular-nums">{kpis.disponibles}</p>
-        </div>
-        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span>{t("kpi.affectes")}</span>
-            <Truck className="size-4 text-primary-600" aria-hidden="true" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-primary-700 tabular-nums">{kpis.affectes}</p>
-        </div>
-        <div className="rounded-cadre border border-neutral-200 bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-neutral-500">
-            <span>{t("kpi.maintenance")}</span>
-            <Wrench className="size-4 text-avertissement" aria-hidden="true" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-avertissement tabular-nums">
-            {kpis.maintenanceOuPanne}
-          </p>
-        </div>
-      </div>
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <TuileIndicateur
+          libelle={t("kpi.total")}
+          valeur={kpis.total}
+          icone={Truck}
+          ton="neutre"
+          actif={criteres.statut === ""}
+          onClick={() => majCriteres({ statut: "" })}
+        />
+        <TuileIndicateur
+          libelle={t("kpi.disponibles")}
+          valeur={kpis.disponibles}
+          icone={CheckCircle2}
+          ton="succes"
+          actif={criteres.statut === "DISPONIBLE"}
+          onClick={() =>
+            majCriteres({
+              statut: criteres.statut === "DISPONIBLE" ? "" : "DISPONIBLE",
+            })
+          }
+        />
+        <TuileIndicateur
+          libelle={t("kpi.affectes")}
+          valeur={kpis.affectes}
+          icone={Truck}
+          ton="primaire"
+          actif={criteres.statut === "AFFECTE"}
+          onClick={() =>
+            majCriteres({
+              statut: criteres.statut === "AFFECTE" ? "" : "AFFECTE",
+            })
+          }
+        />
+        <TuileIndicateur
+          libelle={t("kpi.maintenance")}
+          valeur={kpis.maintenanceOuPanne}
+          icone={Wrench}
+          ton={kpis.maintenanceOuPanne > 0 ? "avertissement" : "neutre"}
+          actif={criteres.statut === "MAINTENANCE"}
+          onClick={() =>
+            majCriteres({
+              statut: criteres.statut === "MAINTENANCE" ? "" : "MAINTENANCE",
+            })
+          }
+        />
+      </section>
 
       {requeteParc.isPending ? (
         <EtatChargement message={t("chargement")} />
