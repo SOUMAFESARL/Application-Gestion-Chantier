@@ -17,6 +17,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Form,
   FormControl,
   FormField,
@@ -352,41 +360,45 @@ export function ModaleSeuil({
   }
 
   return (
-    <Dialog open={ouverte} onOpenChange={(o) => !o && !enCours && onFermer()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("titre", { nom: designation })}</DialogTitle>
-          <DialogDescription>{t("description", { unite })}</DialogDescription>
-        </DialogHeader>
+    <Sheet open={ouverte} onOpenChange={(o) => !o && !enCours && onFermer()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetHeader className={TIROIR_ENTETE}>
+          <SheetTitle>{t("titre", { nom: designation })}</SheetTitle>
+          <SheetDescription>{t("description", { unite })}</SheetDescription>
+        </SheetHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(soumettre)} className="flex flex-col gap-4">
-            <FormField
-              control={form.control}
-              name="seuil"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t("libelle")} <Requis />
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} inputMode="decimal" disabled={enCours} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-                {t("annuler")}
-              </Button>
-              <Button type="submit" disabled={enCours}>
-                {enCours && <LoaderCircle className="animate-spin" />}
-                <span>{t("enregistrer")}</span>
-              </Button>
-            </DialogFooter>
+          <form onSubmit={form.handleSubmit(soumettre)} className="flex min-h-0 flex-1 flex-col">
+            <div className={TIROIR_CORPS}>
+              <FormField
+                control={form.control}
+                name="seuil"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t("libelle")} <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <Input {...field} inputMode="decimal" disabled={enCours} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <SheetFooter className={TIROIR_PIED}>
+              <div className="flex w-full items-center justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onFermer} disabled={enCours}>
+                  {t("annuler")}
+                </Button>
+                <Button type="submit" disabled={enCours}>
+                  {enCours && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                  <span>{t("enregistrer")}</span>
+                </Button>
+              </div>
+            </SheetFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
