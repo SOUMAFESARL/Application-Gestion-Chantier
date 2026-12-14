@@ -86,7 +86,7 @@ const ICONE_STATUT = {
 } as const;
 
 function IconeStatutCollaborateur({ statut }: { statut: StatutCollaborateur }) {
-  const t = useTranslations("collaborateurs");
+  const t = useTranslations("gestionCollaborateurs");
   const Icone = ICONE_STATUT[statut];
   const libelle = t(`statut.${statut}`);
 
