@@ -593,9 +593,18 @@ function useSectionVisible(ordre: CleSection[]): CleSection | null {
 
   useEffect(() => {
     if (!active) return;
-    document
-      .querySelector(`nav [data-etape="${active}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // On ne fait défiler que la barre d'étapes (à l'horizontale) : un `scrollIntoView` aurait
+    // aussi fait défiler la page entière et ramené l'utilisateur en haut.
+    const etape = document.querySelector<HTMLElement>(`nav [data-etape="${active}"]`);
+    const barre = etape?.closest<HTMLElement>("nav");
+    if (!etape || !barre) return;
+    const debut = etape.offsetLeft - barre.offsetLeft;
+    const fin = debut + etape.offsetWidth;
+    if (debut < barre.scrollLeft) {
+      barre.scrollTo({ left: Math.max(0, debut - 8) });
+    } else if (fin > barre.scrollLeft + barre.clientWidth) {
+      barre.scrollTo({ left: fin - barre.clientWidth + 8 });
+    }
   }, [active]);
 
   return active;
