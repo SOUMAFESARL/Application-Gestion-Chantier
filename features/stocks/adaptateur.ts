@@ -1,4 +1,4 @@
-import { api, appeler } from "@/lib/api";
+import { api, appeler, type ReponsePaginee } from "@/lib/api";
 
 import type {
   AchatDirectTerrain,
@@ -510,27 +510,7 @@ function versEtat(c: ChargeEtatStock): DonneesStock {
     enTransit: tr.en_transit,
   }));
 
-  const mouvements: MouvementStock[] = (c.mouvements ?? []).map((m) => {
-    const item: MouvementStock = {
-      id: m.id,
-      horodatage: m.horodatage,
-      projetId: m.projet_id,
-      projetNom: m.projet_nom,
-      articleId: m.article_id,
-      type: m.type,
-      source: m.source,
-      quantite: m.quantite,
-      reference: m.reference,
-      auteur: versPersonne(m.auteur),
-      motif: m.motif,
-      projetDestinationId: m.projet_destination_id,
-      parentId: m.parent_id,
-    };
-    if ("cout_unitaire_centimes" in m) {
-      item.coutUnitaireCentimes = m.cout_unitaire_centimes ?? null;
-    }
-    return item;
-  });
+  const mouvements = versMouvements(c.mouvements);
 
   const inventaires: SessionInventaire[] = (c.inventaires ?? []).map((inv) => ({
     id: inv.id,
@@ -583,9 +563,79 @@ function versEtat(c: ChargeEtatStock): DonneesStock {
   };
 }
 
-export async function lireStock(signal?: AbortSignal): Promise<DonneesStock> {
-  const charge = await api.lire<ChargeEtatStock>("/stocks/etat/", undefined, signal);
-  return versEtat(charge);
+function versMouvements(lignes: ChargeEtatStock["mouvements"]): MouvementStock[] {
+  return (lignes ?? []).map((m) => {
+    const item: MouvementStock = {
+      id: m.id,
+      horodatage: m.horodatage,
+      projetId: m.projet_id,
+      projetNom: m.projet_nom,
+      articleId: m.article_id,
+      type: m.type,
+      source: m.source,
+      quantite: m.quantite,
+      reference: m.reference,
+      auteur: versPersonne(m.auteur),
+      motif: m.motif,
+      projetDestinationId: m.projet_destination_id,
+      parentId: m.parent_id,
+    };
+    if ("cout_unitaire_centimes" in m) {
+      item.coutUnitaireCentimes = m.cout_unitaire_centimes ?? null;
+    }
+    return item;
+  });
+}
+
+// Les indicateurs, la recherche et les exports portent sur toutes les pages.
+type LigneStock<K extends "soldes" | "ruptures" | "mouvements"> =
+  NonNullable<ChargeEtatStock[K]>[number];
+
+async function lirePagesStock<T>(
+  chemin: string,
+  projetId: string | undefined,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const lignes: T[] = [];
+  let nombrePages = 1;
+  for (let page = 1; page <= nombrePages; page++) {
+    const charge = await api.lire<ReponsePaginee<T> | T[]>(
+      chemin,
+      { projet_id: projetId || undefined, page, taille_page: 100 },
+      signal,
+    );
+    if (Array.isArray(charge)) return charge;
+    lignes.push(...charge.resultats);
+    nombrePages = charge.nombre_pages;
+  }
+  return lignes;
+}
+
+export async function lireJournalStock(projetId?: string, signal?: AbortSignal) {
+  const mouvements = await lirePagesStock<LigneStock<"mouvements">>(
+    "/stocks/journal/", projetId, signal,
+  );
+  return versMouvements(mouvements);
+}
+
+export async function lireStock(
+  signal?: AbortSignal,
+  projetId?: string,
+  lectureDetaillee = true,
+): Promise<DonneesStock> {
+  const etat = api.lire<ChargeEtatStock>("/stocks/etat/", undefined, signal);
+  if (!lectureDetaillee) return versEtat(await etat);
+
+  const [charge, soldes, ruptures] = await Promise.all([
+    etat,
+    lirePagesStock<LigneStock<"soldes">>(
+      "/stocks/soldes/", projetId, signal,
+    ),
+    lirePagesStock<LigneStock<"ruptures">>(
+      "/stocks/ruptures/", projetId, signal,
+    ),
+  ]);
+  return versEtat({ ...charge, soldes, ruptures });
 }
 
 export async function creerArticle(saisie: SaisieArticle): Promise<void> {
