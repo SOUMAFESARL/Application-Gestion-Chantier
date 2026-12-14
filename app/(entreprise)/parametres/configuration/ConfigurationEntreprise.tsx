@@ -679,7 +679,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <ChampFormulaire
                   libelle={t("champRaisonSociale")}
@@ -847,7 +847,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
           titre={t("sectionCoordonnees")}
           aide={t("sectionCoordonneesAide")}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid max-w-4xl gap-4 sm:grid-cols-2">
             {pays && (
               <div className="flex flex-col gap-1.5">
                 <Label>{t("champPays")}</Label>
@@ -935,7 +935,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 {listeTelephones.map((tel, index) => (
                   <div
                     key={clesTelephones[index] ?? `ligne-${index}`}
-                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-3 lg:grid-cols-[9.5rem_11.5rem_minmax(0,1fr)_15.5rem] lg:border-0 lg:p-0"
+                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-3 lg:grid-cols-[9.5rem_minmax(11rem,16rem)_minmax(14rem,19rem)_15.5rem] lg:items-center lg:border-0 lg:p-0"
                   >
                     <div className="w-full">
                       <Select
@@ -981,7 +981,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
+                    <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                       <ChampTelephone
                         paysDefaut={pays}
                         international
