@@ -12,7 +12,13 @@
 
 import { api } from "@/lib/api";
 
-import type { CodeMention, DocumentsResolus, ReglageDocuments } from "./types";
+import type {
+  AlignementDocument,
+  CodeMention,
+  DocumentsResolus,
+  PositionVerticaleDocument,
+  ReglageDocuments,
+} from "./types";
 
 /* ------------------------------------------------------------------ *
  * Les charges utiles du serveur — la seule zone en `snake_case`.
@@ -22,8 +28,12 @@ interface ChargeReglage {
   entete_afficher_logo: boolean;
   entete_mentions: string[];
   entete_texte_libre: string;
+  entete_alignement?: AlignementDocument;
+  entete_position_logo?: PositionVerticaleDocument;
   pied_mentions: string[];
   pied_texte_libre: string;
+  pied_alignement?: AlignementDocument;
+  pied_position?: PositionVerticaleDocument;
 }
 
 interface ChargeDocuments {
@@ -41,8 +51,12 @@ function versReglage(charge: ChargeReglage): ReglageDocuments {
     afficherLogo: charge.entete_afficher_logo,
     mentionsEntete: charge.entete_mentions as CodeMention[],
     texteLibreEntete: charge.entete_texte_libre ?? "",
+    enteteAlignement: charge.entete_alignement ?? "GAUCHE",
+    entetePositionLogo: charge.entete_position_logo ?? "HAUT",
     mentionsPied: charge.pied_mentions as CodeMention[],
     texteLibrePied: charge.pied_texte_libre ?? "",
+    piedAlignement: charge.pied_alignement ?? "GAUCHE",
+    piedPosition: charge.pied_position ?? "BAS",
   };
 }
 
@@ -51,8 +65,12 @@ function versCharge(reglage: ReglageDocuments): ChargeReglage {
     entete_afficher_logo: reglage.afficherLogo,
     entete_mentions: reglage.mentionsEntete,
     entete_texte_libre: reglage.texteLibreEntete,
+    entete_alignement: reglage.enteteAlignement,
+    entete_position_logo: reglage.entetePositionLogo,
     pied_mentions: reglage.mentionsPied,
     pied_texte_libre: reglage.texteLibrePied,
+    pied_alignement: reglage.piedAlignement,
+    pied_position: reglage.piedPosition,
   };
 }
 

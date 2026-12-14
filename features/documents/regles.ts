@@ -45,11 +45,15 @@ export function appliquerDocumentsAuPdf(
       ...contenu.entete,
       logo: documents.entete.logoUrl ? contenu.entete.logo : null,
       lignes: documents.entete.lignes,
+      alignement: documents.reglage.enteteAlignement,
+      positionLogo: documents.reglage.entetePositionLogo,
     },
     pied: {
       ...contenu.pied,
       gauche: contenu.entete.emetteur,
       lignes: documents.pied.lignes,
+      alignement: documents.reglage.piedAlignement,
+      position: documents.reglage.piedPosition,
     },
   };
 }
@@ -91,6 +95,10 @@ export function reglagesIdentiques(a: ReglageDocuments, b: ReglageDocuments): bo
     a.afficherLogo === b.afficherLogo &&
     a.texteLibreEntete === b.texteLibreEntete &&
     a.texteLibrePied === b.texteLibrePied &&
+    a.enteteAlignement === b.enteteAlignement &&
+    a.entetePositionLogo === b.entetePositionLogo &&
+    a.piedAlignement === b.piedAlignement &&
+    a.piedPosition === b.piedPosition &&
     a.mentionsEntete.join("|") === b.mentionsEntete.join("|") &&
     a.mentionsPied.join("|") === b.mentionsPied.join("|")
   );

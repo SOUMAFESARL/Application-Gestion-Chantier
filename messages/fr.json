@@ -3970,6 +3970,18 @@
       "titre": "Pied de page",
       "aide": "Les mentions choisies figurent en ligne en bas de chaque page, face à la pagination."
     },
+    "disposition": {
+      "alignement": "Alignement horizontal",
+      "gauche": "À gauche",
+      "centre": "Centré",
+      "droite": "À droite",
+      "positionLogo": "Position du logo",
+      "logoHaut": "En haut",
+      "logoBas": "En bas",
+      "positionPied": "Position verticale",
+      "piedHaut": "En haut",
+      "piedBas": "En bas"
+    },
     "logo": {
       "libelle": "Afficher le logo de l’entreprise",
       "aide": "Sans logo, le nom de l’entreprise s’imprime à sa place."

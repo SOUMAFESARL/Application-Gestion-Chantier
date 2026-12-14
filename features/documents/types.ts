@@ -23,13 +23,20 @@ export const CODES_MENTIONS = [
 
 export type CodeMention = (typeof CODES_MENTIONS)[number];
 
+export type AlignementDocument = "GAUCHE" | "CENTRE" | "DROITE";
+export type PositionVerticaleDocument = "HAUT" | "BAS";
+
 /** Le réglage tel que l'entreprise l'a choisi. L'ordre des mentions est l'ordre d'impression. */
 export interface ReglageDocuments {
   afficherLogo: boolean;
   mentionsEntete: CodeMention[];
   texteLibreEntete: string;
+  enteteAlignement: AlignementDocument;
+  entetePositionLogo: PositionVerticaleDocument;
   mentionsPied: CodeMention[];
   texteLibrePied: string;
+  piedAlignement: AlignementDocument;
+  piedPosition: PositionVerticaleDocument;
 }
 
 /** Le réglage et ce qu'il donne aujourd'hui, avec les valeurs de l'entreprise. */

@@ -128,6 +128,8 @@ export interface DocumentPdf {
      * l'émetteur ; absentes ou vides, l'en-tête garde sa hauteur d'origine.
      */
     lignes?: string[];
+    alignement?: "GAUCHE" | "CENTRE" | "DROITE";
+    positionLogo?: "HAUT" | "BAS";
   };
   /** Ce dont parle le document : son nom, ses pastilles d'état, un chiffre clé. */
   objet: {
@@ -146,6 +148,8 @@ export interface DocumentPdf {
      * le contenu s'arrête plus haut.
      */
     lignes?: string[];
+    alignement?: "GAUCHE" | "CENTRE" | "DROITE";
+    position?: "HAUT" | "BAS";
     droite: (page: number, total: number) => string;
   };
 }
@@ -501,29 +505,55 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
       doc.roundedRect(MARGE, haut, LARGEUR, hauteurCartouche, 2, 2, "F");
 
       if (aIdentite) {
+        const alignEntete = entete.alignement ?? "GAUCHE";
+        const posLogo = entete.positionLogo ?? "HAUT";
+        const alignJs: "left" | "center" | "right" =
+          alignEntete === "CENTRE" ? "center" : alignEntete === "DROITE" ? "right" : "left";
+        const xTexte =
+          alignEntete === "CENTRE"
+            ? MARGE + LARGEUR / 2
+            : alignEntete === "DROITE"
+              ? DROITE - 4
+              : MARGE + 4;
+
         remplir(palette.blanc);
         doc.roundedRect(MARGE, haut, LARGEUR, hauteurIdentite, 2, 2, "F");
-        if (entete.logo) {
-          const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
-          doc.addImage(
-            entete.logo.donnees,
-            "PNG",
-            MARGE + 4,
-            haut + 4,
-            entete.logo.largeur * echelle,
-            entete.logo.hauteur * echelle,
-          );
-        } else if (nomFallback) {
-          police(10, "bold", palette.texte);
-          ecrire(couper(nomFallback, LARGEUR - 8)[0], MARGE + 4, haut + 7.5);
-        }
 
-        if (lignesEnteteCoupees.length > 0) {
-          const debutMentions = haut + 4 + (hauteurLogo > 0 ? hauteurLogo + 2 : 2);
+        const dessinerLogoOuNom = (yBloc: number) => {
+          if (entete.logo) {
+            const echelle = Math.min(34 / entete.logo.largeur, 13 / entete.logo.hauteur);
+            const largLogo = entete.logo.largeur * echelle;
+            const hautLogo = entete.logo.hauteur * echelle;
+            const xLogo =
+              alignEntete === "CENTRE"
+                ? MARGE + (LARGEUR - largLogo) / 2
+                : alignEntete === "DROITE"
+                  ? DROITE - 4 - largLogo
+                  : MARGE + 4;
+            doc.addImage(entete.logo.donnees, "PNG", xLogo, yBloc, largLogo, hautLogo);
+          } else if (nomFallback) {
+            police(10, "bold", palette.texte);
+            ecrire(couper(nomFallback, LARGEUR - 8)[0], xTexte, yBloc + 3.5, { align: alignJs });
+          }
+        };
+
+        const dessinerMentionsBloc = (yBloc: number) => {
+          if (lignesEnteteCoupees.length === 0) return;
           police(6.5, "normal", palette.attenue);
           lignesEnteteCoupees.forEach((ligne, rang) => {
-            ecrire(ligne, MARGE + 4, debutMentions + rang * LIGNE_MENTION);
+            ecrire(ligne, xTexte, yBloc + rang * LIGNE_MENTION, { align: alignJs });
           });
+        };
+
+        if (posLogo === "BAS" && lignesEnteteCoupees.length > 0) {
+          const debutMentions = haut + 5.5;
+          dessinerMentionsBloc(debutMentions);
+          const yLogo = debutMentions + hauteurMentions + 1;
+          dessinerLogoOuNom(yLogo);
+        } else {
+          dessinerLogoOuNom(haut + 4);
+          const debutMentions = haut + 4 + (hauteurLogo > 0 ? hauteurLogo + 2 : 2);
+          dessinerMentionsBloc(debutMentions);
         }
 
         tracer(palette.filet, 0.3);
@@ -581,26 +611,53 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
     const { entete: ent } = contenu;
     const haut = y;
     let curseur = haut;
+    const alignEntete = ent.alignement ?? "GAUCHE";
+    const posLogo = ent.positionLogo ?? "HAUT";
+    const alignJs: "left" | "center" | "right" =
+      alignEntete === "CENTRE" ? "center" : alignEntete === "DROITE" ? "right" : "left";
+    const xTexte =
+      alignEntete === "CENTRE"
+        ? MARGE + LARGEUR / 2
+        : alignEntete === "DROITE"
+          ? DROITE
+          : MARGE;
 
-    // En-tete pure d'entreprise (logo ou nom + mentions configurees), sans titre de document dedans.
-    if (ent.logo) {
-      const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
-      const largeur = ent.logo.largeur * echelle;
-      const hauteur = ent.logo.hauteur * echelle;
-      doc.addImage(ent.logo.donnees, "PNG", MARGE, haut, largeur, hauteur);
-      curseur = haut + hauteur + 2;
-    } else if (nomFallback) {
-      police(10.5, "bold", palette.texte);
-      ecrire(couper(nomFallback, LARGEUR)[0], MARGE, haut + 4.5);
-      curseur = haut + 7;
-    }
+    const dessinerLogoOuNomStd = () => {
+      if (ent.logo) {
+        const echelle = Math.min(34 / ent.logo.largeur, 16 / ent.logo.hauteur);
+        const largeur = ent.logo.largeur * echelle;
+        const hauteur = ent.logo.hauteur * echelle;
+        const xLogo =
+          alignEntete === "CENTRE"
+            ? MARGE + (LARGEUR - largeur) / 2
+            : alignEntete === "DROITE"
+              ? DROITE - largeur
+              : MARGE;
+        doc.addImage(ent.logo.donnees, "PNG", xLogo, curseur, largeur, hauteur);
+        curseur += hauteur + 2;
+      } else if (nomFallback) {
+        police(10.5, "bold", palette.texte);
+        ecrire(couper(nomFallback, LARGEUR)[0], xTexte, curseur + 4.5, { align: alignJs });
+        curseur += 7;
+      }
+    };
 
-    if (lignesEnteteCoupees.length > 0) {
+    const dessinerMentionsStd = () => {
+      if (lignesEnteteCoupees.length === 0) return;
       police(6.5, "normal", palette.attenue);
       lignesEnteteCoupees.forEach((ligne, rang) => {
-        ecrire(ligne, MARGE, curseur + 2.5 + rang * LIGNE_MENTION);
+        ecrire(ligne, xTexte, curseur + 2.5 + rang * LIGNE_MENTION, { align: alignJs });
       });
       curseur += lignesEnteteCoupees.length * LIGNE_MENTION + 3;
+    };
+
+    // En-tete pure d'entreprise (logo ou nom + mentions configurees), selon sa disposition.
+    if (posLogo === "BAS") {
+      dessinerMentionsStd();
+      dessinerLogoOuNomStd();
+    } else {
+      dessinerLogoOuNomStd();
+      dessinerMentionsStd();
     }
 
     const ordonneeFilet = Math.max(curseur, haut + 6);
@@ -946,19 +1003,43 @@ async function dessinerDocumentPdf(contenu: DocumentPdf) {
   function dessinerPied() {
     const total = doc.getNumberOfPages();
     const hauteurMentions = Math.max(lignesPiedCoupees.length, 1) * LIGNE_MENTION;
+    const alignPied = contenu.pied.alignement ?? "GAUCHE";
+    const posPied = contenu.pied.position ?? "BAS";
+    const alignJs: "left" | "center" | "right" =
+      alignPied === "CENTRE" ? "center" : alignPied === "DROITE" ? "right" : "left";
+    const xMentions =
+      alignPied === "CENTRE" ? MARGE + LARGEUR / 2 : alignPied === "DROITE" ? DROITE : MARGE;
+
     for (let page = 1; page <= total; page += 1) {
       doc.setPage(page);
-      const haut = PAGE_HAUTEUR - 10 - hauteurMentions;
-      tracer(palette.filet);
-      doc.line(MARGE, haut, DROITE, haut);
-      if (lignesPiedCoupees.length > 0) {
+      if (posPied === "HAUT" && lignesPiedCoupees.length > 0) {
+        const yMentions = PAGE_HAUTEUR - 14 - hauteurMentions;
+        const yFilet = yMentions + hauteurMentions + 1.5;
         police(6.5, "normal", palette.attenue);
         lignesPiedCoupees.forEach((ligne, rang) => {
-          ecrire(ligne, MARGE, haut + 4 + rang * LIGNE_MENTION);
+          ecrire(ligne, xMentions, yMentions + rang * LIGNE_MENTION, { align: alignJs });
         });
+        tracer(palette.filet);
+        doc.line(MARGE, yFilet, DROITE, yFilet);
+        police(7, "normal", palette.attenue);
+        ecrire(contenu.pied.droite(page, total), DROITE, yFilet + 4, { align: "right" });
+      } else {
+        const haut = PAGE_HAUTEUR - 10 - hauteurMentions;
+        tracer(palette.filet);
+        doc.line(MARGE, haut, DROITE, haut);
+        if (lignesPiedCoupees.length > 0) {
+          police(6.5, "normal", palette.attenue);
+          lignesPiedCoupees.forEach((ligne, rang) => {
+            ecrire(ligne, xMentions, haut + 4 + rang * LIGNE_MENTION, { align: alignJs });
+          });
+        }
+        police(7, "normal", palette.attenue);
+        if (alignPied === "DROITE" && lignesPiedCoupees.length > 0) {
+          ecrire(contenu.pied.droite(page, total), MARGE, haut + 4, { align: "left" });
+        } else {
+          ecrire(contenu.pied.droite(page, total), DROITE, haut + 4, { align: "right" });
+        }
       }
-      police(7, "normal", palette.attenue);
-      ecrire(contenu.pied.droite(page, total), DROITE, haut + 4, { align: "right" });
     }
   }
 

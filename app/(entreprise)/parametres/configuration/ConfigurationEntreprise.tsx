@@ -935,7 +935,7 @@ export function ConfigurationEntreprise({ integre = false }: { integre?: boolean
                 {listeTelephones.map((tel, index) => (
                   <div
                     key={clesTelephones[index] ?? `ligne-${index}`}
-                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-3 lg:grid-cols-[9.5rem_minmax(11rem,16rem)_minmax(14rem,19rem)_15.5rem] lg:items-center lg:border-0 lg:p-0"
+                    className="flex flex-col gap-2 rounded-cadre border border-border/40 p-3 sm:grid sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-3 lg:grid-cols-[9.5rem_minmax(10rem,14rem)_minmax(19rem,22rem)_15.5rem] lg:items-center lg:border-0 lg:p-0"
                   >
                     <div className="w-full">
                       <Select
