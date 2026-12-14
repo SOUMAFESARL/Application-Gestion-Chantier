@@ -10,7 +10,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useDroits } from "@/features/habilitations";
 import {
-  colonnesDeMatrice,
   creerRole,
   gestesSurRole,
   listerModulesEntreprise,
@@ -167,7 +166,6 @@ export default function ParametresRolesPage() {
     );
   }
 
-  const colonnes = colonnesDeMatrice(roles, catalogue);
   const peutGerer = peutCode("administration.roles_gerer");
   const gestesRole = (r: RoleItem) => gestesSurRole(r, { estDirection }, catalogue);
 
@@ -200,7 +198,6 @@ export default function ParametresRolesPage() {
 
       <MatricePermissionsTable
         roles={roles}
-        colonnes={colonnes}
         gestes={gestesRole}
         onOuvrirRole={setRoleAEditer}
         onSupprimerRole={handleDemandeSuppression}

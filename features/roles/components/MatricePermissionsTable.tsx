@@ -4,17 +4,11 @@ import { AlertCircle, Eye, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { permissionsDuModule } from "../regles";
-import type { ColonneMatrice, gestesSurRole } from "../regles";
+import type { gestesSurRole } from "../regles";
 import type { RoleItem } from "../types";
-
-/** Une cellule : le nombre de permissions accordées, plus marqué dès qu'il y en a une. */
-const PASTILLE = "inline-flex items-center rounded-sm border px-2 py-1 text-xs font-medium whitespace-nowrap";
 
 interface Props {
   roles: RoleItem[];
-  colonnes: ColonneMatrice[];
   onOuvrirRole: (role: RoleItem) => void;
   onSupprimerRole?: (role: RoleItem) => void;
   gestes: (role: RoleItem) => ReturnType<typeof gestesSurRole>;
@@ -22,7 +16,6 @@ interface Props {
 
 export function MatricePermissionsTable({
   roles,
-  colonnes,
   onOuvrirRole,
   onSupprimerRole,
   gestes,
@@ -30,23 +23,14 @@ export function MatricePermissionsTable({
   const t = useTranslations("roles");
 
   return (
-    <div className="w-full overflow-x-auto rounded-md border border-neutral-200 bg-neutral-0 shadow-sm">
-      <table className="w-full min-w-[980px] border-collapse text-xs">
+    <div className="w-full overflow-x-auto rounded-cadre border border-neutral-200 bg-card shadow-sm">
+      <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            <th className="sticky left-0 z-2 min-w-[220px] border-b-2 border-neutral-200 bg-neutral-50 px-2 py-3 text-left font-semibold whitespace-nowrap text-neutral-700 shadow-[1px_0_0_var(--color-neutral-200)]">
+            <th className="border-b-2 border-neutral-200 bg-neutral-50 px-4 py-3 text-left text-xs font-semibold text-neutral-700">
               {t("role")}
             </th>
-            {colonnes.map((col) => (
-              <th
-                key={col.code}
-                className="border-b-2 border-neutral-200 bg-neutral-50 px-2 py-3 text-center font-semibold whitespace-nowrap text-neutral-700"
-                title={col.description}
-              >
-                {col.libelle}
-              </th>
-            ))}
-            <th className="min-w-[100px] border-b-2 border-neutral-200 bg-neutral-50 px-2 py-3 pr-3 text-right font-semibold whitespace-nowrap text-neutral-700">
+            <th className="w-28 border-b-2 border-neutral-200 bg-neutral-50 px-4 py-3 text-right text-xs font-semibold whitespace-nowrap text-neutral-700">
               {t("actions")}
             </th>
           </tr>
@@ -54,15 +38,18 @@ export function MatricePermissionsTable({
         <tbody>
           {roles.map((role) => {
             const g = gestes(role);
+            const libelleAction = g.modifiable
+              ? `${t("modifier")} ${role.libelle}`
+              : `${t("consulter")} ${role.libelle}`;
 
             return (
               <tr
                 key={role.id}
-                className="group border-b border-neutral-200 transition-colors hover:bg-neutral-50"
+                className="group border-b border-neutral-200 transition-colors last:border-b-0 hover:bg-neutral-50"
               >
-                <td className="sticky left-0 z-1 bg-neutral-0 px-2 py-3 shadow-[1px_0_0_var(--color-neutral-200)] group-hover:bg-neutral-50">
+                <td className="px-4 py-3">
                   <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-900">
                       <span>{role.libelle}</span>
                       {role.est_systeme ? (
                         <Badge variante="neutre">{t("systeme")}</Badge>
@@ -83,71 +70,44 @@ export function MatricePermissionsTable({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-neutral-500">
-                      <span>{role.code}</span>
-                      <span>•</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                       <span>{t("utilisateursCount", { n: role.nb_utilisateurs })}</span>
+                      {role.description && (
+                        <>
+                          <span>•</span>
+                          <span className="line-clamp-1">{role.description}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </td>
 
-                {colonnes.map((col) => {
-                  const libelles = permissionsDuModule(role, col.code).map((p) => p.libelle);
-                  const titreCellule =
-                    libelles.length > 0 ? libelles.join(", ") : t("aucunePermission");
-
-                  return (
-                    <td key={col.code} className="p-2 text-center" title={titreCellule}>
-                      <span
-                        aria-label={`${role.libelle} — ${col.libelle} : ${titreCellule}`}
-                        className={cn(
-                          PASTILLE,
-                          libelles.length > 0
-                            ? "border-secondary-200 bg-secondary-50 text-secondary-700"
-                            : "border-neutral-200 bg-neutral-100 text-neutral-600",
-                        )}
-                      >
-                        {t("nbPermissions", { n: libelles.length })}
-                      </span>
-                    </td>
-                  );
-                })}
-
-                <td className="px-3 py-2 text-right whitespace-nowrap">
-                  <div className="flex items-center justify-end gap-1">
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <span className="flex items-center justify-end gap-1">
                     <Button
                       type="button"
-                      variant="outline"
-                      size="sm"
+                      variant="ghost"
+                      size="icon-sm"
                       onClick={() => onOuvrirRole(role)}
-                      aria-label={
-                        g.modifiable
-                          ? `${t("modifier")} ${role.libelle}`
-                          : `${t("consulter")} ${role.libelle}`
-                      }
-                      title={
-                        g.modifiable
-                          ? `${t("modifier")} ${role.libelle}`
-                          : `${t("consulter")} ${role.libelle}`
-                      }
+                      aria-label={libelleAction}
+                      title={libelleAction}
                     >
-                      {g.modifiable ? <Pencil className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
-                      {g.modifiable ? t("modifier") : t("consulter")}
+                      {g.modifiable ? <Pencil /> : <Eye />}
                     </Button>
                     {onSupprimerRole && g.supprimable && (
                       <Button
                         type="button"
-                        variant="destructive"
-                        size="sm"
+                        variant="ghost"
+                        size="icon-sm"
                         onClick={() => onSupprimerRole(role)}
                         aria-label={`${t("supprimer")} ${role.libelle}`}
                         title={`${t("supprimer")} ${role.libelle}`}
+                        className="text-erreur hover:text-erreur"
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                        {t("supprimer")}
+                        <Trash2 />
                       </Button>
                     )}
-                  </div>
+                  </span>
                 </td>
               </tr>
             );
