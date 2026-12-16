@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Clock, Eye, LoaderCircle, Pause, Play, Send, Trash2, UserPlus } from "lucide-react";
+import { Ban, CheckCircle2, Clock, Eye, Pause, Play, Send, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -12,19 +12,11 @@ import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
-import { Badge, EtatChargement, TexteTronque } from "@/components/ui";
+import { Badge, EtatChargement, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -263,25 +255,31 @@ export default function PageCollaborateurs() {
     return colonne.columns([
       colonne.accessor("nomComplet", {
         header: t("colonneNom"),
+        meta: { largeur: "principale" },
         cell: ({ row }) => {
           const nom = row.original.nomComplet || t("collaborateurInvite");
           return (
-            <div className="flex items-center gap-3">
+            <div className="flex w-full min-w-0 items-center gap-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-[13px] font-bold text-primary-700">
                 {initiales(nom)}
               </div>
-              <div className="flex min-w-0 flex-col items-start">
+              <div className="flex min-w-0 flex-1 flex-col items-start">
                 <Link
                   href={`/parametres/collaborateurs/${row.original.id}`}
-                  className="no-underline hover:underline"
+                  className="max-w-full no-underline hover:underline"
                 >
                   <TexteTronque
                     texte={nom}
+                    variante="colonne"
                     dansElementInteractif
                     className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                   />
                 </Link>
-                <TexteTronque texte={row.original.email} className="text-xs text-neutral-500" />
+                <TexteTronque
+                  texte={row.original.email}
+                  variante="colonne"
+                  className="text-xs text-neutral-500"
+                />
               </div>
             </div>
           );
@@ -289,26 +287,33 @@ export default function PageCollaborateurs() {
       }),
       colonne.accessor("telephone", {
         header: t("colonneTelephone"),
-        meta: { classe: "tabular-nums whitespace-nowrap text-neutral-700" },
-        cell: ({ getValue }) => afficherTelephone(getValue()) || t("telephoneInconnu"),
+        meta: { largeur: "moyenne", classe: "tabular-nums whitespace-nowrap text-neutral-700" },
+        cell: ({ getValue }) => (
+          <TexteTronque
+            texte={afficherTelephone(getValue()) || t("telephoneInconnu")}
+            variante="colonne"
+          />
+        ),
       }),
       colonne.accessor("role", {
         header: t("colonneRole"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => <Badge variante="neutre">{libelleRole(row.original)}</Badge>,
       }),
       colonne.accessor("statut", {
         header: t("colonneStatut"),
+        meta: { largeur: "icone" },
         cell: ({ getValue }) => <IconeStatutCollaborateur statut={getValue()} />,
       }),
       colonne.accessor("creeLe", {
         header: t("colonneDate"),
-        meta: { classe: "tabular-nums whitespace-nowrap text-neutral-600" },
+        meta: { largeur: "date", classe: "tabular-nums whitespace-nowrap text-neutral-600" },
         cell: ({ getValue }) => formaterDate(getValue()),
       }),
       colonne.display({
         id: "actions",
         header: t("colonneActions"),
-        meta: { classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => {
           const c = row.original;
           const nom = c.nomComplet || c.email;
@@ -476,161 +481,140 @@ export default function PageCollaborateurs() {
 
       {modaux}
 
-      {/* Modale d'ajout */}
-      <Dialog
-        open={modaleOuverte}
-        onOpenChange={(ouverte) => !ajoutEnCours && setModaleOuverte(ouverte)}
-      >
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>{t("ajouterTitre")}</DialogTitle>
-            <DialogDescription>{t("ajouterSousTitre")}</DialogDescription>
-          </DialogHeader>
+      {/* Tiroir unifié d'ajout de collaborateur */}
+      <Form {...form}>
+        <TiroirFormulaire
+          ouverte={modaleOuverte}
+          onFermer={() => {
+            if (!ajoutEnCours) setModaleOuverte(false);
+          }}
+          modifie={form.formState.isDirty}
+          taille="md"
+          titre={t("ajouterTitre")}
+          description={t("ajouterSousTitre")}
+          formId={FORM_AJOUT_ID}
+          onSubmit={form.handleSubmit((valeurs) => ajout.mutate(valeurs))}
+          enCours={ajoutEnCours}
+          libelleAnnuler={t("boutonAnnuler")}
+          libelleValider={t("boutonValider")}
+          libelleEnCours={t("ajoutEnCours")}
+          classeCorps="gap-5"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="prenom"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("champPrenom")}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      maxLength={LONGUEUR_MAX_NOM}
+                      placeholder={t("placeholderPrenom")}
+                      disabled={ajoutEnCours}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-          <Form {...form}>
-            <form
-              id={FORM_AJOUT_ID}
-              onSubmit={form.handleSubmit((valeurs) => ajout.mutate(valeurs))}
-              noValidate
-              className="flex flex-col gap-5"
-            >
-              <div className="grid gap-5 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="prenom"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("champPrenom")}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          autoComplete="off"
-                          maxLength={LONGUEUR_MAX_NOM}
-                          placeholder={t("placeholderPrenom")}
-                          disabled={ajoutEnCours}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <FormField
+              control={form.control}
+              name="nom"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t("champNom")} <Requis />
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      maxLength={LONGUEUR_MAX_NOM}
+                      placeholder={t("placeholderNom")}
+                      disabled={ajoutEnCours}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
 
-                <FormField
-                  control={form.control}
-                  name="nom"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("champNom")} <Requis />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          autoComplete="off"
-                          maxLength={LONGUEUR_MAX_NOM}
-                          placeholder={t("placeholderNom")}
-                          disabled={ajoutEnCours}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("champEmail")} <Requis />
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="email"
+                    inputMode="email"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder={t("placeholderEmail")}
+                    disabled={ajoutEnCours}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t("champEmail")} <Requis />
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type="email"
-                        inputMode="email"
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        placeholder={t("placeholderEmail")}
-                        disabled={ajoutEnCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+          {/* `ChampTelephone` porte son propre libellé et son message :
+              il reçoit l'erreur du schéma plutôt que `FormLabel`. Il
+              stocke du E.164, dont le serveur a besoin pour WhatsApp. */}
+          <FormField
+            control={form.control}
+            name="telephone"
+            render={({ field, fieldState }) => (
+              <ChampTelephone
+                libelle={t("champTelephone")}
+                paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
+                international
+                valeur={field.value}
+                onChange={field.onChange}
+                erreur={fieldState.error?.message}
+                disabled={ajoutEnCours}
+                required
               />
+            )}
+          />
 
-              {/* `ChampTelephone` porte son propre libellé et son message :
-                  il reçoit l'erreur du schéma plutôt que `FormLabel`. Il
-                  stocke du E.164, dont le serveur a besoin pour WhatsApp. */}
-              <FormField
-                control={form.control}
-                name="telephone"
-                render={({ field, fieldState }) => (
-                  <ChampTelephone
-                    libelle={t("champTelephone")}
-                    paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
-                    international
+          <FormField
+            control={form.control}
+            name="role"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("champRole")} <Requis />
+                </FormLabel>
+                <FormControl>
+                  <Combobox
+                    options={optionsRoles}
                     valeur={field.value}
                     onChange={field.onChange}
-                    erreur={fieldState.error?.message}
+                    onBlur={field.onBlur}
+                    placeholder={t("champRoleChoisir")}
+                    placeholderRecherche={t("champRoleRecherche")}
+                    aucunResultat={t("champRoleAucun")}
                     disabled={ajoutEnCours}
-                    required
                   />
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t("champRole")} <Requis />
-                    </FormLabel>
-                    <FormControl>
-                      <Combobox
-                        options={optionsRoles}
-                        valeur={field.value}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        placeholder={t("champRoleChoisir")}
-                        placeholderRecherche={t("champRoleRecherche")}
-                        aucunResultat={t("champRoleAucun")}
-                        disabled={ajoutEnCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </form>
-          </Form>
-
-          <DialogFooter className="gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModaleOuverte(false)}
-              disabled={ajoutEnCours}
-            >
-              {t("boutonAnnuler")}
-            </Button>
-            <Button
-              type="submit"
-              form={FORM_AJOUT_ID}
-              disabled={ajoutEnCours}
-              aria-busy={ajoutEnCours}
-            >
-              {ajoutEnCours && <LoaderCircle className="animate-spin" />}
-              {ajoutEnCours ? t("ajoutEnCours") : t("boutonValider")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </TiroirFormulaire>
+      </Form>
     </div>
   );
 }

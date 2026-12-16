@@ -8,18 +8,11 @@ import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Label } from "@/components/ui/label";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -216,33 +209,43 @@ export function ListeModules() {
       colonne.columns([
         colonne.accessor("ordre", {
           header: t("parametres.modules.colonneOrdre"),
-          meta: { classe: "text-right" },
+          meta: { largeur: "icone", classe: "text-right" },
           cell: ({ getValue }) => <span className="tabular-nums font-mono">{getValue()}</span>,
         }),
         colonne.accessor("libelle", {
           header: t("parametres.modules.colonneModule"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
-            <span className="flex flex-col items-start">
+            <span className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.libelle}
+                variante="colonne"
                 className="font-semibold text-neutral-900"
               />
-              <code className="text-xs text-neutral-600">{row.original.code}</code>
+              <TexteTronque
+                texte={row.original.code}
+                variante="colonne"
+                className="font-mono text-xs text-neutral-600"
+              />
             </span>
           ),
         }),
         colonne.accessor("icone", {
           header: t("parametres.modules.colonneIcone"),
-          cell: ({ getValue }) => <code className="font-mono text-xs">{getValue()}</code>,
+          meta: { largeur: "moyenne" },
+          cell: ({ getValue }) => (
+            <TexteTronque texte={getValue()} variante="colonne" className="font-mono text-xs" />
+          ),
         }),
         colonne.accessor("description", {
           header: t("parametres.modules.colonneDescription"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => <span className="line-clamp-2">{getValue()}</span>,
+          meta: { largeur: "etendue", classe: "text-neutral-700" },
+          cell: ({ getValue }) => <TexteTronque texte={getValue()} variante="colonne" />,
         }),
         colonne.display({
           id: "permissions",
           header: t("parametres.modules.colonnePermissions"),
+          meta: { largeur: "moyenne" },
           cell: ({ row }) => {
             const perms = row.original.permissions ?? [];
             const codes = perms.map((p) => p.code).join(", ");
@@ -255,21 +258,22 @@ export function ListeModules() {
         }),
         colonne.accessor("statut", {
           header: t("parametres.modules.colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_STATUT_MODULE[getValue()]}`}>
-              {t(`parametres.modules.statut.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_MODULE[getValue()]}`}>
+              <TexteTronque texte={t(`parametres.modules.statut.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor("creeLe", {
           header: t("parametres.modules.colonneCreeLe"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "date", classe: "text-neutral-700 tabular-nums" },
           cell: ({ getValue }) => formaterDate(getValue()),
         }),
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("parametres.modules.colonneActions")}</span>,
-          meta: { classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actionsLarges", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => {
             const cible = row.original;
             return (
@@ -423,251 +427,235 @@ export function ListeModules() {
         }
       />
 
-      {/* Modale Formulaire (Création / Modification) */}
-      <Dialog open={action?.type === "formulaire"} onOpenChange={(o) => !o && fermer()}>
-        <DialogContent className="sm:max-w-[540px]">
-          <DialogHeader>
-            <DialogTitle>
-              {enModification
-                ? t("parametres.modules.formulaire.titreModification", {
-                    libelle: enModification.libelle,
-                  })
-                : t("parametres.modules.formulaire.titreCreation")}
-            </DialogTitle>
-          </DialogHeader>
-          <form
-            id={ID_FORM_MODULE}
-            noValidate
-            onSubmit={formulaire.handleSubmit((valeurs) => {
-              setErreurAction(null);
-              enregistrement.mutate({ id: enModification?.id ?? null, valeurs });
-            })}
-            className="flex flex-col"
-          >
-            <p className="mb-4 text-sm text-neutral-600">
-              {enModification
-                ? t("parametres.modules.formulaire.descriptionModification", {
-                    code: enModification.code,
-                  })
-                : t("parametres.modules.formulaire.descriptionCreation")}
+      {/* Tiroir Formulaire (Création / Modification) */}
+      <TiroirFormulaire
+        ouverte={action?.type === "formulaire"}
+        onFermer={fermer}
+        modifie={formulaire.formState.isDirty}
+        taille="md"
+        titre={
+          enModification
+            ? t("parametres.modules.formulaire.titreModification", {
+                libelle: enModification.libelle,
+              })
+            : t("parametres.modules.formulaire.titreCreation")
+        }
+        description={
+          enModification
+            ? t("parametres.modules.formulaire.descriptionModification", {
+                code: enModification.code,
+              })
+            : t("parametres.modules.formulaire.descriptionCreation")
+        }
+        formId={ID_FORM_MODULE}
+        onSubmit={formulaire.handleSubmit((valeurs) => {
+          setErreurAction(null);
+          enregistrement.mutate({ id: enModification?.id ?? null, valeurs });
+        })}
+        enCours={enregistrement.isPending}
+        libelleAnnuler={t("parametres.modules.formulaire.annuler")}
+        libelleValider={
+          enModification
+            ? t("parametres.modules.formulaire.confirmerModification")
+            : t("parametres.modules.formulaire.confirmerCreation")
+        }
+        libelleEnCours={t("parametres.modules.formulaire.enCours")}
+      >
+        <ChampFormulaire
+          libelle={t("parametres.modules.formulaire.libelle")}
+          taille="md"
+          required
+          placeholder={t("parametres.modules.formulaire.libellePlaceholder")}
+          erreur={errors.libelle?.message}
+          disabled={enregistrement.isPending}
+          {...formulaire.register("libelle")}
+        />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={idDescription}>
+            {t("parametres.modules.formulaire.description")}
+            <span className="ml-0.5 text-erreur" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <Textarea
+            id={idDescription}
+            rows={3}
+            required
+            aria-required
+            aria-invalid={errors.description ? true : undefined}
+            aria-describedby={errors.description ? idErreurDescription : undefined}
+            placeholder={t("parametres.modules.formulaire.descriptionPlaceholder")}
+            disabled={enregistrement.isPending}
+            {...formulaire.register("description")}
+          />
+          {errors.description && (
+            <p id={idErreurDescription} className="m-0 text-xs font-medium text-erreur">
+              {errors.description.message}
             </p>
-            <ChampFormulaire
-              libelle={t("parametres.modules.formulaire.libelle")}
-              taille="md"
-              required
-              placeholder={t("parametres.modules.formulaire.libellePlaceholder")}
-              erreur={errors.libelle?.message}
-              disabled={enregistrement.isPending}
-              {...formulaire.register("libelle")}
-            />
-            <div className="mb-4 flex flex-col gap-1">
-              <label className="text-sm font-semibold text-neutral-800" htmlFor={idDescription}>
-                {t("parametres.modules.formulaire.description")}
-                <span className="ml-0.5 text-erreur" aria-hidden="true">
-                  *
-                </span>
-              </label>
-              <Textarea
-                id={idDescription}
-                rows={3}
-                required
-                aria-required
-                aria-invalid={errors.description ? true : undefined}
-                aria-describedby={errors.description ? idErreurDescription : undefined}
-                placeholder={t("parametres.modules.formulaire.descriptionPlaceholder")}
-                disabled={enregistrement.isPending}
-                {...formulaire.register("description")}
-              />
-              {errors.description && (
-                <p id={idErreurDescription} className="text-xs font-medium text-erreur">
-                  {errors.description.message}
-                </p>
-              )}
-            </div>
-            <ChampFormulaire
-              libelle={t("parametres.modules.formulaire.ordre")}
-              type="number"
-              min={0}
-              max={999}
-              required
-              placeholder={t("parametres.modules.formulaire.ordrePlaceholder")}
-              erreur={errors.ordre?.message}
-              disabled={enregistrement.isPending}
-              {...formulaire.register("ordre")}
-            />
-            <div className="mb-4 flex flex-col gap-1">
-              <ChampFormulaire
-                libelle={t("parametres.modules.formulaire.icone")}
-                type="text"
-                required
-                placeholder={t("parametres.modules.formulaire.iconePlaceholder")}
-                erreur={errors.icone?.message}
-                disabled={enregistrement.isPending}
-                {...formulaire.register("icone")}
-              />
-              <span className="text-xs text-neutral-600">
-                {t("parametres.modules.formulaire.iconeAide")}
-              </span>
-            </div>
-            {erreurAction && (
-              <Alert variant="erreur" className="mb-2">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreurAction}</AlertDescription>
-              </Alert>
-            )}
-          </form>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer}>
-              {t("parametres.modules.formulaire.annuler")}
-            </Button>
-            <Button
-              type="submit"
-              form={ID_FORM_MODULE}
-              enCours={enregistrement.isPending}
-            >
-              {enregistrement.isPending
-                ? t("parametres.modules.formulaire.enCours")
-                : enModification
-                  ? t("parametres.modules.formulaire.confirmerModification")
-                  : t("parametres.modules.formulaire.confirmerCreation")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          )}
+        </div>
+        <ChampFormulaire
+          libelle={t("parametres.modules.formulaire.ordre")}
+          type="number"
+          min={0}
+          max={999}
+          required
+          placeholder={t("parametres.modules.formulaire.ordrePlaceholder")}
+          erreur={errors.ordre?.message}
+          disabled={enregistrement.isPending}
+          {...formulaire.register("ordre")}
+        />
+        <ChampFormulaire
+          libelle={t("parametres.modules.formulaire.icone")}
+          type="text"
+          required
+          placeholder={t("parametres.modules.formulaire.iconePlaceholder")}
+          aide={t("parametres.modules.formulaire.iconeAide")}
+          erreur={errors.icone?.message}
+          disabled={enregistrement.isPending}
+          {...formulaire.register("icone")}
+        />
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
-      {/* Modale Permissions rattachées */}
+      {/* Tiroir Permissions rattachées */}
       {action?.type === "permissions" && (
-        <Dialog open={true} onOpenChange={(o) => !o && fermer()}>
-          <DialogContent className="sm:max-w-[540px]">
-            <DialogHeader>
-              <DialogTitle>
-                {action.etape === "confirmation"
-                  ? t("parametres.modules.permissionsModal.titreConfirmation")
-                  : t("parametres.modules.permissionsModal.titre", {
-                      libelle: action.module.libelle,
-                    })}
-              </DialogTitle>
-            </DialogHeader>
-            {action.etape === "selection" ? (
-              requetePermissions.isPending ? (
-                <EtatChargement />
-              ) : rattachables.length === 0 ? (
-                <p className="text-sm text-neutral-600">
-                  {t("parametres.modules.aucunePermissionRattachable", {
-                    code: action.module.code,
-                  })}
-                </p>
-              ) : (
-                <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto pr-1">
-                  {rattachables.map((perm) => {
-                    const code = perm.code.toLowerCase();
-                    const coche = action.codesChoisis.includes(code);
-                    return (
-                      <div key={perm.id} className="flex items-start gap-2 border-b border-neutral-100 py-1.5 last:border-b-0">
-                        <Checkbox
-                          id={`perm-${perm.id}`}
-                          checked={coche}
-                          onCheckedChange={(c) => {
-                            const nouveaux = c
-                              ? [...action.codesChoisis, code]
-                              : action.codesChoisis.filter((x) => x !== code);
-                            setAction({ ...action, codesChoisis: nouveaux });
-                          }}
-                          className="mt-0.5"
-                        />
-                        <Label
-                          htmlFor={`perm-${perm.id}`}
-                          className="flex cursor-pointer flex-col text-sm"
-                        >
-                          <span className="flex items-center gap-2 font-medium text-neutral-900">
-                            {perm.libelle}
-                            {!perm.actif && (
-                              <span className="text-xs text-neutral-500">
-                                ({t("parametres.modules.permissionInactive")})
-                              </span>
-                            )}
-                          </span>
-                          <span className="font-mono text-xs text-neutral-600">{perm.code}</span>
-                        </Label>
-                      </div>
-                    );
-                  })}
-                </div>
-              )
+        <TiroirFormulaire
+          ouverte
+          onFermer={fermer}
+          taille="md"
+          titre={
+            action.etape === "confirmation"
+              ? t("parametres.modules.permissionsModal.titreConfirmation")
+              : t("parametres.modules.permissionsModal.titre", {
+                  libelle: action.module.libelle,
+                })
+          }
+          enCours={rattachement.isPending}
+          libelleAnnuler={t("parametres.modules.permissionsModal.annuler")}
+          libelleValider={
+            action.etape === "confirmation"
+              ? t("parametres.modules.permissionsModal.confirmer")
+              : t("parametres.modules.permissionsModal.continuer")
+          }
+          varianteValider={
+            action.etape === "confirmation" && diffPerms.retires.length > 0
+              ? "destructive"
+              : "default"
+          }
+          desactiverValidation={
+            action.etape === "selection" && (rienChangePerms || requetePermissions.isPending)
+          }
+          onValider={() => {
+            if (action.etape === "confirmation") {
+              rattachement.mutate({
+                id: action.module.id,
+                codes: action.codesChoisis,
+              });
+            } else {
+              setAction({ ...action, etape: "confirmation" });
+            }
+          }}
+          piedSupplementaire={
+            action.etape === "confirmation" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAction({ ...action, etape: "selection" })}
+                disabled={rattachement.isPending}
+              >
+                {t("parametres.modules.permissionsModal.retour")}
+              </Button>
+            ) : undefined
+          }
+        >
+          {action.etape === "selection" ? (
+            requetePermissions.isPending ? (
+              <EtatChargement />
+            ) : rattachables.length === 0 ? (
+              <p className="m-0 text-sm text-neutral-600">
+                {t("parametres.modules.aucunePermissionRattachable", {
+                  code: action.module.code,
+                })}
+              </p>
             ) : (
-              <div className="flex flex-col gap-3">
-                {diffPerms.ajoutes.length > 0 && (
-                  <Alert variant="information">
-                    <Info aria-hidden="true" />
-                    <AlertDescription>
-                      {t("parametres.modules.confirmationAjout", {
-                        n: diffPerms.ajoutes.length,
-                      })}
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {diffPerms.retires.length > 0 && (
-                  <Alert variant="avertissement">
-                    <AlertTriangle aria-hidden="true" />
-                    <AlertDescription>
-                      {t("parametres.modules.confirmationRetrait", {
-                        n: diffPerms.retires.length,
-                        module: action.module.libelle,
-                        codes: diffPerms.retires.join(", "),
-                      })}
-                    </AlertDescription>
-                  </Alert>
-                )}
+              <div className="flex flex-col gap-2">
+                {rattachables.map((perm) => {
+                  const code = perm.code.toLowerCase();
+                  const coche = action.codesChoisis.includes(code);
+                  return (
+                    <div
+                      key={perm.id}
+                      className="flex items-start gap-2 border-b border-neutral-100 py-1.5 last:border-b-0"
+                    >
+                      <Checkbox
+                        id={`perm-${perm.id}`}
+                        checked={coche}
+                        onCheckedChange={(c) => {
+                          const nouveaux = c
+                            ? [...action.codesChoisis, code]
+                            : action.codesChoisis.filter((x) => x !== code);
+                          setAction({ ...action, codesChoisis: nouveaux });
+                        }}
+                        className="mt-0.5"
+                      />
+                      <Label
+                        htmlFor={`perm-${perm.id}`}
+                        className="flex cursor-pointer flex-col text-sm"
+                      >
+                        <span className="flex items-center gap-2 font-medium text-neutral-900">
+                          {perm.libelle}
+                          {!perm.actif && (
+                            <span className="text-xs text-neutral-500">
+                              ({t("parametres.modules.permissionInactive")})
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono text-xs text-neutral-600">{perm.code}</span>
+                      </Label>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-            {erreurAction && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreurAction}</AlertDescription>
-              </Alert>
-            )}
-            <DialogFooter className="gap-2">
-              {action.etape === "confirmation" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setAction({ ...action, etape: "selection" })}
-                    disabled={rattachement.isPending}
-                  >
-                    {t("parametres.modules.permissionsModal.retour")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={diffPerms.retires.length > 0 ? "destructive" : "default"}
-                    onClick={() =>
-                      rattachement.mutate({
-                        id: action.module.id,
-                        codes: action.codesChoisis,
-                      })
-                    }
-                    enCours={rattachement.isPending}
-                  >
-                    {t("parametres.modules.permissionsModal.confirmer")}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button type="button" variant="ghost" onClick={fermer}>
-                    {t("parametres.modules.permissionsModal.annuler")}
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={rienChangePerms || requetePermissions.isPending}
-                    onClick={() => setAction({ ...action, etape: "confirmation" })}
-                  >
-                    {t("parametres.modules.permissionsModal.continuer")}
-                  </Button>
-                </>
+            )
+          ) : (
+            <div className="flex flex-col gap-3">
+              {diffPerms.ajoutes.length > 0 && (
+                <Alert variant="information">
+                  <Info aria-hidden="true" />
+                  <AlertDescription>
+                    {t("parametres.modules.confirmationAjout", {
+                      n: diffPerms.ajoutes.length,
+                    })}
+                  </AlertDescription>
+                </Alert>
               )}
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              {diffPerms.retires.length > 0 && (
+                <Alert variant="avertissement">
+                  <AlertTriangle aria-hidden="true" />
+                  <AlertDescription>
+                    {t("parametres.modules.confirmationRetrait", {
+                      n: diffPerms.retires.length,
+                      module: action.module.libelle,
+                      codes: diffPerms.retires.join(", "),
+                    })}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+          {erreurAction && (
+            <Alert variant="erreur">
+              <CircleX aria-hidden="true" />
+              <AlertDescription>{erreurAction}</AlertDescription>
+            </Alert>
+          )}
+        </TiroirFormulaire>
       )}
 
       {/* Modale Désactivation */}

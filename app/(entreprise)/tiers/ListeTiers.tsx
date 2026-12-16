@@ -159,25 +159,26 @@ export function ListeTiers() {
         colonne.accessor("raisonSociale", {
           id: "raisonSociale",
           header: t("colonnes.tiers"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => {
             const item = row.original;
             const IconeType = item.typeTiers === "ENTREPRISE" ? Building2 : UserRound;
             return (
-              <div className="flex items-center gap-3">
+              <div className="flex w-full min-w-0 items-center gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700">
                   {initialesTiers(item.raisonSociale)}
                 </div>
-                <div className="flex min-w-0 flex-col items-start">
+                <div className="flex min-w-0 flex-1 flex-col items-start">
                   <button
                     type="button"
                     onClick={() => setTiersDetail(item)}
-                    className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                    className="max-w-full cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                   >
-                    <TexteTronque texte={item.raisonSociale} dansElementInteractif />
+                    <TexteTronque texte={item.raisonSociale} variante="colonne" dansElementInteractif />
                   </button>
-                  <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
+                  <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-neutral-500">
                     <IconeType className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{t(`types.${item.typeTiers}`)}</span>
+                    <TexteTronque texte={t(`types.${item.typeTiers}`)} variante="colonne" />
                   </span>
                 </div>
               </div>
@@ -187,6 +188,7 @@ export function ListeTiers() {
         colonne.display({
           id: "roles",
           header: t("colonnes.roles"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => {
             const roles = row.original.roles;
             if (roles.length === 0) {
@@ -195,7 +197,7 @@ export function ListeTiers() {
             const visibles = roles.slice(0, 2);
             const reste = roles.length - visibles.length;
             return (
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                 {visibles.map((role) => (
                   <Badge key={role} variante="information">
                     {t(`roles.${role}`)}
@@ -211,18 +213,21 @@ export function ListeTiers() {
         colonne.accessor("telephone", {
           id: "contact",
           header: t("colonnes.contact"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => {
             const item = row.original;
             const tel = afficherTelephone(item.telephone, paysEffectif);
             return (
-              <div className="flex min-w-0 flex-col items-start">
-                <span className="text-sm whitespace-nowrap text-neutral-900 tabular-nums">
-                  {tel || t("sansDonnee")}
-                </span>
+              <div className="flex w-full min-w-0 flex-col items-start">
+                <TexteTronque
+                  texte={tel || t("sansDonnee")}
+                  variante="colonne"
+                  className="text-sm text-neutral-900 tabular-nums"
+                />
                 {item.email && (
                   <TexteTronque
                     texte={item.email}
-                    variante="secondaire"
+                    variante="colonne"
                     className="text-xs text-neutral-500"
                   />
                 )}
@@ -233,13 +238,18 @@ export function ListeTiers() {
         colonne.accessor("ville", {
           id: "ville",
           header: t("colonnes.ville"),
+          meta: { largeur: "moyenne" },
           cell: ({ row }) =>
-            row.original.ville || <span className="text-neutral-400">{t("sansDonnee")}</span>,
+            row.original.ville ? (
+              <TexteTronque texte={row.original.ville} variante="colonne" />
+            ) : (
+              <span className="text-neutral-400">{t("sansDonnee")}</span>
+            ),
         }),
         colonne.accessor("noteEvaluation", {
           id: "noteEvaluation",
           header: t("colonnes.note"),
-          meta: { classe: "tabular-nums whitespace-nowrap" },
+          meta: { largeur: "nombre", classe: "tabular-nums whitespace-nowrap" },
           cell: ({ row }) => {
             const note = formaterNoteEvaluation(row.original.noteEvaluation);
             if (!note) return <span className="text-neutral-400">{t("sansDonnee")}</span>;
@@ -254,6 +264,7 @@ export function ListeTiers() {
         colonne.accessor("estActif", {
           id: "statut",
           header: t("colonnes.statut"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => (
             <Badge variante={row.original.estActif ? "succes" : "neutre"}>
               {t(`statuts.${row.original.estActif ? "ACTIF" : "INACTIF"}`)}
@@ -263,7 +274,7 @@ export function ListeTiers() {
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const item = row.original;
             return (

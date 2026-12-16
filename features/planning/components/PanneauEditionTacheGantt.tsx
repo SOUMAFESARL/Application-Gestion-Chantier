@@ -18,7 +18,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, type VarianteBadge } from "@/components/ui";
+import { Badge, type VarianteBadge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,13 +33,6 @@ import {
 } from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Separator } from "@/components/ui/separator";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { planifierCase, prolongationsRequises } from "@/features/decoupage/adaptateur";
 import { cleDecoupage } from "@/features/decoupage/cles";
@@ -113,20 +106,16 @@ export function PanneauEditionTacheGantt({
   uniteAvancement = UNITE_AVANCEMENT,
   onFermer,
 }: PropsPanneauEditionTacheGantt) {
+  if (!cible) return null;
   return (
-    <Sheet open={cible !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        {cible && (
-          <ContenuPanneauTache
-            key={cible.id}
-            projet={projet}
-            cible={cible}
-            toutesFeuilles={toutesFeuilles}
-            uniteAvancement={uniteAvancement}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+    <ContenuPanneauTache
+      key={cible.id}
+      projet={projet}
+      cible={cible}
+      toutesFeuilles={toutesFeuilles}
+      uniteAvancement={uniteAvancement}
+      onFermer={onFermer}
+    />
   );
 }
 
@@ -135,11 +124,13 @@ function ContenuPanneauTache({
   cible,
   toutesFeuilles,
   uniteAvancement,
+  onFermer,
 }: {
   projet: Projet;
   cible: CasePlanning;
   toutesFeuilles: readonly CasePlanning[];
   uniteAvancement: string;
+  onFermer: () => void;
 }) {
   const t = useTranslations("planning");
   const clientRequetes = useQueryClient();
@@ -367,13 +358,18 @@ function ContenuPanneauTache({
   }
 
   return (
-    <>
-      <SheetHeader className="border-0 border-b border-solid border-neutral-200 py-5 pr-14 pl-6">
-        <SheetTitle className="flex flex-wrap items-center gap-2 text-lg text-neutral-900">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      taille="lg"
+      titre={
+        <>
           {cible.numero && <span className="font-mono text-sm text-neutral-500">{cible.numero}</span>}
           <span>{cible.libelle}</span>
-        </SheetTitle>
-        <SheetDescription className="flex flex-wrap items-center gap-2">
+        </>
+      }
+      description={
+        <span className="flex flex-wrap items-center gap-2">
           {cible.niveau && <Badge variante="neutre">{cible.niveau}</Badge>}
           {estJalon && (
             <Badge
@@ -386,10 +382,11 @@ function ContenuPanneauTache({
           <Badge variante={tonStatutCase(cible.statut, enRetard)}>
             {t.has(`statuts.${cible.statut}`) ? t(`statuts.${cible.statut}`) : cible.statut}
           </Badge>
-        </SheetDescription>
-      </SheetHeader>
-
-      <div className="flex flex-col gap-6 px-6 py-5">
+        </span>
+      }
+      afficherValidation={false}
+      classeCorps="gap-6"
+    >
         {/* Synthèse rapide */}
         <div className="grid grid-cols-3 gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs">
           <div className="flex flex-col gap-0.5">
@@ -859,7 +856,6 @@ function ContenuPanneauTache({
             </>
           )}
         </section>
-      </div>
-    </>
+    </TiroirFormulaire>
   );
 }

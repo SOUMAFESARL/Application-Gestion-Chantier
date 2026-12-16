@@ -17,9 +17,8 @@ import {
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
 import { BoutonPermis, useDroits } from "@/features/habilitations";
 import { REFERENTIEL_MODES_EXECUTION, useReferentiel } from "@/features/projets/referentiels";
@@ -69,23 +68,34 @@ export function TiroirCase({
   const { libelle: libelleMode } = useReferentiel(REFERENTIEL_MODES_EXECUTION);
 
   return (
-    <Sheet open={cible !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        {cible && (
+    <TiroirFormulaire
+      ouverte={cible !== null}
+      onFermer={onFermer}
+      taille="lg"
+      titre={
+        cible ? (
           <>
-            <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-              <SheetTitle className="flex flex-wrap items-center gap-2 text-lg text-neutral-900">
-                <span className="font-mono text-sm text-neutral-500">{cible.numero}</span>
-                {cible.libelle}
-              </SheetTitle>
-              <SheetDescription className="flex flex-wrap items-center gap-2">
-                {cible.niveau.libelle && <Badge variante="neutre">{cible.niveau.libelle}</Badge>}
-                {codeDistinctDuNumero(cible) && <Badge variante="primaire">{cible.code}</Badge>}
-                <Statut une={cible} />
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="flex flex-col gap-5 px-6 py-5">
+            <span className="font-mono text-sm text-neutral-500">{cible.numero}</span>
+            <span>{cible.libelle}</span>
+          </>
+        ) : (
+          ""
+        )
+      }
+      description={
+        cible ? (
+          <span className="flex flex-wrap items-center gap-2">
+            {cible.niveau.libelle && <Badge variante="neutre">{cible.niveau.libelle}</Badge>}
+            {codeDistinctDuNumero(cible) && <Badge variante="primaire">{cible.code}</Badge>}
+            <Statut une={cible} />
+          </span>
+        ) : undefined
+      }
+      afficherValidation={false}
+      classeCorps="gap-5"
+    >
+      {cible && (
+        <>
               {cible.acces !== "COMPLET" ? (
                 <Alert variant="information">
                   <AlertDescription>{t("horsPerimetre")}</AlertDescription>
@@ -242,11 +252,9 @@ export function TiroirCase({
                   )}
                 </section>
               )}
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+        </>
+      )}
+    </TiroirFormulaire>
   );
 }
 

@@ -2,22 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleX, LoaderCircle } from "lucide-react";
+import { CircleX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -59,7 +51,6 @@ import { ABSENT, formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const FORM_ID = "form-reprogrammation";
-const CHAMP = "h-[var(--input-height-md)]";
 
 export interface PropsModaleReprogrammation {
   ouverte: boolean;
@@ -196,17 +187,22 @@ export function ModaleReprogrammation({
   }
 
   return (
-    <Dialog open={ouverte} onOpenChange={(visible) => !visible && onFermer()}>
-      <DialogContent className="sm:max-w-[540px]">
-        <DialogHeader>
-          <DialogTitle>{t("titreObjet", { objet: nomObjet })}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t("titreObjet", { objet: nomObjet })}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 flex flex-col gap-1">
-          <p>
+    <Form {...form} preRempli>
+      <TiroirFormulaire
+        ouverte={ouverte}
+        onFermer={onFermer}
+        modifie={form.formState.isDirty}
+        taille="md"
+        titre={t("titreObjet", { objet: nomObjet })}
+        formId={FORM_ID}
+        onSubmit={form.handleSubmit(soumettre)}
+        enCours={enCours}
+        desactiverValidation={enCours || longueur < JUSTIFICATION_MIN}
+        libelleAnnuler={t("annuler", { defaultValue: "Annuler" })}
+        libelleValider={prolongations ? t("prolongerEtEnregistrer") : t("enregistrer")}
+      >
+        <div className="flex flex-col gap-1 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
+          <p className="m-0">
             <span className="font-semibold text-neutral-900">{t("datesActuelles")} : </span>
             {datesActuelles.debut && datesActuelles.fin
               ? t("periode", {
@@ -218,7 +214,7 @@ export function ModaleReprogrammation({
                 : ABSENT}
           </p>
           {datesBaseline && (datesBaseline.debut || datesBaseline.fin) && (
-            <p className="text-neutral-500">
+            <p className="m-0 text-neutral-500">
               <span className="font-semibold">{t("planningInitial")} : </span>
               {datesBaseline.debut && datesBaseline.fin
                 ? t("periode", {
@@ -258,132 +254,106 @@ export function ModaleReprogrammation({
           </Alert>
         )}
 
-        <Form {...form} preRempli>
-          <form
-            id={FORM_ID}
-            onSubmit={form.handleSubmit(soumettre)}
-            noValidate
-            className="flex flex-col gap-4"
-          >
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <FormField
-                control={form.control}
-                name="dateDebut"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("debut")}</FormLabel>
-                    <FormControl>
-                      <SelecteurDate
-                        className={CHAMP}
-                        valeur={field.value ?? ""}
-                        placeholder={t("debut")}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        auPlusTot={bornesParent?.debutMin || undefined}
-                        auPlusTard={bornesParent?.finMax || undefined}
-                        disabled={enCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="dateFin"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("fin")}</FormLabel>
-                    <FormControl>
-                      <SelecteurDate
-                        className={CHAMP}
-                        valeur={field.value ?? ""}
-                        placeholder={t("fin")}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        auPlusTot={bornesParent?.debutMin || undefined}
-                        auPlusTard={bornesParent?.finMax || undefined}
-                        disabled={enCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+          <FormField
+            control={form.control}
+            name="dateDebut"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("debut")}</FormLabel>
+                <FormControl>
+                  <SelecteurDate
+                    valeur={field.value ?? ""}
+                    placeholder={t("debut")}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    auPlusTot={bornesParent?.debutMin || undefined}
+                    auPlusTard={bornesParent?.finMax || undefined}
+                    disabled={enCours}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="dateFin"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("fin")}</FormLabel>
+                <FormControl>
+                  <SelecteurDate
+                    valeur={field.value ?? ""}
+                    placeholder={t("fin")}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    auPlusTot={bornesParent?.debutMin || undefined}
+                    auPlusTard={bornesParent?.finMax || undefined}
+                    disabled={enCours}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
 
-            <FormField
-              control={form.control}
-              name="motifId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("motif")}</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={motifs.map((motif) => ({
-                        valeur: motif.id,
-                        libelle: motif.libelle,
-                      }))}
-                      valeur={field.value}
-                      onChange={field.onChange}
-                      placeholder={t("motifPlaceholder")}
-                      disabled={enCours || requeteMotifs.isPending}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+        <FormField
+          control={form.control}
+          name="motifId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("motif")}</FormLabel>
+              <FormControl>
+                <Combobox
+                  options={motifs.map((motif) => ({
+                    valeur: motif.id,
+                    libelle: motif.libelle,
+                  }))}
+                  valeur={field.value}
+                  onChange={field.onChange}
+                  placeholder={t("motifPlaceholder")}
+                  disabled={enCours || requeteMotifs.isPending}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-            <FormField
-              control={form.control}
-              name="justification"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center justify-between">
-                    <FormLabel>{t("justification")}</FormLabel>
-                    <span
-                      className={cn(
-                        "text-xs",
-                        longueur >= JUSTIFICATION_MIN
-                          ? "text-neutral-500"
-                          : "font-medium text-amber-600",
-                      )}
-                    >
-                      {t("compteur", { actuel: longueur, min: JUSTIFICATION_MIN })}
-                    </span>
-                  </div>
-                  <FormControl>
-                    <Textarea
-                      {...field}
-                      rows={3}
-                      placeholder={t("justificationAide")}
-                      disabled={enCours}
-                    />
-                  </FormControl>
-                  <FormDescription>{t("justificationAide")}</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </form>
-        </Form>
-
-        <DialogFooter className="flex-row justify-end gap-2 max-sm:flex-col-reverse">
-          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-            {t("annuler", { defaultValue: "Annuler" })}
-          </Button>
-          <Button
-            type="submit"
-            form={FORM_ID}
-            disabled={enCours || longueur < JUSTIFICATION_MIN}
-            aria-busy={enCours}
-          >
-            {enCours && <LoaderCircle className="animate-spin" />}
-            {prolongations ? t("prolongerEtEnregistrer") : t("enregistrer")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <FormField
+          control={form.control}
+          name="justification"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex items-center justify-between">
+                <FormLabel>{t("justification")}</FormLabel>
+                <span
+                  className={cn(
+                    "text-xs",
+                    longueur >= JUSTIFICATION_MIN
+                      ? "text-neutral-500"
+                      : "font-medium text-amber-600",
+                  )}
+                >
+                  {t("compteur", { actuel: longueur, min: JUSTIFICATION_MIN })}
+                </span>
+              </div>
+              <FormControl>
+                <Textarea
+                  {...field}
+                  rows={3}
+                  placeholder={t("justificationAide")}
+                  disabled={enCours}
+                />
+              </FormControl>
+              <FormDescription>{t("justificationAide")}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TiroirFormulaire>
+    </Form>
   );
 }

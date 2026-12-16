@@ -94,19 +94,25 @@ export function OngletReferentiel() {
         colonne.accessor("code", {
           id: "code",
           header: t("colonnes.code"),
-          meta: { classe: "tabular-nums whitespace-nowrap font-semibold" },
+          meta: { largeur: "date", classe: "tabular-nums whitespace-nowrap font-semibold" },
         }),
         colonne.accessor("designation", {
           id: "designation",
           header: t("colonnes.designation"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <div className="flex flex-col items-start">
+            <div className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.designation}
+                variante="colonne"
                 className="font-medium text-neutral-900"
               />
               {row.original.famille && (
-                <TexteTronque texte={row.original.famille} className="text-xs text-neutral-500" />
+                <TexteTronque
+                  texte={row.original.famille}
+                  variante="colonne"
+                  className="text-xs text-neutral-500"
+                />
               )}
             </div>
           ),
@@ -114,16 +120,20 @@ export function OngletReferentiel() {
         colonne.accessor("categorie", {
           id: "categorie",
           header: t("colonnes.categorie"),
-          cell: ({ row }) => libelles.categorie(row.original.categorie),
+          meta: { largeur: "moyenne" },
+          cell: ({ row }) => (
+            <TexteTronque texte={libelles.categorie(row.original.categorie)} variante="colonne" />
+          ),
         }),
         colonne.accessor("unite", {
           id: "unite",
           header: t("colonnes.unite"),
+          meta: { largeur: "nombre" },
         }),
         colonne.accessor("seuilDefaut", {
           id: "seuil",
           header: t("colonnes.seuil"),
-          meta: { classe: "tabular-nums whitespace-nowrap" },
+          meta: { largeur: "nombre", classe: "tabular-nums whitespace-nowrap" },
           cell: ({ row }) => formaterQuantite(row.original.seuilDefaut),
         }),
         ...(voirMontants
@@ -131,7 +141,7 @@ export function OngletReferentiel() {
               colonne.display({
                 id: "prix",
                 header: t("colonnes.prix"),
-                meta: { classe: "tabular-nums whitespace-nowrap" },
+                meta: { largeur: "montant", classe: "tabular-nums whitespace-nowrap" },
                 cell: ({ row }) =>
                   row.original.prixUnitaireIndicatifCentimes != null
                     ? formaterMontant(row.original.prixUnitaireIndicatifCentimes)
@@ -142,6 +152,7 @@ export function OngletReferentiel() {
         colonne.accessor("actif", {
           id: "statut",
           header: t("colonnes.statut"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => (
             <Badge variante={row.original.actif ? "succes" : "neutre"}>
               {t(`statut.${row.original.actif ? "ACTIF" : "INACTIF"}`)}
@@ -151,7 +162,7 @@ export function OngletReferentiel() {
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const art = row.original;
             if (!gestes.gererReferentiel) return null;

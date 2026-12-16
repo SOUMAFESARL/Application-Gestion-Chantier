@@ -18,7 +18,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -34,6 +34,7 @@ import {
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { FiltreTableau } from "@/components/ui/tableau-liste";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -739,146 +740,107 @@ export function GestionListesDecoupagePlateforme() {
         </div>
       )}
 
-      {/* Modale de création / modification d'une liste */}
-      <Dialog
-        open={modaleListe !== null}
-        onOpenChange={(o) => !o && !enregistrementListe.isPending && setModaleListe(null)}
+      {/* Tiroir de création / modification d'une liste */}
+      <TiroirFormulaire
+        ouverte={modaleListe !== null}
+        onFermer={() => !enregistrementListe.isPending && setModaleListe(null)}
+        taille="md"
+        titre={
+          modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")
+        }
+        enCours={enregistrementListe.isPending}
+        desactiverValidation={!libelleListe.trim() || enregistrementListe.isPending}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
+        onValider={() => enregistrementListe.mutate()}
       >
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>
-              {modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <ChampFormulaire
-              libelle={t("champLibelleListe")}
-              placeholder={t("placeholderLibelleListe")}
-              value={libelleListe}
-              maxLength={100}
+        <ChampFormulaire
+          libelle={t("champLibelleListe")}
+          placeholder={t("placeholderLibelleListe")}
+          value={libelleListe}
+          maxLength={100}
+          disabled={enregistrementListe.isPending}
+          onChange={(e) => setLibelleListe(e.target.value)}
+        />
+        <ChampFormulaire
+          libelle={t("champDescriptionListe")}
+          placeholder={t("placeholderDescriptionListe")}
+          value={descriptionListe}
+          maxLength={300}
+          disabled={enregistrementListe.isPending}
+          onChange={(e) => setDescriptionListe(e.target.value)}
+        />
+        {modaleListe?.mode === "modifier" && (
+          <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-800">
+            <Checkbox
+              checked={estActifListe}
               disabled={enregistrementListe.isPending}
-              onChange={(e) => setLibelleListe(e.target.value)}
+              onCheckedChange={(v) => setEstActifListe(v === true)}
             />
-            <ChampFormulaire
-              libelle={t("champDescriptionListe")}
-              placeholder={t("placeholderDescriptionListe")}
-              value={descriptionListe}
-              maxLength={300}
+            <span>{t("champEstActifListe")}</span>
+          </label>
+        )}
+        {modaleListe?.mode === "creer" && (
+          <div className="flex flex-col gap-1.5">
+            <Label>{t("champValeursInitiales")}</Label>
+            <Textarea
+              rows={4}
+              value={valeursInitiales}
+              placeholder={t("placeholderValeursInitiales")}
               disabled={enregistrementListe.isPending}
-              onChange={(e) => setDescriptionListe(e.target.value)}
+              onChange={(e) => setValeursInitiales(e.target.value)}
             />
-            {modaleListe?.mode === "modifier" && (
-              <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-800">
-                <Checkbox
-                  checked={estActifListe}
-                  disabled={enregistrementListe.isPending}
-                  onCheckedChange={(v) => setEstActifListe(v === true)}
-                />
-                <span>{t("champEstActifListe")}</span>
-              </label>
-            )}
-            {modaleListe?.mode === "creer" && (
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-neutral-800">
-                  {t("champValeursInitiales")}
-                </label>
-                <Textarea
-                  rows={4}
-                  value={valeursInitiales}
-                  placeholder={t("placeholderValeursInitiales")}
-                  disabled={enregistrementListe.isPending}
-                  onChange={(e) => setValeursInitiales(e.target.value)}
-                />
-                <span className="text-xs text-neutral-600">{t("aideValeursInitiales")}</span>
-              </div>
-            )}
-            {erreurModaleListe && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreurModaleListe}</AlertDescription>
-              </Alert>
-            )}
+            <span className="text-xs text-neutral-600">{t("aideValeursInitiales")}</span>
           </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setModaleListe(null)}
-              disabled={enregistrementListe.isPending}
-            >
-              {t("annuler")}
-            </Button>
-            <Button
-              type="button"
-              enCours={enregistrementListe.isPending}
-              disabled={!libelleListe.trim() || enregistrementListe.isPending}
-              onClick={() => enregistrementListe.mutate()}
-            >
-              {t("enregistrer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+        {erreurModaleListe && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurModaleListe}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
-      {/* Modale de modification d'une valeur */}
-      <Dialog
-        open={modaleValeur !== null}
-        onOpenChange={(o) => !o && !modificationValeur.isPending && setModaleValeur(null)}
+      {/* Tiroir de modification d'une valeur */}
+      <TiroirFormulaire
+        ouverte={modaleValeur !== null}
+        onFermer={() => !modificationValeur.isPending && setModaleValeur(null)}
+        taille="md"
+        titre={t("titreModifierValeur")}
+        enCours={modificationValeur.isPending}
+        desactiverValidation={!libelleValeurModif.trim() || modificationValeur.isPending}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
+        onValider={() => modificationValeur.mutate()}
       >
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>{t("titreModifierValeur")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <ChampFormulaire
-              libelle={t("champNouvelleValeur")}
-              value={libelleValeurModif}
-              maxLength={200}
-              disabled={modificationValeur.isPending}
-              onChange={(e) => setLibelleValeurModif(e.target.value)}
-            />
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-neutral-800">{t("champGroupe")}</span>
-              <Combobox
-                options={groupesPresents}
-                valeur={groupeValeurModif}
-                onChange={(v) => setGroupeValeurModif(v.slice(0, LONGUEUR_MAX_GROUPE))}
-                placeholder={t("placeholderGroupe")}
-                placeholderRecherche={t("rechercherGroupe")}
-                aucunResultat={t("aucunGroupe")}
-                libelleSaisieLibre={(saisie) => t("creerGroupe", { saisie })}
-                aria-label={t("champGroupe")}
-                className="h-[var(--input-height-md)]"
-                disabled={modificationValeur.isPending}
-              />
-            </div>
-            {erreurModaleValeur && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreurModaleValeur}</AlertDescription>
-              </Alert>
-            )}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setModaleValeur(null)}
-              disabled={modificationValeur.isPending}
-            >
-              {t("annuler")}
-            </Button>
-            <Button
-              type="button"
-              enCours={modificationValeur.isPending}
-              disabled={!libelleValeurModif.trim() || modificationValeur.isPending}
-              onClick={() => modificationValeur.mutate()}
-            >
-              {t("enregistrer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <ChampFormulaire
+          libelle={t("champNouvelleValeur")}
+          value={libelleValeurModif}
+          maxLength={200}
+          disabled={modificationValeur.isPending}
+          onChange={(e) => setLibelleValeurModif(e.target.value)}
+        />
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("champGroupe")}</Label>
+          <Combobox
+            options={groupesPresents}
+            valeur={groupeValeurModif}
+            onChange={(v) => setGroupeValeurModif(v.slice(0, LONGUEUR_MAX_GROUPE))}
+            placeholder={t("placeholderGroupe")}
+            placeholderRecherche={t("rechercherGroupe")}
+            aucunResultat={t("aucunGroupe")}
+            libelleSaisieLibre={(saisie) => t("creerGroupe", { saisie })}
+            aria-label={t("champGroupe")}
+            disabled={modificationValeur.isPending}
+          />
+        </div>
+        {erreurModaleValeur && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurModaleValeur}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
       {/* Modale de suppression d'une liste */}
       <Dialog

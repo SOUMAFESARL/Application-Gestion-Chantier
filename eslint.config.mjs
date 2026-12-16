@@ -27,6 +27,7 @@ const ATTRIBUTS_TECHNIQUES = [
   // remplace la liste au lieu de l'étendre.
   "className",
   "classeMenu",
+  "classeCorps",
   "styleName",
   "style",
   "type",

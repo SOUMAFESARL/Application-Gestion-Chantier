@@ -289,16 +289,20 @@ export function ListeProjets() {
       colonne.columns([
         colonne.accessor("nom", {
           header: t("colonneNom"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <Link href={`/projets/${row.original.id}`} className="flex flex-col items-start no-underline">
-              <span className="flex items-center gap-2">
+            <Link href={`/projets/${row.original.id}`} className="flex w-full min-w-0 flex-col items-start no-underline">
+              <span className="flex w-full min-w-0 items-center gap-2">
                 <TexteTronque
                   texte={row.original.nom}
+                  variante="colonne"
                   dansElementInteractif
                   className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                 />
                 {row.original.statut === "CRITIQUE" && (
-                  <Badge variante="erreur">{t("statut.CRITIQUE")}</Badge>
+                  <Badge variante="erreur" className="shrink-0" dansElementInteractif>
+                    {t("statut.CRITIQUE")}
+                  </Badge>
                 )}
               </span>
               <TexteTronque
@@ -307,6 +311,7 @@ export function ListeProjets() {
                     ? t("localisation", { quartier: row.original.quartier, ville: row.original.ville })
                     : row.original.ville
                 }
+                variante="colonne"
                 dansElementInteractif
                 className="text-xs text-neutral-600"
               />
@@ -315,6 +320,7 @@ export function ListeProjets() {
         }),
         colonne.accessor("typeProjet", {
           header: t("colonneType"),
+          meta: { largeur: "secondaire" },
           cell: ({ row, getValue }) => {
             const type = getValue();
             const nature = row.original.natureProjet;
@@ -322,9 +328,9 @@ export function ListeProjets() {
               return <span className="text-neutral-500">{ABSENT}</span>;
             }
             return (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="flex w-full min-w-0 items-center gap-2">
                 {nature && (
-                  <Badge variante={nature === "PUBLIC" ? "secondaire" : "primaire"}>
+                  <Badge variante={nature === "PUBLIC" ? "secondaire" : "primaire"} className="shrink-0">
                     {t(`natureProjet.${nature}`)}
                   </Badge>
                 )}
@@ -339,11 +345,17 @@ export function ListeProjets() {
         }),
         colonne.accessor("chefProjet", {
           header: t("colonneChefProjet"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => nomAbrege(getValue()) ?? t("sansChefProjet"),
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
+          cell: ({ getValue }) => (
+            <TexteTronque
+              texte={nomAbrege(getValue()) ?? t("sansChefProjet")}
+              variante="colonne"
+            />
+          ),
         }),
         colonne.accessor("avancementReel", {
           header: t("colonneAvancementReel"),
+          meta: { largeur: "nombre" },
           cell: ({ row }) => (
             <span
               className={cn(
@@ -357,10 +369,12 @@ export function ListeProjets() {
         }),
         colonne.accessor("indiceSante", {
           header: t("colonneSante"),
+          meta: { largeur: "nombre" },
           cell: ({ getValue }) => <AnneauSante indice={getValue() ?? null} />,
         }),
         colonne.accessor("dateFinPrevue", {
           header: t("colonneEcheance"),
+          meta: { largeur: "date" },
           cell: ({ row }) => (
             <span
               className={cn(
@@ -376,6 +390,7 @@ export function ListeProjets() {
           ? [
               colonne.accessor("budgetInitial", {
                 header: t("colonneBudget"),
+                meta: { largeur: "montant" },
                 cell: ({ getValue }) => {
                   const budget = getValue();
                   return budget === null ? (
@@ -396,6 +411,7 @@ export function ListeProjets() {
           : []),
         colonne.accessor("statut", {
           header: t("colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
             <Badge variante={TON_STATUT[getValue()]}>{t(`statut.${getValue()}`)}</Badge>
           ),
@@ -403,7 +419,7 @@ export function ListeProjets() {
         colonne.display({
           id: "actions",
           header: t("colonneActions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const projetLigne = row.original;
             const peutEcrire = peutSurProjet("projets.ecrire", projetLigne);

@@ -6,18 +6,11 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { aideColonnes } from "@/components/ui/data-table";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { Label } from "@/components/ui/label";
@@ -132,20 +125,26 @@ export function ListeRolesSysteme() {
         colonne.accessor("libelle", {
           id: "libelle",
           header: t("colonneRole"),
+          meta: { largeur: "etendue" },
           cell: ({ row }) => (
-            <div className="flex flex-col items-start">
+            <div className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.libelle}
+                variante="colonne"
                 className="font-medium text-neutral-900"
               />
-              <span className="text-xs text-neutral-500">{row.original.code}</span>
+              <TexteTronque
+                texte={row.original.code}
+                variante="colonne"
+                className="text-xs text-neutral-500"
+              />
             </div>
           ),
         }),
         colonne.display({
           id: "actions",
           header: "",
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) =>
             peutAgir && (
               <div className="flex justify-end gap-1">
@@ -215,62 +214,52 @@ export function ListeRolesSysteme() {
         }
       />
 
-      <Dialog open={action?.type === "formulaire"} onOpenChange={(o) => !o && !enregistrement.isPending && fermer()}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>{enModification ? t("titreModification") : t("titreCreation")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <Alert variant="information">
-              <Info aria-hidden="true" />
-              <AlertDescription>{enModification ? t("aideModification") : t("aideCreation")}</AlertDescription>
-            </Alert>
-            <ChampFormulaire
-              libelle={t("code")}
-              value={saisie.code}
-              maxLength={30}
-              disabled={Boolean(enModification) || enregistrement.isPending}
-              aide={enModification ? undefined : t("aideCode")}
-              onChange={(e) => setSaisie((s) => ({ ...s, code: e.target.value.toUpperCase() }))}
-            />
-            <ChampFormulaire
-              libelle={t("libelle")}
-              value={saisie.libelle}
-              maxLength={100}
-              disabled={enregistrement.isPending}
-              onChange={(e) => setSaisie((s) => ({ ...s, libelle: e.target.value }))}
-            />
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="role-systeme-description">{t("champDescription")}</Label>
-              <Textarea
-                id="role-systeme-description"
-                value={saisie.description}
-                disabled={enregistrement.isPending}
-                onChange={(e) => setSaisie((s) => ({ ...s, description: e.target.value }))}
-              />
-            </div>
-            {erreur && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreur}</AlertDescription>
-              </Alert>
-            )}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer} disabled={enregistrement.isPending}>
-              {t("annuler")}
-            </Button>
-            <Button
-              type="button"
-              disabled={!valide || enregistrement.isPending}
-              enCours={enregistrement.isPending}
-              onClick={() => enregistrement.mutate()}
-            >
-              {t("enregistrer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <TiroirFormulaire
+        ouverte={action?.type === "formulaire"}
+        onFermer={() => !enregistrement.isPending && fermer()}
+        taille="md"
+        titre={enModification ? t("titreModification") : t("titreCreation")}
+        enCours={enregistrement.isPending}
+        desactiverValidation={!valide || enregistrement.isPending}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
+        onValider={() => enregistrement.mutate()}
+      >
+        <Alert variant="information">
+          <Info aria-hidden="true" />
+          <AlertDescription>{enModification ? t("aideModification") : t("aideCreation")}</AlertDescription>
+        </Alert>
+        <ChampFormulaire
+          libelle={t("code")}
+          value={saisie.code}
+          maxLength={30}
+          disabled={Boolean(enModification) || enregistrement.isPending}
+          aide={enModification ? undefined : t("aideCode")}
+          onChange={(e) => setSaisie((s) => ({ ...s, code: e.target.value.toUpperCase() }))}
+        />
+        <ChampFormulaire
+          libelle={t("libelle")}
+          value={saisie.libelle}
+          maxLength={100}
+          disabled={enregistrement.isPending}
+          onChange={(e) => setSaisie((s) => ({ ...s, libelle: e.target.value }))}
+        />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="role-systeme-description">{t("champDescription")}</Label>
+          <Textarea
+            id="role-systeme-description"
+            value={saisie.description}
+            disabled={enregistrement.isPending}
+            onChange={(e) => setSaisie((s) => ({ ...s, description: e.target.value }))}
+          />
+        </div>
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
       <DialogueConfirmation
         ouvert={action?.type === "suppression"}

@@ -293,11 +293,12 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
                   onClick={() => ouvrirDetail(doc, "metadonnees")}
                   className="max-w-full cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-semibold text-neutral-900 transition-colors hover:text-primary-600 hover:underline"
                 >
-                  <TexteTronque texte={doc.nom} dansElementInteractif />
+                  <TexteTronque texte={doc.nom} variante="colonne" dansElementInteractif />
                 </button>
                 {sousElements && (
                   <TexteTronque
                     texte={sousElements}
+                    variante="colonne"
                     className="mt-0.5 text-xs text-neutral-500"
                   />
                 )}
@@ -305,10 +306,12 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
             </div>
           );
         },
+        meta: { largeur: "principale" },
       }),
       colonne.display({
         id: "categorie",
         header: () => t("colonnes.categorie"),
+        meta: { largeur: "moyenne" },
         cell: ({ row }) => (
           <Badge variante="neutre">{t(`categories.${row.original.categorie}`)}</Badge>
         ),
@@ -320,15 +323,20 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
         colonne.display({
           id: "projet",
           header: () => t("colonnes.projet"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
-            <div className="flex flex-col items-start">
+            <div className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.projetNom || ABSENT}
-                variante="secondaire"
+                variante="colonne"
                 className="text-sm font-medium text-neutral-800"
               />
               {row.original.projetReference && (
-                <span className="text-xs text-neutral-500">{row.original.projetReference}</span>
+                <TexteTronque
+                  texte={row.original.projetReference}
+                  variante="colonne"
+                  className="text-xs text-neutral-500"
+                />
               )}
             </div>
           ),
@@ -340,6 +348,7 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
       colonne.display({
         id: "version",
         header: () => t("colonnes.version"),
+        meta: { largeur: "moyenne" },
         cell: ({ row }) => {
           const doc = row.original;
           const ver = doc.versionActive;
@@ -351,18 +360,22 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
             : ABSENT;
 
           return (
-            <div className="flex flex-col items-start gap-1">
+            <div className="flex w-full min-w-0 flex-col items-start gap-1">
               <button
                 type="button"
                 onClick={() => ouvrirDetail(doc, "versions")}
                 title={t("actions.voirVersions")}
-                className="cursor-pointer border-0 bg-transparent p-0"
+                className="max-w-full cursor-pointer border-0 bg-transparent p-0"
               >
-                <Badge variante="secondaire">{ver?.numero ?? `v${doc.nombreVersions || 1}`}</Badge>
+                <Badge variante="secondaire" dansElementInteractif>
+                  {ver?.numero ?? `v${doc.nombreVersions || 1}`}
+                </Badge>
               </button>
-              <span className="text-xs text-neutral-500 tabular-nums whitespace-nowrap">
-                {metaTaille}
-              </span>
+              <TexteTronque
+                texte={metaTaille}
+                variante="colonne"
+                className="text-xs text-neutral-500 tabular-nums"
+              />
             </div>
           );
         },
@@ -370,15 +383,18 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
       colonne.display({
         id: "dateAuteur",
         header: () => t("colonnes.dateAuteur"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => {
           const doc = row.original;
           const date = doc.versionActive?.creeLe || doc.modifieLe || doc.creeLe;
           const auteur =
             doc.versionActive?.auteur?.nomComplet || doc.createur?.nomComplet || ABSENT;
           return (
-            <div className="flex flex-col whitespace-nowrap">
-              <span className="text-sm text-neutral-800 tabular-nums">{formaterDate(date)}</span>
-              <span className="text-xs text-neutral-500">{auteur}</span>
+            <div className="flex w-full min-w-0 flex-col items-start">
+              <span className="text-sm text-neutral-800 tabular-nums whitespace-nowrap">
+                {formaterDate(date)}
+              </span>
+              <TexteTronque texte={auteur} variante="colonne" className="text-xs text-neutral-500" />
             </div>
           );
         },
@@ -386,7 +402,7 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
       colonne.display({
         id: "actions",
         header: () => t("colonnes.actions"),
-        meta: { classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => {
           const doc = row.original;
           const autoriseSuppr = peutSupprimerDocument(droits, doc);

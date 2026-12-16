@@ -27,7 +27,7 @@ import type { RefObject } from "react";
 import { toast } from "sonner";
 
 import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -385,11 +385,14 @@ function TableauArbre({
       [
         colonne.display({
           id: "element",
-          header: () => t("colonnes.element"),
+          header: () => <TexteTronque texte={t("colonnes.element")} variante="colonne" />,
           cell: ({ row }) => {
             const une = row.original;
             return (
-              <div className="flex min-w-64 items-center gap-1.5" style={{ paddingLeft: `calc(var(--spacing) * ${row.depth * 5})` }}>
+              <div
+                className="flex w-full min-w-0 items-center gap-1.5"
+                style={{ paddingLeft: `calc(var(--spacing) * ${row.depth * 5})` }}
+              >
                 {row.getCanExpand() ? (
                   <button
                     type="button"
@@ -406,31 +409,48 @@ function TableauArbre({
                 ) : (
                   <span className="size-6 shrink-0" aria-hidden="true" />
                 )}
-                <span className="font-mono text-xs text-neutral-500 tabular-nums">{une.numero}</span>
-                {codeDistinctDuNumero(une) && <Badge variante="neutre">{une.code}</Badge>}
-                <span
+                <span className="shrink-0 font-mono text-xs text-neutral-500 tabular-nums">
+                  {une.numero}
+                </span>
+                {codeDistinctDuNumero(une) && (
+                  <Badge variante="neutre" className="max-w-20 shrink-0" dansElementInteractif>
+                    {une.code}
+                  </Badge>
+                )}
+                <TexteTronque
+                  texte={une.libelle}
+                  variante="colonne"
+                  dansElementInteractif
                   className={cn(
-                    "truncate",
+                    "min-w-0 flex-1",
                     une.estFeuille ? "text-neutral-800" : "font-semibold text-neutral-900",
                     une.acces === "CHEMIN" && "text-neutral-400",
                     !une.estActif && "font-normal text-neutral-500 line-through",
                   )}
-                >
-                  {une.libelle}
-                </span>
-                {!une.estActif && <Badge variante="neutre">{t("etats.desactivee")}</Badge>}
+                />
+                {!une.estActif && (
+                  <Badge variante="neutre" className="max-w-28 shrink-0" dansElementInteractif>
+                    {t("etats.desactivee")}
+                  </Badge>
+                )}
               </div>
             );
           },
         }),
         colonne.display({
           id: "niveau",
-          header: () => t("colonnes.niveau"),
-          cell: ({ row }) => <span className="text-neutral-600">{row.original.niveau.libelle ?? ABSENT}</span>,
+          header: () => <TexteTronque texte={t("colonnes.niveau")} variante="colonne" />,
+          cell: ({ row }) => (
+            <TexteTronque
+              texte={row.original.niveau.libelle ?? ABSENT}
+              variante="colonne"
+              className="text-neutral-600"
+            />
+          ),
         }),
         colonne.display({
           id: "dates",
-          header: () => t("colonnes.dates"),
+          header: () => <TexteTronque texte={t("colonnes.dates")} variante="colonne" />,
           cell: ({ row }) =>
             row.original.acces === "COMPLET" ? (
               <Periode
@@ -444,30 +464,30 @@ function TableauArbre({
         }),
         colonne.display({
           id: "montant",
-          header: () => t("colonnes.montant"),
+          header: () => <TexteTronque texte={t("colonnes.montant")} variante="colonne" />,
           cell: ({ row }) => (
             <Montant une={row.original} voitMontants={voitMontants} format="milliers" />
           ),
         }),
         colonne.display({
           id: "physique",
-          header: () => t("colonnes.physique"),
+          header: () => <TexteTronque texte={t("colonnes.physique")} variante="colonne" />,
           cell: ({ row }) => <Physique une={row.original} />,
         }),
         colonne.display({
           id: "temporel",
-          header: () => t("colonnes.temporel"),
+          header: () => <TexteTronque texte={t("colonnes.temporel")} variante="colonne" />,
           cell: ({ row }) =>
             row.original.avancementTemporel === null ? ABSENT : formaterPourcentage(row.original.avancementTemporel),
         }),
         colonne.display({
           id: "ecart",
-          header: () => t("colonnes.ecart"),
+          header: () => <TexteTronque texte={t("colonnes.ecart")} variante="colonne" />,
           cell: ({ row }) => <Ecart valeur={row.original.ecart} />,
         }),
         colonne.display({
           id: "statut",
-          header: () => t("colonnes.statut"),
+          header: () => <TexteTronque texte={t("colonnes.statut")} variante="colonne" />,
           cell: ({ row }) => <Statut une={row.original} />,
         }),
       ] as ColumnDef<typeof FONCTIONNALITES, CaseArbre>[],
@@ -487,17 +507,31 @@ function TableauArbre({
     (state) => ({ expanded: state.expanded }),
   );
 
+  const largeursColonnes: Record<string, string> = {
+    element: "w-[340px]",
+    niveau: "w-[140px]",
+    dates: "w-[175px]",
+    montant: "w-[130px]",
+    physique: "w-[100px]",
+    temporel: "w-[100px]",
+    ecart: "w-[95px]",
+    statut: "w-[130px]",
+  };
+
   return (
     <div
       ref={conteneurRef}
       className="overflow-x-auto rounded-cadre border border-solid border-neutral-200 bg-neutral-0"
     >
-      <Table className="min-w-max">
+      <Table className="w-full min-w-[1210px] table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((groupe) => (
             <TableRow key={groupe.id} className="hover:bg-transparent">
               {groupe.headers.map((entete) => (
-                <TableHead key={entete.id} className="whitespace-nowrap">
+                <TableHead
+                  key={entete.id}
+                  className={cn("overflow-hidden whitespace-nowrap", largeursColonnes[entete.column.id])}
+                >
                   {entete.isPlaceholder ? null : <table.FlexRender header={entete} />}
                 </TableHead>
               ))}
@@ -520,7 +554,10 @@ function TableauArbre({
                 )}
               >
                 {ligne.getAllCells().map((cellule) => (
-                  <TableCell key={cellule.id} className="py-2">
+                  <TableCell
+                    key={cellule.id}
+                    className={cn("overflow-hidden py-2", largeursColonnes[cellule.column.id])}
+                  >
                     <table.FlexRender cell={cellule} />
                   </TableCell>
                 ))}

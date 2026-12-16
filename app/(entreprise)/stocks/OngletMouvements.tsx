@@ -56,24 +56,26 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
         colonne.accessor("horodatage", {
           id: "horodatage",
           header: t("colonnes.date"),
-          meta: { classe: "tabular-nums whitespace-nowrap" },
+          meta: { largeur: "moyenne", classe: "tabular-nums whitespace-nowrap" },
           cell: ({ row }) => formaterDateHeure(row.original.horodatage),
         }),
         colonne.accessor("projetNom", {
           id: "chantier",
           header: t("colonnes.chantier"),
-          meta: { tronquer: true },
+          meta: { largeur: "principale", tronquer: "colonne" },
         }),
         colonne.display({
           id: "article",
           header: t("colonnes.article"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
-            <TexteTronque texte={libelleArticle(row.original.articleId)} variante="secondaire" />
+            <TexteTronque texte={libelleArticle(row.original.articleId)} variante="colonne" />
           ),
         }),
         colonne.display({
           id: "type",
           header: t("colonnes.type"),
+          meta: { largeur: "moyenne" },
           cell: ({ row }) => (
             <Badge variante={row.original.type === "SORTIE" ? "avertissement" : "information"}>
               {[t(`types.${row.original.type}`), row.original.source].join(SEP)}
@@ -83,20 +85,20 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
         colonne.accessor("quantite", {
           id: "quantite",
           header: t("colonnes.quantite"),
-          meta: { classe: "tabular-nums whitespace-nowrap font-semibold" },
+          meta: { largeur: "nombre", classe: "tabular-nums whitespace-nowrap font-semibold" },
           cell: ({ row }) => formaterQuantite(row.original.quantite),
         }),
         colonne.accessor("reference", {
           id: "reference",
           header: t("colonnes.reference"),
-          meta: { classe: "tabular-nums" },
+          meta: { largeur: "moyenne", classe: "tabular-nums" },
         }),
         ...(voirMontants
           ? [
               colonne.display({
                 id: "cout",
                 header: t("colonnes.cout"),
-                meta: { classe: "tabular-nums whitespace-nowrap" },
+                meta: { largeur: "montant", classe: "tabular-nums whitespace-nowrap" },
                 cell: ({ row }) =>
                   row.original.coutUnitaireCentimes != null
                     ? formaterMontant(row.original.coutUnitaireCentimes)

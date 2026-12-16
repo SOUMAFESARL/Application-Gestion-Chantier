@@ -26,12 +26,13 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-export type TailleTiroir = "md" | "lg" | "xl";
+export type TailleTiroir = "md" | "lg" | "xl" | "2xl";
 
 const CLASSE_TAILLE_TIROIR: Record<TailleTiroir, string> = {
   md: "sm:max-w-lg",
   lg: "sm:max-w-xl",
   xl: "sm:max-w-2xl",
+  "2xl": "sm:max-w-4xl",
 };
 
 const ASCENSEUR_FIN =
@@ -66,6 +67,7 @@ export interface PropsTiroirFormulaire {
   afficherValidation?: boolean;
   varianteValider?: "default" | "destructive";
   piedSupplementaire?: ReactNode;
+  sousEnTete?: ReactNode;
   className?: string;
   classeCorps?: string;
   children: ReactNode;
@@ -97,6 +99,7 @@ export function TiroirFormulaire({
   afficherValidation = true,
   varianteValider = "default",
   piedSupplementaire,
+  sousEnTete,
   className,
   classeCorps,
   children,
@@ -143,7 +146,7 @@ export function TiroirFormulaire({
         onClick={demanderFermeture}
         disabled={enCours}
       >
-        {libelleAnnuler ?? t("annuler")}
+        {libelleAnnuler ?? (afficherValidation ? t("annuler") : t("fermer"))}
       </Button>
       {afficherValidation && libelleValider && (
         <Button
@@ -178,6 +181,8 @@ export function TiroirFormulaire({
             </SheetTitle>
             {description && <SheetDescription>{description}</SheetDescription>}
           </SheetHeader>
+
+          {sousEnTete}
 
           {onSubmit ? (
             <form

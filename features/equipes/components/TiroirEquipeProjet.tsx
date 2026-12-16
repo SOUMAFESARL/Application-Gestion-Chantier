@@ -1,16 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Crown, LoaderCircle, LogOut, MapPin, Pencil, Power, Save, Search, Trash2, UserPlus, X } from "lucide-react";
+import { Crown, LoaderCircle, LogOut, MapPin, Pencil, Power, Search, Trash2, UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -20,9 +21,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { Combobox } from "@/components/ui/combobox";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -67,6 +67,7 @@ import { FONCTION_MEMBRE_DEFAUT } from "../types";
 import { FenetrePersonne } from "./FenetrePersonne";
 
 const INTERNE = "interne";
+const FORM_IDENTITE_EQUIPE_ID = "form-identite-equipe";
 
 interface MembreBrouillon extends SaisieMembre {
   nomComplet: string;
@@ -102,89 +103,13 @@ export function TiroirEquipeProjet({
 }) {
   const t = useTranslations("equipes.tiroir");
   const tEquipes = useTranslations("equipes");
+  const tUi = useTranslations("uiGenerique");
   const { peutSurProjet } = useDroits();
   const permis = peutSurProjet(PERMISSIONS.GERER_EQUIPES, projet);
   // Précharge le référentiel des fonctions d'équipe dès l'ouverture du tiroir.
-  useReferentiel(REFERENTIEL_FONCTIONS_EQUIPE);
-
-  return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="flex flex-wrap items-center gap-2 text-lg text-neutral-900">
-            <span>{equipe ? equipe.nom : t("titreNouvelle")}</span>
-            {equipe && !equipe.estActive && <Badge variante="neutre">{tEquipes("inactive")}</Badge>}
-          </SheetTitle>
-          <SheetDescription>{t("description")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col gap-6 px-6 py-5">
-          <Identite projet={projet} equipe={equipe} permis={permis} onCreee={onCreee} />
-          {equipe && (
-            <>
-              <Membres projet={projet} equipe={equipe} permis={permis} />
-              <Cases projet={projet} equipe={equipe} permis={permis} />
-              {permis && <ActionsEquipe projet={projet} equipe={equipe} onSupprimee={onFermer} />}
-            </>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function useActualiser(projetId: string) {
-  const client = useQueryClient();
-  return async () => {
-    await client.invalidateQueries({ queryKey: cleEquipesProjet(projetId) });
-    // L'arbre porte les équipes de chaque case ; la synthèse, l'effectif du projet.
-    await client.invalidateQueries({ queryKey: cleDecoupage(projetId) });
-    await client.invalidateQueries({ queryKey: cleEquipes(projetId) });
-  };
-}
-
-/** Les avertissements du serveur (deux équipes le même jour…) : affichés, jamais bloquants. */
-function signaler(avertissements: Avertissement[]) {
-  for (const avertissement of avertissements) toast.warning(avertissement.message);
-}
-
-function messageErreur(erreur: unknown, repli: string): string {
-  if (erreur instanceof ErreurApi) {
-    const champs = Object.values(erreur.erreursParChamp);
-    return erreur.code === "validation" && champs.length > 0 ? champs.join(" ") : erreur.message || repli;
-  }
-  return repli;
-}
-
-function Section({ titre, action, children }: { titre: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-base font-semibold text-neutral-900">{titre}</h3>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Identité (et membres initiaux lors de la création).
- * ------------------------------------------------------------------ */
-
-function Identite({
-  projet,
-  equipe,
-  permis,
-  onCreee,
-}: {
-  projet: Projet;
-  equipe: EquipeProjet | null;
-  permis: boolean;
-  onCreee: (equipe: EquipeProjet) => void;
-}) {
-  const t = useTranslations("equipes.tiroir");
   const { libelle: libelleFonction } = useReferentiel(REFERENTIEL_FONCTIONS_EQUIPE);
   const actualiser = useActualiser(projet.id);
+
   const [nom, setNom] = useState(equipe?.nom ?? "");
   const [corpsEtat, setCorpsEtat] = useState(equipe?.corpsEtat ?? "");
   const [entreprise, setEntreprise] = useState(equipe?.entreprise.id ?? INTERNE);
@@ -306,153 +231,200 @@ function Identite({
     setMembresInitiaux((courants) => courants.filter((m) => cleMembre(m) !== cle));
   }
 
+  const identiteModifiee = equipe
+    ? nom !== equipe.nom ||
+      corpsEtat !== equipe.corpsEtat ||
+      entreprise !== (equipe.entreprise.id ?? INTERNE)
+    : Boolean(nom.trim() || corpsEtat.trim() || entreprise !== INTERNE || membresInitiaux.length > 0);
+
   return (
     <>
-      <Section titre={t("identite")}>
-        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            {t("nom")}
-            <Input value={nom} maxLength={200} onChange={(e) => setNom(e.target.value)} disabled={!permis} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            {t("corpsEtat")}
-            <Input value={corpsEtat} maxLength={200} onChange={(e) => setCorpsEtat(e.target.value)} disabled={!permis} />
-          </label>
-        </div>
-        <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-          <span>{t("entreprise")}</span>
-          <Combobox
-            options={[
-              { valeur: INTERNE, libelle: t("notreEntreprise") },
-              ...partenairesEligibles.map((tiers) => ({
-                valeur: tiers.id,
-                libelle: tiers.raisonSociale,
-              })),
-            ]}
-            valeur={entreprise}
-            onChange={changerEntreprise}
-            disabled={!permis}
-            placeholder={t("notreEntreprise")}
-            aria-label={t("entreprise")}
-          />
-        </div>
-
-        {!equipe && (
-          <div className="mt-2 flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-neutral-900">
-                {t("membres", { nombre: membresInitiaux.length })}
-              </span>
-              <BoutonPermis
-                type="button"
-                size="sm"
-                variant="outline"
-                permis={permis}
-                permission={PERMISSIONS.GERER_EQUIPES}
-                onClick={() => setFenetreMembresOuverte(true)}
-              >
-                <UserPlus />
-                {t("ajouterMembre")}
-              </BoutonPermis>
-            </div>
-            {membresInitiaux.length === 0 ? (
-              <p className="m-0 text-xs text-neutral-500">{t("aucunMembre")}</p>
-            ) : (
-              <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-cadre border border-neutral-200 bg-neutral-0 p-0">
-                {membresInitiaux.map((membre) => {
-                  const cle = cleMembre(membre);
-                  const memeEntreprise = membre.entrepriseId === equipeEntrepriseId;
-                  const bloqueChef = !membre.estChef && !memeEntreprise;
-                  const libelleCouronne = bloqueChef
-                    ? t("chefMemeEntreprise")
-                    : membre.estChef
-                      ? t("retirerChef")
-                      : t("nommerChef");
-                  return (
-                    <li key={cle} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-neutral-900">
-                          {membre.nomComplet}
-                          {membre.estChef && <Badge variante="primaire">{t("chef")}</Badge>}
-                          {membre.estUtilisateur && <Badge variante="neutre">{t("avecCompte")}</Badge>}
-                          {!memeEntreprise && (
-                            <Badge variante="avertissement">
-                              {membre.entrepriseId === null ? t("notreEntreprise") : membre.entrepriseNom}
-                            </Badge>
-                          )}
-                        </span>
-                        <span className="text-xs text-neutral-500">
-                          {t("periodeMembre", {
-                            fonction: libelleFonction(membre.fonction),
-                            debut: formaterDate(membre.dateArrivee ?? aujourdhuiIso()),
-                          })}
-                          {membre.roleOuMetier ? ` · ${membre.roleOuMetier}` : ""}
-                        </span>
-                      </span>
-                      {permis && (
-                        <span className="flex gap-1">
-                          <span className="inline-flex" title={libelleCouronne}>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              className={cn(membre.estChef && "text-primary-600")}
-                              aria-label={libelleCouronne}
-                              aria-pressed={membre.estChef}
-                              disabled={bloqueChef}
-                              onClick={() => basculerChefBrouillon(cle)}
-                            >
-                              <Crown />
-                            </Button>
-                          </span>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={t("modifierMembre")}
-                            title={t("modifierMembre")}
-                            onClick={() => setMembreEnEdition(membre)}
-                          >
-                            <Pencil />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={t("supprimerMembre")}
-                            title={t("supprimerMembre")}
-                            onClick={() => retirerMembreBrouillon(cle)}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        modifie={permis && identiteModifiee}
+        taille="xl"
+        titre={
+          <>
+            <span>{equipe ? equipe.nom : t("titreNouvelle")}</span>
+            {equipe && !equipe.estActive && (
+              <Badge variante="neutre">{tEquipes("inactive")}</Badge>
             )}
-          </div>
-        )}
+          </>
+        }
+        description={t("description")}
+        formId={permis ? FORM_IDENTITE_EQUIPE_ID : undefined}
+        afficherValidation={permis}
+        libelleAnnuler={equipe ? tUi("fermer") : t("annuler")}
+        libelleValider={equipe ? t("enregistrer") : t("creer")}
+        enCours={ecriture.isPending}
+        desactiverValidation={ecriture.isPending || !nom.trim()}
+        classeCorps="gap-6"
+      >
+        <form
+          id={FORM_IDENTITE_EQUIPE_ID}
+          noValidate
+          onSubmit={(evenement) => {
+            evenement.preventDefault();
+            if (permis && nom.trim()) ecriture.mutate();
+          }}
+        >
+          <Section titre={t("identite")}>
+            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="equipe-nom">{t("nom")}</Label>
+                <Input
+                  id="equipe-nom"
+                  value={nom}
+                  maxLength={200}
+                  onChange={(e) => setNom(e.target.value)}
+                  disabled={!permis || ecriture.isPending}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="equipe-corps-etat">{t("corpsEtat")}</Label>
+                <Input
+                  id="equipe-corps-etat"
+                  value={corpsEtat}
+                  maxLength={200}
+                  onChange={(e) => setCorpsEtat(e.target.value)}
+                  disabled={!permis || ecriture.isPending}
+                />
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="equipe-entreprise">{t("entreprise")}</Label>
+              <Combobox
+                id="equipe-entreprise"
+                options={[
+                  { valeur: INTERNE, libelle: t("notreEntreprise") },
+                  ...partenairesEligibles.map((tiers) => ({
+                    valeur: tiers.id,
+                    libelle: tiers.raisonSociale,
+                  })),
+                ]}
+                valeur={entreprise}
+                onChange={changerEntreprise}
+                disabled={!permis || ecriture.isPending}
+                placeholder={t("notreEntreprise")}
+                aria-label={t("entreprise")}
+              />
+            </div>
 
-        {erreur && (
-          <Alert variant="erreur">
-            <AlertDescription>{erreur}</AlertDescription>
-          </Alert>
+            {!equipe && (
+              <div className="mt-2 flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-neutral-900">
+                    {t("membres", { nombre: membresInitiaux.length })}
+                  </span>
+                  <BoutonPermis
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    permis={permis}
+                    permission={PERMISSIONS.GERER_EQUIPES}
+                    onClick={() => setFenetreMembresOuverte(true)}
+                  >
+                    <UserPlus />
+                    {t("ajouterMembre")}
+                  </BoutonPermis>
+                </div>
+                {membresInitiaux.length === 0 ? (
+                  <p className="m-0 text-xs text-neutral-500">{t("aucunMembre")}</p>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 rounded-cadre border border-neutral-200 bg-neutral-0 p-0">
+                    {membresInitiaux.map((membre) => {
+                      const cle = cleMembre(membre);
+                      const memeEntreprise = membre.entrepriseId === equipeEntrepriseId;
+                      const bloqueChef = !membre.estChef && !memeEntreprise;
+                      const libelleCouronne = bloqueChef
+                        ? t("chefMemeEntreprise")
+                        : membre.estChef
+                          ? t("retirerChef")
+                          : t("nommerChef");
+                      return (
+                        <li key={cle} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-neutral-900">
+                              {membre.nomComplet}
+                              {membre.estChef && <Badge variante="primaire">{t("chef")}</Badge>}
+                              {membre.estUtilisateur && <Badge variante="neutre">{t("avecCompte")}</Badge>}
+                              {!memeEntreprise && (
+                                <Badge variante="avertissement">
+                                  {membre.entrepriseId === null ? t("notreEntreprise") : membre.entrepriseNom}
+                                </Badge>
+                              )}
+                            </span>
+                            <span className="text-xs text-neutral-500">
+                              {t("periodeMembre", {
+                                fonction: libelleFonction(membre.fonction),
+                                debut: formaterDate(membre.dateArrivee ?? aujourdhuiIso()),
+                              })}
+                              {membre.roleOuMetier ? ` · ${membre.roleOuMetier}` : ""}
+                            </span>
+                          </span>
+                          {permis && (
+                            <span className="flex gap-1">
+                              <span className="inline-flex" title={libelleCouronne}>
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  className={cn(membre.estChef && "text-primary-600")}
+                                  aria-label={libelleCouronne}
+                                  aria-pressed={membre.estChef}
+                                  disabled={bloqueChef}
+                                  onClick={() => basculerChefBrouillon(cle)}
+                                >
+                                  <Crown />
+                                </Button>
+                              </span>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label={t("modifierMembre")}
+                                title={t("modifierMembre")}
+                                onClick={() => setMembreEnEdition(membre)}
+                              >
+                                <Pencil />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label={t("supprimerMembre")}
+                                title={t("supprimerMembre")}
+                                onClick={() => retirerMembreBrouillon(cle)}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {erreur && (
+              <Alert variant="erreur">
+                <AlertDescription>{erreur}</AlertDescription>
+              </Alert>
+            )}
+          </Section>
+        </form>
+
+        {equipe && (
+          <>
+            <Membres projet={projet} equipe={equipe} permis={permis} />
+            <Cases projet={projet} equipe={equipe} permis={permis} />
+            {permis && <ActionsEquipe projet={projet} equipe={equipe} onSupprimee={onFermer} />}
+          </>
         )}
-        <div className="flex justify-end">
-          <BoutonPermis
-            size="sm"
-            permis={permis}
-            permission={PERMISSIONS.GERER_EQUIPES}
-            onClick={() => ecriture.mutate()}
-            disabled={ecriture.isPending || !nom.trim()}
-          >
-            {ecriture.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-            {equipe ? t("enregistrer") : t("creer")}
-          </BoutonPermis>
-        </div>
-      </Section>
+      </TiroirFormulaire>
 
       {!equipe && fenetreMembresOuverte && (
         <FenetreAjoutMembre
@@ -481,6 +453,41 @@ function Identite({
         />
       )}
     </>
+  );
+}
+
+function useActualiser(projetId: string) {
+  const client = useQueryClient();
+  return async () => {
+    await client.invalidateQueries({ queryKey: cleEquipesProjet(projetId) });
+    // L'arbre porte les équipes de chaque case ; la synthèse, l'effectif du projet.
+    await client.invalidateQueries({ queryKey: cleDecoupage(projetId) });
+    await client.invalidateQueries({ queryKey: cleEquipes(projetId) });
+  };
+}
+
+/** Les avertissements du serveur (deux équipes le même jour…) : affichés, jamais bloquants. */
+function signaler(avertissements: Avertissement[]) {
+  for (const avertissement of avertissements) toast.warning(avertissement.message);
+}
+
+function messageErreur(erreur: unknown, repli: string): string {
+  if (erreur instanceof ErreurApi) {
+    const champs = Object.values(erreur.erreursParChamp);
+    return erreur.code === "validation" && champs.length > 0 ? champs.join(" ") : erreur.message || repli;
+  }
+  return repli;
+}
+
+function Section({ titre, action, children }: { titre: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-base font-semibold text-neutral-900">{titre}</h3>
+        {action}
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -686,53 +693,49 @@ function FenetreEditionMembre({
   const [fonction, setFonction] = useState<FonctionMembre>(fonctionInitiale || FONCTION_MEMBRE_DEFAUT);
   const [arrivee, setArrivee] = useState(dateArriveeInitiale ?? aujourdhuiIso());
 
+  const modifie =
+    fonction !== (fonctionInitiale || FONCTION_MEMBRE_DEFAUT) ||
+    arrivee !== (dateArriveeInitiale ?? aujourdhuiIso());
+
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
-      <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader>
-          <DialogTitle>{t("titreEditionMembre", { nom: nomComplet })}</DialogTitle>
-          <DialogDescription>{t("descriptionEditionMembre")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>{t("fonction")}</span>
-            <ComboboxReferentiel
-              categorie={REFERENTIEL_FONCTIONS_EQUIPE}
-              valeurPar="code"
-              valeur={fonction}
-              onChange={setFonction}
-              disabled={enCours}
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>{t("arrivee")}</span>
-            <SelecteurDate
-              valeur={arrivee}
-              onChange={setArrivee}
-              placeholder={tCreationProjet("champDateChoisir")}
-              disabled={enCours}
-            />
-          </div>
-        </div>
-        {erreur && (
-          <Alert variant="erreur">
-            <AlertDescription>{erreur}</AlertDescription>
-          </Alert>
-        )}
-        <DialogFooter className="gap-3">
-          <Button variant="outline" onClick={onFermer} disabled={enCours}>
-            {t("annuler")}
-          </Button>
-          <Button
-            onClick={() => onEnregistrer({ fonction, dateArrivee: arrivee || null })}
-            disabled={enCours || !fonction}
-          >
-            {enCours && <LoaderCircle className="animate-spin" />}
-            {t("enregistrer")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="md"
+      titre={t("titreEditionMembre", { nom: nomComplet })}
+      description={t("descriptionEditionMembre")}
+      onValider={() => onEnregistrer({ fonction, dateArrivee: arrivee || null })}
+      enCours={enCours}
+      desactiverValidation={enCours || !fonction}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("enregistrer")}
+    >
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label>{t("fonction")}</Label>
+        <ComboboxReferentiel
+          categorie={REFERENTIEL_FONCTIONS_EQUIPE}
+          valeurPar="code"
+          valeur={fonction}
+          onChange={setFonction}
+          disabled={enCours}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label>{t("arrivee")}</Label>
+        <SelecteurDate
+          valeur={arrivee}
+          onChange={setArrivee}
+          placeholder={tCreationProjet("champDateChoisir")}
+          disabled={enCours}
+        />
+      </div>
+      {erreur && (
+        <Alert variant="erreur">
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
+    </TiroirFormulaire>
   );
 }
 
@@ -969,18 +972,27 @@ function FenetreAjoutMembre({
   const totalSelectionnes = personneIds.length + utilisateurIds.length;
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <SheetHeader className="border-b border-border px-6 py-4">
-          <SheetTitle>{t("titreAjoutMembre", { equipe: nomEquipe })}</SheetTitle>
-          <SheetDescription>{t("descriptionAjoutMembre")}</SheetDescription>
-        </SheetHeader>
-
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-
-        <div className="grid min-w-0 grid-cols-2 gap-3 max-sm:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>{t("fonction")}</span>
+    <>
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        modifie={totalSelectionnes > 0}
+        taille="lg"
+        titre={t("titreAjoutMembre", { equipe: nomEquipe })}
+        description={t("descriptionAjoutMembre")}
+        onValider={() => ecriture.mutate()}
+        enCours={ecriture.isPending}
+        desactiverValidation={ecriture.isPending || totalSelectionnes === 0}
+        libelleAnnuler={t("annuler")}
+        libelleValider={
+          totalSelectionnes > 1
+            ? t("ajouterPlusieurs", { nombre: totalSelectionnes })
+            : t("ajouter")
+        }
+      >
+        <div className="grid min-w-0 grid-cols-2 gap-4 max-sm:grid-cols-1">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label>{t("fonction")}</Label>
             <ComboboxReferentiel
               categorie={REFERENTIEL_FONCTIONS_EQUIPE}
               valeurPar="code"
@@ -992,8 +1004,8 @@ function FenetreAjoutMembre({
               disabled={ecriture.isPending}
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>{t("arrivee")}</span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label>{t("arrivee")}</Label>
             <SelecteurDate
               valeur={arrivee}
               onChange={setArrivee}
@@ -1180,33 +1192,18 @@ function FenetreAjoutMembre({
             <AlertDescription>{erreur}</AlertDescription>
           </Alert>
         )}
-        </div>
-        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
-            {t("annuler")}
-          </Button>
-          <Button
-            onClick={() => ecriture.mutate()}
-            disabled={ecriture.isPending || totalSelectionnes === 0}
-          >
-            {ecriture.isPending && <LoaderCircle className="animate-spin" />}
-            {totalSelectionnes > 1
-              ? t("ajouterPlusieurs", { nombre: totalSelectionnes })
-              : t("ajouter")}
-          </Button>
-        </SheetFooter>
-        {ajoutRapide && (
-          <FenetrePersonne
-            personne={null}
-            entrepriseParDefaut={entrepriseId}
-            onFermer={() => setAjoutRapide(false)}
-            onEnregistree={(personne) => {
-              basculerPersonne(personne.id, true, personne);
-            }}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+      </TiroirFormulaire>
+      {ajoutRapide && (
+        <FenetrePersonne
+          personne={null}
+          entrepriseParDefaut={entrepriseId}
+          onFermer={() => setAjoutRapide(false)}
+          onEnregistree={(personne) => {
+            basculerPersonne(personne.id, true, personne);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -1236,37 +1233,32 @@ function FenetreDepart({
     onError: (e) => setErreur(messageErreur(e, t("erreur"))),
   });
   return (
-    <Dialog open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <DialogContent className="sm:max-w-[440px]">
-        <DialogHeader>
-          <DialogTitle>{t("titreDepart", { nom: membre.personne.nomComplet })}</DialogTitle>
-          <DialogDescription>{t("descriptionDepart")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-          <span>{t("dateDepart")}</span>
-          <SelecteurDate
-            valeur={date}
-            onChange={setDate}
-            placeholder={tCreationProjet("champDateChoisir")}
-            disabled={ecriture.isPending}
-          />
-        </div>
-        {erreur && (
-          <Alert variant="erreur">
-            <AlertDescription>{erreur}</AlertDescription>
-          </Alert>
-        )}
-        <DialogFooter className="gap-3">
-          <Button variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
-            {t("annuler")}
-          </Button>
-          <Button onClick={() => ecriture.mutate()} disabled={ecriture.isPending}>
-            {ecriture.isPending && <LoaderCircle className="animate-spin" />}
-            {t("fairePartir")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      taille="md"
+      titre={t("titreDepart", { nom: membre.personne.nomComplet })}
+      description={t("descriptionDepart")}
+      onValider={() => ecriture.mutate()}
+      enCours={ecriture.isPending}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("fairePartir")}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label>{t("dateDepart")}</Label>
+        <SelecteurDate
+          valeur={date}
+          onChange={setDate}
+          placeholder={tCreationProjet("champDateChoisir")}
+          disabled={ecriture.isPending}
+        />
+      </div>
+      {erreur && (
+        <Alert variant="erreur">
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
+    </TiroirFormulaire>
   );
 }
 

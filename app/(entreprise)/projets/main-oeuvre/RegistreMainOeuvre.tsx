@@ -63,36 +63,57 @@ export function RegistreMainOeuvre() {
       colonne.display({
         id: "personne",
         header: t("colonnes.personne"),
+        meta: { largeur: "principale" },
         cell: ({ row }) => (
-          <span className="flex items-center gap-2">
-            <TexteTronque texte={row.original.nomComplet} className="font-medium text-neutral-900" />
-            {row.original.aUnCompte && <Badge variante="information">{t("compte")}</Badge>}
+          <span className="flex w-full min-w-0 items-center gap-2">
+            <TexteTronque
+              texte={row.original.nomComplet}
+              variante="colonne"
+              className="font-medium text-neutral-900"
+            />
+            {row.original.aUnCompte && (
+              <Badge variante="information" className="shrink-0">
+                {t("compte")}
+              </Badge>
+            )}
           </span>
         ),
       }),
       colonne.display({
         id: "metier",
         header: t("colonnes.metier"),
-        cell: ({ row }) => row.original.metier || ABSENT,
+        meta: { largeur: "secondaire" },
+        cell: ({ row }) => (
+          <TexteTronque texte={row.original.metier || ABSENT} variante="colonne" />
+        ),
       }),
       colonne.display({
         id: "entreprise",
         header: t("colonnes.entreprise"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.entreprise.interne ? t("notreEntreprise") : row.original.entreprise.nom}
-            variante="secondaire"
+            variante="colonne"
           />
         ),
       }),
       colonne.display({
         id: "telephone",
         header: t("colonnes.telephone"),
-        cell: ({ row }) => (row.original.telephone ? afficherTelephone(row.original.telephone) : ABSENT),
+        meta: { largeur: "moyenne" },
+        cell: ({ row }) => (
+          <TexteTronque
+            texte={row.original.telephone ? afficherTelephone(row.original.telephone) : ABSENT}
+            variante="colonne"
+            className="tabular-nums"
+          />
+        ),
       }),
       colonne.display({
         id: "actions",
         header: () => <span className="sr-only">{t("colonnes.actions")}</span>,
+        meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => (
           <span className="flex justify-end gap-1">
             <BoutonPermis
@@ -120,7 +141,6 @@ export function RegistreMainOeuvre() {
             </BoutonPermis>
           </span>
         ),
-        meta: { classe: BORD_DROIT_TABLEAU },
       }),
     ],
     [t, peutGerer, retrait],

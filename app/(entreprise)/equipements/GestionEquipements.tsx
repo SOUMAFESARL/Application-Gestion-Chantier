@@ -148,21 +148,27 @@ export function GestionEquipements() {
         colonne.accessor("code", {
           id: "engin",
           header: t("colonnes.engin"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => {
             const item = row.original;
             return (
-              <div className="flex min-w-0 flex-col items-start">
+              <div className="flex w-full min-w-0 flex-col items-start">
                 <button
                   type="button"
                   onClick={() => setEquipementDetailId(item.id)}
-                  className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
+                  className="max-w-full cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
                 >
-                  <TexteTronque texte={item.designation} dansElementInteractif />
+                  <TexteTronque
+                    texte={item.designation}
+                    variante="colonne"
+                    dansElementInteractif
+                  />
                 </button>
                 <TexteTronque
                   texte={[item.code, item.categorie, item.immatriculationSerie]
                     .filter(Boolean)
                     .join(SEP)}
+                  variante="colonne"
                   className="text-xs text-neutral-500 tabular-nums"
                 />
               </div>
@@ -172,17 +178,20 @@ export function GestionEquipements() {
         colonne.accessor("typeDetention", {
           id: "detention",
           header: t("colonnes.detention"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => {
             const item = row.original;
             return (
-              <div className="flex min-w-0 flex-col items-start">
-                <span className="text-sm font-medium text-neutral-900">
-                  {t(`detention.${item.typeDetention}`)}
-                </span>
+              <div className="flex w-full min-w-0 flex-col items-start">
+                <TexteTronque
+                  texte={t(`detention.${item.typeDetention}`)}
+                  variante="colonne"
+                  className="text-sm font-medium text-neutral-900"
+                />
                 {item.typeDetention === "LOCATION" && item.loueurNom && (
                   <TexteTronque
                     texte={item.loueurNom}
-                    variante="secondaire"
+                    variante="colonne"
                     className="text-xs text-neutral-500"
                   />
                 )}
@@ -193,6 +202,7 @@ export function GestionEquipements() {
         colonne.accessor("statut", {
           id: "statut",
           header: t("colonnes.statut"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => (
             <Badge variante={badgeStatutVariante(row.original.statut)}>
               {t(`statuts.${row.original.statut}`)}
@@ -202,9 +212,10 @@ export function GestionEquipements() {
         colonne.accessor("projetActuelNom", {
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) =>
             row.original.projetActuelNom ? (
-              <TexteTronque texte={row.original.projetActuelNom} variante="secondaire" />
+              <TexteTronque texte={row.original.projetActuelNom} variante="colonne" />
             ) : (
               <span className="text-neutral-400">{t("sansDonnee")}</span>
             ),
@@ -214,7 +225,7 @@ export function GestionEquipements() {
               colonne.display({
                 id: "tarif",
                 header: t("colonnes.tarifJour"),
-                meta: { classe: "tabular-nums whitespace-nowrap" },
+                meta: { largeur: "montant", classe: "tabular-nums whitespace-nowrap" },
                 cell: ({ row }) =>
                   row.original.tarifJournalierCentimes !== undefined &&
                   row.original.tarifJournalierCentimes !== null ? (
@@ -230,7 +241,7 @@ export function GestionEquipements() {
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const item = row.original;
             return (

@@ -4,7 +4,7 @@ import { CheckCircle2, ClipboardList, Plus, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
@@ -153,14 +153,22 @@ export function OngletInventaires() {
                 </div>
 
                 {inv.lignes.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                  <div className="overflow-x-auto [scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]">
+                    <table className="w-full min-w-[540px] table-fixed text-left text-xs">
                       <thead>
                         <tr className="border-b border-neutral-200 text-neutral-500">
-                          <th className="py-2 pr-3">{t("colonnes.article")}</th>
-                          <th className="py-2 pr-3 text-right">{t("colonnes.theorique")}</th>
-                          <th className="py-2 pr-3 text-right">{t("colonnes.compte")}</th>
-                          <th className="py-2 text-right">{t("colonnes.ecart")}</th>
+                          <th className="w-[240px] overflow-hidden py-2 pr-3">
+                            <TexteTronque texte={t("colonnes.article")} variante="colonne" />
+                          </th>
+                          <th className="w-[100px] overflow-hidden py-2 pr-3 text-right">
+                            <TexteTronque texte={t("colonnes.theorique")} variante="colonne" />
+                          </th>
+                          <th className="w-[110px] overflow-hidden py-2 pr-3 text-right">
+                            <TexteTronque texte={t("colonnes.compte")} variante="colonne" />
+                          </th>
+                          <th className="w-[90px] overflow-hidden py-2 text-right">
+                            <TexteTronque texte={t("colonnes.ecart")} variante="colonne" />
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-neutral-100 tabular-nums">
@@ -169,8 +177,11 @@ export function OngletInventaires() {
                             comptages[inv.id]?.[lig.articleId] ?? String(lig.stockCompte);
                           return (
                             <tr key={lig.articleId}>
-                              <td className="py-2 pr-3 font-medium text-neutral-900">
-                                {libelleArticle(lig.articleId)}
+                              <td className="overflow-hidden py-2 pr-3 font-medium text-neutral-900">
+                                <TexteTronque
+                                  texte={libelleArticle(lig.articleId)}
+                                  variante="colonne"
+                                />
                               </td>
                               <td className="py-2 pr-3 text-right">
                                 {formaterQuantite(lig.stockTheorique)}

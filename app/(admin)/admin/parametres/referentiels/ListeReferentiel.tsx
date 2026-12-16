@@ -7,21 +7,16 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SelecteurModeBase } from "@/components/metier/SelecteurModeBase";
-import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
-import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
+import { Combobox } from "@/components/ui/combobox";
+import type { OptionCombobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
+import { Label } from "@/components/ui/label";
 import {
   BORD_DROIT_TABLEAU,
   FiltreTableau,
@@ -158,9 +153,11 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
         colonne.accessor("libelle", {
           id: "libelle",
           header: tCommun("colonneLibelle"),
+          meta: { largeur: "etendue" },
           cell: ({ row }) => (
             <TexteTronque
               texte={row.original.libelle}
+              variante="colonne"
               className="font-medium text-neutral-900"
             />
           ),
@@ -168,6 +165,7 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
         colonne.accessor("groupe", {
           id: "groupe",
           header: tCommun("colonneGroupe"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) =>
             row.original.groupe ? (
               <Badge variante="neutre">{libelleGroupe(row.original.groupe)}</Badge>
@@ -178,7 +176,7 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
         colonne.display({
           id: "actions",
           header: "",
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) =>
             peutAgir && (
               <div className="flex justify-end gap-1">
@@ -279,70 +277,56 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
         />
       )}
 
-      <Dialog
-        open={action?.type === "formulaire"}
-        onOpenChange={(o) => !o && !enregistrement.isPending && fermer()}
+      <TiroirFormulaire
+        ouverte={action?.type === "formulaire"}
+        onFermer={() => !enregistrement.isPending && fermer()}
+        taille="md"
+        titre={enModification ? tCommun("titreModification") : t("ajouter")}
+        enCours={enregistrement.isPending}
+        desactiverValidation={
+          !libelle.trim() || (groupeObligatoire && !groupe) || enregistrement.isPending
+        }
+        libelleAnnuler={tCommun("annuler")}
+        libelleValider={tCommun("enregistrer")}
+        onValider={() => enregistrement.mutate()}
       >
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>{enModification ? tCommun("titreModification") : t("ajouter")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <ChampFormulaire
-              libelle={tCommun("colonneLibelle")}
-              value={libelle}
-              maxLength={150}
+        <ChampFormulaire
+          libelle={tCommun("colonneLibelle")}
+          value={libelle}
+          maxLength={150}
+          disabled={enregistrement.isPending}
+          onChange={(e) => setLibelle(e.target.value)}
+        />
+        {groupeObligatoire ? (
+          <SelecteurModeBase
+            valeur={groupe}
+            onChange={setGroupe}
+            disabled={enregistrement.isPending}
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Label>{tCommun("colonneGroupe")}</Label>
+            <Combobox
+              options={optionsComboboxGroupe}
+              valeur={groupe}
+              onChange={(v) => setGroupe(v.slice(0, 100))}
+              placeholder={tCommun("groupePlaceholder")}
+              placeholderRecherche={tCommun("groupeRechercher")}
+              aucunResultat={tCommun("groupeAucunResultat")}
+              libelleSaisieLibre={(saisie) => tCommun("groupeCreer", { saisie })}
+              aria-label={tCommun("colonneGroupe")}
               disabled={enregistrement.isPending}
-              onChange={(e) => setLibelle(e.target.value)}
             />
-            {groupeObligatoire ? (
-              <SelecteurModeBase
-                valeur={groupe}
-                onChange={setGroupe}
-                disabled={enregistrement.isPending}
-              />
-            ) : (
-              <div className="flex flex-col gap-1">
-                <span className="text-sm font-semibold text-neutral-800">
-                  {tCommun("colonneGroupe")}
-                </span>
-                <Combobox
-                  options={optionsComboboxGroupe}
-                  valeur={groupe}
-                  onChange={(v) => setGroupe(v.slice(0, 100))}
-                  placeholder={tCommun("groupePlaceholder")}
-                  placeholderRecherche={tCommun("groupeRechercher")}
-                  aucunResultat={tCommun("groupeAucunResultat")}
-                  libelleSaisieLibre={(saisie) => tCommun("groupeCreer", { saisie })}
-                  aria-label={tCommun("colonneGroupe")}
-                  className="h-[var(--input-height-md)]"
-                  disabled={enregistrement.isPending}
-                />
-                <span className="text-xs text-neutral-600">{t("aideGroupe")}</span>
-              </div>
-            )}
-            {erreur && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreur}</AlertDescription>
-              </Alert>
-            )}
+            <span className="text-xs text-neutral-600">{t("aideGroupe")}</span>
           </div>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer} disabled={enregistrement.isPending}>
-              {tCommun("annuler")}
-            </Button>
-            <Button
-              type="button"
-              disabled={!libelle.trim() || (groupeObligatoire && !groupe) || enregistrement.isPending}
-              enCours={enregistrement.isPending}
-              onClick={() => enregistrement.mutate()}
-            >
-              {tCommun("enregistrer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
       <DialogueConfirmation
         ouvert={action?.type === "suppression"}

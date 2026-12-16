@@ -131,46 +131,60 @@ export function ListeAlertes() {
         colonne.display({
           id: "projet",
           header: t("colonne.projet"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
             <button
               type="button"
               onClick={() => setDetailId(row.original.id)}
-              className="flex cursor-pointer appearance-none flex-col items-start border-0 bg-transparent p-0 text-left"
+              className="flex w-full min-w-0 cursor-pointer appearance-none flex-col items-start border-0 bg-transparent p-0 text-left"
             >
               <TexteTronque
                 texte={row.original.projet.nom}
+                variante="colonne"
                 dansElementInteractif
                 className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
               />
-              <span className="text-xs text-neutral-600">{row.original.projet.reference}</span>
+              <TexteTronque
+                texte={row.original.projet.reference}
+                variante="colonne"
+                dansElementInteractif
+                className="text-xs text-neutral-600"
+              />
             </button>
           ),
         }),
         colonne.display({
           id: "lot",
           header: t("colonne.lot"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) =>
             row.original.lot ? (
-              <span className="flex flex-col items-start">
-                <span className="font-medium text-neutral-900">{row.original.lot.code}</span>
+              <span className="flex w-full min-w-0 flex-col items-start">
+                <TexteTronque
+                  texte={row.original.lot.code}
+                  variante="colonne"
+                  className="font-medium text-neutral-900"
+                />
                 <TexteTronque
                   texte={row.original.lot.libelle}
-                  variante="secondaire"
+                  variante="colonne"
                   className="text-xs text-neutral-600"
                 />
               </span>
             ) : (
-              <span className="text-neutral-600">{t("lotProjet")}</span>
+              <TexteTronque texte={t("lotProjet")} variante="colonne" className="text-neutral-600" />
             ),
         }),
         colonne.display({
           id: "niveau",
           header: t("colonne.niveau"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => <BadgeNiveauAlerte niveau={row.original.niveau} />,
         }),
         colonne.display({
           id: "retard",
           header: t("colonne.retard"),
+          meta: { largeur: "nombre" },
           cell: ({ row }) =>
             row.original.deltaPts === null ? (
               <span className="text-neutral-500">{ABSENT}</span>
@@ -183,6 +197,7 @@ export function ListeAlertes() {
         colonne.display({
           id: "dateDetection",
           header: t("colonne.dateDetection"),
+          meta: { largeur: "date" },
           cell: ({ row }) => (
             <span className="tabular-nums text-neutral-600">
               {formaterDate(row.original.dateDetection)}
@@ -192,12 +207,13 @@ export function ListeAlertes() {
         colonne.display({
           id: "etat",
           header: t("colonne.etat"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => <BadgeEtatAlerte statut={row.original.statut} />,
         }),
         colonne.display({
           id: "actions",
           header: t("colonne.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => (
             <Button
               variant="ghost"
