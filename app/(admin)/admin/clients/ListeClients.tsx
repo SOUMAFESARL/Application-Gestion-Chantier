@@ -7,8 +7,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
-import { Button } from "@/components/ui/button";
+import { BoutonActionTableau, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -34,7 +33,8 @@ import { useLibellePlan } from "@/features/plateforme/hooks";
 
 import { useAdministrateur } from "../ContexteAdministrateur";
 import { CLES_ADMINISTRATION } from "../cles";
-import { BADGE, TON_ALERTE, TON_STATUT_CLIENT } from "../tons";
+import { IconeStatutClient } from "../StatutsAdmin";
+import { BADGE, TON_ALERTE } from "../tons";
 import { ModaleFinAbonnement } from "./ModaleFinAbonnement";
 
 const colonne = aideColonnes<ClientPlateforme>();
@@ -117,11 +117,7 @@ export function ListeClients() {
         colonne.accessor("statut", {
           header: t("clients.colonneStatut"),
           meta: { largeur: "statut" },
-          cell: ({ getValue }) => (
-            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_CLIENT[getValue()]}`}>
-              <TexteTronque texte={t(`statutClient.${getValue()}`)} variante="colonne" />
-            </span>
-          ),
+          cell: ({ getValue }) => <IconeStatutClient statut={getValue()} />,
         }),
         colonne.accessor((client) => client.abonnement.plan, {
           id: "plan",
@@ -164,18 +160,14 @@ export function ListeClients() {
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("clients.colonneActions")}</span>,
-          meta: { largeur: "actions", classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actionsCompactes", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+            <BoutonActionTableau
+              icone={<Pencil />}
+              libelle={t("clients.modifier")}
               disabled={!peutAgir}
               onClick={() => setEnModification(row.original)}
-            >
-              <Pencil className="size-4" aria-hidden="true" />
-              {t("clients.modifier")}
-            </Button>
+            />
           ),
         }),
       ]),

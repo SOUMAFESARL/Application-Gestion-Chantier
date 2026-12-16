@@ -383,7 +383,7 @@ export function lienSourceDocument(
       if (sousType === "AVENANT" || typeSource.includes("AVENANT")) {
         return `/projets/${doc.projetId}/avenants`;
       }
-      return `/projets/${doc.projetId}/configuration`;
+      return `/projets/${doc.projetId}/avenants`;
     }
     case "F2_RAPPORT":
       return "/rapports";

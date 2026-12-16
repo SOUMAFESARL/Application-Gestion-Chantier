@@ -17,6 +17,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Pencil,
   Plus,
   Settings2,
   TriangleAlert,
@@ -27,7 +28,14 @@ import type { RefObject } from "react";
 import { toast } from "sonner";
 
 import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
-import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  BoutonActionTableau,
+  EtatChargement,
+  EtatErreur,
+  EtatVide,
+  TexteTronque,
+} from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,11 +46,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
-import {
-  budgetEnVigueur,
-  depassementDecoupage,
-  sourcePlafondBudget,
-} from "@/features/projets/regles";
+import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterMontant, formaterPourcentage } from "@/lib/format";
@@ -65,13 +69,13 @@ import {
   codeDistinctDuNumero,
   compterCasesDesactivees,
   filtrerCasesActives,
-  trouverCase,
+  filtrerCasesParNature,
+  sommeMontantsTravaux,
 } from "../regles";
 import type { CaseArbre } from "../types";
 import { Ecart, Montant, Periode, Physique, Statut } from "./CellulesCase";
-import { FenetreGeste, type GesteOuvert } from "./FenetreGeste";
 import { ReglagesNiveaux } from "./ReglagesNiveaux";
-import { TiroirCase } from "./TiroirCase";
+import { TiroirElement } from "./TiroirElement";
 
 const FONCTIONNALITES = tableFeatures({
   rowExpandingFeature,
@@ -90,10 +94,11 @@ const colonne = createColumnHelper<typeof FONCTIONNALITES, CaseArbre>();
  */
 export function VueArbre({ projet }: { projet: Projet }) {
   const t = useTranslations("decoupage.arbre");
+  const tEtudesDevis = useTranslations("decoupage.etudesDevis");
   const tRecherche = useTranslations("rechercheElements");
   const { peutSurProjet, voitMontants } = useDroits();
   const [caseOuverte, setCaseOuverte] = useState<string | null>(null);
-  const [geste, setGeste] = useState<GesteOuvert | null>(null);
+  const [creationRacine, setCreationRacine] = useState(false);
   const [reglages, setReglages] = useState(false);
   const [deplie, setDeplie] = useState<ExpandedState>(true);
   const [afficherDesactivees, setAfficherDesactivees] = useState(true);
@@ -148,9 +153,14 @@ export function VueArbre({ projet }: { projet: Projet }) {
 
   const casesBrutes = useMemo(() => requete.data?.cases ?? [], [requete.data?.cases]);
 
-  const elementsRecherchables = useMemo(
-    () => aplatirArbreDecoupagePourRecherche(casesBrutes),
+  const casesTravaux = useMemo(
+    () => filtrerCasesParNature(casesBrutes, "TRAVAUX"),
     [casesBrutes],
+  );
+
+  const elementsRecherchables = useMemo(
+    () => aplatirArbreDecoupagePourRecherche(casesTravaux),
+    [casesTravaux],
   );
 
   const resultatsRecherche = useMemo(
@@ -199,10 +209,11 @@ export function VueArbre({ projet }: { projet: Projet }) {
   if (requete.isError) return <EtatErreur onReessayer={() => void requete.refetch()} />;
 
   const arbre = requete.data;
-  const ouverte = trouverCase(arbre.cases, caseOuverte);
   const peutDecouper = peutSurProjet(PERMISSIONS.DECOUPER, projet);
-  const nbDesactivees = compterCasesDesactivees(arbre.cases);
-  const casesApresActives = afficherDesactivees ? arbre.cases : filtrerCasesActives(arbre.cases);
+  const nbDesactivees = compterCasesDesactivees(casesTravaux);
+  const casesApresActives = afficherDesactivees
+    ? casesTravaux
+    : filtrerCasesActives(casesTravaux);
   const casesVisibles = vueFiltreeActive
     ? filtrerArbreParIds(casesApresActives, idsCorrespondants)
     : casesApresActives;
@@ -211,7 +222,11 @@ export function VueArbre({ projet }: { projet: Projet }) {
   const toutDeplie = arbreToutDeplie(casesVisibles, deplieEffectif);
   const plafondBudget = budgetEnVigueur(projet);
   const sourcePlafond = sourcePlafondBudget(projet);
-  const depassement = depassementDecoupage(projet);
+  const totalTravaux = sommeMontantsTravaux(casesBrutes);
+  const depassement =
+    plafondBudget !== null && totalTravaux !== null && totalTravaux > plafondBudget
+      ? totalTravaux - plafondBudget
+      : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -268,7 +283,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
             size="sm"
             permis={peutDecouper}
             permission={PERMISSIONS.DECOUPER}
-            onClick={() => setGeste({ geste: "ajouter", cible: null })}
+            onClick={() => setCreationRacine(true)}
           >
             <Plus />
             {t("ajouterRacine", {
@@ -288,7 +303,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
         depassement !== null &&
         depassement > 0 &&
         plafondBudget !== null &&
-        projet.budgetDecoupage !== null &&
+        totalTravaux !== null &&
         sourcePlafond !== null && (
           <Alert variant="avertissement">
             <TriangleAlert />
@@ -298,7 +313,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
                   ? "alerteDepassementContractuel"
                   : "alerteDepassementPrevisionnel",
                 {
-                  decoupage: formaterMontant(projet.budgetDecoupage),
+                  decoupage: formaterMontant(totalTravaux),
                   plafond: formaterMontant(plafondBudget),
                   ecart: formaterMontant(depassement),
                 },
@@ -309,7 +324,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
 
       {reglages && <ReglagesNiveaux projet={projet} niveaux={arbre.niveaux} />}
 
-      {arbre.cases.length > 0 && (
+      {casesTravaux.length > 0 && (
         <RechercheRapideElements
           elements={elementsRecherchables}
           criteres={criteresRecherche}
@@ -338,7 +353,18 @@ export function VueArbre({ projet }: { projet: Projet }) {
             }
           />
         ) : (
-          <EtatVide titre={t("vide")} />
+          <EtatVide
+            titre={tEtudesDevis("videTravauxTitre")}
+            description={tEtudesDevis("videTravauxAide")}
+            action={
+              peutDecouper ? (
+                <Button type="button" size="sm" onClick={() => setCreationRacine(true)}>
+                  <Plus />
+                  {tEtudesDevis("ajouterLotTravaux")}
+                </Button>
+              ) : undefined
+            }
+          />
         )
       ) : (
         <TableauArbre
@@ -351,13 +377,16 @@ export function VueArbre({ projet }: { projet: Projet }) {
         />
       )}
 
-      <TiroirCase
+      <TiroirElement
         projet={projet}
-        cible={ouverte}
-        onFermer={() => setCaseOuverte(null)}
-        onGeste={(gesteChoisi, cible) => setGeste({ geste: gesteChoisi, cible })}
+        elementId={creationRacine ? null : caseOuverte}
+        creationSousParent={creationRacine ? { id: null, natureDefaut: "TRAVAUX" } : null}
+        ongletInitial="general"
+        onFermer={() => {
+          setCaseOuverte(null);
+          setCreationRacine(false);
+        }}
       />
-      <FenetreGeste projet={projet} niveaux={arbre.niveaux} ouvert={geste} onFermer={() => setGeste(null)} />
     </div>
   );
 }
@@ -462,13 +491,17 @@ function TableauArbre({
               ABSENT
             ),
         }),
-        colonne.display({
-          id: "montant",
-          header: () => <TexteTronque texte={t("colonnes.montant")} variante="colonne" />,
-          cell: ({ row }) => (
-            <Montant une={row.original} voitMontants={voitMontants} format="milliers" />
-          ),
-        }),
+        ...(voitMontants
+          ? [
+              colonne.display({
+                id: "montant",
+                header: () => <TexteTronque texte={t("colonnes.montant")} variante="colonne" />,
+                cell: ({ row }) => (
+                  <Montant une={row.original} voitMontants={voitMontants} format="milliers" />
+                ),
+              }),
+            ]
+          : []),
         colonne.display({
           id: "physique",
           header: () => <TexteTronque texte={t("colonnes.physique")} variante="colonne" />,
@@ -488,10 +521,23 @@ function TableauArbre({
         colonne.display({
           id: "statut",
           header: () => <TexteTronque texte={t("colonnes.statut")} variante="colonne" />,
-          cell: ({ row }) => <Statut une={row.original} />,
+          cell: ({ row }) => <Statut une={row.original} variante="icone" />,
+        }),
+        colonne.display({
+          id: "actions",
+          header: () => <TexteTronque texte={t("colonnes.actions")} variante="colonne" />,
+          cell: ({ row }) => (
+            <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+              <BoutonActionTableau
+                icone={<Pencil />}
+                libelle={t("ouvrirElement")}
+                onClick={() => onOuvrir(row.original.id)}
+              />
+            </div>
+          ),
         }),
       ] as ColumnDef<typeof FONCTIONNALITES, CaseArbre>[],
-    [t, voitMontants],
+    [onOuvrir, t, voitMontants],
   );
 
   const table = useTable(
@@ -508,64 +554,144 @@ function TableauArbre({
   );
 
   const largeursColonnes: Record<string, string> = {
-    element: "w-[340px]",
-    niveau: "w-[140px]",
-    dates: "w-[175px]",
+    element: "w-[330px]",
+    niveau: "w-[130px]",
+    dates: "w-[195px]",
     montant: "w-[130px]",
     physique: "w-[100px]",
-    temporel: "w-[100px]",
-    ecart: "w-[95px]",
-    statut: "w-[130px]",
+    temporel: "w-[96px]",
+    ecart: "w-[92px]",
+    statut: "w-[68px]",
+    actions: "w-[68px]",
   };
 
+  const lignesDepliees = table.getExpandedRowModel().rows;
+
   return (
-    <div
-      ref={conteneurRef}
-      className="overflow-x-auto rounded-cadre border border-solid border-neutral-200 bg-neutral-0"
-    >
-      <Table className="w-full min-w-[1210px] table-fixed">
-        <TableHeader>
-          {table.getHeaderGroups().map((groupe) => (
-            <TableRow key={groupe.id} className="hover:bg-transparent">
-              {groupe.headers.map((entete) => (
-                <TableHead
-                  key={entete.id}
-                  className={cn("overflow-hidden whitespace-nowrap", largeursColonnes[entete.column.id])}
-                >
-                  {entete.isPlaceholder ? null : <table.FlexRender header={entete} />}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getExpandedRowModel().rows.map((ligne) => {
-            const surlignee = elementSurligneId === ligne.original.id;
-            return (
-              <TableRow
-                key={ligne.id}
-                data-element-id={ligne.original.id}
-                onClick={() => onOuvrir(ligne.original.id)}
-                className={cn(
-                  "cursor-pointer transition-colors",
-                  ligne.depth === 0 && "bg-neutral-50",
-                  !ligne.original.estActif && "bg-neutral-50/70 opacity-65",
-                  surlignee && "bg-primary-50 opacity-100 ring-2 ring-inset ring-primary-500",
-                )}
-              >
-                {ligne.getAllCells().map((cellule) => (
-                  <TableCell
-                    key={cellule.id}
-                    className={cn("overflow-hidden py-2", largeursColonnes[cellule.column.id])}
+    <div ref={conteneurRef}>
+      <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 bg-neutral-0 md:block">
+        <Table className={cn("w-full table-fixed", voitMontants ? "min-w-[1209px]" : "min-w-[1079px]")}>
+          <TableHeader>
+            {table.getHeaderGroups().map((groupe) => (
+              <TableRow key={groupe.id} className="hover:bg-transparent">
+                {groupe.headers.map((entete) => (
+                  <TableHead
+                    key={entete.id}
+                    className={cn("overflow-hidden whitespace-nowrap", largeursColonnes[entete.column.id])}
                   >
-                    <table.FlexRender cell={cellule} />
-                  </TableCell>
+                    {entete.isPlaceholder ? null : <table.FlexRender header={entete} />}
+                  </TableHead>
                 ))}
               </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {lignesDepliees.map((ligne) => {
+              const surlignee = elementSurligneId === ligne.original.id;
+              return (
+                <TableRow
+                  key={ligne.id}
+                  data-element-id={ligne.original.id}
+                  onClick={() => onOuvrir(ligne.original.id)}
+                  className={cn(
+                    "cursor-pointer transition-colors",
+                    ligne.depth === 0 && "bg-neutral-50",
+                    !ligne.original.estActif && "bg-neutral-50/70 opacity-65",
+                    surlignee && "bg-primary-50 opacity-100 ring-2 ring-inset ring-primary-500",
+                  )}
+                >
+                  {ligne.getAllCells().map((cellule) => (
+                    <TableCell
+                      key={cellule.id}
+                      className={cn("overflow-hidden py-2", largeursColonnes[cellule.column.id])}
+                    >
+                      <table.FlexRender cell={cellule} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex flex-col gap-2 md:hidden">
+        {lignesDepliees.map((ligne) => {
+          const une = ligne.original;
+          const surlignee = elementSurligneId === une.id;
+          return (
+            <div
+              key={ligne.id}
+              data-element-id={une.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onOuvrir(une.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOuvrir(une.id);
+                }
+              }}
+              style={{ marginLeft: `${Math.min(ligne.depth, 3) * 12}px` }}
+              className={cn(
+                "flex cursor-pointer flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3 text-left transition-colors",
+                ligne.depth === 0 && "bg-neutral-50",
+                !une.estActif && "opacity-65",
+                surlignee && "border-primary-500 bg-primary-50",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                  {ligne.getCanExpand() && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        ligne.toggleExpanded();
+                      }}
+                      aria-label={ligne.getIsExpanded() ? t("replier") : t("deplier")}
+                      className="flex size-7 shrink-0 items-center justify-center rounded border-0 bg-transparent p-0 text-neutral-600"
+                    >
+                      {ligne.getIsExpanded() ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </button>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                      {une.numero && <span className="font-mono">{une.numero}</span>}
+                      <span>{une.niveau.libelle ?? ABSENT}</span>
+                    </div>
+                    <p
+                      className={cn(
+                        "m-0 mt-0.5 text-sm leading-snug",
+                        une.estFeuille ? "text-neutral-800" : "font-semibold text-neutral-900",
+                        !une.estActif && "line-through",
+                      )}
+                    >
+                      {une.libelle}
+                    </p>
+                  </div>
+                </div>
+                <Statut une={une} variante="icone" />
+              </div>
+
+              {une.acces === "COMPLET" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs">
+                  <Periode
+                    debut={une.dateDebutPrevue}
+                    fin={une.dateFinPrevue}
+                    calculees={une.datesCalculees}
+                  />
+                  <div className="flex items-center gap-2 tabular-nums">
+                    {voitMontants && <Montant une={une} voitMontants={voitMontants} format="milliers" />}
+                    <Physique une={une} />
+                    <Ecart valeur={une.ecart} />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

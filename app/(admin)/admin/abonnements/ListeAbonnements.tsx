@@ -30,9 +30,8 @@ import { formaterDate, formaterMontant, formaterMontantCourt } from "@/lib/forma
 import { useLibellePlan } from "@/features/plateforme/hooks";
 
 import { CLES_ADMINISTRATION } from "../cles";
+import { IconeStatutAbonnement } from "../StatutsAdmin";
 import {
-  BADGE,
-  TON_STATUT_ABONNEMENT,
   TUILE,
   TUILE_LIBELLE,
   TUILE_TEINTE,
@@ -114,11 +113,7 @@ export function ListeAbonnements() {
           id: "statut",
           header: t("clients.colonneStatut"),
           meta: { largeur: "statut" },
-          cell: ({ getValue }) => (
-            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_ABONNEMENT[getValue()]}`}>
-              <TexteTronque texte={t(`statutAbonnement.${getValue()}`)} variante="colonne" />
-            </span>
-          ),
+          cell: ({ getValue }) => <IconeStatutAbonnement statut={getValue()} />,
         }),
         colonne.accessor((client) => client.abonnement.montantMensuelCentimes, {
           id: "montant",

@@ -13,9 +13,10 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Badge } from "@/components/ui";
+import { Badge, BoutonActionTableau, IconeStatutTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { jourDe } from "@/features/chantier";
@@ -27,7 +28,7 @@ import { telechargerBlobPdf } from "@/lib/export/documentPdf";
 import { formaterHeure, formaterJourMoisNumerique } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { COULEUR_ETAPE, COULEUR_SITUATION, TON_SITUATION } from "./classes";
+import { COULEUR_ETAPE, TON_SITUATION } from "./classes";
 
 /**
  * Les pièces que les onglets du journal et les documents partagent : le
@@ -39,36 +40,30 @@ export function BadgeSituation({ situation }: { situation: SituationRapport }) {
   return <Badge variante={TON_SITUATION[situation]}>{t(situation)}</Badge>;
 }
 
-const ICONE_SITUATION = {
+const ICONE_SITUATION: Record<SituationRapport, LucideIcon> = {
   NON_SOUMIS: CircleAlert,
   SOUMIS: Clock,
   VALIDE: Check,
   APPROUVE: CircleCheck,
   REJETE: CircleX,
-} as const;
+};
 
 /** Icône seule par statut (tableau « Aujourd'hui ») avec libellé complet au survol. */
-export function IconeSituation({ situation }: { situation: SituationRapport }) {
+export function IconeSituation({
+  situation,
+  detail,
+}: {
+  situation: SituationRapport;
+  detail?: string;
+}) {
   const t = useTranslations("journal.situation");
-  const Icone = ICONE_SITUATION[situation];
-  const libelle = t(situation);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          tabIndex={0}
-          role="img"
-          aria-label={libelle}
-          className={cn(
-            "inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            COULEUR_SITUATION[situation],
-          )}
-        >
-          <Icone className="size-4" aria-hidden="true" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{libelle}</TooltipContent>
-    </Tooltip>
+    <IconeStatutTableau
+      icone={ICONE_SITUATION[situation]}
+      ton={TON_SITUATION[situation]}
+      libelle={t(situation)}
+      detail={detail}
+    />
   );
 }
 
@@ -270,16 +265,11 @@ export function BoutonTelechargerRapport({
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={libelleAria}
-      title={libelleAria}
+    <BoutonActionTableau
+      icone={icone}
+      libelle={libelleAria}
       disabled={telechargement.isPending}
       onClick={() => telechargement.mutate()}
-    >
-      {icone}
-    </Button>
+    />
   );
 }

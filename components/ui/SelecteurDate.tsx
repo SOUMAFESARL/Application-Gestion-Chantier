@@ -8,12 +8,13 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
-  classesChamp,
+  classesSelection,
   type LargeurChamp,
   type TailleChamp,
 } from "@/components/ui/champ-variantes";
+import { useMesureDebordement } from "@/components/ui/infobulle-debordement";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TexteTronque } from "@/components/ui/texte-tronque";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LOCALE_CALENDRIER } from "@/i18n/langue";
 import { cn } from "@/lib/utils";
 
@@ -113,35 +114,43 @@ export function SelecteurDate({
   const texteAffiche = date
     ? format(date, FORMAT_AFFICHAGE, { locale: LOCALE_CALENDRIER })
     : placeholder;
+  const { refTexte, estTronque, infobulleOuverte, surChangementOuverture } =
+    useMesureDebordement(texteAffiche, ouvert);
 
   return (
-    <Popover open={ouvert} onOpenChange={changerOuverture}>
-      <PopoverTrigger asChild>
-        <Button
-          data-champ=""
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onBlur={() => {
-            if (!ouvert) onBlur?.();
-          }}
-          className={cn(
-            classesChamp({ taille, largeur }),
-            "max-w-full min-w-0 justify-start gap-2 overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
-            "aria-invalid:border-destructive",
-            !date && "text-muted-foreground",
-            className,
-          )}
-          {...props}
-        >
-          <CalendarIcon className="shrink-0 text-neutral-500" />
-          <TexteTronque
-            texte={texteAffiche}
-            dansElementInteractif
-            className="min-w-0 max-w-none flex-1 text-left"
-          />
-        </Button>
-      </PopoverTrigger>
+    <Tooltip open={infobulleOuverte} onOpenChange={surChangementOuverture}>
+      <Popover open={ouvert} onOpenChange={changerOuverture}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              data-champ=""
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onBlur={() => {
+                if (!ouvert) onBlur?.();
+              }}
+              className={cn(
+                classesSelection({ taille, largeur }),
+                "justify-start gap-2 overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+                "aria-invalid:border-destructive",
+                !date && "text-muted-foreground",
+                className,
+              )}
+              {...props}
+            >
+              <CalendarIcon className="shrink-0 text-neutral-500" />
+              <span ref={refTexte} className="min-w-0 flex-1 truncate text-left">
+                {texteAffiche}
+              </span>
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        {estTronque && !ouvert && (
+          <TooltipContent className="max-w-sm whitespace-normal break-words">
+            {texteAffiche}
+          </TooltipContent>
+        )}
 
       <PopoverContent className={cn("w-auto p-0", classeCalendrier)} align="start">
         <Calendar
@@ -159,5 +168,6 @@ export function SelecteurDate({
         />
       </PopoverContent>
     </Popover>
+    </Tooltip>
   );
 }

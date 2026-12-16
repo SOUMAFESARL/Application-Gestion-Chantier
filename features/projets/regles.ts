@@ -384,7 +384,9 @@ export function budgetRestant(
   projet: Pick<Projet, "budgetInitial" | "budgetCourant" | "budgetConsomme">,
 ): number | null {
   const budget = budgetEnVigueur(projet);
-  return budget === null ? null : budget - projet.budgetConsomme;
+  return budget === null || projet.budgetConsomme === null
+    ? null
+    : budget - projet.budgetConsomme;
 }
 
 /**
@@ -981,12 +983,22 @@ export type FiltreStatutProjet =
   | StatutProjet
   | "ACTIFS"
   | "A_SURVEILLER"
+  | "CRITIQUES"
   | "EN_RETARD"
   | "TERMINES"
+  | "CLOS"
   | "";
 
 const STATUTS_ACTIFS_FILTRE = new Set<StatutProjet>(["EN_COURS", "EN_RETARD", "CRITIQUE", "BLOQUE"]);
 const STATUTS_A_SURVEILLER = new Set<StatutProjet>(["EN_RETARD", "CRITIQUE", "SUSPENDU", "BLOQUE"]);
+const STATUTS_CRITIQUES_FILTRE = new Set<StatutProjet>(["CRITIQUE", "BLOQUE"]);
+const STATUTS_CLOS_FILTRE = new Set<StatutProjet>([
+  "RECEPTIONNE",
+  "TERMINE",
+  "RESILIE",
+  "ARCHIVE",
+  "DESACTIVE",
+]);
 
 /** Indique si un chantier mérite une attention particulière (retard, critique, suspendu ou bloqué). */
 export function estProjetASurveiller(projet: Projet): boolean {
@@ -1011,6 +1023,8 @@ export interface CriteresProjets {
   chefProjetId: string;
   /** Vide : toutes les catégories d'ouvrage (`NON_CATEGORISE` = sans catégorie). */
   typeProjet?: string;
+  /** Vide : public et privé. */
+  natureProjet?: NatureProjet | "";
 }
 
 export const CRITERES_VIDES: CriteresProjets = {
@@ -1018,6 +1032,7 @@ export const CRITERES_VIDES: CriteresProjets = {
   statut: "",
   chefProjetId: "",
   typeProjet: "",
+  natureProjet: "",
 };
 
 /** Un critère est-il actif — de quoi proposer une remise à zéro à propos. */
@@ -1026,8 +1041,18 @@ export function criteresActifs(criteres: CriteresProjets): boolean {
     criteres.recherche.trim() !== "" ||
     criteres.statut !== "" ||
     criteres.chefProjetId !== "" ||
-    Boolean(criteres.typeProjet)
+    Boolean(criteres.typeProjet) ||
+    Boolean(criteres.natureProjet)
   );
+}
+
+/** Indique si un chantier compte parmi les chantiers en retard pour les filtres et KPI. */
+export function estProjetEnRetard(projet: Projet): boolean {
+  const ecart =
+    projet.deltaRetard != null
+      ? -projet.deltaRetard
+      : ecartAvancement(projet.avancementReel, projet.avancementTheorique);
+  return projet.statut === "EN_RETARD" || estEnRetard(ecart);
 }
 
 /**
@@ -1041,15 +1066,19 @@ export function filtrerProjets(projets: Projet[], criteres: CriteresProjets): Pr
       if (!STATUTS_ACTIFS_FILTRE.has(projet.statut)) return false;
     } else if (criteres.statut === "A_SURVEILLER") {
       if (!estProjetASurveiller(projet)) return false;
+    } else if (criteres.statut === "CRITIQUES") {
+      if (!STATUTS_CRITIQUES_FILTRE.has(projet.statut)) return false;
     } else if (criteres.statut === "TERMINES") {
       if (projet.statut !== "TERMINE") return false;
+    } else if (criteres.statut === "CLOS") {
+      if (!STATUTS_CLOS_FILTRE.has(projet.statut)) return false;
     } else if (criteres.statut === "EN_RETARD") {
-      const ecart =
-        projet.deltaRetard != null
-          ? -projet.deltaRetard
-          : ecartAvancement(projet.avancementReel, projet.avancementTheorique);
-      if (projet.statut !== "EN_RETARD" && !estEnRetard(ecart)) return false;
+      if (!estProjetEnRetard(projet)) return false;
     } else if (criteres.statut && projet.statut !== criteres.statut) {
+      return false;
+    }
+
+    if (criteres.natureProjet && projet.natureProjet !== criteres.natureProjet) {
       return false;
     }
 
@@ -2440,22 +2469,23 @@ export function libellePerimetre(cases: { chemin: string[] }[]): string {
 
 export const ONGLETS_PROJET = [
   "synthese",
-  "decoupage",
+  "etudes-dqe",
   "planning",
   "avancement",
   "equipes",
   "avenants",
   "documents",
-  "configuration",
 ] as const;
 export type OngletProjet = (typeof ONGLETS_PROJET)[number];
 
 /**
  * L'onglet actif d'après l'URL : le premier segment après l'identifiant du projet, la synthèse
- * sinon. `/projets/{id}/equipes/{equipeId}` reste dans l'onglet Équipes.
+ * sinon. `/projets/{id}/equipes/{equipeId}` reste dans l'onglet Équipes ; `/decoupage`
+ * reste accepté comme alias de `/etudes-dqe`.
  */
 export function ongletDuChemin(chemin: string): OngletProjet {
   const segment = chemin.split("/").filter(Boolean)[2] ?? "";
+  if (segment === "decoupage") return "etudes-dqe";
   return (ONGLETS_PROJET as readonly string[]).includes(segment) && segment !== "synthese"
     ? (segment as OngletProjet)
     : "synthese";

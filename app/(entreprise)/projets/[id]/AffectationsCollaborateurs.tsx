@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TiroirFormulaire } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -23,7 +23,7 @@ import type { ExportTableau } from "@/components/ui/export-tableau";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
-import { BoutonPermis, PERMISSIONS, peutDesignerChefProjet, useDroits } from "@/features/habilitations";
+import { BoutonActionPermis, BoutonPermis, PERMISSIONS, peutDesignerChefProjet, useDroits } from "@/features/habilitations";
 import {
   affecterCollaborateur,
   changerChefChantier,
@@ -64,7 +64,13 @@ type Fenetre =
  * dans sa propre fenêtre (seul moyen pour un rôle unique par projet), on change de chef de
  * chantier, on retire.
  */
-export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
+export function AffectationsCollaborateurs({
+  projet,
+  embarque = false,
+}: {
+  projet: Projet;
+  embarque?: boolean;
+}) {
   const t = useTranslations("ficheProjet.affectations");
   const { peutSurProjet } = useDroits();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
@@ -81,11 +87,20 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
       colonne.display({
         id: "collaborateur",
         header: t("colonnes.collaborateur"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => (
-          <span className="flex flex-col">
-            <span className="font-medium text-neutral-900">{row.original.utilisateur.nomComplet}</span>
+          <span className="flex w-full min-w-0 flex-col items-start">
+            <TexteTronque
+              texte={row.original.utilisateur.nomComplet}
+              variante="colonne"
+              className="font-medium text-neutral-900"
+            />
             {row.original.utilisateur.email && (
-              <span className="text-xs text-neutral-500">{row.original.utilisateur.email}</span>
+              <TexteTronque
+                texte={row.original.utilisateur.email}
+                variante="colonne"
+                className="text-xs text-neutral-500"
+              />
             )}
           </span>
         ),
@@ -93,6 +108,7 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
       colonne.display({
         id: "role",
         header: t("colonnes.role"),
+        meta: { largeur: "moyenne" },
         cell: ({ row }) => {
           const libelleEntreprise =
             row.original.rolePlateformeLibelle ||
@@ -103,12 +119,14 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
             libelleEntreprise !== row.original.roleProjetLibelle &&
             row.original.rolePlateforme !== row.original.roleProjet;
           return (
-            <span className="flex flex-col">
-              <span>{row.original.roleProjetLibelle}</span>
+            <span className="flex w-full min-w-0 flex-col items-start">
+              <TexteTronque texte={row.original.roleProjetLibelle} variante="colonne" />
               {afficherEntreprise && (
-                <span className="text-xs text-neutral-500">
-                  {t("rolePlateforme", { role: libelleEntreprise })}
-                </span>
+                <TexteTronque
+                  texte={t("rolePlateforme", { role: libelleEntreprise })}
+                  variante="colonne"
+                  className="text-xs text-neutral-500"
+                />
               )}
             </span>
           );
@@ -117,15 +135,23 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
       colonne.display({
         id: "perimetre",
         header: t("colonnes.perimetre"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => (
-          <span className="text-neutral-700">
-            {row.original.perimetres.length === 0 ? t("toutLeProjet") : libellePerimetre(row.original.perimetres)}
-          </span>
+          <TexteTronque
+            texte={
+              row.original.perimetres.length === 0
+                ? t("toutLeProjet")
+                : libellePerimetre(row.original.perimetres)
+            }
+            variante="colonne"
+            className="text-neutral-700"
+          />
         ),
       }),
       colonne.display({
         id: "depuis",
         header: t("colonnes.depuis"),
+        meta: { largeur: "date", classe: "tabular-nums" },
         cell: ({ row }) => formaterDate(row.original.dateDebut),
       }),
       colonne.display({
@@ -133,42 +159,31 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
         header: () => <span className="sr-only">{t("colonnes.actions")}</span>,
         cell: ({ row }) => (
           <span className="flex justify-end gap-1">
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("modifier")}
-              title={t("modifier")}
+            <BoutonActionPermis
+              icone={<Pencil />}
+              libelle={t("modifier")}
               permis={peutAffecter && row.original.modifiable}
               permission={PERMISSIONS.AFFECTER_MEMBRES}
               onClick={() => setFenetre({ type: "modifier", affectation: row.original })}
-            >
-              <Pencil />
-            </BoutonPermis>
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("remplacer")}
-              title={t("remplacer")}
+            />
+            <BoutonActionPermis
+              icone={<Repeat />}
+              libelle={t("remplacer")}
               permis={peutAffecter && row.original.modifiable}
               permission={PERMISSIONS.AFFECTER_MEMBRES}
               onClick={() => setFenetre({ type: "remplacer", affectation: row.original })}
-            >
-              <Repeat />
-            </BoutonPermis>
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("retirer")}
-              title={t("retirer")}
+            />
+            <BoutonActionPermis
+              icone={<Trash2 />}
+              libelle={t("retirer")}
+              ton="erreur"
               permis={peutRetirer && row.original.modifiable}
               permission={PERMISSIONS.RETIRER_MEMBRES}
               onClick={() => setFenetre({ type: "retirer", affectation: row.original })}
-            >
-              <Trash2 />
-            </BoutonPermis>
+            />
           </span>
         ),
-        meta: { classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
       }),
     ],
     [t, peutAffecter, peutRetirer],
@@ -198,10 +213,12 @@ export function AffectationsCollaborateurs({ projet }: { projet: Projet }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <header>
-        <h2 className="m-0 text-lg font-semibold text-neutral-900">{t("titre")}</h2>
-        <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
-      </header>
+      {!embarque && (
+        <header>
+          <h2 className="m-0 text-lg font-semibold text-neutral-900">{t("titre")}</h2>
+          <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
+        </header>
+      )}
       {requete.isPending && <EtatChargement />}
       {requete.isError && <EtatErreur onReessayer={() => void requete.refetch()} />}
       {requete.isSuccess && (

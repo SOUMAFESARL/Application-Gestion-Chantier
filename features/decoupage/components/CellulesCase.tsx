@@ -1,16 +1,27 @@
 "use client";
 
+import {
+  CheckCheck,
+  CircleCheck,
+  CircleDashed,
+  Clock,
+  Pause,
+  Play,
+  TriangleAlert,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Badge } from "@/components/ui";
+import { Badge, IconeStatutTableau, TexteTronque, type VarianteBadge } from "@/components/ui";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ABSENT,
+  ecartDepuisRetard,
   formaterDate,
   formaterEcartAvancement,
   formaterMilliers,
   formaterMontant,
   formaterPourcentage,
+  tonEcartAvancement,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -89,27 +100,69 @@ export function Physique({ une }: { une: CaseArbre }) {
   );
 }
 
-/** L'écart temporel − physique, en pourcentage : positif, la case est en retard. */
+/** L'écart signé `Physique − Temporel` en pourcentage : `< -5 %` en rouge, `+4 %` en vert. */
 export function Ecart({ valeur }: { valeur: number | null }) {
-  if (valeur === null) return <>{ABSENT}</>;
+  const ecartSigne = ecartDepuisRetard(valeur);
+  if (ecartSigne === null) return <>{ABSENT}</>;
+  const ton = tonEcartAvancement(ecartSigne);
   return (
-    <span className={cn("whitespace-nowrap tabular-nums", valeur > 0 ? "text-erreur" : "text-succes")}>
-      {formaterEcartAvancement(valeur)}
+    <span
+      className={cn(
+        "whitespace-nowrap font-medium tabular-nums",
+        ton === "erreur" && "text-erreur",
+        ton === "succes" && "text-succes",
+        ton === "neutre" && "text-neutral-700",
+      )}
+    >
+      {formaterEcartAvancement(ecartSigne)}
     </span>
   );
 }
 
-export function Statut({ une }: { une: CaseArbre }) {
+export function Statut({
+  une,
+  variante = "badge",
+}: {
+  une: CaseArbre;
+  variante?: "badge" | "icone";
+}) {
   const t = useTranslations("decoupage.arbre.etats");
   if (une.acces !== "COMPLET") return null;
-  if (!une.estActif) return <Badge variante="neutre">{t("desactivee")}</Badge>;
-  // Une feuille se clôt (`cloture`) ; un parent est clôturé *parce que* tous ses enfants le sont,
-  // et le serveur le dit par `statut` : `cloture` ne vaut que pour une feuille.
-  if (une.cloture || une.statut === STATUT_CLOTURE) return <Badge variante="succes">{t("cloturee")}</Badge>;
-  if (une.suspendu) return <Badge variante="avertissement">{t("suspendue")}</Badge>;
-  if (une.aCloturer) return <Badge variante="information">{t("aCloturer")}</Badge>;
-  if (une.aCompleter) return <Badge variante="avertissement">{t("aCompleter")}</Badge>;
-  return <Badge variante={une.commence ? "information" : "neutre"}>{une.commence ? t("commencee") : t("aVenir")}</Badge>;
+
+  let ton: VarianteBadge = "neutre";
+  let libelle = t("aVenir");
+  let icone = Clock;
+
+  if (!une.estActif) {
+    ton = "neutre";
+    libelle = t("desactivee");
+    icone = CircleDashed;
+  } else if (une.cloture || une.statut === STATUT_CLOTURE) {
+    ton = "succes";
+    libelle = t("cloturee");
+    icone = CircleCheck;
+  } else if (une.suspendu) {
+    ton = "avertissement";
+    libelle = t("suspendue");
+    icone = Pause;
+  } else if (une.aCloturer) {
+    ton = "information";
+    libelle = t("aCloturer");
+    icone = CheckCheck;
+  } else if (une.aCompleter) {
+    ton = "avertissement";
+    libelle = t("aCompleter");
+    icone = TriangleAlert;
+  } else if (une.commence) {
+    ton = "information";
+    libelle = t("commencee");
+    icone = Play;
+  }
+
+  if (variante === "icone") {
+    return <IconeStatutTableau icone={icone} ton={ton} libelle={libelle} />;
+  }
+  return <Badge variante={ton}>{libelle}</Badge>;
 }
 
 /**
@@ -127,13 +180,14 @@ export function Periode({
 }) {
   const t = useTranslations("decoupage.arbre");
   if (!debut && !fin) return <>{ABSENT}</>;
+  const texte = t("periode", { debut: formaterDate(debut), fin: formaterDate(fin) });
   return (
-    <span
-      className={cn("whitespace-nowrap tabular-nums", calculees && "text-neutral-600 italic")}
-      title={calculees ? t("datesCalculees") : undefined}
-    >
-      {t("periode", { debut: formaterDate(debut), fin: formaterDate(fin) })}
-    </span>
+    <TexteTronque
+      texte={texte}
+      variante="colonne"
+      dansElementInteractif
+      className={cn("tabular-nums", calculees && "text-neutral-600 italic")}
+    />
   );
 }
 

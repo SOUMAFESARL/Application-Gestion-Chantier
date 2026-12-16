@@ -18,7 +18,15 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  EtatErreur,
+  EtatVide,
+  GroupeActionsTableau,
+  TexteTronque,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -361,16 +369,20 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
 
           return (
             <div className="flex w-full min-w-0 flex-col items-start gap-1">
-              <button
-                type="button"
-                onClick={() => ouvrirDetail(doc, "versions")}
-                title={t("actions.voirVersions")}
-                className="max-w-full cursor-pointer border-0 bg-transparent p-0"
-              >
-                <Badge variante="secondaire" dansElementInteractif>
-                  {ver?.numero ?? `v${doc.nombreVersions || 1}`}
-                </Badge>
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => ouvrirDetail(doc, "versions")}
+                    className="max-w-full cursor-pointer border-0 bg-transparent p-0"
+                  >
+                    <Badge variante="secondaire" dansElementInteractif>
+                      {ver?.numero ?? `v${doc.nombreVersions || 1}`}
+                    </Badge>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t("actions.voirVersions")}</TooltipContent>
+              </Tooltip>
               <TexteTronque
                 texte={metaTaille}
                 variante="colonne"
@@ -402,113 +414,71 @@ export function EspaceDocumentsGed({ projetIdFixe }: Props) {
       colonne.display({
         id: "actions",
         header: () => t("colonnes.actions"),
-        meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => {
           const doc = row.original;
           const autoriseSuppr = peutSupprimerDocument(droits, doc);
           const motifRefus = motifRefusSuppressionDocument(droits, doc);
           const autorisePartage = peutPartagerDocument(droits, doc);
 
-          return (
-            <div className="inline-flex items-center justify-end gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("actions.consulterDetail", { nom: doc.nom })}
-                    onClick={() => ouvrirDetail(doc, "metadonnees")}
-                  >
-                    <Eye className="size-4" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("actions.detailEtVersions")}</TooltipContent>
-              </Tooltip>
+          const actionsLigne: ActionMenuTableau[] = [
+            {
+              id: "detail",
+              icone: <Eye />,
+              libelle: t("actions.detailEtVersions"),
+              onClick: () => ouvrirDetail(doc, "metadonnees"),
+            },
+          ];
 
-              {autoriseTelecharger && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={telechargementDocId === doc.id}
-                      aria-label={t("actions.telechargerDocument", { nom: doc.nom })}
-                      onClick={() => void telechargerDirect(doc)}
-                    >
-                      <Download className="size-4" aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("actions.telecharger")}</TooltipContent>
-                </Tooltip>
-              )}
+          if (autoriseTelecharger) {
+            actionsLigne.push({
+              id: "telecharger",
+              icone: <Download />,
+              libelle: t("actions.telecharger"),
+              disabled: telechargementDocId === doc.id,
+              onClick: () => void telechargerDirect(doc),
+            });
+          }
 
-              {autorisePartage && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("actions.partagerDocument", { nom: doc.nom })}
-                      onClick={() => setDocPartage(doc)}
-                    >
-                      <Share2 className="size-4" aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("actions.partager")}</TooltipContent>
-                </Tooltip>
-              )}
+          if (autorisePartage) {
+            actionsLigne.push({
+              id: "partager",
+              icone: <Share2 />,
+              libelle: t("actions.partager"),
+              onClick: () => setDocPartage(doc),
+            });
+          }
 
-              {autoriseSuppr ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                      aria-label={t("actions.supprimerDocument", { nom: doc.nom })}
-                      onClick={() => setDocSuppression(doc)}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("actions.supprimer")}</TooltipContent>
-                </Tooltip>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled
-                        aria-label={
-                          motifRefus === "automatique"
-                            ? t("suppression.verrouAutoInfobulle")
-                            : t("suppression.verrouRoleInfobulle")
-                        }
-                      >
-                        {motifRefus === "automatique" ? (
-                          <Lock className="size-4 text-neutral-400" aria-hidden="true" />
-                        ) : (
-                          <Trash2 className="size-4 text-neutral-300" aria-hidden="true" />
-                        )}
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {motifRefus === "automatique"
-                      ? t("suppression.verrouAutoInfobulle")
-                      : t("suppression.verrouRoleInfobulle")}
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          );
+          if (autoriseSuppr) {
+            actionsLigne.push({
+              id: "supprimer",
+              icone: <Trash2 />,
+              libelle: t("actions.supprimer"),
+              ton: "erreur",
+              onClick: () => setDocSuppression(doc),
+            });
+          } else {
+            actionsLigne.push({
+              id: "supprimer-verrouille",
+              icone:
+                motifRefus === "automatique" ? (
+                  <Lock className="text-neutral-400" />
+                ) : (
+                  <Trash2 className="text-neutral-300" />
+                ),
+              libelle:
+                motifRefus === "automatique"
+                  ? t("suppression.verrouAutoInfobulle")
+                  : t("suppression.verrouRoleInfobulle"),
+              disabled: true,
+              infobulleDesactivee:
+                motifRefus === "automatique"
+                  ? t("suppression.verrouAutoInfobulle")
+                  : t("suppression.verrouRoleInfobulle"),
+            });
+          }
+
+          return <GroupeActionsTableau actions={actionsLigne} />;
         },
       }),
     );

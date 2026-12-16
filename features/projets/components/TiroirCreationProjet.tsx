@@ -2,11 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
+import { ChevronDown, FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { type FieldErrors, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 
@@ -14,6 +14,11 @@ import { ComboboxVille } from "@/components/metier/ComboboxVille";
 import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -167,6 +172,15 @@ export function TiroirCreationProjet({
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
 
   const contratActif = projet?.contratActif ?? projet?.contrats[0] ?? null;
+  const [calendrierOuvert, setCalendrierOuvert] = useState(() =>
+    Boolean(projet && (projet.dateDebutPrevue || projet.dateFinPrevue)),
+  );
+  const [contratOuvert, setContratOuvert] = useState(() =>
+    Boolean(
+      projet &&
+        (contratActif || projet.ordreService || projet.budgetContractuelInitial !== null),
+    ),
+  );
   const anciennesVersionsContrat = useMemo(
     () =>
       (projet?.historiqueContrats ?? []).filter(
@@ -335,7 +349,7 @@ export function TiroirCreationProjet({
       toast.success(t("succesCreation", { nom: projetCree.nom }));
       setSaisieAConfirmer(null);
       onFermer();
-      router.push("/projets");
+      router.push(`/projets/${projetCree.id}`);
     } catch (err) {
       const cause = err as ErreurApi;
       setSaisieAConfirmer(null);
@@ -377,6 +391,23 @@ export function TiroirCreationProjet({
     onFermer();
   }
 
+  function surErreursValidation(erreurs: FieldErrors<SaisieProjet>) {
+    if (erreurs.dateDebut || erreurs.dateFin || erreurs.budget) {
+      setCalendrierOuvert(true);
+    }
+    if (
+      erreurs.contrats ||
+      erreurs.budgetContractuel ||
+      erreurs.dureeAnnees ||
+      erreurs.dureeMois ||
+      erreurs.dureeJours ||
+      erreurs.ordreService ||
+      erreurs.dateDebutContractuelle
+    ) {
+      setContratOuvert(true);
+    }
+  }
+
   return (
     <>
       <Form {...form} preRempli={modification}>
@@ -389,7 +420,7 @@ export function TiroirCreationProjet({
           titre={projet ? t("titreModification", { nom: projet.nom }) : t("titre")}
           description={modification ? t("sousTitreModification") : t("sousTitre")}
           formId={FORM_ID}
-          onSubmit={form.handleSubmit(soumettre)}
+          onSubmit={form.handleSubmit(soumettre, surErreursValidation)}
           enCours={enCours}
           libelleAnnuler={t("annuler")}
           libelleValider={modification ? t("enregistrer") : t("creer")}
@@ -540,6 +571,24 @@ export function TiroirCreationProjet({
               />
               <FormField
                 control={form.control}
+                name="quartier"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("champQuartier")}</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        maxLength={150}
+                        placeholder={t("champQuartierPlaceholder")}
+                        disabled={enCours}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="maitreOuvrage"
                 render={({ field }) => (
                   <FormItem>
@@ -582,11 +631,49 @@ export function TiroirCreationProjet({
               />
             </div>
 
-            <TitreSection>
-              {modification || !voitMontants
-                ? t("sectionCalendrier")
-                : t("sectionCalendrierBudget")}
-            </TitreSection>
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("champDescription")}</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={2}
+                      maxLength={LONGUEUR_MAX_DESCRIPTION}
+                      placeholder={t("champDescriptionPlaceholder")}
+                      disabled={enCours}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Collapsible
+              open={calendrierOuvert}
+              onOpenChange={setCalendrierOuvert}
+              className="group/collapsible rounded-cadre border border-neutral-200 bg-neutral-50/40"
+            >
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-4 py-3 text-left text-sm font-semibold text-neutral-900 hover:bg-neutral-100/60"
+                >
+                  <span className="flex items-center gap-2">
+                    <span>{t("accordeonCalendrier")}</span>
+                    {(valeurs.dateDebut || valeurs.dateFin || valeurs.budget) && (
+                      <Badge variante="primaire">{t("resumeRenseigne")}</Badge>
+                    )}
+                  </span>
+                  <ChevronDown
+                    className="size-4 text-neutral-500 transition-transform group-data-[state=open]/collapsible:rotate-180"
+                    aria-hidden="true"
+                  />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-4 border-t border-neutral-200 px-4 py-4">
 
             {modification && verrou.reprogrammable && (
               <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 p-2.5">
@@ -619,6 +706,7 @@ export function TiroirCreationProjet({
                     <FormLabel>{t("champDateDebut")}</FormLabel>
                     <FormControl>
                       <SelecteurDate
+                        largeur="pleine"
                         valeur={field.value}
                         onChange={(valeur) => {
                           field.onChange(valeur);
@@ -645,6 +733,7 @@ export function TiroirCreationProjet({
                     <FormLabel>{t("champDateFin")}</FormLabel>
                     <FormControl>
                       <SelecteurDate
+                        largeur="pleine"
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
@@ -707,29 +796,36 @@ export function TiroirCreationProjet({
               )}
             </div>
 
-            {!modification && (
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("champDescription")}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={2}
-                        maxLength={LONGUEUR_MAX_DESCRIPTION}
-                        placeholder={t("champDescriptionPlaceholder")}
-                        disabled={enCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            </CollapsibleContent>
+            </Collapsible>
 
-            <TitreSection>{t("sectionContrat")}</TitreSection>
+            <Collapsible
+              open={contratOuvert}
+              onOpenChange={setContratOuvert}
+              className="group/collapsible rounded-cadre border border-neutral-200 bg-neutral-50/40"
+            >
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-4 py-3 text-left text-sm font-semibold text-neutral-900 hover:bg-neutral-100/60"
+                >
+                  <span className="flex items-center gap-2">
+                    <span>{t("accordeonContrat")}</span>
+                    {(valeurs.contrats.length > 0 ||
+                      valeurs.ordreService.length > 0 ||
+                      Boolean(contratActif) ||
+                      Boolean(projet?.ordreService) ||
+                      Boolean(valeurs.budgetContractuel)) && (
+                      <Badge variante="primaire">{t("resumeRenseigne")}</Badge>
+                    )}
+                  </span>
+                  <ChevronDown
+                    className="size-4 text-neutral-500 transition-transform group-data-[state=open]/collapsible:rotate-180"
+                    aria-hidden="true"
+                  />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-4 border-t border-neutral-200 px-4 py-4">
 
             {modification && contratActif && (
               <div className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5">
@@ -1074,6 +1170,8 @@ export function TiroirCreationProjet({
                 </FormItem>
               )}
             />
+              </CollapsibleContent>
+            </Collapsible>
         </TiroirFormulaire>
       </Form>
 

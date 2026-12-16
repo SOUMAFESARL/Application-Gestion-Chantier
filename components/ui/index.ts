@@ -2,6 +2,16 @@
  * Design system — composants unifiés de l'application.
  */
 
+export {
+  BoutonActionTableau,
+  GroupeActionsTableau,
+} from "./actions-tableau";
+export type {
+  ActionMenuTableau,
+  PropsBoutonActionTableau,
+  TonActionTableau,
+} from "./actions-tableau";
+
 export { Badge } from "./Badge";
 export type { VarianteBadge } from "./Badge";
 
@@ -10,13 +20,17 @@ export { ChampFormulaire } from "./champ-formulaire";
 export {
   CLASSE_HAUTEUR_CHAMP,
   CLASSE_LARGEUR_CHAMP,
+  CLASSE_LARGEUR_SELECTION,
   classesChamp,
+  classesSelection,
 } from "./champ-variantes";
 export type { LargeurChamp, TailleChamp } from "./champ-variantes";
 
 export { DialogueConfirmation } from "./dialogue-confirmation";
 
 export { EtatChargement, EtatErreur, EtatVide } from "./Etats";
+
+export { IconeStatutTableau } from "./icone-statut-tableau";
 
 export { Pagination } from "./pagination";
 

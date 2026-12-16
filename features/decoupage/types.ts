@@ -95,6 +95,10 @@ export type UniteMesure = (typeof UNITES_MESURE)[number];
 export const MODES_MESURE = ["QUANTITE", "POURCENTAGE", "JALON"] as const;
 export type ModeMesure = (typeof MODES_MESURE)[number];
 
+/** Nature d'une case du découpage (`TRAVAUX` par défaut vs `ETUDE` dans l'espace Études). */
+export const NATURES_ELEMENT = ["TRAVAUX", "ETUDE"] as const;
+export type NatureElement = (typeof NATURES_ELEMENT)[number];
+
 /* ------------------------------------------------------------------ *
  * Le tableau de démarrage (§5, §6).
  * ------------------------------------------------------------------ */
@@ -218,6 +222,7 @@ export interface CaseArbre {
   acces: AccesCase;
   /** Le code libre, repris du bordereau du client (A-4). */
   code: string;
+  nature: NatureElement;
   ordre: number;
   estActif: boolean;
   statut: string;
@@ -296,6 +301,7 @@ export interface CreationCase {
   parentId: string | null;
   libelle: string;
   code?: string;
+  nature?: NatureElement;
   modeMesure?: ModeMesure;
   unite?: UniteMesure;
   quantitePrevue?: number | null;
@@ -309,6 +315,7 @@ export interface CreationCase {
 export interface ModificationCase {
   libelle?: string;
   code?: string;
+  nature?: NatureElement;
   modeMesure?: ModeMesure;
   unite?: UniteMesure | null;
   quantitePrevue?: number | null;

@@ -25,6 +25,7 @@ import { lireEntreprise } from "@/features/configuration/api";
 import { lireArbre } from "@/features/decoupage/adaptateur";
 import { cleArbre } from "@/features/decoupage/cles";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
+import { useDroits } from "@/features/habilitations";
 import { listerEquipes, listerLots } from "@/features/projets/adaptateur";
 import { cleEquipes, cleLots } from "@/features/projets/cles";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
@@ -51,6 +52,7 @@ interface ApercuPdf {
 export function useGenerationFicheProjet(projet: Projet | undefined) {
   const t = useTranslations("ficheProjet.pdf");
   const tProjets = useTranslations("projets");
+  const { voitMontants } = useDroits();
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
   const client = useQueryClient();
 
@@ -125,6 +127,7 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
             tProjets(`encadrement.fonctionAutreMembre.${fonction}`),
         },
         maintenant,
+        voitMontants,
       });
       const blob = await genererDocumentPdf(contenu);
       return { url: URL.createObjectURL(blob), nomFichier: contenu.nomFichier };

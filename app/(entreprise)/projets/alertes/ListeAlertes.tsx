@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClockAlert, Eye } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
-import { Button } from "@/components/ui/button";
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
+import { BoutonActionTableau, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -18,7 +19,6 @@ import {
 } from "@/components/ui/tableau-liste";
 import { listerAlertes } from "@/features/alertes/adaptateur";
 import { BadgeEtatAlerte, BadgeNiveauAlerte } from "@/features/alertes/components/BadgesAlerte";
-import { ModaleClotureAlerte } from "@/features/alertes/components/ModaleClotureAlerte";
 import { TiroirAlerte } from "@/features/alertes/components/TiroirAlerte";
 import { CLE_LISTE_ALERTES } from "@/features/alertes/cles";
 import {
@@ -34,10 +34,11 @@ import {
   valeursExportAlerte,
 } from "@/features/alertes/regles";
 import type { CriteresAlertes } from "@/features/alertes/regles";
-import type { AlerteRetard } from "@/features/alertes/types";
+import type { AlerteRetard, FiltreEtatAlerte, NiveauAlerte } from "@/features/alertes/types";
 import { lireProfilLocal, obtenirProfilMoi } from "@/features/auth/api";
 import { useDroits, useProjetsVisibles } from "@/features/habilitations";
-import { ABSENT, formaterDate, formaterQuantite } from "@/lib/format";
+import { ABSENT, formaterDate, formaterEcartAvancement } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /**
  * L'écran des alertes de retard : ce que le serveur a détecté comme lots (ou
@@ -60,9 +61,54 @@ const colonne = aideColonnes<AlerteRetard>();
 export function ListeAlertes() {
   const t = useTranslations("alertes");
   const clientRequetes = useQueryClient();
-  const [criteres, setCriteres] = useState<CriteresAlertes>(CRITERES_PAR_DEFAUT);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const niveauUrl = (searchParams.get("niveau") ?? "") as NiveauAlerte | "";
+  const projetUrl = searchParams.get("projet") ?? "";
+  const etatUrl = (searchParams.get("etat") ?? "") as FiltreEtatAlerte | "";
+  const qUrl = searchParams.get("q") ?? "";
+  const cleUrl = `${niveauUrl}|${projetUrl}|${etatUrl}|${qUrl}`;
+  const [saisieLocale, setSaisieLocale] = useState<{
+    cleUrl: string;
+    valeur: CriteresAlertes;
+  }>(() => ({
+    cleUrl,
+    valeur: {
+      ...CRITERES_PAR_DEFAUT,
+      niveau: niveauUrl,
+      projetId: projetUrl,
+      etat: etatUrl,
+      recherche: qUrl,
+    },
+  }));
+  const criteres: CriteresAlertes = useMemo(
+    () =>
+      saisieLocale.cleUrl === cleUrl
+        ? saisieLocale.valeur
+        : {
+            ...CRITERES_PAR_DEFAUT,
+            niveau: niveauUrl,
+            projetId: projetUrl,
+            etat: etatUrl,
+            recherche: qUrl,
+          },
+    [saisieLocale, cleUrl, niveauUrl, projetUrl, etatUrl, qUrl],
+  );
+  const setCriteres = useCallback(
+    (suivants: CriteresAlertes) => {
+      const params = new URLSearchParams();
+      if (suivants.niveau) params.set("niveau", suivants.niveau);
+      if (suivants.projetId) params.set("projet", suivants.projetId);
+      if (suivants.etat) params.set("etat", suivants.etat);
+      if (suivants.recherche.trim()) params.set("q", suivants.recherche.trim());
+      const nouvelleCle = `${suivants.niveau}|${suivants.projetId}|${suivants.etat}|${suivants.recherche.trim()}`;
+      setSaisieLocale({ cleUrl: nouvelleCle, valeur: suivants });
+      const chaine = params.toString();
+      router.replace(chaine ? `/projets/alertes?${chaine}` : "/projets/alertes", { scroll: false });
+    },
+    [router],
+  );
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [clotureId, setClotureId] = useState<string | null>(null);
 
   const requete = useQuery({
     queryKey: CLE_LISTE_ALERTES,
@@ -74,6 +120,14 @@ export function ListeAlertes() {
   const alertesFiltrees = useMemo(() => filtrerAlertes(alertes, criteres), [alertes, criteres]);
   const projets = useMemo(() => projetsPresents(alertes), [alertes]);
   const nombreOuvertes = useMemo(() => alertes.filter(alerteOuverte).length, [alertes]);
+  const nombreCritiquesActives = useMemo(
+    () => alertes.filter((a) => alerteOuverte(a) && a.niveau === "CRITIQUE").length,
+    [alertes],
+  );
+  const nombreResolues = useMemo(
+    () => alertes.filter((a) => a.statut === "RESOLUE").length,
+    [alertes],
+  );
   const filtresActifs = criteresActifs(criteres);
 
   // Le profil et les chantiers : de quoi décider si le bouton de clôture est proposé.
@@ -83,7 +137,6 @@ export function ListeAlertes() {
   const chantiers = useProjetsVisibles().data;
 
   const alerteDetail = alertes.find((alerte) => alerte.id === detailId) ?? null;
-  const alerteCloture = alertes.find((alerte) => alerte.id === clotureId) ?? null;
   const detailCloturable =
     alerteDetail !== null &&
     peutCloturerAlerte(
@@ -185,14 +238,23 @@ export function ListeAlertes() {
           id: "retard",
           header: t("colonne.retard"),
           meta: { largeur: "nombre" },
-          cell: ({ row }) =>
-            row.original.deltaPts === null ? (
-              <span className="text-neutral-500">{ABSENT}</span>
-            ) : (
-              <span className="font-semibold tabular-nums text-neutral-900">
-                {t("points", { valeur: formaterQuantite(row.original.deltaPts) })}
+          cell: ({ row }) => {
+            if (row.original.deltaPts === null) {
+              return <span className="text-neutral-500">{ABSENT}</span>;
+            }
+            const ecart =
+              row.original.deltaPts > 0 ? -row.original.deltaPts : row.original.deltaPts;
+            return (
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  ecart < 0 ? "text-erreur" : "text-neutral-900",
+                )}
+              >
+                {formaterEcartAvancement(ecart, { signe: true })}
               </span>
-            ),
+            );
+          },
         }),
         colonne.display({
           id: "dateDetection",
@@ -208,22 +270,18 @@ export function ListeAlertes() {
           id: "etat",
           header: t("colonne.etat"),
           meta: { largeur: "statut" },
-          cell: ({ row }) => <BadgeEtatAlerte statut={row.original.statut} />,
+          cell: ({ row }) => <BadgeEtatAlerte statut={row.original.statut} mode="icone" />,
         }),
         colonne.display({
           id: "actions",
           header: t("colonne.actions"),
           meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => (
-            <Button
-              variant="ghost"
-              size="icon-sm"
+            <BoutonActionTableau
+              icone={<Eye />}
+              libelle={t("actionDetail", { projet: row.original.projet.nom })}
               onClick={() => setDetailId(row.original.id)}
-              aria-label={t("actionDetail", { projet: row.original.projet.nom })}
-              title={t("actionDetail", { projet: row.original.projet.nom })}
-            >
-              <Eye />
-            </Button>
+            />
           ),
         }),
       ]),
@@ -242,68 +300,166 @@ export function ListeAlertes() {
         (alertes.length === 0 ? (
           <EtatVide titre={t("aucuneTitre")} description={t("aucune")} />
         ) : (
-          <TableauListe
-            colonnes={colonnes}
-            donnees={alertesFiltrees}
-            cleLigne={(alerte) => alerte.id}
-            messageVide={filtresActifs ? t("aucunResultat") : t("aucuneLigne")}
-            filtresActifs={filtresActifs}
-            onReinitialiser={() => setCriteres(CRITERES_PAR_DEFAUT)}
-            cleCriteres={`${criteres.recherche}|${criteres.niveau}|${criteres.projetId}|${criteres.etat}`}
-            exporter={exporter}
-            outils={
-              <>
-                <RechercheTableau
-                  valeur={criteres.recherche}
-                  onChangement={(recherche) => setCriteres({ ...criteres, recherche })}
-                  libelle={t("recherche")}
-                  placeholder={t("recherchePlaceholder")}
-                />
-                <FiltreTableau
-                  valeur={criteres.niveau}
-                  onChangement={(niveau) => setCriteres({ ...criteres, niveau })}
-                  libelle={t("filtreNiveau")}
-                  libelleTous={t("filtreNiveauTous")}
-                  options={ORDRE_NIVEAUX.map((niveau) => ({
-                    valeur: niveau,
-                    libelle: t(`niveau.${niveau}`),
-                  }))}
-                />
-                <FiltreTableau
-                  valeur={criteres.projetId}
-                  onChangement={(projetId) => setCriteres({ ...criteres, projetId })}
-                  libelle={t("filtreProjet")}
-                  libelleTous={t("filtreProjetTous")}
-                  options={projets.map((projet) => ({
-                    valeur: projet.id,
-                    libelle: t("projetOption", { reference: projet.reference, nom: projet.nom }),
-                  }))}
-                />
-                <FiltreTableau
-                  valeur={criteres.etat}
-                  onChangement={(etat) => setCriteres({ ...criteres, etat })}
-                  libelle={t("filtreEtat")}
-                  libelleTous={t("filtreEtatTous")}
-                  options={ORDRE_ETATS.map((etat) => ({
-                    valeur: etat,
-                    libelle: t(`statut.${etat}`),
-                  }))}
-                />
-              </>
-            }
-          />
+          <>
+            <section
+              aria-label={t("kpis.libelle")}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+            >
+              <TuileIndicateur
+                libelle={t("kpis.ouvertes")}
+                valeur={nombreOuvertes}
+                icone={ClockAlert}
+                ton={nombreOuvertes > 0 ? "avertissement" : "neutre"}
+                actif={criteres.etat === "OUVERTES"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    etat: criteres.etat === "OUVERTES" ? "" : "OUVERTES",
+                  })
+                }
+              />
+              <TuileIndicateur
+                libelle={t("kpis.critiques")}
+                valeur={nombreCritiquesActives}
+                icone={AlertTriangle}
+                ton={nombreCritiquesActives > 0 ? "erreur" : "neutre"}
+                actif={criteres.niveau === "CRITIQUE"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    niveau: criteres.niveau === "CRITIQUE" ? "" : "CRITIQUE",
+                  })
+                }
+              />
+              <TuileIndicateur
+                libelle={t("kpis.resolues")}
+                valeur={nombreResolues}
+                icone={CheckCircle2}
+                ton="succes"
+                actif={criteres.etat === "RESOLUE"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    etat: criteres.etat === "RESOLUE" ? "" : "RESOLUE",
+                  })
+                }
+              />
+            </section>
+
+            <TableauListe
+              colonnes={colonnes}
+              donnees={alertesFiltrees}
+              cleLigne={(alerte) => alerte.id}
+              messageVide={filtresActifs ? t("aucunResultat") : t("aucuneLigne")}
+              filtresActifs={filtresActifs}
+              onReinitialiser={() => setCriteres(CRITERES_PAR_DEFAUT)}
+              cleCriteres={`${criteres.recherche}|${criteres.niveau}|${criteres.projetId}|${criteres.etat}`}
+              exporter={exporter}
+              renduCarteMobile={(alerte) => {
+                const ecart =
+                  alerte.deltaPts === null
+                    ? null
+                    : alerte.deltaPts > 0
+                      ? -alerte.deltaPts
+                      : alerte.deltaPts;
+                return (
+                  <article className="flex flex-col gap-2.5 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setDetailId(alerte.id)}
+                        className="flex min-w-0 flex-1 cursor-pointer appearance-none flex-col items-start border-0 bg-transparent p-0 text-left"
+                      >
+                        <span className="truncate text-sm font-semibold text-neutral-900">
+                          {alerte.projet.nom}
+                        </span>
+                        <span className="truncate text-xs text-neutral-600">
+                          {alerte.projet.reference}
+                          {alerte.lot
+                            ? ` · ${alerte.lot.code} ${alerte.lot.libelle}`
+                            : ` · ${t("lotProjet")}`}
+                        </span>
+                      </button>
+                      <BadgeEtatAlerte statut={alerte.statut} mode="icone" />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs">
+                      <div className="flex items-center gap-2.5">
+                        <BadgeNiveauAlerte niveau={alerte.niveau} />
+                        {ecart !== null && (
+                          <span
+                            className={cn(
+                              "font-semibold tabular-nums",
+                              ecart < 0 ? "text-erreur" : "text-neutral-900",
+                            )}
+                          >
+                            {formaterEcartAvancement(ecart, { signe: true })}
+                          </span>
+                        )}
+                        <span className="tabular-nums text-neutral-500">
+                          {formaterDate(alerte.dateDetection)}
+                        </span>
+                      </div>
+                      <BoutonActionTableau
+                        icone={<Eye />}
+                        libelle={t("actionDetail", { projet: alerte.projet.nom })}
+                        onClick={() => setDetailId(alerte.id)}
+                      />
+                    </div>
+                  </article>
+                );
+              }}
+              outils={
+                <>
+                  <RechercheTableau
+                    valeur={criteres.recherche}
+                    onChangement={(recherche) => setCriteres({ ...criteres, recherche })}
+                    libelle={t("recherche")}
+                    placeholder={t("recherchePlaceholder")}
+                  />
+                  <FiltreTableau
+                    valeur={criteres.niveau}
+                    onChangement={(niveau) =>
+                      setCriteres({ ...criteres, niveau: niveau as NiveauAlerte | "" })
+                    }
+                    libelle={t("filtreNiveau")}
+                    libelleTous={t("filtreNiveauTous")}
+                    options={ORDRE_NIVEAUX.map((niveau) => ({
+                      valeur: niveau,
+                      libelle: t(`niveau.${niveau}`),
+                    }))}
+                  />
+                  <FiltreTableau
+                    valeur={criteres.projetId}
+                    onChangement={(projetId) => setCriteres({ ...criteres, projetId })}
+                    libelle={t("filtreProjet")}
+                    libelleTous={t("filtreProjetTous")}
+                    options={projets.map((projet) => ({
+                      valeur: projet.id,
+                      libelle: t("projetOption", { reference: projet.reference, nom: projet.nom }),
+                    }))}
+                  />
+                  <FiltreTableau
+                    valeur={criteres.etat}
+                    onChangement={(etat) =>
+                      setCriteres({ ...criteres, etat: etat as FiltreEtatAlerte | "" })
+                    }
+                    libelle={t("filtreEtat")}
+                    libelleTous={t("filtreEtatTous")}
+                    options={ORDRE_ETATS.map((etat) => ({
+                      valeur: etat,
+                      libelle: t(`statut.${etat}`),
+                    }))}
+                  />
+                </>
+              }
+            />
+          </>
         ))}
 
       <TiroirAlerte
         alerte={alerteDetail}
         onFermer={() => setDetailId(null)}
         peutCloturer={detailCloturable}
-        onCloturer={(alerte) => setClotureId(alerte.id)}
-      />
-
-      <ModaleClotureAlerte
-        alerte={alerteCloture}
-        onFermer={() => setClotureId(null)}
         onCloturee={surCloturee}
       />
     </div>

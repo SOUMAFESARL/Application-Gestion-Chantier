@@ -20,7 +20,7 @@ import type { ClientPlateforme } from "@/features/administration";
 import { formaterDate, formaterMontant, nomDePays } from "@/lib/format";
 import { useLibellePlan } from "@/features/plateforme/hooks";
 
-import { BADGE, TON_STATUT_ABONNEMENT } from "./tons";
+import { IconeStatutAbonnement } from "./StatutsAdmin";
 
 /**
  * Les cinq dernières souscriptions.
@@ -90,11 +90,7 @@ export function DerniersAbonnements({ clients }: { clients: ClientPlateforme[] }
           id: "statut",
           header: t("derniersAbonnements.colonneStatut"),
           meta: { largeur: "statut" },
-          cell: ({ getValue }) => (
-            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_ABONNEMENT[getValue()]}`}>
-              <TexteTronque texte={t(`statutAbonnement.${getValue()}`)} variante="colonne" />
-            </span>
-          ),
+          cell: ({ getValue }) => <IconeStatutAbonnement statut={getValue()} />,
         }),
         colonne.accessor((client) => client.abonnement.montantMensuelCentimes, {
           id: "montant",

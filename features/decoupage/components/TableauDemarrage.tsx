@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge, EtatChargement, EtatErreur, TiroirFormulaire } from "@/components/ui";
@@ -49,10 +49,10 @@ import {
   listerModeles,
   refusTableau,
   telechargerModeleExcelProjet,
-  verifierTableau,
 } from "../adaptateur";
 import {
   ajouterEnfantArbre,
+  ajouterFrereArbre,
   ajouterRacineArbre,
   aNoeudSansLibelle,
   arbreVersCellules,
@@ -60,6 +60,7 @@ import {
   indicesFeuillesParCle,
   lignesVersArbre,
   modifierNoeudArbre,
+  parserLignesPressePapier,
   retirerNoeudArbre,
   totalMontantArbre,
   type DonneesFeuilleSaisie,
@@ -78,6 +79,7 @@ import {
 } from "../regles";
 import type {
   ConstatTableau,
+  LigneTableau,
   ListeValeurs,
   ModeleApplique,
   NiveauGabarit,
@@ -89,6 +91,39 @@ import { ArbreSaisie, type LibellesArbreSaisie } from "./ArbreSaisie";
 
 const SANS_LISTE = "aucune";
 const MODELE_DEFAUT = "defaut";
+
+function cleBrouillonLocal(projetId: string): string {
+  return `ccd-decoupage-brouillon-${projetId}`;
+}
+
+interface BrouillonLocalTableau {
+  niveaux: NiveauGabarit[];
+  lignes: LigneTableau[];
+}
+
+function lireBrouillonLocal(projetId: string): BrouillonLocalTableau | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const brut = window.localStorage.getItem(cleBrouillonLocal(projetId));
+    if (!brut) return null;
+    const parse = JSON.parse(brut) as Partial<BrouillonLocalTableau>;
+    if (!Array.isArray(parse.niveaux) || !Array.isArray(parse.lignes) || parse.niveaux.length === 0) {
+      return null;
+    }
+    return { niveaux: parse.niveaux, lignes: parse.lignes };
+  } catch {
+    return null;
+  }
+}
+
+function effacerBrouillonLocal(projetId: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(cleBrouillonLocal(projetId));
+  } catch {
+    // Stockage local indisponible
+  }
+}
 
 /**
  * Le découpage initial d'un projet (décisions v1.2, §5 et §6 ; décision P4).
@@ -143,11 +178,17 @@ function EditeurTableau({
   const peutDecouper = peutSurProjet(PERMISSIONS.DECOUPER, projet);
   const peutGererModeles = peutCode(PERMISSIONS.MODELES_GERER);
 
-  const [niveaux, setNiveaux] = useState<NiveauGabarit[]>(() => initial.niveaux);
-  const [racines, setRacines] = useState<NoeudArbreSaisie[]>(() =>
-    lignesVersArbre(initial.lignes),
+  const [brouillonInitial] = useState<BrouillonLocalTableau | null>(() =>
+    lireBrouillonLocal(projet.id),
   );
-  const [modifie, setModifie] = useState(false);
+  const [niveaux, setNiveaux] = useState<NiveauGabarit[]>(
+    () => brouillonInitial?.niveaux ?? initial.niveaux,
+  );
+  const [racines, setRacines] = useState<NoeudArbreSaisie[]>(() =>
+    lignesVersArbre(brouillonInitial?.lignes ?? initial.lignes),
+  );
+  const [brouillonRestaure, setBrouillonRestaure] = useState(brouillonInitial !== null);
+  const [modifie, setModifie] = useState(brouillonInitial !== null);
   const [signalerVides, setSignalerVides] = useState(false);
   const [verdict, setVerdict] = useState<VerdictTableau | null>(null);
   const [refus, setRefus] = useState<RefusTableau | null>(null);
@@ -157,6 +198,7 @@ function EditeurTableau({
   const [descriptionNouveauModele, setDescriptionNouveauModele] = useState("");
   const [parDefautCeType, setParDefautCeType] = useState(false);
   const fichier = useRef<HTMLInputElement>(null);
+  const dernierEtatAvantSuppressionRef = useRef<NoeudArbreSaisie[] | null>(null);
 
   const requeteModeles = useQuery({
     queryKey: cleModeles(projet.typeProjet),
@@ -177,16 +219,32 @@ function EditeurTableau({
     [initial.modele, niveaux, racines],
   );
 
+  useEffect(() => {
+    if (!modifie || typeof window === "undefined") return;
+    try {
+      const payload: BrouillonLocalTableau = {
+        niveaux,
+        lignes: arbreVersLignes(racines, niveaux.length),
+      };
+      window.localStorage.setItem(cleBrouillonLocal(projet.id), JSON.stringify(payload));
+    } catch {
+      // Stockage local plein ou bloqué
+    }
+  }, [modifie, niveaux, projet.id, racines]);
+
   function marquerModifie() {
     setModifie(true);
     setVerdict(null);
   }
 
-  const verification = useMutation({
-    mutationFn: () => verifierTableau(projet.id, tableauCourant),
-    onSuccess: setVerdict,
-    onError: (erreur) => toast.error(messageErreur(erreur, t("erreurVerification"))),
-  });
+  function ignorerBrouillon() {
+    effacerBrouillonLocal(projet.id);
+    setNiveaux(initial.niveaux);
+    setRacines(lignesVersArbre(initial.lignes));
+    setBrouillonRestaure(false);
+    setModifie(false);
+    setVerdict(null);
+  }
 
   const importation = useMutation({
     mutationFn: (choisi: File) => importerFichier(projet.id, choisi),
@@ -245,6 +303,8 @@ function EditeurTableau({
   const application = useMutation({
     mutationFn: (confirmer: boolean) => appliquerTableau(projet.id, tableauCourant, confirmer),
     onSuccess: async (resultat) => {
+      effacerBrouillonLocal(projet.id);
+      setBrouillonRestaure(false);
       setRefus(null);
       toast.success(t("applique", { cases: resultat.casesCreees }));
       // Le projet porte `decoupageCree` : le relire fait basculer l'onglet sur l'arbre.
@@ -268,7 +328,7 @@ function EditeurTableau({
     },
   });
 
-  const enCours = verification.isPending || importation.isPending || application.isPending;
+  const enCours = importation.isPending || application.isPending;
 
   function choisirModele(valeur: string) {
     if (modifie) {
@@ -279,6 +339,8 @@ function EditeurTableau({
   }
 
   function appliquerModele(valeur: string) {
+    effacerBrouillonLocal(projet.id);
+    setBrouillonRestaure(false);
     setModeleEnAttente(null);
     if (valeur === MODELE_DEFAUT) {
       onChangerModele(null);
@@ -314,6 +376,26 @@ function EditeurTableau({
     return cleCreee;
   }
 
+  function ajouterFrere(cibleCle: string): string | null {
+    const resultat = ajouterFrereArbre(racines, cibleCle);
+    if (!resultat) return null;
+    setRacines(resultat.racines);
+    marquerModifie();
+    return resultat.cleCreee;
+  }
+
+  function collerTexteDansArbre(texte: string): boolean {
+    const lignesCollees = parserLignesPressePapier(texte, niveaux.length);
+    if (lignesCollees.length === 0) return false;
+    const existantes = arbreVersLignes(racines, niveaux.length).filter(
+      (ligne) => ligne.cellules.some((cellule) => cellule.trim() !== ""),
+    );
+    setRacines(lignesVersArbre([...existantes, ...lignesCollees]));
+    marquerModifie();
+    toast.success(t("collageReussi", { lignes: lignesCollees.length }));
+    return true;
+  }
+
   function modifierLibelleNoeud(cle: string, libelle: string) {
     setRacines((courant) => modifierNoeudArbre(courant, cle, (n) => ({ ...n, libelle })));
     marquerModifie();
@@ -330,8 +412,21 @@ function EditeurTableau({
   }
 
   function retirerNoeud(cle: string) {
+    dernierEtatAvantSuppressionRef.current = racines;
     setRacines((courant) => retirerNoeudArbre(courant, cle));
     marquerModifie();
+    toast(t("elementRetire"), {
+      action: {
+        label: t("annulerSuppression"),
+        onClick: () => {
+          const precedent = dernierEtatAvantSuppressionRef.current;
+          if (!precedent) return;
+          setRacines(precedent);
+          dernierEtatAvantSuppressionRef.current = null;
+          marquerModifie();
+        },
+      },
+    });
   }
 
   function retirerNiveauIndex(index: number) {
@@ -368,16 +463,6 @@ function EditeurTableau({
       ),
     );
     marquerModifie();
-  }
-
-  function lancerVerification() {
-    if (aNoeudSansLibelle(racines)) {
-      setSignalerVides(true);
-      toast.error(t("intituleNoeudRequis"));
-      return;
-    }
-    setSignalerVides(false);
-    verification.mutate();
   }
 
   function lancerApplication() {
@@ -577,6 +662,18 @@ function EditeurTableau({
         constats={constatsGeneraux(verdict?.bloquants ?? [])}
       />
 
+      {brouillonRestaure && (
+        <Alert variant="information">
+          <CircleAlert />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t("brouillonRestaure")}</span>
+            <Button type="button" variant="outline" size="sm" onClick={ignorerBrouillon}>
+              {t("ignorerBrouillon")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
         <ArbreSaisie
           racines={racines}
@@ -590,6 +687,8 @@ function EditeurTableau({
           signalerIntitulesVides={signalerVides}
           onAjouterRacine={ajouterRacine}
           onAjouterEnfant={ajouterEnfant}
+          onAjouterFrere={ajouterFrere}
+          onCollerTexte={collerTexteDansArbre}
           onModifierLibelle={modifierLibelleNoeud}
           onModifierFeuille={modifierFeuilleNoeud}
           onRetirerNoeud={retirerNoeud}
@@ -627,14 +726,6 @@ function EditeurTableau({
             {t("enregistrerCommeModele")}
           </Button>
         )}
-        <Button
-          variant="outline"
-          onClick={lancerVerification}
-          disabled={enCours || niveaux.length === 0}
-        >
-          {verification.isPending ? <LoaderCircle className="animate-spin" /> : <ListChecks />}
-          {t("verifier")}
-        </Button>
         <BoutonPermis
           permis={peutDecouper}
           permission={PERMISSIONS.DECOUPER}

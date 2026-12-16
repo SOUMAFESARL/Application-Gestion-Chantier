@@ -43,7 +43,8 @@ export function SelecteurModeBase({ valeur, onChange, disabled, erreur }: Props)
       <Select value={valeur} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
           id={identifiant}
-          className={cn("h-[var(--input-height-md)] w-full bg-card")}
+          size="champ"
+          className="bg-card"
           aria-required
           aria-invalid={erreur ? true : undefined}
         >

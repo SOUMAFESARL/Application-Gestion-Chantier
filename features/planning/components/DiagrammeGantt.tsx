@@ -2,19 +2,31 @@
 
 import {
   AlertTriangle,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Crosshair,
   Diamond,
+  GanttChart,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 
 import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -27,7 +39,14 @@ import {
   type ElementRecherchable,
 } from "@/features/decoupage/rechercheRapide";
 import { useDroits } from "@/features/habilitations";
-import { ABSENT, formaterDate, formaterEcartAvancement, formaterPourcentage } from "@/lib/format";
+import {
+  ABSENT,
+  ecartDepuisRetard,
+  formaterDate,
+  formaterEcartAvancement,
+  formaterPourcentage,
+  tonEcartAvancement,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
@@ -65,13 +84,37 @@ const ORIENTATION_AUTO = "auto";
 const ANCRAGE_DEBUT = "start";
 const ANCRAGE_MILIEU = "middle";
 const LIGNE_BASE_CENTRE = "central";
-const LARGEUR_COLONNE_ARBRE = 320;
+const LARGEUR_COLONNE_ARBRE_DEFAUT = 320;
+const LARGEUR_COLONNE_MIN = 220;
+const LARGEUR_COLONNE_MAX = 520;
+const MEDIA_MOBILE = "(max-width: 767px)";
+
+function abonnerMobile(callback: () => void): () => void {
+  const mql = window.matchMedia(MEDIA_MOBILE);
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function lireEstMobile(): boolean {
+  return typeof window !== "undefined" && window.matchMedia(MEDIA_MOBILE).matches;
+}
 
 interface EtatInfobulle {
   ligne: LigneGantt;
   geometrie: GeometrieBarreGantt;
   clientX: number;
   clientY: number;
+}
+
+interface ControleurInfobulle {
+  afficher: (
+    ligne: LigneGantt,
+    geometrie: GeometrieBarreGantt,
+    clientX: number,
+    clientY: number,
+  ) => void;
+  deplacer: (clientX: number, clientY: number) => void;
+  masquer: () => void;
 }
 
 export interface PropsDiagrammeGantt {
@@ -152,8 +195,14 @@ export function DiagrammeGantt({
 
   const prefixeId = useId();
   const conteneurRef = useRef<HTMLDivElement | null>(null);
+  const infobulleRef = useRef<ControleurInfobulle | null>(null);
   const timeoutSurligneRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const estMobile = useSyncExternalStore(abonnerMobile, lireEstMobile, () => false);
+  const [vueForcee, setVueForcee] = useState<"agenda" | "frise" | null>(null);
+  const modeVue: "agenda" | "frise" = vueForcee ?? (estMobile ? "agenda" : "frise");
+
+  const [largeurColonne, setLargeurColonne] = useState<number>(LARGEUR_COLONNE_ARBRE_DEFAUT);
   const [echelle, setEchelle] = useState<EchelleGantt>(echelleInitiale);
   const [criteresRecherche, setCriteresRecherche] = useState<CriteresRechercheElements>(
     CRITERES_RECHERCHE_ELEMENTS_VIDES,
@@ -163,7 +212,6 @@ export function DiagrammeGantt({
   const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
   const [demandeScroll, setDemandeScroll] = useState<{ id: string; nonce: number } | null>(null);
   const [survolId, setSurvolId] = useState<string | null>(null);
-  const [infobulle, setInfobulle] = useState<EtatInfobulle | null>(null);
 
   useEffect(() => {
     return () => {
@@ -289,10 +337,34 @@ export function DiagrammeGantt({
   const centrerSurAujourdhui = useCallback(() => {
     const conteneur = conteneurRef.current;
     if (!conteneur || xAujourdhui === null) return;
-    const largeurVisibleFrise = Math.max(200, conteneur.clientWidth - LARGEUR_COLONNE_ARBRE);
+    const largeurVisibleFrise = Math.max(200, conteneur.clientWidth - largeurColonne);
     const cibleScroll = Math.max(0, xAujourdhui - largeurVisibleFrise / 2);
     conteneur.scrollTo({ left: cibleScroll, behavior: "smooth" });
-  }, [xAujourdhui]);
+  }, [largeurColonne, xAujourdhui]);
+
+  const demarrerRedimensionnement = useCallback(
+    (evenement: ReactPointerEvent<HTMLDivElement>) => {
+      evenement.preventDefault();
+      const xDepart = evenement.clientX;
+      const largeurDepart = largeurColonne;
+
+      function surDeplacement(e: PointerEvent) {
+        const delta = e.clientX - xDepart;
+        setLargeurColonne(
+          Math.min(LARGEUR_COLONNE_MAX, Math.max(LARGEUR_COLONNE_MIN, largeurDepart + delta)),
+        );
+      }
+
+      function arreter() {
+        window.removeEventListener("pointermove", surDeplacement);
+        window.removeEventListener("pointerup", arreter);
+      }
+
+      window.addEventListener("pointermove", surDeplacement);
+      window.addEventListener("pointerup", arreter);
+    },
+    [largeurColonne],
+  );
 
   const lignesRef = useRef(lignes);
   const geometrieParIdRef = useRef(geometrieParId);
@@ -345,7 +417,7 @@ export function DiagrammeGantt({
         indexLigne * HAUTEUR_LIGNE_GANTT - hauteurVisibleCorps / 2 + HAUTEUR_LIGNE_GANTT / 2,
       );
       const geo = geometrieParIdRef.current.get(demandeScroll.id);
-      const largeurVisibleFrise = Math.max(200, conteneur.clientWidth - LARGEUR_COLONNE_ARBRE);
+      const largeurVisibleFrise = Math.max(200, conteneur.clientWidth - largeurColonne);
       const leftCible = geo
         ? Math.max(0, geo.x - largeurVisibleFrise / 3)
         : conteneur.scrollLeft;
@@ -357,7 +429,7 @@ export function DiagrammeGantt({
       });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [demandeScroll]);
+  }, [demandeScroll, largeurColonne]);
 
   const lignesExport = useMemo(() => construireLignesExportPlanning(lignes), [lignes]);
 
@@ -381,7 +453,7 @@ export function DiagrammeGantt({
           entete: t("export.colonnes.avancementTemporel"),
           valeur: (ligne) => ligne.avancementTemporel,
         },
-        { entete: t("export.colonnes.deltaRetard"), valeur: (ligne) => ligne.deltaRetard },
+        { entete: t("export.colonnes.deltaRetard"), valeur: (ligne) => ecartDepuisRetard(ligne.deltaRetard) },
         {
           entete: t("export.colonnes.statut"),
           valeur: (ligne) =>
@@ -395,27 +467,18 @@ export function DiagrammeGantt({
   const surEntreeBarre = useCallback(
     (evenement: MouseEvent<SVGGElement>, ligne: LigneGantt, geometrie: GeometrieBarreGantt) => {
       setSurvolId(ligne.caseItem.id);
-      setInfobulle({
-        ligne,
-        geometrie,
-        clientX: evenement.clientX,
-        clientY: evenement.clientY,
-      });
+      infobulleRef.current?.afficher(ligne, geometrie, evenement.clientX, evenement.clientY);
     },
     [],
   );
 
   const surMouvementBarre = useCallback((evenement: MouseEvent<SVGGElement>) => {
-    setInfobulle((courant) =>
-      courant
-        ? { ...courant, clientX: evenement.clientX, clientY: evenement.clientY }
-        : null,
-    );
+    infobulleRef.current?.deplacer(evenement.clientX, evenement.clientY);
   }, []);
 
   const surSortieBarre = useCallback(() => {
     setSurvolId(null);
-    setInfobulle(null);
+    infobulleRef.current?.masquer();
   }, []);
 
   const ouvrirTache = useCallback(
@@ -475,15 +538,15 @@ export function DiagrammeGantt({
           </Button>
 
           {/* Replier / Déplier tout */}
-          {tousIdsParents.length > 0 && (
+          {tousIdsParents.length > 0 && modeVue === "frise" && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={basculerTout}
               disabled={filtreActif}
+              aria-label={toutReplie ? t("barreOutils.deplierTout") : t("barreOutils.replierTout")}
               className="h-9 gap-1.5"
-              title={toutReplie ? t("barreOutils.deplierTout") : t("barreOutils.replierTout")}
             >
               {toutReplie ? (
                 <ChevronsUpDown className="size-4" aria-hidden="true" />
@@ -497,45 +560,84 @@ export function DiagrammeGantt({
           )}
         </div>
 
-        {/* Zoom + Aujourd'hui + Export */}
+        {/* Mode Agenda/Frise sur mobile + Zoom + Aujourd'hui + Export */}
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label={t("barreOutils.echelleAria")}
-            className="inline-flex items-center rounded-md border border-solid border-neutral-200 bg-neutral-0 p-0.5"
+            aria-label={t("agenda.basculerVueAria")}
+            className="inline-flex items-center rounded-md border border-solid border-neutral-200 bg-neutral-0 p-0.5 md:hidden"
           >
-            {ECHELLES_GANTT.map((option) => {
-              const active = echelle === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setEchelle(option)}
-                  className={cn(
-                    "cursor-pointer rounded border-0 px-2.5 py-1 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-primary-500 text-neutral-0 shadow-xs"
-                      : "bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
-                  )}
-                >
-                  {t(`echelles.${option}`)}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-pressed={modeVue === "agenda"}
+              onClick={() => setVueForcee("agenda")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1 rounded border-0 px-2.5 py-1 text-xs font-medium transition-colors",
+                modeVue === "agenda"
+                  ? "bg-primary-500 text-neutral-0 shadow-xs"
+                  : "bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
+              )}
+            >
+              <CalendarDays className="size-3.5" aria-hidden="true" />
+              <span>{t("agenda.modeAgenda")}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={modeVue === "frise"}
+              onClick={() => setVueForcee("frise")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1 rounded border-0 px-2.5 py-1 text-xs font-medium transition-colors",
+                modeVue === "frise"
+                  ? "bg-primary-500 text-neutral-0 shadow-xs"
+                  : "bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
+              )}
+            >
+              <GanttChart className="size-3.5" aria-hidden="true" />
+              <span>{t("agenda.modeFrise")}</span>
+            </button>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={centrerSurAujourdhui}
-            disabled={xAujourdhui === null}
-            className="h-9 gap-1.5"
-          >
-            <Crosshair className="size-4" aria-hidden="true" />
-            <span>{t("barreOutils.aujourdhui")}</span>
-          </Button>
+          {modeVue === "frise" && (
+            <>
+              <div
+                role="group"
+                aria-label={t("barreOutils.echelleAria")}
+                className="inline-flex items-center rounded-md border border-solid border-neutral-200 bg-neutral-0 p-0.5"
+              >
+                {ECHELLES_GANTT.map((option) => {
+                  const active = echelle === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setEchelle(option)}
+                      className={cn(
+                        "cursor-pointer rounded border-0 px-2.5 py-1 text-xs font-medium transition-colors",
+                        active
+                          ? "bg-primary-500 text-neutral-0 shadow-xs"
+                          : "bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
+                      )}
+                    >
+                      {t(`echelles.${option}`)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={centrerSurAujourdhui}
+                disabled={xAujourdhui === null}
+                className="h-9 gap-1.5"
+              >
+                <Crosshair className="size-4" aria-hidden="true" />
+                <span>{t("barreOutils.aujourdhui")}</span>
+              </Button>
+            </>
+          )}
 
           {!masquerExport && (
             <MenuExport exporter={configurationExport} lignes={lignesExport} />
@@ -545,7 +647,7 @@ export function DiagrammeGantt({
         </div>
       </div>
 
-      {/* Corps du Gantt : état vide filtré ou vue synchronisée arbre + frise SVG */}
+      {/* Corps du Gantt : état vide filtré, Vue Agenda mobile ou frise SVG synchronisée */}
       {lignes.length === 0 ? (
         <EtatVide
           titre={t("gantt.aucunResultatTitre")}
@@ -566,6 +668,14 @@ export function DiagrammeGantt({
             ) : undefined
           }
         />
+      ) : modeVue === "agenda" ? (
+        <VueAgendaChantier
+          cases={casesFiltrees}
+          uniteAvancement={planning.uniteAvancement}
+          lectureSeule={lectureSeule}
+          caseSelectionneeId={caseSelectionneeId}
+          onSelectionnerCase={ouvrirTache}
+        />
       ) : (
         <div
           ref={conteneurRef}
@@ -576,20 +686,40 @@ export function DiagrammeGantt({
         >
           <div
             className="relative flex flex-col"
-            style={{ width: LARGEUR_COLONNE_ARBRE + bornes.largeurTotalePx }}
+            style={{ width: largeurColonne + bornes.largeurTotalePx }}
           >
             {/* En-tête collant en haut */}
             <div
               className="sticky top-0 z-30 flex border-0 border-b border-solid border-neutral-200 bg-neutral-50"
               style={{ height: HAUTEUR_ENTETE_GANTT }}
             >
-              {/* Coin supérieur gauche (collant à gauche et en haut) */}
+              {/* Coin supérieur gauche (collant à gauche et en haut + poignée de redimensionnement) */}
               <div
                 className="sticky left-0 z-40 flex shrink-0 items-center justify-between border-0 border-r border-solid border-neutral-200 bg-neutral-50 px-3 text-xs font-semibold tracking-wide text-neutral-600 uppercase"
-                style={{ width: LARGEUR_COLONNE_ARBRE, height: HAUTEUR_ENTETE_GANTT }}
+                style={{ width: largeurColonne, height: HAUTEUR_ENTETE_GANTT }}
               >
                 <span>{t("gantt.colonneTache")}</span>
                 <span>{t("gantt.colonneAvancement")}</span>
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={t("gantt.redimensionnerColonne")}
+                  aria-valuenow={largeurColonne}
+                  aria-valuemin={LARGEUR_COLONNE_MIN}
+                  aria-valuemax={LARGEUR_COLONNE_MAX}
+                  tabIndex={0}
+                  onPointerDown={demarrerRedimensionnement}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      setLargeurColonne((l) => Math.max(LARGEUR_COLONNE_MIN, l - 20));
+                    } else if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      setLargeurColonne((l) => Math.min(LARGEUR_COLONNE_MAX, l + 20));
+                    }
+                  }}
+                  className="hidden h-full w-1.5 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary-300 md:block"
+                />
               </div>
 
               {/* Bandeau double niveau de graduations */}
@@ -648,7 +778,7 @@ export function DiagrammeGantt({
               {/* Panneau arbre gauche (sticky left-0) */}
               <div
                 className="sticky left-0 z-20 shrink-0 border-0 border-r border-solid border-neutral-200 bg-neutral-0 shadow-xs"
-                style={{ width: LARGEUR_COLONNE_ARBRE }}
+                style={{ width: largeurColonne }}
               >
                 {lignes.map((ligne) => {
                   const item = ligne.caseItem;
@@ -659,105 +789,31 @@ export function DiagrammeGantt({
                   const dates = datesEffectivesCase(item);
                   const decale = Math.min(ligne.profondeur, 6) * 16;
 
-                  return (
-                    <div
-                      key={item.id}
-                      onMouseEnter={() => setSurvolId(item.id)}
-                      onMouseLeave={() => setSurvolId(null)}
-                      onClick={() => interactive && ouvrirTache(item)}
-                      role={interactive ? "button" : undefined}
-                      tabIndex={interactive ? 0 : undefined}
-                      onKeyDown={(evenement) => {
-                        if (interactive && (evenement.key === "Enter" || evenement.key === " ")) {
-                          evenement.preventDefault();
-                          ouvrirTache(item);
-                        }
-                      }}
-                      className={cn(
-                        "flex items-center gap-1.5 border-0 border-b border-solid border-neutral-100 px-2.5 text-sm transition-colors",
-                        interactive && "cursor-pointer",
-                        ligne.indexLigne % 2 === 1 && "bg-neutral-50/60",
-                        survolee && "bg-primary-50/70",
-                        selectionnee && "bg-primary-50 ring-1 ring-inset ring-primary-300",
-                        surlignee && "bg-primary-100/80 ring-2 ring-inset ring-primary-500",
-                        item.acces === "CHEMIN" && "text-neutral-400",
-                      )}
-                      style={{ height: HAUTEUR_LIGNE_GANTT }}
-                    >
-                      {/* Indentation + bouton replier/déplier */}
-                      <div
-                        className="flex min-w-0 flex-1 items-center gap-1"
-                        style={{ paddingLeft: decale }}
-                      >
-                        {ligne.aEnfants ? (
-                          <button
-                            type="button"
-                            onClick={(evenement) => {
-                              evenement.stopPropagation();
-                              basculerNoeud(item.id);
-                            }}
-                            aria-label={
-                              ligne.depliee
-                                ? t("gantt.replierNoeud", { libelle: item.libelle })
-                                : t("gantt.deplierNoeud", { libelle: item.libelle })
-                            }
-                            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900"
-                          >
-                            {ligne.depliee ? (
-                              <ChevronDown className="size-3.5" aria-hidden="true" />
-                            ) : (
-                              <ChevronRight className="size-3.5" aria-hidden="true" />
-                            )}
-                          </button>
-                        ) : (
-                          <span className="flex size-5 shrink-0 items-center justify-center">
-                            {ligne.estJalon ? (
-                              <Diamond
-                                className="size-3 fill-avertissement text-avertissement"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <span
-                                className={cn(
-                                  "size-1.5 rounded-full",
-                                  ligne.estEnRetard
-                                    ? "bg-erreur"
-                                    : estTerminee(item)
-                                      ? "bg-succes"
-                                      : "bg-primary-400",
-                                )}
-                                aria-hidden="true"
-                              />
-                            )}
-                          </span>
-                        )}
-
-                        {item.numero && (
-                          <span className="shrink-0 font-mono text-[11px] text-neutral-400">
-                            {item.numero}
-                          </span>
-                        )}
-
-                        <span
-                          title={item.libelle}
-                          className={cn(
-                            "truncate",
-                            !item.estFeuille
-                              ? "font-semibold text-neutral-900"
-                              : "font-normal text-neutral-800",
-                            item.acces === "CHEMIN" && "font-normal text-neutral-400 italic",
-                          )}
-                        >
-                          {item.libelle}
+                  const contenuTache = (
+                    <>
+                      {item.numero && (
+                        <span className="shrink-0 font-mono text-[11px] text-neutral-400">
+                          {item.numero}
                         </span>
-                      </div>
+                      )}
 
-                      {/* Indicateur compact à droite : avancement ou alerte sans dates */}
-                      <div className="flex shrink-0 items-center gap-1.5 pl-1">
+                      <TexteTronque
+                        texte={item.libelle}
+                        variante="colonne"
+                        dansElementInteractif={interactive}
+                        className={cn(
+                          "min-w-0 flex-1",
+                          !item.estFeuille
+                            ? "font-semibold text-neutral-900"
+                            : "font-normal text-neutral-800",
+                          item.acces === "CHEMIN" && "font-normal text-neutral-400 italic",
+                        )}
+                      />
+
+                      <span className="flex shrink-0 items-center gap-1.5 pl-1">
                         {ligne.estEnRetard && (
                           <span
                             className="size-2 rounded-full bg-erreur"
-                            title={t("gantt.enRetard")}
                             aria-label={t("gantt.enRetard")}
                           />
                         )}
@@ -769,12 +825,88 @@ export function DiagrammeGantt({
                                 : ABSENT}
                             </span>
                           ) : (
-                            <Badge variante="neutre">{t("gantt.sansDatesCourt")}</Badge>
+                            <Badge variante="neutre" dansElementInteractif={interactive}>
+                              {t("gantt.sansDatesCourt")}
+                            </Badge>
                           )
                         ) : (
                           <span className="text-xs text-neutral-400">{ABSENT}</span>
                         )}
-                      </div>
+                      </span>
+                    </>
+                  );
+
+                  return (
+                    <div
+                      key={item.id}
+                      data-gantt-ligne="true"
+                      onMouseEnter={() => setSurvolId(item.id)}
+                      onMouseLeave={() => setSurvolId(null)}
+                      className={cn(
+                        "flex min-h-0 items-center gap-1 border-0 border-b border-solid border-neutral-100 px-2 text-sm transition-colors",
+                        ligne.indexLigne % 2 === 1 && "bg-neutral-50/60",
+                        survolee && "bg-primary-50/70",
+                        selectionnee && "bg-primary-50 ring-1 ring-inset ring-primary-300",
+                        surlignee && "bg-primary-100/80 ring-2 ring-inset ring-primary-500",
+                        item.acces === "CHEMIN" && "text-neutral-400",
+                      )}
+                      style={{ height: HAUTEUR_LIGNE_GANTT, paddingLeft: 8 + decale }}
+                    >
+                      {ligne.aEnfants ? (
+                        <button
+                          type="button"
+                          data-gantt-ligne="true"
+                          onClick={() => basculerNoeud(item.id)}
+                          aria-label={
+                            ligne.depliee
+                              ? t("gantt.replierNoeud", { libelle: item.libelle })
+                              : t("gantt.deplierNoeud", { libelle: item.libelle })
+                          }
+                          className="flex size-5 min-h-0 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900"
+                        >
+                          {ligne.depliee ? (
+                            <ChevronDown className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="size-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="flex size-5 shrink-0 items-center justify-center">
+                          {ligne.estJalon ? (
+                            <Diamond
+                              className="size-3 fill-avertissement text-avertissement"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className={cn(
+                                "size-1.5 rounded-full",
+                                ligne.estEnRetard
+                                  ? "bg-erreur"
+                                  : estTerminee(item)
+                                    ? "bg-succes"
+                                    : "bg-primary-400",
+                              )}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </span>
+                      )}
+
+                      {interactive ? (
+                        <button
+                          type="button"
+                          data-gantt-ligne="true"
+                          onClick={() => ouvrirTache(item)}
+                          className="flex min-h-0 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit"
+                        >
+                          {contenuTache}
+                        </button>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          {contenuTache}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1155,133 +1287,351 @@ export function DiagrammeGantt({
         </div>
       )}
 
-      {/* Légende compacte */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-0 border-t border-solid border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-600">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-4 rounded-xs bg-secondary-700" aria-hidden="true" />
-          {t("legende.parent")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-4 rounded-xs border border-solid border-primary-300 bg-primary-500" aria-hidden="true" />
-          {t("legende.avancementPhysique")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-0.5 bg-neutral-900" aria-hidden="true" />
-          {t("legende.marqueurTheorique")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-4 rounded-full bg-neutral-400" aria-hidden="true" />
-          {t("legende.baseline")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rotate-45 bg-avertissement" aria-hidden="true" />
-          {t("legende.jalon")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-succes" aria-hidden="true" />
-          {t("legende.lienRespecte")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-erreur" aria-hidden="true" />
-          {t("legende.lienNonRespecte")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-0.5 border-0 border-l-2 border-dashed border-primary-600" aria-hidden="true" />
-          {t("legende.aujourdhui")}
-        </span>
-      </div>
-
-      {/* Infobulle flottante détaillée au survol d'une barre ou d'un jalon */}
-      {infobulle && (
-        <div
-          role="tooltip"
-          className="pointer-events-none fixed z-50 w-72 rounded-cadre border border-solid border-neutral-200 bg-neutral-900 p-3 text-xs text-neutral-0 shadow-lg"
-          style={{
-            left: Math.min(
-              typeof window !== "undefined" ? window.innerWidth - 304 : infobulle.clientX + 14,
-              infobulle.clientX + 14,
-            ),
-            top: Math.max(12, infobulle.clientY - 12),
-          }}
-        >
-          <div className="mb-1.5 flex items-start justify-between gap-2">
-            <span className="font-semibold text-neutral-0">
-              {infobulle.ligne.caseItem.numero ? `${infobulle.ligne.caseItem.numero} ` : ""}
-              {infobulle.ligne.caseItem.libelle}
-            </span>
-            {infobulle.ligne.caseItem.niveau && (
-              <span className="shrink-0 rounded bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-200">
-                {infobulle.ligne.caseItem.niveau}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1 text-neutral-200">
-            <div className="flex justify-between gap-2">
-              <span className="text-neutral-400">{t("infobulle.periode")}</span>
-              <span className="font-medium tabular-nums">
-                {t("infobulle.intervalle", {
-                  debut: formaterDate(infobulle.geometrie.debutIso),
-                  fin: formaterDate(infobulle.geometrie.finIso),
-                })}
-              </span>
-            </div>
-
-            {infobulle.ligne.caseItem.debutBaseline && infobulle.ligne.caseItem.finBaseline && (
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-400">{t("infobulle.baseline")}</span>
-                <span className="tabular-nums">
-                  {t("infobulle.intervalle", {
-                    debut: formaterDate(infobulle.ligne.caseItem.debutBaseline),
-                    fin: formaterDate(infobulle.ligne.caseItem.finBaseline),
-                  })}
-                </span>
-              </div>
-            )}
-
-            <div className="flex justify-between gap-2">
-              <span className="text-neutral-400">{t("infobulle.avancementPhysique")}</span>
-              <span className="font-semibold tabular-nums">
-                {formaterPourcentage(infobulle.ligne.caseItem.avancement, planning.uniteAvancement)}
-              </span>
-            </div>
-
-            {infobulle.ligne.caseItem.avancementTemporel !== null && (
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-400">{t("infobulle.avancementTemporel")}</span>
-                <span className="tabular-nums">
-                  {formaterPourcentage(
-                    infobulle.ligne.caseItem.avancementTemporel,
-                    planning.uniteAvancement,
-                  )}
-                </span>
-              </div>
-            )}
-
-            {infobulle.ligne.caseItem.deltaRetard !== null && (
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-400">{t("infobulle.ecart")}</span>
-                <span
-                  className={cn(
-                    "font-semibold tabular-nums",
-                    infobulle.ligne.estEnRetard ? "text-primary-300" : "text-neutral-0",
-                  )}
-                >
-                  {formaterEcartAvancement(infobulle.ligne.caseItem.deltaRetard, {
-                    unite: planning.uniteAvancement,
-                  })}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {!lectureSeule && infobulle.ligne.caseItem.acces === "COMPLET" && onSelectionnerCase && (
-            <p className="mt-2 mb-0 border-0 border-t border-solid border-neutral-700 pt-1.5 text-[11px] text-neutral-400">
-              {t("infobulle.indiceEdition")}
-            </p>
-          )}
+      {/* Légende compacte en mode Frise */}
+      {modeVue === "frise" && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-0 border-t border-solid border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-xs bg-secondary-700" aria-hidden="true" />
+            {t("legende.parent")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-xs border border-solid border-primary-300 bg-primary-500" aria-hidden="true" />
+            {t("legende.avancementPhysique")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-0.5 bg-neutral-900" aria-hidden="true" />
+            {t("legende.marqueurTheorique")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-4 rounded-full bg-neutral-400" aria-hidden="true" />
+            {t("legende.baseline")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rotate-45 bg-avertissement" aria-hidden="true" />
+            {t("legende.jalon")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-4 bg-succes" aria-hidden="true" />
+            {t("legende.lienRespecte")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-4 bg-erreur" aria-hidden="true" />
+            {t("legende.lienNonRespecte")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-0.5 border-0 border-l-2 border-dashed border-primary-600" aria-hidden="true" />
+            {t("legende.aujourdhui")}
+          </span>
         </div>
       )}
+
+      {/* Infobulle flottante isolée : zéro re-render de la grille à 60 Hz */}
+      <InfobulleFlottanteGantt
+        ref={infobulleRef}
+        lectureSeule={lectureSeule}
+        aEdition={Boolean(onSelectionnerCase)}
+        uniteAvancement={planning.uniteAvancement}
+      />
     </div>
   );
 }
+
+interface TacheAgendaGroupe {
+  groupeCle: string;
+  groupeTitre: string;
+  taches: { item: CasePlanning; chemin: string }[];
+}
+
+function VueAgendaChantier({
+  cases,
+  uniteAvancement,
+  lectureSeule,
+  caseSelectionneeId,
+  onSelectionnerCase,
+}: {
+  cases: CasePlanning[];
+  uniteAvancement: string;
+  lectureSeule: boolean;
+  caseSelectionneeId: string | null;
+  onSelectionnerCase: (item: CasePlanning) => void;
+}) {
+  const t = useTranslations("planning");
+  const [groupement, setGroupement] = useState<"lot" | "chrono">("lot");
+
+  const groupes = useMemo<TacheAgendaGroupe[]>(() => {
+    const feuilles: { lotNom: string; chemin: string; item: CasePlanning }[] = [];
+
+    function parcourir(liste: readonly CasePlanning[], cheminParents: string[]) {
+      for (const item of liste) {
+        if (item.estFeuille && item.acces === "COMPLET") {
+          feuilles.push({
+            lotNom: cheminParents[0] ?? t("agenda.sansLot"),
+            chemin: cheminParents.join(" › "),
+            item,
+          });
+        } else {
+          parcourir(item.enfants, [...cheminParents, item.libelle]);
+        }
+      }
+    }
+    parcourir(cases, []);
+
+    if (groupement === "lot") {
+      const carte = new Map<string, { item: CasePlanning; chemin: string }[]>();
+      for (const entree of feuilles) {
+        const existants = carte.get(entree.lotNom) ?? [];
+        existants.push({ item: entree.item, chemin: entree.chemin });
+        carte.set(entree.lotNom, existants);
+      }
+      return [...carte.entries()].map(([titre, taches], idx) => ({
+        groupeCle: `lot-${idx}-${titre}`,
+        groupeTitre: titre,
+        taches,
+      }));
+    }
+
+    const triees = [...feuilles].sort((a, b) => {
+      const da = datesEffectivesCase(a.item).debut ?? "9999-99-99";
+      const db = datesEffectivesCase(b.item).debut ?? "9999-99-99";
+      return da.localeCompare(db);
+    });
+    const carte = new Map<string, { item: CasePlanning; chemin: string }[]>();
+    const formateur = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+    for (const entree of triees) {
+      const { debut } = datesEffectivesCase(entree.item);
+      let titre = t("agenda.nonPlanifiees");
+      if (debut) {
+        const ts = Date.parse(`${debut.slice(0, 10)}T00:00:00Z`);
+        if (Number.isFinite(ts)) titre = formateur.format(new Date(ts));
+      }
+      const existants = carte.get(titre) ?? [];
+      existants.push({ item: entree.item, chemin: entree.chemin });
+      carte.set(titre, existants);
+    }
+    return [...carte.entries()].map(([titre, taches], idx) => ({
+      groupeCle: `chrono-${idx}-${titre}`,
+      groupeTitre: titre,
+      taches,
+    }));
+  }, [cases, groupement, t]);
+
+  return (
+    <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-neutral-500">{t("agenda.groupement")}</span>
+        <div className="inline-flex items-center rounded-md border border-solid border-neutral-200 bg-neutral-50 p-0.5">
+          <button
+            type="button"
+            aria-pressed={groupement === "lot"}
+            onClick={() => setGroupement("lot")}
+            className={cn(
+              "cursor-pointer rounded border-0 px-2.5 py-1 text-xs font-medium",
+              groupement === "lot"
+                ? "bg-primary-500 text-neutral-0"
+                : "bg-transparent text-neutral-600",
+            )}
+          >
+            {t("agenda.parLot")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={groupement === "chrono"}
+            onClick={() => setGroupement("chrono")}
+            className={cn(
+              "cursor-pointer rounded border-0 px-2.5 py-1 text-xs font-medium",
+              groupement === "chrono"
+                ? "bg-primary-500 text-neutral-0"
+                : "bg-transparent text-neutral-600",
+            )}
+          >
+            {t("agenda.chronologique")}
+          </button>
+        </div>
+      </div>
+
+      {groupes.map((groupe) => (
+        <section key={groupe.groupeCle} className="flex flex-col gap-2">
+          <h3 className="m-0 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+            {groupe.groupeTitre}
+          </h3>
+          <div className="flex flex-col gap-2">
+            {groupe.taches.map(({ item, chemin }) => {
+              const dates = datesEffectivesCase(item);
+              const ecartSigne = ecartDepuisRetard(item.deltaRetard);
+              const tonEcart = tonEcartAvancement(ecartSigne);
+              const selectionnee = caseSelectionneeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={lectureSeule}
+                  onClick={() => !lectureSeule && onSelectionnerCase(item)}
+                  className={cn(
+                    "flex w-full cursor-pointer flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3 text-left transition-colors",
+                    selectionnee && "border-primary-500 bg-primary-50/70",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      {chemin && (
+                        <p className="m-0 truncate text-[11px] text-neutral-500">{chemin}</p>
+                      )}
+                      <p className="m-0 mt-0.5 text-sm font-semibold text-neutral-900">
+                        {item.numero ? `${item.numero} ` : ""}
+                        {item.libelle}
+                      </p>
+                    </div>
+                    {item.avancement !== null && (
+                      <Badge variante={estTerminee(item) ? "succes" : "neutre"}>
+                        {formaterPourcentage(item.avancement, uniteAvancement)}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs text-neutral-600 tabular-nums">
+                    <span>
+                      {dates.debut || dates.fin
+                        ? t("infobulle.intervalle", {
+                            debut: formaterDate(dates.debut),
+                            fin: formaterDate(dates.fin),
+                          })
+                        : t("gantt.sansDatesCourt")}
+                    </span>
+                    {ecartSigne !== null && (
+                      <span
+                        className={cn(
+                          "font-semibold",
+                          tonEcart === "erreur" && "text-erreur",
+                          tonEcart === "succes" && "text-succes",
+                          tonEcart === "neutre" && "text-neutral-700",
+                        )}
+                      >
+                        {formaterEcartAvancement(ecartSigne, { unite: uniteAvancement })}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const InfobulleFlottanteGantt = forwardRef<
+  ControleurInfobulle,
+  {
+    lectureSeule: boolean;
+    aEdition: boolean;
+    uniteAvancement: string;
+  }
+>(function InfobulleFlottanteGantt({ lectureSeule, aEdition, uniteAvancement }, ref) {
+  const t = useTranslations("planning");
+  const [infobulle, setInfobulle] = useState<EtatInfobulle | null>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      afficher: (ligne, geometrie, clientX, clientY) =>
+        setInfobulle({ ligne, geometrie, clientX, clientY }),
+      deplacer: (clientX, clientY) =>
+        setInfobulle((courant) => (courant ? { ...courant, clientX, clientY } : null)),
+      masquer: () => setInfobulle(null),
+    }),
+    [],
+  );
+
+  if (!infobulle) return null;
+
+  const ecartSigne = ecartDepuisRetard(infobulle.ligne.caseItem.deltaRetard);
+  const tonEcart = tonEcartAvancement(ecartSigne);
+
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none fixed z-50 w-72 rounded-cadre border border-solid border-neutral-200 bg-neutral-900 p-3 text-xs text-neutral-0 shadow-lg"
+      style={{
+        left: Math.min(
+          typeof window !== "undefined" ? window.innerWidth - 304 : infobulle.clientX + 14,
+          infobulle.clientX + 14,
+        ),
+        top: Math.max(12, infobulle.clientY - 12),
+      }}
+    >
+      <div className="mb-1.5 flex items-start justify-between gap-2">
+        <span className="font-semibold text-neutral-0">
+          {infobulle.ligne.caseItem.numero ? `${infobulle.ligne.caseItem.numero} ` : ""}
+          {infobulle.ligne.caseItem.libelle}
+        </span>
+        {infobulle.ligne.caseItem.niveau && (
+          <span className="shrink-0 rounded bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-200">
+            {infobulle.ligne.caseItem.niveau}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1 text-neutral-200">
+        <div className="flex justify-between gap-2">
+          <span className="text-neutral-400">{t("infobulle.periode")}</span>
+          <span className="font-medium tabular-nums">
+            {t("infobulle.intervalle", {
+              debut: formaterDate(infobulle.geometrie.debutIso),
+              fin: formaterDate(infobulle.geometrie.finIso),
+            })}
+          </span>
+        </div>
+
+        {infobulle.ligne.caseItem.debutBaseline && infobulle.ligne.caseItem.finBaseline && (
+          <div className="flex justify-between gap-2">
+            <span className="text-neutral-400">{t("infobulle.baseline")}</span>
+            <span className="tabular-nums">
+              {t("infobulle.intervalle", {
+                debut: formaterDate(infobulle.ligne.caseItem.debutBaseline),
+                fin: formaterDate(infobulle.ligne.caseItem.finBaseline),
+              })}
+            </span>
+          </div>
+        )}
+
+        <div className="flex justify-between gap-2">
+          <span className="text-neutral-400">{t("infobulle.avancementPhysique")}</span>
+          <span className="font-semibold tabular-nums">
+            {formaterPourcentage(infobulle.ligne.caseItem.avancement, uniteAvancement)}
+          </span>
+        </div>
+
+        {infobulle.ligne.caseItem.avancementTemporel !== null && (
+          <div className="flex justify-between gap-2">
+            <span className="text-neutral-400">{t("infobulle.avancementTemporel")}</span>
+            <span className="tabular-nums">
+              {formaterPourcentage(infobulle.ligne.caseItem.avancementTemporel, uniteAvancement)}
+            </span>
+          </div>
+        )}
+
+        {ecartSigne !== null && (
+          <div className="flex justify-between gap-2">
+            <span className="text-neutral-400">{t("infobulle.ecart")}</span>
+            <span
+              className={cn(
+                "font-semibold tabular-nums",
+                tonEcart === "erreur" && "text-primary-300",
+                tonEcart === "succes" && "text-succes",
+                tonEcart === "neutre" && "text-neutral-0",
+              )}
+            >
+              {formaterEcartAvancement(ecartSigne, { unite: uniteAvancement })}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {!lectureSeule && infobulle.ligne.caseItem.acces === "COMPLET" && aEdition && (
+        <p className="mt-2 mb-0 border-0 border-t border-solid border-neutral-700 pt-1.5 text-[11px] text-neutral-400">
+          {t("infobulle.indiceEdition")}
+        </p>
+      )}
+    </div>
+  );
+});

@@ -4,7 +4,7 @@ import { Mail, MessageCircle, Phone, UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge, BoutonActionTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -35,6 +35,7 @@ interface Props {
     affectationId: string,
     roleLibelle?: string,
   ) => void;
+  embarque?: boolean;
 }
 
 /** Les places que le compte peut pourvoir, dans l'ordre de la section. */
@@ -59,6 +60,7 @@ export function EquipeEncadrement({
   peutGerer,
   onAjouter,
   onRetirer,
+  embarque = false,
 }: Props) {
   const t = useTranslations("projets.encadrement");
   const autorisees = fonctionsAutorisees(peutDesigner, peutGerer);
@@ -70,7 +72,12 @@ export function EquipeEncadrement({
       : (autorisees.find((fonction) => fonction !== "CHEF_PROJET") ?? "CHEF_PROJET");
 
   return (
-    <section className={cn(BLOC, "flex flex-col gap-5 p-4 shadow-md sm:p-5")}>
+    <section
+      className={cn(
+        "flex flex-col gap-5",
+        !embarque && cn(BLOC, "p-4 shadow-md sm:p-5"),
+      )}
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
         {autorisees.length > 0 && (
@@ -252,17 +259,12 @@ function Ligne({
     <li className="flex items-center justify-between gap-2 rounded-md border border-solid border-neutral-200 px-3 py-2">
       <Personne intervenant={intervenant} precision={precision} />
       {onRetirer && (
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-8 shrink-0 text-neutral-500 hover:text-erreur"
-          aria-label={t("retirer", { nom: intervenant.nomComplet })}
-          title={t("retirer", { nom: intervenant.nomComplet })}
+        <BoutonActionTableau
+          icone={<X />}
+          libelle={t("retirer", { nom: intervenant.nomComplet })}
+          ton="erreur"
           onClick={onRetirer}
-        >
-          <X aria-hidden="true" />
-        </Button>
+        />
       )}
     </li>
   );

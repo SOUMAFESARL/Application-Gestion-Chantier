@@ -14,7 +14,13 @@ export type TailleChamp = "sm" | "md" | "lg";
  * Gabarits de largeur partagés permettant de régler ponctuellement un champ
  * particulier sans dupliquer de classes dans chaque formulaire.
  */
-export type LargeurChamp = "pleine" | "demi" | "moyenne" | "compacte";
+export type LargeurChamp =
+  | "pleine"
+  | "demi"
+  | "moyenne"
+  | "compacte"
+  | "filtre"
+  | "selecteur";
 
 export const CLASSE_HAUTEUR_CHAMP: Record<TailleChamp, string> = {
   sm: "h-[var(--button-height-sm)] text-sm",
@@ -23,10 +29,26 @@ export const CLASSE_HAUTEUR_CHAMP: Record<TailleChamp, string> = {
 };
 
 export const CLASSE_LARGEUR_CHAMP: Record<LargeurChamp, string> = {
-  pleine: "w-full",
-  demi: "w-full sm:max-w-[calc(50%-0.5rem)]",
-  moyenne: "w-full sm:max-w-xs",
-  compacte: "w-full sm:max-w-44",
+  pleine: "w-full max-w-full min-w-0",
+  demi: "w-full sm:max-w-[calc(50%-0.5rem)] min-w-0",
+  moyenne: "w-full sm:max-w-xs min-w-0",
+  compacte: "w-full sm:max-w-44 min-w-0",
+  filtre: "w-full sm:w-56 sm:max-w-56 min-w-0",
+  selecteur: "w-full sm:w-72 sm:max-w-72 min-w-0",
+};
+
+/**
+ * Largeurs maximales des champs de sélection : en formulaire `pleine` épouse
+ * la grille/tiroir tout en restant bornée à 34 rem (~544 px) sur grand écran
+ * libre ; en barre d'outils `filtre` vaut ~224 px et `selecteur` ~288 px.
+ */
+export const CLASSE_LARGEUR_SELECTION: Record<LargeurChamp, string> = {
+  pleine: "w-full max-w-[min(100%,34rem)] min-w-0",
+  demi: CLASSE_LARGEUR_CHAMP.demi,
+  moyenne: CLASSE_LARGEUR_CHAMP.moyenne,
+  compacte: CLASSE_LARGEUR_CHAMP.compacte,
+  filtre: CLASSE_LARGEUR_CHAMP.filtre,
+  selecteur: CLASSE_LARGEUR_CHAMP.selecteur,
 };
 
 export function classesChamp({
@@ -37,6 +59,16 @@ export function classesChamp({
   largeur?: LargeurChamp;
 } = {}): string {
   return cn(CLASSE_HAUTEUR_CHAMP[taille], CLASSE_LARGEUR_CHAMP[largeur]);
+}
+
+export function classesSelection({
+  taille = "md",
+  largeur = "pleine",
+}: {
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
+} = {}): string {
+  return cn(CLASSE_HAUTEUR_CHAMP[taille], CLASSE_LARGEUR_SELECTION[largeur]);
 }
 
 /**

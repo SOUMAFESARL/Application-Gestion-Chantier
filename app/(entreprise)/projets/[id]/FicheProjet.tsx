@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { lireProfilLocal, obtenirProfilMoi } from "@/features/auth/api";
 import {
   peutCadrerProjet,
@@ -49,7 +50,6 @@ import {
   cleStatistiques,
 } from "@/features/projets/cles";
 import { useGestionProjet } from "@/features/projets/components/GestionProjet";
-import { HistoriqueDatesProjet } from "@/features/projets/components/HistoriqueDatesProjet";
 import {
   aDureeContractuelle,
   aProlongationContractuelle,
@@ -78,6 +78,7 @@ import { afficherTelephone } from "@/features/referentiels/telephone";
 import {
   ABSENT,
   couleurIndiceSante,
+  ecartDepuisRetard,
   formaterDate,
   formaterDuree,
   formaterDureeCalendaire,
@@ -85,6 +86,7 @@ import {
   formaterMontant,
   formaterMontantCourt,
   formaterPourcentage,
+  tonEcartAvancement,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -242,9 +244,8 @@ export function FicheProjet({ projetId }: { projetId: string }) {
         <CarteSante projet={projet} />
       </section>
 
-      <div className="grid grid-cols-[2fr_1fr] items-start gap-6 max-[1100px]:grid-cols-1">
-        <div className="flex flex-col gap-6">
-          <Bloc titre={t("informations.titre")}>
+      <div className="grid grid-cols-2 items-start gap-6 max-[1100px]:grid-cols-1">
+        <Bloc titre={t("informations.titre")}>
             <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 max-sm:grid-cols-1">
               <Information libelle={t("informations.reference")}>
                 <span className="font-mono">{projet.reference}</span>
@@ -456,7 +457,7 @@ export function FicheProjet({ projetId }: { projetId: string }) {
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <LienSection
-                href={`/projets/${projet.id}/decoupage`}
+                href={`/projets/${projet.id}/etudes-dqe`}
               >
                 {t("structure.voirLots")}
               </LienSection>
@@ -484,9 +485,11 @@ export function FicheProjet({ projetId }: { projetId: string }) {
               )}
             </div>
           </Bloc>
-        </div>
+      </div>
 
+      <section className={cn(BLOC, "flex flex-col gap-5 p-4 shadow-md sm:p-5")}>
         <EquipeEncadrement
+          embarque
           projet={projet}
           profil={profilRetrait}
           peutDesigner={peutDesignerChefProjet(projet, droits)}
@@ -509,11 +512,9 @@ export function FicheProjet({ projetId }: { projetId: string }) {
             retirerEncadrement({ projet, fonction, intervenant, affectationId, roleLibelle })
           }
         />
-      </div>
-
-      <AffectationsCollaborateurs projet={projet} />
-
-      <HistoriqueDatesProjet projet={projet} />
+        <Separator />
+        <AffectationsCollaborateurs projet={projet} embarque />
+      </section>
 
       {ajout && (
         <TiroirAffectationCollaborateur
@@ -988,7 +989,11 @@ function CarteBudget({ projet, onDefinir }: { projet: Projet; onDefinir?: () => 
         )}
         <Detail
           libelle={t("consomme")}
-          valeur={formaterMontantCourt(projet.budgetConsomme)}
+          valeur={
+            projet.budgetConsomme === null
+              ? ABSENT
+              : formaterMontantCourt(projet.budgetConsomme)
+          }
         />
         <Detail
           libelle={
@@ -1035,10 +1040,13 @@ function CarteAvancement({
 }) {
   const t = useTranslations("ficheProjet");
   const reel = avancementReel ?? projet.avancementReel;
-  const ecart = ecartAvancement(
+  const ecartBrut = ecartAvancement(
     reel,
     projet.avancementTheorique,
   );
+  const ecart =
+    projet.deltaRetard != null ? (ecartDepuisRetard(projet.deltaRetard) ?? ecartBrut) : ecartBrut;
+  const tonEcart = tonEcartAvancement(ecart);
   const retard = estEnRetard(ecart);
   const sante = couleurIndiceSante(projet.indiceSante);
   const infoDelta = libelleDelta(projet.deltaRetard);
@@ -1086,18 +1094,20 @@ function CarteAvancement({
         <Detail
           libelle={t("avancement.ecart")}
           valeur={formaterEcartAvancement(ecart)}
-          className={cn(retard ? "text-avertissement" : "text-succes")}
+          className={cn(
+            tonEcart === "erreur" && "text-erreur",
+            tonEcart === "succes" && "text-succes",
+            tonEcart === "neutre" && "text-neutral-900",
+          )}
         />
         {infoDelta && (
           <Detail
             libelle={t("avancement.delta")}
             valeur={t(infoDelta.cle, infoDelta.params)}
             className={cn(
-              (projet.deltaRetard ?? 0) > 0
-                ? "text-avertissement"
-                : (projet.deltaRetard ?? 0) < 0
-                  ? "text-succes"
-                  : "text-neutral-900",
+              tonEcart === "erreur" && "text-erreur",
+              tonEcart === "succes" && "text-succes",
+              tonEcart === "neutre" && "text-neutral-900",
             )}
           />
         )}

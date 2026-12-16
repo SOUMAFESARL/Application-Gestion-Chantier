@@ -20,23 +20,20 @@ import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TiroirElement } from "@/features/decoupage/components/TiroirElement";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
+import { HistoriqueDatesProjet } from "@/features/projets/components/HistoriqueDatesProjet";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ABSENT, formaterDate } from "@/lib/format";
 
 import { lirePlanningGantt } from "../adaptateur";
 import { clePlanningGantt } from "../cles";
-import {
-  calculerIndicateursPlanning,
-  collecterFeuilles,
-  trouverCaseParId,
-} from "../regles";
+import { calculerIndicateursPlanning } from "../regles";
 import { DiagrammeGantt } from "./DiagrammeGantt";
 import { ModaleImportMsProject } from "./ModaleImportMsProject";
-import { PanneauEditionTacheGantt } from "./PanneauEditionTacheGantt";
 
 export interface PropsEspacePlanningProjet {
   projet: Projet;
@@ -87,16 +84,6 @@ export function EspacePlanningProjet({
   const indicateurs = useMemo(
     () => (planning ? calculerIndicateursPlanning(planning) : null),
     [planning],
-  );
-
-  const toutesFeuilles = useMemo(
-    () => (planning ? collecterFeuilles(planning.cases) : []),
-    [planning],
-  );
-
-  const caseSelectionnee = useMemo(
-    () => (planning && caseSelectionneeId ? trouverCaseParId(planning.cases, caseSelectionneeId) : null),
-    [planning, caseSelectionneeId],
   );
 
   const peutImporter =
@@ -163,7 +150,7 @@ export function EspacePlanningProjet({
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="sm">
-                <Link href={`/projets/${projet.id}/decoupage`}>
+                <Link href={`/projets/${projet.id}/etudes-dqe`}>
                   <GitBranch className="size-4" aria-hidden="true" />
                   <span>{t("etatVide.allerDecoupage")}</span>
                 </Link>
@@ -273,7 +260,7 @@ export function EspacePlanningProjet({
         <div className="flex flex-wrap items-center gap-2">
           {afficherLienDecoupage && (
             <Button asChild variant="ghost" size="sm">
-              <Link href={`/projets/${projet.id}/decoupage`}>
+              <Link href={`/projets/${projet.id}/etudes-dqe`}>
                 <span>{t("actions.voirDecoupage")}</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
@@ -291,14 +278,17 @@ export function EspacePlanningProjet({
         onSelectionnerCase={(caseItem) => setCaseSelectionneeId(caseItem.id)}
       />
 
-      {/* Tiroir d'édition des dates et dépendances */}
-      <PanneauEditionTacheGantt
+      {/* Tiroir unifié d'édition de la tâche (dates, dépendances, mesure, équipes) */}
+      <TiroirElement
         projet={projet}
-        cible={caseSelectionnee}
-        toutesFeuilles={toutesFeuilles}
+        elementId={caseSelectionneeId}
+        ongletInitial="planning"
         uniteAvancement={planning.uniteAvancement}
         onFermer={() => setCaseSelectionneeId(null)}
       />
+
+      {/* Journal des reprogrammations déplacé depuis Synthèse */}
+      <HistoriqueDatesProjet projet={projet} />
 
       {/* Modale d'import MS Project .xml */}
       <ModaleImportMsProject

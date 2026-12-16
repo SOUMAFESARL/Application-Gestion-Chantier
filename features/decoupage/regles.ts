@@ -15,6 +15,7 @@ import type {
   CriteresModelesEntreprise,
   LigneTableau,
   ListeValeurs,
+  NatureElement,
   NiveauGabarit,
   NiveauProjet,
   ReferenceListe,
@@ -474,4 +475,65 @@ export function filtrerModelesEntreprise(
       modele.niveaux.some((niv) => normaliserTexteModele(niv).includes(recherche))
     );
   });
+}
+
+/**
+ * Filtre récursivement l'arbre selon la nature (`TRAVAUX` vs `ETUDE`) : une feuille est gardée si
+ * sa nature correspond ; un parent est gardé s'il possède au moins un descendant retenu.
+ */
+export function filtrerCasesParNature(
+  cases: readonly CaseArbre[],
+  nature: NatureElement,
+): CaseArbre[] {
+  const resultat: CaseArbre[] = [];
+  for (const une of cases) {
+    if (une.enfants.length === 0) {
+      if (une.nature === nature) resultat.push(une);
+      continue;
+    }
+    const enfantsFiltres = filtrerCasesParNature(une.enfants, nature);
+    if (enfantsFiltres.length > 0) {
+      resultat.push({ ...une, enfants: enfantsFiltres });
+    }
+  }
+  return resultat;
+}
+
+/**
+ * Somme les montants des tâches actives de travaux (`TRAVAUX`) afin que les lignes d'études
+ * n'alourdissent pas le total du Devis des travaux.
+ */
+export function sommeMontantsTravaux(cases: readonly CaseArbre[]): number | null {
+  let somme = 0;
+  let aUnMontant = false;
+  function parcourir(liste: readonly CaseArbre[]) {
+    for (const une of liste) {
+      if (!une.estActif) continue;
+      if (une.estFeuille) {
+        if (une.nature === "TRAVAUX" && une.montant !== null) {
+          somme += une.montant;
+          aUnMontant = true;
+        }
+      } else {
+        parcourir(une.enfants);
+      }
+    }
+  }
+  parcourir(cases);
+  return aUnMontant ? somme : null;
+}
+
+/** Compte les tâches actives par nature (`TRAVAUX` vs `ETUDE`). */
+export function compterTachesParNature(cases: readonly CaseArbre[]): {
+  travaux: number;
+  etudes: number;
+} {
+  let travaux = 0;
+  let etudes = 0;
+  for (const une of aplatirCases([...cases])) {
+    if (une.acces !== "COMPLET" || !une.estActif || !une.estFeuille) continue;
+    if (une.nature === "ETUDE") etudes += 1;
+    else travaux += 1;
+  }
+  return { travaux, etudes };
 }

@@ -8,7 +8,14 @@ import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import {
+  EtatChargement,
+  EtatErreur,
+  GroupeActionsTableau,
+  TexteTronque,
+  TiroirFormulaire,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -51,9 +58,10 @@ import type { SaisieModule, ValeursModule } from "@/features/administration/vali
 import { ErreurApi } from "@/lib/api";
 import { formaterDate } from "@/lib/format";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAdministrateur } from "../../ContexteAdministrateur";
 import { CLES_ADMINISTRATION } from "../../cles";
-import { BADGE, TON_STATUT_MODULE } from "../../tons";
+import { IconeStatutModuleAdmin } from "../../StatutsAdmin";
 
 const colonne = aideColonnes<ModulePlateforme>();
 
@@ -249,21 +257,26 @@ export function ListeModules() {
           cell: ({ row }) => {
             const perms = row.original.permissions ?? [];
             const codes = perms.map((p) => p.code).join(", ");
+            const contenu = t("parametres.modules.nbPermissions", { n: perms.length });
+            if (!codes) return <span>{contenu}</span>;
             return (
-              <span title={codes || undefined}>
-                {t("parametres.modules.nbPermissions", { n: perms.length })}
-              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className="cursor-help">
+                    {contenu}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm whitespace-normal break-words">
+                  {codes}
+                </TooltipContent>
+              </Tooltip>
             );
           },
         }),
         colonne.accessor("statut", {
           header: t("parametres.modules.colonneStatut"),
           meta: { largeur: "statut" },
-          cell: ({ getValue }) => (
-            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_MODULE[getValue()]}`}>
-              <TexteTronque texte={t(`parametres.modules.statut.${getValue()}`)} variante="colonne" />
-            </span>
-          ),
+          cell: ({ getValue }) => <IconeStatutModuleAdmin statut={getValue()} />,
         }),
         colonne.accessor("creeLe", {
           header: t("parametres.modules.colonneCreeLe"),
@@ -273,64 +286,51 @@ export function ListeModules() {
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("parametres.modules.colonneActions")}</span>,
-          meta: { largeur: "actionsLarges", classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actions", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => {
             const cible = row.original;
-            return (
-              <span className="inline-flex items-center justify-end gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!peutAgir}
-                  onClick={() => ouvrirFormulaire(cible)}
-                >
-                  <Pencil className="size-4" aria-hidden="true" />
-                  {t("parametres.modules.modifier")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!peutAgir}
-                  onClick={() => ouvrirPermissions(cible)}
-                >
-                  <KeyRound className="size-4" aria-hidden="true" />
-                  {t("parametres.modules.permissions")}
-                </Button>
-                {desactivationModulePossible(cible) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={!peutAgir}
-                    className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                    onClick={() => {
-                      setErreurAction(null);
-                      setAction({ type: "desactivation", module: cible });
-                    }}
-                  >
-                    <Ban className="size-4" aria-hidden="true" />
-                    {t("parametres.modules.desactiver")}
-                  </Button>
-                )}
-                {reactivationModulePossible(cible) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={!peutAgir}
-                    onClick={() => {
-                      setErreurAction(null);
-                      setAction({ type: "reactivation", module: cible });
-                    }}
-                  >
-                    <Play className="size-4" aria-hidden="true" />
-                    {t("parametres.modules.reactiver")}
-                  </Button>
-                )}
-              </span>
-            );
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "modifier",
+                icone: <Pencil />,
+                libelle: t("parametres.modules.modifier"),
+                disabled: !peutAgir,
+                onClick: () => ouvrirFormulaire(cible),
+              },
+              {
+                id: "permissions",
+                icone: <KeyRound />,
+                libelle: t("parametres.modules.permissions"),
+                disabled: !peutAgir,
+                onClick: () => ouvrirPermissions(cible),
+              },
+            ];
+            if (desactivationModulePossible(cible)) {
+              actionsLigne.push({
+                id: "desactiver",
+                icone: <Ban />,
+                libelle: t("parametres.modules.desactiver"),
+                ton: "erreur",
+                disabled: !peutAgir,
+                onClick: () => {
+                  setErreurAction(null);
+                  setAction({ type: "desactivation", module: cible });
+                },
+              });
+            }
+            if (reactivationModulePossible(cible)) {
+              actionsLigne.push({
+                id: "reactiver",
+                icone: <Play />,
+                libelle: t("parametres.modules.reactiver"),
+                disabled: !peutAgir,
+                onClick: () => {
+                  setErreurAction(null);
+                  setAction({ type: "reactivation", module: cible });
+                },
+              });
+            }
+            return <GroupeActionsTableau actions={actionsLigne} />;
           },
         }),
       ]),

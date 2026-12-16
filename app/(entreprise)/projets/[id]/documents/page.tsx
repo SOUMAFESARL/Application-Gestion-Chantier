@@ -1,9 +1,9 @@
-import { EspaceDocumentsGed } from "@/features/ged/components/EspaceDocumentsGed";
+import { OngletDocumentsProjet } from "./OngletDocumentsProjet";
 
 /**
- * Onglet « Documents » (GED / F6) de la fiche projet (`/projets/[id]/documents`).
+ * Onglet « Documents » (GED + Fiche client imprimable) de la fiche projet.
  */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <EspaceDocumentsGed projetIdFixe={id} />;
+  return <OngletDocumentsProjet projetId={id} />;
 }

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Building2,
+  CircleCheck,
+  CircleDashed,
   Eye,
   Pencil,
   Plus,
@@ -18,7 +20,15 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  EtatErreur,
+  GroupeActionsTableau,
+  IconeStatutTableau,
+  TexteTronque,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -266,9 +276,11 @@ export function ListeTiers() {
           header: t("colonnes.statut"),
           meta: { largeur: "statut" },
           cell: ({ row }) => (
-            <Badge variante={row.original.estActif ? "succes" : "neutre"}>
-              {t(`statuts.${row.original.estActif ? "ACTIF" : "INACTIF"}`)}
-            </Badge>
+            <IconeStatutTableau
+              icone={row.original.estActif ? CircleCheck : CircleDashed}
+              ton={row.original.estActif ? "succes" : "neutre"}
+              libelle={t(`statuts.${row.original.estActif ? "ACTIF" : "INACTIF"}`)}
+            />
           ),
         }),
         colonne.display({
@@ -277,63 +289,45 @@ export function ListeTiers() {
           meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const item = row.original;
-            return (
-              <span className="inline-flex items-center justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("actions.consulter", { nom: item.raisonSociale })}
-                  title={t("actions.consulter", { nom: item.raisonSociale })}
-                  onClick={() => setTiersDetail(item)}
-                >
-                  <Eye />
-                </Button>
-                {peutEcrire && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("actions.modifier", { nom: item.raisonSociale })}
-                      title={t("actions.modifier", { nom: item.raisonSociale })}
-                      onClick={() => setTiroirFormulaire({ mode: "modifier", tiers: item })}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t(
-                        item.estActif ? "actions.desactiver" : "actions.activer",
-                        { nom: item.raisonSociale },
-                      )}
-                      title={t(
-                        item.estActif ? "actions.desactiver" : "actions.activer",
-                        { nom: item.raisonSociale },
-                      )}
-                      disabled={basculeStatut.isPending}
-                      onClick={() =>
-                        basculeStatut.mutate({ id: item.id, actifCible: !item.estActif })
-                      }
-                    >
-                      {item.estActif ? <PowerOff /> : <Power />}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-erreur"
-                      aria-label={t("actions.supprimer", { nom: item.raisonSociale })}
-                      title={t("actions.supprimer", { nom: item.raisonSociale })}
-                      onClick={() => {
-                        setErreurSuppression(null);
-                        setTiersASupprimer(item);
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </>
-                )}
-              </span>
-            );
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "consulter",
+                icone: <Eye />,
+                libelle: t("actions.consulter", { nom: item.raisonSociale }),
+                onClick: () => setTiersDetail(item),
+              },
+            ];
+            if (peutEcrire) {
+              actionsLigne.push(
+                {
+                  id: "modifier",
+                  icone: <Pencil />,
+                  libelle: t("actions.modifier", { nom: item.raisonSociale }),
+                  onClick: () => setTiroirFormulaire({ mode: "modifier", tiers: item }),
+                },
+                {
+                  id: "basculerStatut",
+                  icone: item.estActif ? <PowerOff /> : <Power />,
+                  libelle: t(item.estActif ? "actions.desactiver" : "actions.activer", {
+                    nom: item.raisonSociale,
+                  }),
+                  disabled: basculeStatut.isPending,
+                  onClick: () =>
+                    basculeStatut.mutate({ id: item.id, actifCible: !item.estActif }),
+                },
+                {
+                  id: "supprimer",
+                  icone: <Trash2 />,
+                  libelle: t("actions.supprimer", { nom: item.raisonSociale }),
+                  ton: "erreur",
+                  onClick: () => {
+                    setErreurSuppression(null);
+                    setTiersASupprimer(item);
+                  },
+                },
+              );
+            }
+            return <GroupeActionsTableau actions={actionsLigne} />;
           },
         }),
       ]),

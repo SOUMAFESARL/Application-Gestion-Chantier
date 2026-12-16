@@ -648,6 +648,7 @@ interface ChargeCase {
   est_feuille: boolean;
   acces: "COMPLET" | "CHEMIN";
   code?: string;
+  nature?: string | null;
   ordre?: number;
   est_actif?: boolean;
   statut?: string;
@@ -766,6 +767,7 @@ function versCase(charge: ChargeCase, temporels: Temporels): CaseArbre {
     estFeuille: charge.est_feuille,
     acces: charge.acces,
     code: charge.code ?? "",
+    nature: charge.nature === "ETUDE" ? "ETUDE" : "TRAVAUX",
     ordre: charge.ordre ?? 0,
     estActif: charge.est_actif ?? true,
     statut: charge.statut ?? "",
@@ -881,6 +883,7 @@ export async function creerCase(projetId: string, creation: CreationCase): Promi
       parent_id: creation.parentId,
       libelle: creation.libelle,
       code: creation.code,
+      nature: creation.nature,
       mode_mesure: creation.modeMesure,
       unite: creation.unite,
       quantite_prevue: creation.quantitePrevue,
@@ -899,6 +902,7 @@ export async function modifierCase(caseId: string, modification: ModificationCas
     sansIndefinis({
       libelle: modification.libelle,
       code: modification.code,
+      nature: modification.nature,
       mode_mesure: modification.modeMesure,
       unite: modification.unite,
       quantite_prevue: modification.quantitePrevue,

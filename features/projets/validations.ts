@@ -96,6 +96,9 @@ const schemaProjetBase = z.object({
   // Un type d'ouvrage prédéfini (son code) ou un libellé saisi librement.
   typeProjet: chaineNonVide(texte("projets.tiroirCreation.erreurTypeRequis")),
   ville: chaineNonVide(texte("projets.tiroirCreation.erreurVilleRequise")),
+  quartier: z.string().trim().max(150, {
+    message: texte("projets.tiroirCreation.erreurQuartierTropLong"),
+  }),
   maitreOuvrage: chaineNonVide(texte("projets.tiroirCreation.erreurMaitreOuvrageRequis")),
   maitreOeuvre: z.string().trim(),
   // Facultatifs : vides, ils restent à fixer par le chef de projet.
@@ -257,9 +260,10 @@ export function saisieProjetVide(reference = ""): SaisieProjet {
   return {
     nom: "",
     reference,
-    natureProjet: "PRIVE",
+    natureProjet: "",
     typeProjet: "",
     ville: "",
+    quartier: "",
     maitreOuvrage: "",
     maitreOeuvre: "",
     dateDebut: "",
@@ -286,6 +290,7 @@ export function versCreationProjet(valeurs: ValeursProjet): CreationProjet {
     natureProjet: valeurs.natureProjet as NatureProjet,
     typeProjet: valeurs.typeProjet,
     ville: valeurs.ville,
+    quartier: valeurs.quartier || undefined,
     maitreOuvrage: valeurs.maitreOuvrage,
     maitreOeuvre: valeurs.maitreOeuvre || undefined,
     dateDebutPrevue: valeurs.dateDebut || undefined,
@@ -310,9 +315,10 @@ export function saisieDepuisProjet(projet: Projet): SaisieProjet {
   return {
     nom: projet.nom,
     reference: projet.reference,
-    natureProjet: projet.natureProjet ?? "PRIVE",
+    natureProjet: projet.natureProjet ?? "",
     typeProjet: projet.typeProjet ?? "",
     ville: projet.ville,
+    quartier: projet.quartier ?? "",
     maitreOuvrage: projet.client.raisonSociale,
     maitreOeuvre: projet.maitreOeuvre ?? "",
     dateDebut: projet.dateDebutPrevue ?? "",
@@ -329,7 +335,7 @@ export function saisieDepuisProjet(projet: Projet): SaisieProjet {
     dureeJours:
       projet.dureeContractuelleJours !== null ? String(projet.dureeContractuelleJours) : "",
     dateDebutContractuelle: projet.dateDebutContractuelle ?? "",
-    description: "",
+    description: projet.description ?? "",
     contrats: [],
     ordreService: [],
   };
@@ -363,6 +369,8 @@ export function versModificationProjet(
     natureProjet: valeurs.natureProjet as NatureProjet,
     typeProjet: valeurs.typeProjet,
     ville: valeurs.ville,
+    quartier: valeurs.quartier,
+    description: valeurs.description,
     maitreOuvrage: valeurs.maitreOuvrage,
     maitreOeuvre: valeurs.maitreOeuvre || undefined,
     // Vides, elles ne sont pas envoyées : le planning enregistré reste.

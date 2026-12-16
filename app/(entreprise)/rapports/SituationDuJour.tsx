@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { EtatVide, TexteTronque } from "@/components/ui";
+import { BoutonActionTableau, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -256,15 +256,11 @@ export function SituationDuJour({
                 {aUnDocument(entree) && (
                   <>
                     <BoutonTelechargerRapport id={entree.id} reference={entree.reference} />
-                    <Button variant="ghost" size="icon-sm" asChild>
-                      <Link
-                        href={`/rapports/${entree.id}`}
-                        aria-label={tHist("voir", { reference: entree.reference ?? "" })}
-                        title={tHist("voir", { reference: entree.reference ?? "" })}
-                      >
-                        <Eye />
-                      </Link>
-                    </Button>
+                    <BoutonActionTableau
+                      href={`/rapports/${entree.id}`}
+                      icone={<Eye />}
+                      libelle={tHist("voir", { reference: entree.reference ?? "" })}
+                    />
                   </>
                 )}
               </div>

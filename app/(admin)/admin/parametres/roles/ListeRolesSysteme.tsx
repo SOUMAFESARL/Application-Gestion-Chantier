@@ -6,7 +6,14 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import {
+  EtatChargement,
+  EtatErreur,
+  GroupeActionsTableau,
+  TexteTronque,
+  TiroirFormulaire,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -145,35 +152,30 @@ export function ListeRolesSysteme() {
           id: "actions",
           header: "",
           meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
-          cell: ({ row }) =>
-            peutAgir && (
-              <div className="flex justify-end gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("modifier")}
-                  onClick={() => ouvrirFormulaire(row.original)}
-                >
-                  <Pencil className="size-4" aria-hidden="true" />
-                </Button>
-                {peutSupprimerRoleSysteme(row.original) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-erreur"
-                    aria-label={t("supprimer")}
-                    onClick={() => {
-                      setErreur(null);
-                      setAction({ type: "suppression", role: row.original });
-                    }}
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </Button>
-                )}
-              </div>
-            ),
+          cell: ({ row }) => {
+            if (!peutAgir) return null;
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "modifier",
+                icone: <Pencil />,
+                libelle: t("modifier"),
+                onClick: () => ouvrirFormulaire(row.original),
+              },
+            ];
+            if (peutSupprimerRoleSysteme(row.original)) {
+              actionsLigne.push({
+                id: "supprimer",
+                icone: <Trash2 />,
+                libelle: t("supprimer"),
+                ton: "erreur",
+                onClick: () => {
+                  setErreur(null);
+                  setAction({ type: "suppression", role: row.original });
+                },
+              });
+            }
+            return <GroupeActionsTableau actions={actionsLigne} />;
+          },
         }),
       ]),
     [t, peutAgir],
