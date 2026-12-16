@@ -6,7 +6,7 @@
  * intactes les vérifications serveur (C-1 à C-7) et l'import/export Excel/CSV.
  */
 
-import type { LigneTableau, UniteMesure } from "./types";
+import { UNITES_MESURE, type LigneTableau, type UniteMesure } from "./types";
 
 export interface DonneesFeuilleSaisie {
   unite: UniteMesure | null;
@@ -223,6 +223,97 @@ export function ajouterEnfantArbre(
   }
 
   return { racines: inserer(racines), cleCreee: cree.cle };
+}
+
+/**
+ * Insère un élément frère vide juste après `cibleCle` (à la même profondeur), ou renvoie `null`
+ * si la clé n'existe pas dans `racines`.
+ */
+export function ajouterFrereArbre(
+  racines: readonly NoeudArbreSaisie[],
+  cibleCle: string,
+): { racines: NoeudArbreSaisie[]; cleCreee: string } | null {
+  const cree = nouveauNoeud();
+  let trouve = false;
+
+  function inserer(liste: readonly NoeudArbreSaisie[]): NoeudArbreSaisie[] {
+    const resultat: NoeudArbreSaisie[] = [];
+    for (const noeud of liste) {
+      if (noeud.cle === cibleCle) {
+        trouve = true;
+        resultat.push(noeud, cree);
+        continue;
+      }
+      if (!trouve && noeud.enfants.length > 0) {
+        const enfantsSuivants = inserer(noeud.enfants);
+        resultat.push(trouve ? { ...noeud, enfants: enfantsSuivants } : noeud);
+        continue;
+      }
+      resultat.push(noeud);
+    }
+    return resultat;
+  }
+
+  const suivantes = inserer(racines);
+  return trouve ? { racines: suivantes, cleCreee: cree.cle } : null;
+}
+
+function normaliserNombrePressePapier(brut: string): number | null {
+  const propre = brut.replace(/\s+/g, "").replace(",", ".").replace(/[^\d.-]/g, "");
+  if (!propre) return null;
+  const n = Number(propre);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/**
+ * Transforme un bloc copié depuis Excel / tableur (colonnes séparées par tabulations, lignes par
+ * retours à la ligne) en lignes exploitables par `lignesVersArbre`.
+ */
+export function parserLignesPressePapier(texte: string, largeur: number): LigneTableau[] {
+  if (!texte.includes("\t") && !texte.includes("\n")) return [];
+  const lignesBrutes = texte
+    .split(/\r?\n/)
+    .map((l) => l.split("\t").map((c) => c.trim()))
+    .filter((cols) => cols.some((c) => c.length > 0));
+  if (lignesBrutes.length === 0) return [];
+
+  const largeurEffective = Math.max(1, largeur);
+  const resultat: LigneTableau[] = [];
+
+  for (const cols of lignesBrutes) {
+    const cellules = cols.slice(0, largeurEffective);
+    while (cellules.length < largeurEffective) cellules.push("");
+    if (cellules.every((c) => !c)) continue;
+
+    let unite: UniteMesure | null = null;
+    let quantite: number | null = null;
+    let montant: number | null = null;
+
+    const extras = cols.slice(largeurEffective);
+    if (extras[0]) {
+      const candUnite = extras[0].toUpperCase().replace("²", "2").replace("³", "3");
+      if ((UNITES_MESURE as readonly string[]).includes(candUnite)) {
+        unite = candUnite as UniteMesure;
+      }
+    }
+    if (extras[1]) quantite = normaliserNombrePressePapier(extras[1]);
+    if (extras[2]) {
+      const francs = normaliserNombrePressePapier(extras[2]);
+      montant = francs === null ? null : Math.round(francs * 100);
+    }
+
+    resultat.push({
+      cle: nouvelleCleNoeud(),
+      cellules,
+      unite,
+      quantite,
+      montant,
+      dateDebut: null,
+      dateFin: null,
+    });
+  }
+
+  return resultat;
 }
 
 export function modifierNoeudArbre(

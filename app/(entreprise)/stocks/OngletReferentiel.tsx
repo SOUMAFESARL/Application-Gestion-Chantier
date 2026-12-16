@@ -1,12 +1,28 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Package, Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  Package,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { Badge, EtatVide, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import {
+  Badge,
+  EtatVide,
+  GroupeActionsTableau,
+  IconeStatutTableau,
+  TexteTronque,
+  TiroirFormulaire,
+} from "@/components/ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -154,9 +170,11 @@ export function OngletReferentiel() {
           header: t("colonnes.statut"),
           meta: { largeur: "statut" },
           cell: ({ row }) => (
-            <Badge variante={row.original.actif ? "succes" : "neutre"}>
-              {t(`statut.${row.original.actif ? "ACTIF" : "INACTIF"}`)}
-            </Badge>
+            <IconeStatutTableau
+              icone={row.original.actif ? CircleCheck : CircleDashed}
+              ton={row.original.actif ? "succes" : "neutre"}
+              libelle={t(`statut.${row.original.actif ? "ACTIF" : "INACTIF"}`)}
+            />
           ),
         }),
         colonne.display({
@@ -167,43 +185,35 @@ export function OngletReferentiel() {
             const art = row.original;
             if (!gestes.gererReferentiel) return null;
             return (
-              <span className="inline-flex items-center justify-end gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("actions.modifier", { nom: art.designation })}
-                  onClick={() => setTiroir({ mode: "modifier", article: art })}
-                >
-                  <Pencil />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t(art.actif ? "actions.desactiver" : "actions.activer", {
-                    nom: art.designation,
-                  })}
-                  onClick={() =>
-                    void ecrire(
-                      () => modifierArticle(art.id, { estActif: !art.actif }),
-                      art.actif ? t("succesDesactivation") : t("succesActivation"),
-                    )
-                  }
-                >
-                  {art.actif ? <PowerOff /> : <Power />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-erreur"
-                  aria-label={t("actions.supprimer", { nom: art.designation })}
-                  onClick={() => setASupprimer(art)}
-                >
-                  <Trash2 />
-                </Button>
-              </span>
+              <GroupeActionsTableau
+                actions={[
+                  {
+                    id: "modifier",
+                    icone: <Pencil />,
+                    libelle: t("actions.modifier", { nom: art.designation }),
+                    onClick: () => setTiroir({ mode: "modifier", article: art }),
+                  },
+                  {
+                    id: "basculerStatut",
+                    icone: art.actif ? <PowerOff /> : <Power />,
+                    libelle: t(art.actif ? "actions.desactiver" : "actions.activer", {
+                      nom: art.designation,
+                    }),
+                    onClick: () =>
+                      void ecrire(
+                        () => modifierArticle(art.id, { estActif: !art.actif }),
+                        art.actif ? t("succesDesactivation") : t("succesActivation"),
+                      ),
+                  },
+                  {
+                    id: "supprimer",
+                    icone: <Trash2 />,
+                    libelle: t("actions.supprimer", { nom: art.designation }),
+                    ton: "erreur",
+                    onClick: () => setASupprimer(art),
+                  },
+                ]}
+              />
             );
           },
         }),

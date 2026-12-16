@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Clock,
   ClockAlert,
+  FileSpreadsheet,
   FileText,
   HardHat,
   Landmark,
@@ -47,6 +48,7 @@ import { AccesNonAutorise, projetVisible, useDroits } from "@/features/habilitat
 import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 import { useGestionProjet } from "@/features/projets/components/GestionProjet";
+import { TiroirFicheClientMoa } from "@/features/projets/components/TiroirFicheClientMoa";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
 import {
   changementsPossibles,
@@ -118,6 +120,7 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
   );
   const fichePdf = useGenerationFicheProjet(requete.data);
   const { droits, peutSurProjet } = useDroits();
+  const [tiroirMoaOuvert, setTiroirMoaOuvert] = useState(false);
 
   const retour = (
     <nav>
@@ -175,6 +178,12 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
   const changementsOuverts = changementsPossibles(projet).filter((changement) =>
     peutSurProjet(PERMISSION_DU_CHANGEMENT[changement], projet),
   );
+  const compteursOnglets = {
+    ...(projet.statistiques?.cases ? { "etudes-dqe": projet.statistiques.cases } : {}),
+    ...(projet.syntheseAvenantsDelai?.nombreAvenants
+      ? { avenants: projet.syntheseAvenantsDelai.nombreAvenants }
+      : {}),
+  };
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -273,6 +282,10 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
                   <Printer aria-hidden="true" />
                   {t("exporterPdf")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setTiroirMoaOuvert(true)}>
+                  <FileSpreadsheet aria-hidden="true" />
+                  {t("moaDrawer.ouvrirBouton")}
+                </DropdownMenuItem>
                 {peutChangerStatutProjet && (peutSuspendre(projet) || peutReprendre(projet)) && (
                   <DropdownMenuSeparator />
                 )}
@@ -335,9 +348,15 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
         </Alert>
       )}
 
-      <OngletsProjet projetId={projet.id} />
+      <OngletsProjet projetId={projet.id} compteurs={compteursOnglets} />
 
       {children}
+
+      <TiroirFicheClientMoa
+        projet={projet}
+        ouverte={tiroirMoaOuvert}
+        onFermer={() => setTiroirMoaOuvert(false)}
+      />
 
       {modaux}
       {fichePdf.indicateur}

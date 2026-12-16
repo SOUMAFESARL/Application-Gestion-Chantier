@@ -91,6 +91,8 @@ export interface DonneesFiche {
     statutActivite: (statut: Exclude<StatutLot, "SANS_ACTIVITE">) => string;
     fonctionAutreMembre: (fonction: FonctionAutreMembre) => string;
   };
+  /** Droit de voir les montants sur ce chantier (masque tous les blocs financiers sinon). */
+  voitMontants: boolean;
   maintenant: Date;
 }
 
@@ -225,6 +227,7 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
     note,
     marque,
     libelles,
+    voitMontants,
     maintenant,
   } = donnees;
   const infos = projet.informationsComplementaires ?? {};
@@ -387,10 +390,10 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
   /* --- 3. Calendrier & budget (sans grosses cases : uniquement des lignes clé-valeur) --- */
 
   const echeancier = echeancierProjet(projet, maintenant);
-  const budget = budgetEnVigueur(projet);
-  const ratio = ratioConsommationBudget(budget, projet.budgetConsomme);
+  const budget = voitMontants ? budgetEnVigueur(projet) : null;
+  const ratio = voitMontants ? ratioConsommationBudget(budget, projet.budgetConsomme) : null;
   const niveau = niveauBudget(ratio);
-  const restant = budgetRestant(projet);
+  const restant = voitMontants ? budgetRestant(projet) : null;
   const part = (centimes: number) =>
     budget && budget > 0
       ? t("budget.part", { valeur: Math.round((centimes / budget) * 100) })
@@ -480,65 +483,73 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
     true,
   );
 
-  // Chiffres budgétaires en lignes clé-valeur sobres (pas de tuiles)
-  clesCalendrierBudget.push({
-    libelle: t("budget.initial"),
-    valeur:
-      projet.budgetInitial === null
-        ? t("budget.nonDefini")
-        : francs(projet.budgetInitial, true),
-  });
-  const montantMarcheInitial =
-    projet.syntheseAvenantsDelai?.montantMarcheInitial ?? projet.budgetContractuelInitial;
-  if (montantMarcheInitial !== null) {
+  // Chiffres budgétaires en lignes clé-valeur sobres (uniquement si autorisé)
+  if (voitMontants) {
     clesCalendrierBudget.push({
-      libelle: t("budget.contractuelInitial"),
-      valeur: francs(montantMarcheInitial, true),
+      libelle: t("budget.initial"),
+      valeur:
+        projet.budgetInitial === null
+          ? t("budget.nonDefini")
+          : francs(projet.budgetInitial, true),
     });
-  }
-  const cumulAvenantsBudget =
-    projet.syntheseAvenantsDelai?.montantAvenants ?? projet.montantAvenants;
-  if (cumulAvenantsBudget > 0) {
-    clesCalendrierBudget.push({
-      libelle: t("budget.avenants"),
-      valeur: `+${francs(cumulAvenantsBudget, true)}`,
-      ton: "primaire",
-    });
-  }
-  const budgetContractuelEffectif =
-    projet.budgetContractuelInitial === null
-      ? null
-      : (projet.syntheseAvenantsDelai?.budgetContractuel ??
-          projet.budgetContractuelInitial + projet.montantAvenants);
-  if (budgetContractuelEffectif !== null) {
-    clesCalendrierBudget.push({
-      libelle: t("budget.contractuel"),
-      valeur: francs(budgetContractuelEffectif, true),
-    });
+    const montantMarcheInitial =
+      projet.syntheseAvenantsDelai?.montantMarcheInitial ?? projet.budgetContractuelInitial;
+    if (montantMarcheInitial !== null) {
+      clesCalendrierBudget.push({
+        libelle: t("budget.contractuelInitial"),
+        valeur: francs(montantMarcheInitial, true),
+      });
+    }
+    const cumulAvenantsBudget =
+      projet.syntheseAvenantsDelai?.montantAvenants ?? projet.montantAvenants;
+    if (cumulAvenantsBudget > 0) {
+      clesCalendrierBudget.push({
+        libelle: t("budget.avenants"),
+        valeur: `+${francs(cumulAvenantsBudget, true)}`,
+        ton: "primaire",
+      });
+    }
+    const budgetContractuelEffectif =
+      projet.budgetContractuelInitial === null
+        ? null
+        : (projet.syntheseAvenantsDelai?.budgetContractuel ??
+            projet.budgetContractuelInitial + projet.montantAvenants);
+    if (budgetContractuelEffectif !== null) {
+      clesCalendrierBudget.push({
+        libelle: t("budget.contractuel"),
+        valeur: francs(budgetContractuelEffectif, true),
+      });
+    }
   }
   ajouterSiRempli(clesCalendrierBudget, t("budget.regime"), infos.regime);
 
-  const partConsomme = part(projet.budgetConsomme);
-  clesCalendrierBudget.push({
-    libelle: t("budget.consomme"),
-    valeur: partConsomme
-      ? `${francs(projet.budgetConsomme, true)} (${partConsomme})`
-      : francs(projet.budgetConsomme, true),
-    ton: niveau ? TON_BUDGET[niveau] : undefined,
-  });
+  if (voitMontants) {
+    const consomme = projet.budgetConsomme;
+    const partConsomme = consomme !== null ? part(consomme) : null;
+    clesCalendrierBudget.push({
+      libelle: t("budget.consomme"),
+      valeur:
+        consomme === null
+          ? ABSENT
+          : partConsomme
+            ? `${francs(consomme, true)} (${partConsomme})`
+            : francs(consomme, true),
+      ton: niveau ? TON_BUDGET[niveau] : undefined,
+    });
 
-  const partRestant = restant !== null ? part(Math.abs(restant)) : null;
-  const valeurRestant =
-    restant === null
-      ? ABSENT
-      : partRestant
-        ? `${francs(Math.abs(restant), true)} (${partRestant})`
-        : francs(Math.abs(restant), true);
-  clesCalendrierBudget.push({
-    libelle: restant !== null && restant < 0 ? t("budget.depasse") : t("budget.restant"),
-    valeur: valeurRestant,
-    ton: restant !== null && restant < 0 ? "erreur" : undefined,
-  });
+    const partRestant = restant !== null ? part(Math.abs(restant)) : null;
+    const valeurRestant =
+      restant === null
+        ? ABSENT
+        : partRestant
+          ? `${francs(Math.abs(restant), true)} (${partRestant})`
+          : francs(Math.abs(restant), true);
+    clesCalendrierBudget.push({
+      libelle: restant !== null && restant < 0 ? t("budget.depasse") : t("budget.restant"),
+      valeur: valeurRestant,
+      ton: restant !== null && restant < 0 ? "erreur" : undefined,
+    });
+  }
 
   const calendrierBudget: SectionPdf = {
     titre: t("sections.calendrierBudget"),
@@ -571,16 +582,27 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
                 type: "tableau",
                 vide: t("avenants.vide"),
                 tableau: {
-                  entetes: [
-                    t("avenants.numero"),
-                    t("avenants.date"),
-                    t("avenants.objet"),
-                    t("avenants.impactBudget"),
-                    t("avenants.impactDelai"),
-                    t("avenants.statut"),
-                    t("avenants.ordreService"),
-                  ],
-                  largeurs: [0.09, 0.11, 0.25, 0.14, 0.13, 0.13, 0.15],
+                  entetes: voitMontants
+                    ? [
+                        t("avenants.numero"),
+                        t("avenants.date"),
+                        t("avenants.objet"),
+                        t("avenants.impactBudget"),
+                        t("avenants.impactDelai"),
+                        t("avenants.statut"),
+                        t("avenants.ordreService"),
+                      ]
+                    : [
+                        t("avenants.numero"),
+                        t("avenants.date"),
+                        t("avenants.objet"),
+                        t("avenants.impactDelai"),
+                        t("avenants.statut"),
+                        t("avenants.ordreService"),
+                      ],
+                  largeurs: voitMontants
+                    ? [0.09, 0.11, 0.25, 0.14, 0.13, 0.13, 0.15]
+                    : [0.1, 0.12, 0.34, 0.14, 0.14, 0.16],
                   lignes: listeAvenants.map((av) => {
                     const prolongation = formaterDureeCalendaire({
                       annees: av.anneesAccordees,
@@ -592,15 +614,19 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
                         ? t("avenants.projetEntier")
                         : av.cases.map((c) => c.libelle).join(", ");
                     const statutTexte = `${av.document ? t("avenants.signe") : t("avenants.enregistre")} · ${portee}`;
-                    return [
+                    const cellules: CellulePdf[] = [
                       { texte: av.numero, gras: true },
                       { texte: formaterDate(av.dateSignature) },
                       { texte: av.objet || ABSENT },
-                      {
-                        texte: av.montant !== null ? `+${francs(av.montant, false)}` : ABSENT,
-                        gras: av.montant !== null && av.montant > 0,
-                        ton: av.montant !== null && av.montant > 0 ? "primaire" : "neutre",
-                      },
+                      ...(voitMontants
+                        ? [
+                            {
+                              texte: av.montant !== null ? `+${francs(av.montant, false)}` : ABSENT,
+                              gras: av.montant !== null && av.montant > 0,
+                              ton: (av.montant !== null && av.montant > 0 ? "primaire" : "neutre") as TonPdf,
+                            },
+                          ]
+                        : []),
                       {
                         texte: prolongation !== ABSENT ? `+${prolongation}` : ABSENT,
                         ton: prolongation !== ABSENT ? "information" : "neutre",
@@ -614,6 +640,7 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
                         ton: av.ordreService ? "neutre" : "avertissement",
                       },
                     ];
+                    return cellules;
                   }),
                 },
               },
@@ -635,8 +662,10 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
     infos.contractualisation,
   );
   ajouterSiRempli(clesFinancement, t("financement.etatImputation"), infos.etat_imputation);
-  ajouterSiRempli(clesFinancement, t("financement.etatEffectif"), infos.etat_effectif);
-  ajouterSiRempli(clesFinancement, t("financement.etatDecaissement"), infos.etat_decaissement);
+  if (voitMontants) {
+    ajouterSiRempli(clesFinancement, t("financement.etatEffectif"), infos.etat_effectif);
+    ajouterSiRempli(clesFinancement, t("financement.etatDecaissement"), infos.etat_decaissement);
+  }
   ajouterSiRempli(clesFinancement, t("financement.procedure"), infos.procedure);
   ajouterSiRempli(clesFinancement, t("financement.texteApplicable"), infos.texte_applicable, true);
   ajouterSiRempli(clesFinancement, t("financement.historique"), infos.historique, true);
@@ -650,22 +679,30 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
       type: "tableau",
       vide: t("financement.bailleurs.vide"),
       tableau: {
-        entetes: [
-          t("financement.bailleurs.org"),
-          t("financement.bailleurs.type"),
-          t("financement.bailleurs.signature"),
-          t("financement.bailleurs.limite"),
-          t("financement.bailleurs.effectif"),
-          t("financement.bailleurs.decaisse"),
-        ],
-        largeurs: [0.24, 0.16, 0.14, 0.14, 0.16, 0.16],
+        entetes: voitMontants
+          ? [
+              t("financement.bailleurs.org"),
+              t("financement.bailleurs.type"),
+              t("financement.bailleurs.signature"),
+              t("financement.bailleurs.limite"),
+              t("financement.bailleurs.effectif"),
+              t("financement.bailleurs.decaisse"),
+            ]
+          : [
+              t("financement.bailleurs.org"),
+              t("financement.bailleurs.type"),
+              t("financement.bailleurs.signature"),
+              t("financement.bailleurs.limite"),
+            ],
+        largeurs: voitMontants ? [0.24, 0.16, 0.14, 0.14, 0.16, 0.16] : [0.36, 0.24, 0.2, 0.2],
         lignes: infos.bailleurs.map((b) => [
           { texte: b.org || ABSENT, gras: true },
           { texte: b.type || ABSENT },
           { texte: b.signature ? formaterDate(b.signature) : ABSENT },
           { texte: b.limite ? formaterDate(b.limite) : ABSENT },
-          { texte: b.effectif || ABSENT },
-          { texte: b.decaisse || ABSENT },
+          ...(voitMontants
+            ? [{ texte: b.effectif || ABSENT }, { texte: b.decaisse || ABSENT }]
+            : []),
         ]),
       },
     });
@@ -683,9 +720,11 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
   ajouterSiRempli(clesFoncier, t("foncierEtudes.titreFoncier"), infos.titre_foncier);
   ajouterSiRempli(clesFoncier, t("foncierEtudes.permisStatut"), infos.permis_statut);
   ajouterSiRempli(clesFoncier, t("foncierEtudes.permisNum"), infos.permis_num);
-  ajouterSiRempli(clesFoncier, t("foncierEtudes.purgeTotal"), infos.purge_total);
-  ajouterSiRempli(clesFoncier, t("foncierEtudes.purgeEngage"), infos.purge_engage);
-  ajouterSiRempli(clesFoncier, t("foncierEtudes.purgePaye"), infos.purge_paye);
+  if (voitMontants) {
+    ajouterSiRempli(clesFoncier, t("foncierEtudes.purgeTotal"), infos.purge_total);
+    ajouterSiRempli(clesFoncier, t("foncierEtudes.purgeEngage"), infos.purge_engage);
+    ajouterSiRempli(clesFoncier, t("foncierEtudes.purgePaye"), infos.purge_paye);
+  }
 
   const blocsFoncier: BlocPdf[] = [];
   if (clesFoncier.length > 0) {
@@ -696,20 +735,27 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
       type: "tableau",
       vide: t("foncierEtudes.etudes.vide"),
       tableau: {
-        entetes: [
-          t("foncierEtudes.etudes.nom"),
-          t("foncierEtudes.etudes.statut"),
-          t("foncierEtudes.etudes.avancement"),
-          t("foncierEtudes.etudes.prestataire"),
-          t("foncierEtudes.etudes.montant"),
-        ],
-        largeurs: [0.3, 0.16, 0.14, 0.24, 0.16],
+        entetes: voitMontants
+          ? [
+              t("foncierEtudes.etudes.nom"),
+              t("foncierEtudes.etudes.statut"),
+              t("foncierEtudes.etudes.avancement"),
+              t("foncierEtudes.etudes.prestataire"),
+              t("foncierEtudes.etudes.montant"),
+            ]
+          : [
+              t("foncierEtudes.etudes.nom"),
+              t("foncierEtudes.etudes.statut"),
+              t("foncierEtudes.etudes.avancement"),
+              t("foncierEtudes.etudes.prestataire"),
+            ],
+        largeurs: voitMontants ? [0.3, 0.16, 0.14, 0.24, 0.16] : [0.36, 0.2, 0.16, 0.28],
         lignes: infos.etudes.map((et) => [
           { texte: et.nom || ABSENT, gras: true },
           { texte: et.statut || ABSENT },
           { texte: et.avancement ? `${et.avancement} %` : ABSENT },
           { texte: et.prestataire || ABSENT },
-          { texte: et.montant || ABSENT },
+          ...(voitMontants ? [{ texte: et.montant || ABSENT }] : []),
         ]),
       },
     });
@@ -733,7 +779,7 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
           { texte: lot.prestataire || ABSENT },
           { texte: ABSENT },
           { texte: lot.avancement ? `${lot.avancement} %` : ABSENT, gras: true },
-          { texte: lot.montant || ABSENT },
+          ...(voitMontants ? [{ texte: lot.montant || ABSENT }] : []),
           { texte: lot.statut || ABSENT, gras: true },
         ])
       : projet.avancementComposantes.length > 0
@@ -745,7 +791,7 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
             comp.avancement === null
               ? { texte: ABSENT, ton: "neutre" }
               : { texte: formaterPourcentage(comp.avancement), gras: true },
-            { texte: francs(comp.montant) },
+            ...(voitMontants ? [{ texte: francs(comp.montant) }] : []),
             { texte: comp.statutLibelle || comp.statut || ABSENT, gras: true },
           ])
         : lots.map((lot) => {
@@ -760,7 +806,7 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
             avancement === null
               ? { texte: ABSENT, ton: "neutre" }
               : { texte: formaterPourcentage(avancement), gras: true, ton },
-            { texte: francs(lot.budget) },
+            ...(voitMontants ? [{ texte: francs(lot.budget) }] : []),
             {
               texte:
                 statut === "SANS_ACTIVITE"
@@ -817,16 +863,27 @@ export function contenuFicheProjet(t: Traduire, donnees: DonneesFiche): Document
         type: "tableau",
         vide: t("lots.vide"),
         tableau: {
-          entetes: [
-            t("lots.numero"),
-            t("lots.lot"),
-            t("lots.mode"),
-            t("lots.bordereau"),
-            t("lots.avancement"),
-            t("lots.budget"),
-            t("lots.statut"),
-          ],
-          largeurs: [0.08, 0.24, 0.16, 0.11, 0.14, 0.14, 0.13],
+          entetes: voitMontants
+            ? [
+                t("lots.numero"),
+                t("lots.lot"),
+                t("lots.mode"),
+                t("lots.bordereau"),
+                t("lots.avancement"),
+                t("lots.budget"),
+                t("lots.statut"),
+              ]
+            : [
+                t("lots.numero"),
+                t("lots.lot"),
+                t("lots.mode"),
+                t("lots.bordereau"),
+                t("lots.avancement"),
+                t("lots.statut"),
+              ],
+          largeurs: voitMontants
+            ? [0.08, 0.24, 0.16, 0.11, 0.14, 0.14, 0.13]
+            : [0.09, 0.28, 0.18, 0.13, 0.16, 0.16],
           lignes: lignesLots,
         },
       },

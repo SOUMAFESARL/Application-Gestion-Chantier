@@ -271,8 +271,8 @@ export interface Projet {
   budgetCourant: number | null;
   /** En centimes. Cumul des montants des avenants. */
   montantAvenants: number;
-  /** En centimes. La valeur de ce qui est réalisé (Σ montant × avancement), pas un dépensé. */
-  budgetConsomme: number;
+  /** En centimes. La valeur de ce qui est réalisé (Σ montant × avancement), pas un dépensé. `null` sans le droit de voir les montants. */
+  budgetConsomme: number | null;
   /** En centimes. Ce que le découpage chiffre au total. `null` sans le droit de voir les montants. */
   budgetDecoupage: number | null;
   /** Durée contractuelle initiale (3 composantes liées au contrat, immuables après pose). */

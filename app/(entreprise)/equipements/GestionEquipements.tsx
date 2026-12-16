@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
   CheckCircle2,
   Eye,
   Pencil,
@@ -9,13 +10,22 @@ import {
   Truck,
   Wrench,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
-import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  EtatErreur,
+  GroupeActionsTableau,
+  IconeStatutTableau,
+  TexteTronque,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -51,6 +61,13 @@ import { TiroirEquipement } from "./TiroirEquipement";
 
 const SEP = " \u00b7 ";
 const colonne = aideColonnes<EquipementParc>();
+
+const ICONE_STATUT_EQUIPEMENT: Record<StatutEquipementParc, LucideIcon> = {
+  DISPONIBLE: CheckCircle2,
+  AFFECTE: Truck,
+  MAINTENANCE: Wrench,
+  EN_PANNE: AlertCircle,
+};
 
 function badgeStatutVariante(statut: StatutEquipementParc) {
   switch (statut) {
@@ -204,9 +221,11 @@ export function GestionEquipements() {
           header: t("colonnes.statut"),
           meta: { largeur: "statut" },
           cell: ({ row }) => (
-            <Badge variante={badgeStatutVariante(row.original.statut)}>
-              {t(`statuts.${row.original.statut}`)}
-            </Badge>
+            <IconeStatutTableau
+              icone={ICONE_STATUT_EQUIPEMENT[row.original.statut]}
+              ton={badgeStatutVariante(row.original.statut)}
+              libelle={t(`statuts.${row.original.statut}`)}
+            />
           ),
         }),
         colonne.accessor("projetActuelNom", {
@@ -241,33 +260,26 @@ export function GestionEquipements() {
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const item = row.original;
-            return (
-              <span className="inline-flex items-center justify-end gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("actions.consulter", { nom: item.designation })}
-                  onClick={() => setEquipementDetailId(item.id)}
-                >
-                  <Eye />
-                </Button>
-                {peutGerer && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("actions.modifier", { nom: item.designation })}
-                    onClick={() => setTiroirForm({ mode: "modifier", equipement: item })}
-                  >
-                    <Pencil />
-                  </Button>
-                )}
-              </span>
-            );
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "consulter",
+                icone: <Eye />,
+                libelle: t("actions.consulter", { nom: item.designation }),
+                onClick: () => setEquipementDetailId(item.id),
+              },
+            ];
+            if (peutGerer) {
+              actionsLigne.push({
+                id: "modifier",
+                icone: <Pencil />,
+                libelle: t("actions.modifier", { nom: item.designation }),
+                onClick: () => setTiroirForm({ mode: "modifier", equipement: item }),
+              });
+            }
+            return <GroupeActionsTableau actions={actionsLigne} />;
           },
         }),
       ]),

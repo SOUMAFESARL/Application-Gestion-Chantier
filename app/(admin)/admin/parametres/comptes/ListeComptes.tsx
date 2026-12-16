@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import { BoutonActionTableau, EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -49,7 +49,8 @@ import { formaterDate } from "@/lib/format";
 
 import { useAdministrateur } from "../../ContexteAdministrateur";
 import { CLES_ADMINISTRATION } from "../../cles";
-import { BADGE, TON_ROLE_ADMINISTRATEUR, TON_STATUT_COMPTE } from "../../tons";
+import { IconeStatutCompteAdmin } from "../../StatutsAdmin";
+import { BADGE, TON_ROLE_ADMINISTRATEUR } from "../../tons";
 
 const colonne = aideColonnes<CompteAdministrateur>();
 
@@ -199,11 +200,7 @@ export function ListeComptes() {
         colonne.accessor("statut", {
           header: t("parametres.comptes.colonneStatut"),
           meta: { largeur: "statut" },
-          cell: ({ getValue }) => (
-            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_COMPTE[getValue()]}`}>
-              <TexteTronque texte={t(`parametres.comptes.statut.${getValue()}`)} variante="colonne" />
-            </span>
-          ),
+          cell: ({ getValue }) => <IconeStatutCompteAdmin statut={getValue()} />,
         }),
         colonne.accessor("derniereConnexion", {
           header: t("parametres.comptes.colonneDerniereConnexion"),
@@ -229,42 +226,34 @@ export function ListeComptes() {
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("parametres.comptes.colonneActions")}</span>,
-          meta: { largeur: "actions", classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actionsCompactes", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => {
             const compte = row.original;
             if (suspensionComptePossible(compte, profil)) {
               return (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
+                <BoutonActionTableau
+                  icone={<Ban />}
+                  libelle={t("parametres.comptes.suspendre")}
+                  ton="erreur"
                   disabled={!peutAgir}
-                  className="text-erreur hover:bg-erreur-fond hover:text-erreur"
                   onClick={() => {
                     setErreurAction(null);
                     setAction({ type: "suspension", compte });
                   }}
-                >
-                  <Ban className="size-4" aria-hidden="true" />
-                  {t("parametres.comptes.suspendre")}
-                </Button>
+                />
               );
             }
             if (reactivationComptePossible(compte)) {
               return (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
+                <BoutonActionTableau
+                  icone={<Play />}
+                  libelle={t("parametres.comptes.reactiver")}
                   disabled={!peutAgir}
                   onClick={() => {
                     setErreurAction(null);
                     setAction({ type: "reactivation", compte });
                   }}
-                >
-                  <Play className="size-4" aria-hidden="true" />
-                  {t("parametres.comptes.reactiver")}
-                </Button>
+                />
               );
             }
             return null;

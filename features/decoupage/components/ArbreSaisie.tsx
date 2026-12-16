@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge, BoutonActionTableau } from "@/components/ui";
 import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,6 +102,8 @@ export interface PropsArbreSaisie {
   signalerIntitulesVides?: boolean;
   onAjouterRacine: () => string;
   onAjouterEnfant: (parentCle: string) => string;
+  onAjouterFrere?: (cibleCle: string) => string | null;
+  onCollerTexte?: (texte: string) => boolean;
   onModifierLibelle: (cle: string, libelle: string) => void;
   onModifierFeuille?: (cle: string, modification: Partial<DonneesFeuilleSaisie>) => void;
   onRetirerNoeud: (cle: string) => void;
@@ -126,6 +128,8 @@ export function ArbreSaisie({
   signalerIntitulesVides = false,
   onAjouterRacine,
   onAjouterEnfant,
+  onAjouterFrere,
+  onCollerTexte,
   onModifierLibelle,
   onModifierFeuille,
   onRetirerNoeud,
@@ -159,6 +163,12 @@ export function ArbreSaisie({
     setReplie((courant) => ({ ...courant, [parentCle]: false }));
     const cleCreee = onAjouterEnfant(parentCle);
     setCleFocus(cleCreee);
+  }
+
+  function gererAjoutFrere(cibleCle: string) {
+    if (!onAjouterFrere) return;
+    const cleCreee = onAjouterFrere(cibleCle);
+    if (cleCreee) setCleFocus(cleCreee);
   }
 
   return (
@@ -227,6 +237,8 @@ export function ArbreSaisie({
               bloquantesCles={bloquantesCles}
               signalerIntitulesVides={signalerIntitulesVides}
               onAjouterEnfant={gererAjoutEnfant}
+              onAjouterFrere={onAjouterFrere ? gererAjoutFrere : undefined}
+              onCollerTexte={onCollerTexte}
               onModifierLibelle={onModifierLibelle}
               onModifierFeuille={onModifierFeuille}
               onRetirerNoeud={onRetirerNoeud}
@@ -257,6 +269,8 @@ function BrancheNoeud({
   bloquantesCles,
   signalerIntitulesVides,
   onAjouterEnfant,
+  onAjouterFrere,
+  onCollerTexte,
   onModifierLibelle,
   onModifierFeuille,
   onRetirerNoeud,
@@ -279,6 +293,8 @@ function BrancheNoeud({
   bloquantesCles?: Set<string>;
   signalerIntitulesVides: boolean;
   onAjouterEnfant: (parentCle: string) => void;
+  onAjouterFrere?: (cibleCle: string) => void;
+  onCollerTexte?: (texte: string) => boolean;
   onModifierLibelle: (cle: string, libelle: string) => void;
   onModifierFeuille?: (cle: string, modification: Partial<DonneesFeuilleSaisie>) => void;
   onRetirerNoeud: (cle: string) => void;
@@ -337,7 +353,7 @@ function BrancheNoeud({
 
           <Badge variante={estParent ? "primaire" : "neutre"}>{nomNiveau}</Badge>
 
-          <div className="min-w-48 flex-1">
+          <div className="min-w-44 flex-1 sm:min-w-48">
             <ChampIntituleNoeud
               noeud={noeud}
               profondeur={profondeur}
@@ -348,6 +364,8 @@ function BrancheNoeud({
               desactive={desactive}
               autoFocus={cleFocus === noeud.cle}
               onFocusConsomme={onFocusConsomme}
+              onAjouterFrere={onAjouterFrere ? () => onAjouterFrere(noeud.cle) : undefined}
+              onCollerTexte={onCollerTexte}
               onChange={(valeur) => onModifierLibelle(noeud.cle, valeur)}
               libelles={libelles}
             />
@@ -385,18 +403,13 @@ function BrancheNoeud({
                 {libelles.ajouterEnfant(nomNiveauSuivant)}
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
+            <BoutonActionTableau
+              icone={<Trash2 />}
+              libelle={libelles.retirerNoeud}
+              ton="erreur"
               disabled={desactive}
-              aria-label={libelles.retirerNoeud}
-              title={libelles.retirerNoeud}
-              className="text-neutral-400 hover:bg-erreur/10 hover:text-erreur"
               onClick={() => onRetirerNoeud(noeud.cle)}
-            >
-              <Trash2 />
-            </Button>
+            />
           </div>
         </div>
 
@@ -429,7 +442,7 @@ function BrancheNoeud({
       </div>
 
       {estParent && !estReplie && (
-        <div className="ml-4 flex flex-col gap-1.5 border-l-2 border-neutral-200 pl-3 sm:ml-6 sm:pl-4">
+        <div className="ml-3 flex flex-col gap-1.5 border-l-2 border-neutral-200 pl-2.5 sm:ml-6 sm:pl-4">
           {noeud.enfants.map((enfant, index) => (
             <BrancheNoeud
               key={enfant.cle}
@@ -450,6 +463,8 @@ function BrancheNoeud({
               bloquantesCles={bloquantesCles}
               signalerIntitulesVides={signalerIntitulesVides}
               onAjouterEnfant={onAjouterEnfant}
+              onAjouterFrere={onAjouterFrere}
+              onCollerTexte={onCollerTexte}
               onModifierLibelle={onModifierLibelle}
               onModifierFeuille={onModifierFeuille}
               onRetirerNoeud={onRetirerNoeud}
@@ -472,6 +487,8 @@ function ChampIntituleNoeud({
   desactive,
   autoFocus,
   onFocusConsomme,
+  onAjouterFrere,
+  onCollerTexte,
   onChange,
   libelles,
 }: {
@@ -484,6 +501,8 @@ function ChampIntituleNoeud({
   desactive: boolean;
   autoFocus: boolean;
   onFocusConsomme: () => void;
+  onAjouterFrere?: () => void;
+  onCollerTexte?: (texte: string) => boolean;
   onChange: (valeur: string) => void;
   libelles: LibellesArbreSaisie;
 }) {
@@ -524,6 +543,18 @@ function ChampIntituleNoeud({
           placeholder={libelles.saisirOuChoisir}
           aria-label={nomNiveau}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !ouvert && onAjouterFrere) {
+              e.preventDefault();
+              onAjouterFrere();
+            }
+          }}
+          onPaste={(e) => {
+            const brut = e.clipboardData?.getData("text") ?? "";
+            if (brut && onCollerTexte?.(brut)) {
+              e.preventDefault();
+            }
+          }}
           className="h-8 min-w-0 flex-1 bg-neutral-0 text-sm"
         />
         <Popover open={ouvert} onOpenChange={setOuvert} modal>
@@ -593,6 +624,18 @@ function ChampIntituleNoeud({
         placeholder={libelles.placeholderIntitule(nomNiveau)}
         aria-label={nomNiveau}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && onAjouterFrere) {
+            e.preventDefault();
+            onAjouterFrere();
+          }
+        }}
+        onPaste={(e) => {
+          const brut = e.clipboardData?.getData("text") ?? "";
+          if (brut && onCollerTexte?.(brut)) {
+            e.preventDefault();
+          }
+        }}
         className="h-8 bg-neutral-0 text-sm"
       />
       {idDatalist && (
@@ -628,7 +671,7 @@ function ChampsFeuille({
   return (
     <div
       className={cn(
-        "grid gap-2.5 pl-9 max-md:grid-cols-2 max-sm:grid-cols-1",
+        "grid gap-2.5 pl-0 max-md:grid-cols-2 max-sm:grid-cols-1 sm:pl-9",
         voitMontants ? "md:grid-cols-5" : "md:grid-cols-4",
       )}
     >

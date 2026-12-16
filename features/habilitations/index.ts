@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./regles";
 export * from "./adaptateur";
 export * from "./permissions";
+export { BoutonActionPermis } from "./components/BoutonActionPermis";
 export { BoutonPermis } from "./components/BoutonPermis";
 export {
   AccesNonAutorise,

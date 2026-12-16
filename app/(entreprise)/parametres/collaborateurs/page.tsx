@@ -12,7 +12,14 @@ import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
-import { Badge, EtatChargement, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  GroupeActionsTableau,
+  TexteTronque,
+  TiroirFormulaire,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -313,70 +320,54 @@ export default function PageCollaborateurs() {
       colonne.display({
         id: "actions",
         header: t("colonneActions"),
-        meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => {
           const c = row.original;
           const nom = c.nomComplet || c.email;
-          return (
-            <span className="flex items-center gap-1">
-              <Button variant="ghost" size="icon-sm" asChild>
-                <Link
-                  href={`/parametres/collaborateurs/${c.id}`}
-                  aria-label={t("actionConsulter", { nom })}
-                  title={t("actionConsulter", { nom })}
-                >
-                  <Eye />
-                </Link>
-              </Button>
-              {suspensionPossible(c, moiId) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => suspendre(c)}
-                  aria-label={t("actionSuspendre", { nom })}
-                  title={t("actionSuspendre", { nom })}
-                  className="text-avertissement hover:text-avertissement"
-                >
-                  <Pause />
-                </Button>
-              )}
-              {reactivationPossible(c, moiId) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => reactiver(c)}
-                  aria-label={t("actionReactiver", { nom })}
-                  title={t("actionReactiver", { nom })}
-                  className="text-succes hover:text-succes"
-                >
-                  <Play />
-                </Button>
-              )}
-              {renvoiInvitationPossible(c, moiId) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => renvoyer(c)}
-                  aria-label={t("actionRenvoyer", { nom })}
-                  title={t("actionRenvoyer", { nom })}
-                >
-                  <Send />
-                </Button>
-              )}
-              {suppressionPossible(c, moiId) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => supprimer(c)}
-                  aria-label={t("actionSupprimer", { nom })}
-                  title={t("actionSupprimer", { nom })}
-                  className="text-erreur hover:text-erreur"
-                >
-                  <Trash2 />
-                </Button>
-              )}
-            </span>
-          );
+          const actionsLigne: ActionMenuTableau[] = [
+            {
+              id: "consulter",
+              icone: <Eye />,
+              libelle: t("actionConsulter", { nom }),
+              href: `/parametres/collaborateurs/${c.id}`,
+            },
+          ];
+          if (suspensionPossible(c, moiId)) {
+            actionsLigne.push({
+              id: "suspendre",
+              icone: <Pause />,
+              libelle: t("actionSuspendre", { nom }),
+              ton: "avertissement",
+              onClick: () => suspendre(c),
+            });
+          }
+          if (reactivationPossible(c, moiId)) {
+            actionsLigne.push({
+              id: "reactiver",
+              icone: <Play />,
+              libelle: t("actionReactiver", { nom }),
+              ton: "succes",
+              onClick: () => reactiver(c),
+            });
+          }
+          if (renvoiInvitationPossible(c, moiId)) {
+            actionsLigne.push({
+              id: "renvoyer",
+              icone: <Send />,
+              libelle: t("actionRenvoyer", { nom }),
+              onClick: () => renvoyer(c),
+            });
+          }
+          if (suppressionPossible(c, moiId)) {
+            actionsLigne.push({
+              id: "supprimer",
+              icone: <Trash2 />,
+              libelle: t("actionSupprimer", { nom }),
+              ton: "erreur",
+              onClick: () => supprimer(c),
+            });
+          }
+          return <GroupeActionsTableau actions={actionsLigne} />;
         },
       }),
     ]);

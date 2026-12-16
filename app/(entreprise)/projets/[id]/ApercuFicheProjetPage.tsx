@@ -1,10 +1,10 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CircleX, Download, LoaderCircle, Printer } from "lucide-react";
+import { ArrowLeft, CircleX, Download, FileSpreadsheet, LoaderCircle, Printer } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EtatChargement, EtatErreur } from "@/components/ui";
@@ -20,9 +20,11 @@ import { lireEntreprise } from "@/features/configuration/api";
 import { lireArbre } from "@/features/decoupage/adaptateur";
 import { cleArbre } from "@/features/decoupage/cles";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
+import { useDroits } from "@/features/habilitations";
 import { useIdentitePlateforme } from "@/features/plateforme/hooks";
 import { lireProjet, listerEquipes, listerLots } from "@/features/projets/adaptateur";
 import { cleEquipes, cleLots, cleProjet } from "@/features/projets/cles";
+import { TiroirFicheClientMoa } from "@/features/projets/components/TiroirFicheClientMoa";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
 import type { Lot, Projet } from "@/features/projets/types";
 import { chargerImagePdf, genererDocumentPdf } from "@/lib/export/documentPdf";
@@ -46,8 +48,11 @@ function declencherTelechargement(blob: Blob, nomFichier: string) {
 export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
   const t = useTranslations("ficheProjet.pdf");
   const tApercu = useTranslations("ficheProjet.apercuPage");
+  const tMoa = useTranslations("ficheProjet.moaDrawer");
   const tProjets = useTranslations("projets");
   const tMarque = useTranslations("marque");
+  const { voitMontants } = useDroits();
+  const [tiroirMoaOuvert, setTiroirMoaOuvert] = useState(false);
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
   const identite = useIdentitePlateforme().data;
 
@@ -147,6 +152,7 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
             tProjets(`encadrement.fonctionAutreMembre.${fonction}`),
         },
         maintenant: horodatage,
+        voitMontants,
       });
       const blob = await genererDocumentPdf(contenu);
       return {
@@ -166,6 +172,7 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
       marque,
       t,
       tProjets,
+      voitMontants,
     ],
   );
 
@@ -270,6 +277,15 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => setTiroirMoaOuvert(true)}
+          >
+            <FileSpreadsheet aria-hidden="true" />
+            {tMoa("ouvrirBouton")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => void telechargerPdf()}
             disabled={!donneesPretes || generationPdf.isPending}
           >
@@ -324,6 +340,16 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
           />
         )}
       </section>
+
+      <TiroirFicheClientMoa
+        projet={projet}
+        ouverte={tiroirMoaOuvert}
+        onFermer={() => setTiroirMoaOuvert(false)}
+        afficherLienApercu={false}
+        onEnregistre={(projetMaj) => {
+          lancerGenerationPdf(projetMaj, projetMaj.informationsComplementaires?.note_cp ?? "");
+        }}
+      />
     </div>
   );
 }

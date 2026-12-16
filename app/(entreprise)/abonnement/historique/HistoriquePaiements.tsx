@@ -1,15 +1,22 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileDown, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Clock, FileDown, FilePen, LoaderCircle } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
+import {
+  BoutonActionTableau,
+  EtatChargement,
+  EtatErreur,
+  EtatVide,
+  IconeStatutTableau,
+  TexteTronque,
+} from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { aideColonnes, DataTable } from "@/components/ui/data-table";
 import { MenuExport } from "@/components/ui/export-tableau";
@@ -31,6 +38,14 @@ const TON_STATUT: Record<string, VarianteBadge> = {
   EMISE: "information",
   ANNULEE: "neutre",
   BROUILLON: "neutre",
+};
+
+const ICONE_STATUT: Record<string, LucideIcon> = {
+  PAYEE: CircleCheck,
+  IMPAYEE: CircleAlert,
+  EMISE: Clock,
+  ANNULEE: CircleX,
+  BROUILLON: FilePen,
 };
 
 function varianteStatut(statut: StatutFacture): VarianteBadge {
@@ -104,9 +119,11 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
           header: t("colonneStatut"),
           meta: { largeur: "statut" },
           cell: ({ row, getValue }) => (
-            <Badge variante={varianteStatut(getValue())}>
-              {row.original.statut_affichage || getValue()}
-            </Badge>
+            <IconeStatutTableau
+              icone={ICONE_STATUT[getValue()] ?? Clock}
+              ton={varianteStatut(getValue())}
+              libelle={row.original.statut_affichage || getValue()}
+            />
           ),
         }),
         colonne.accessor("montant_ttc", {
@@ -118,25 +135,23 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
         colonne.display({
           id: "actions",
           header: t("colonnePdf"),
-          meta: { largeur: "actions", classe: "pr-4 text-right sm:pr-6" },
+          meta: { largeur: "actionsCompactes", classe: "pr-4 text-right sm:pr-6" },
           cell: ({ row }) => {
             const facture = row.original;
             const enCours = pdfEnCours === facture.id;
             return (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
+              <BoutonActionTableau
+                icone={
+                  enCours ? (
+                    <LoaderCircle className="animate-spin" />
+                  ) : (
+                    <FileDown />
+                  )
+                }
+                libelle={t("telechargerFacture")}
                 disabled={pdfEnCours !== null}
                 onClick={() => void telechargerPdf(facture)}
-              >
-                {enCours ? (
-                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <FileDown className="size-3.5" aria-hidden="true" />
-                )}
-                {t("telechargerFacture")}
-              </Button>
+              />
             );
           },
         }),

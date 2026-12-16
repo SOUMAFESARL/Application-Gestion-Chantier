@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { Eye, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { BoutonActionTableau, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -184,16 +184,13 @@ export function JournalPlateforme() {
         colonne.display({
           id: "detail",
           header: t("journal.colonnes.detail"),
-          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+            <BoutonActionTableau
+              icone={<Eye />}
+              libelle={t("journal.colonnes.detail")}
               onClick={() => setEntreeSelectionnee(row.original)}
-            >
-              {t("journal.colonnes.detail")}
-            </Button>
+            />
           ),
         }),
       ]),

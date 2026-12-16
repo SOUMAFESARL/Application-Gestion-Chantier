@@ -281,10 +281,10 @@
     font-size: inherit;
   }
 
-  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain (cases à cocher et interrupteurs exclus). */
+  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain (cases à cocher, interrupteurs et lignes synchronisées du Gantt exclus). */
   @media (pointer: coarse) {
-    button:not([role="checkbox"]):not([role="switch"]),
-    [role="button"],
+    button:not([role="checkbox"]):not([role="switch"]):not([data-gantt-ligne]),
+    [role="button"]:not([data-gantt-ligne]),
     a.bouton {
       min-height: 48px;
     }

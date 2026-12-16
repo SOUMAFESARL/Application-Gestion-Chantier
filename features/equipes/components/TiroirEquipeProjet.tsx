@@ -7,7 +7,12 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { Badge, TiroirFormulaire } from "@/components/ui";
+import {
+  Badge,
+  BoutonActionTableau,
+  DialogueConfirmation,
+  TiroirFormulaire,
+} from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -116,6 +121,7 @@ export function TiroirEquipeProjet({
   const [membresInitiaux, setMembresInitiaux] = useState<MembreBrouillon[]>([]);
   const [fenetreMembresOuverte, setFenetreMembresOuverte] = useState(false);
   const [membreEnEdition, setMembreEnEdition] = useState<MembreBrouillon | null>(null);
+  const [membreBrouillonARetirer, setMembreBrouillonARetirer] = useState<MembreBrouillon | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const partenaires = useQuery({ queryKey: CLE_PARTENAIRES, queryFn: ({ signal }) => listerTiers(undefined, signal) });
 
@@ -365,40 +371,24 @@ export function TiroirEquipeProjet({
                           </span>
                           {permis && (
                             <span className="flex gap-1">
-                              <span className="inline-flex" title={libelleCouronne}>
-                                <Button
-                                  type="button"
-                                  size="icon-sm"
-                                  variant="ghost"
-                                  className={cn(membre.estChef && "text-primary-600")}
-                                  aria-label={libelleCouronne}
-                                  aria-pressed={membre.estChef}
-                                  disabled={bloqueChef}
-                                  onClick={() => basculerChefBrouillon(cle)}
-                                >
-                                  <Crown />
-                                </Button>
-                              </span>
-                              <Button
-                                type="button"
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={t("modifierMembre")}
-                                title={t("modifierMembre")}
+                              <BoutonActionTableau
+                                icone={<Crown />}
+                                libelle={libelleCouronne}
+                                ton={membre.estChef ? "primaire" : "neutre"}
+                                disabled={bloqueChef}
+                                onClick={() => basculerChefBrouillon(cle)}
+                              />
+                              <BoutonActionTableau
+                                icone={<Pencil />}
+                                libelle={t("modifierMembre")}
                                 onClick={() => setMembreEnEdition(membre)}
-                              >
-                                <Pencil />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={t("supprimerMembre")}
-                                title={t("supprimerMembre")}
-                                onClick={() => retirerMembreBrouillon(cle)}
-                              >
-                                <Trash2 />
-                              </Button>
+                              />
+                              <BoutonActionTableau
+                                icone={<Trash2 />}
+                                libelle={t("supprimerMembre")}
+                                ton="erreur"
+                                onClick={() => setMembreBrouillonARetirer(membre)}
+                              />
                             </span>
                           )}
                         </li>
@@ -452,6 +442,24 @@ export function TiroirEquipeProjet({
           onFermer={() => setMembreEnEdition(null)}
         />
       )}
+
+      {!equipe && membreBrouillonARetirer && (
+        <DialogueConfirmation
+          ouvert
+          onFermer={() => setMembreBrouillonARetirer(null)}
+          titre={t("confirmerSuppressionMembre.titre", {
+            nom: membreBrouillonARetirer.nomComplet,
+          })}
+          description={t("confirmerSuppressionMembre.description")}
+          libelleAnnuler={t("confirmerSuppressionMembre.annuler")}
+          libelleConfirmer={t("confirmerSuppressionMembre.confirmer")}
+          variante="destructive"
+          onConfirmer={() => {
+            retirerMembreBrouillon(cleMembre(membreBrouillonARetirer));
+            setMembreBrouillonARetirer(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -503,6 +511,7 @@ function Membres({ projet, equipe, permis }: { projet: Projet; equipe: EquipePro
   const [depart, setDepart] = useState<MembreEquipe | null>(null);
   const [enEdition, setEnEdition] = useState<MembreEquipe | null>(null);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
+  const [membreASupprimer, setMembreASupprimer] = useState<MembreEquipe | null>(null);
 
   const chef = useMutation({
     mutationFn: (membre: MembreEquipe) =>
@@ -536,7 +545,10 @@ function Membres({ projet, equipe, permis }: { projet: Projet; equipe: EquipePro
 
   const suppression = useMutation({
     mutationFn: (membre: MembreEquipe) => retirerMembre(projet.id, equipe.id, membre.id, { supprimer: true }),
-    onSuccess: actualiser,
+    onSuccess: async () => {
+      setMembreASupprimer(null);
+      await actualiser();
+    },
     onError: (e) => toast.error(messageErreur(e, t("erreur"))),
   });
 
@@ -593,46 +605,35 @@ function Membres({ projet, equipe, permis }: { projet: Projet; equipe: EquipePro
                   <span className="flex gap-1">
                     {membre.enCours && (
                       <>
-                        <span className="inline-flex" title={libelleCouronne}>
-                          <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            className={cn(membre.estChef && "text-primary-600")}
-                            aria-label={libelleCouronne}
-                            aria-pressed={membre.estChef}
-                            onClick={() => chef.mutate(membre)}
-                            disabled={bloqueChef || chef.isPending}
-                          >
-                            <Crown />
-                          </Button>
-                        </span>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={t("modifierMembre")}
-                          title={t("modifierMembre")}
+                        <BoutonActionTableau
+                          icone={<Crown />}
+                          libelle={libelleCouronne}
+                          ton={membre.estChef ? "primaire" : "neutre"}
+                          onClick={() => chef.mutate(membre)}
+                          disabled={bloqueChef || chef.isPending}
+                        />
+                        <BoutonActionTableau
+                          icone={<Pencil />}
+                          libelle={t("modifierMembre")}
                           onClick={() => {
                             setErreurEdition(null);
                             setEnEdition(membre);
                           }}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button size="icon-sm" variant="ghost" aria-label={t("fairePartir")} title={t("fairePartir")} onClick={() => setDepart(membre)}>
-                          <LogOut />
-                        </Button>
+                        />
+                        <BoutonActionTableau
+                          icone={<LogOut />}
+                          libelle={t("fairePartir")}
+                          onClick={() => setDepart(membre)}
+                        />
                       </>
                     )}
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t("supprimerMembre")}
-                      title={t("supprimerMembre")}
-                      onClick={() => suppression.mutate(membre)}
+                    <BoutonActionTableau
+                      icone={<Trash2 />}
+                      libelle={t("supprimerMembre")}
+                      ton="erreur"
+                      onClick={() => setMembreASupprimer(membre)}
                       disabled={suppression.isPending}
-                    >
-                      <Trash2 />
-                    </Button>
+                    />
                   </span>
                 )}
               </li>
@@ -667,6 +668,40 @@ function Membres({ projet, equipe, permis }: { projet: Projet; equipe: EquipePro
         />
       )}
       {depart && <FenetreDepart projet={projet} equipe={equipe} membre={depart} onFermer={() => setDepart(null)} />}
+      {membreASupprimer && (
+        <DialogueConfirmation
+          ouvert
+          onFermer={() => setMembreASupprimer(null)}
+          titre={t("confirmerSuppressionMembre.titre", {
+            nom: membreASupprimer.personne.nomComplet,
+          })}
+          description={t("confirmerSuppressionMembre.description")}
+          libelleAnnuler={t("confirmerSuppressionMembre.annuler")}
+          libelleConfirmer={t("confirmerSuppressionMembre.confirmer")}
+          variante="destructive"
+          enCours={suppression.isPending}
+          onConfirmer={() => suppression.mutate(membreASupprimer)}
+        >
+          {membreASupprimer.enCours && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={suppression.isPending}
+                onClick={() => {
+                  const cible = membreASupprimer;
+                  setMembreASupprimer(null);
+                  setDepart(cible);
+                }}
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                {t("confirmerSuppressionMembre.prefererDepart")}
+              </Button>
+            </div>
+          )}
+        </DialogueConfirmation>
+      )}
     </Section>
   );
 }

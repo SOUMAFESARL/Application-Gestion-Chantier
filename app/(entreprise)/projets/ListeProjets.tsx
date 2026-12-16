@@ -1,14 +1,46 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Eye, FileText, HardHat, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  Ban,
+  Building2,
+  CheckCheck,
+  CheckCircle2,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock,
+  ClockAlert,
+  Eye,
+  FileText,
+  HardHat,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  EtatErreur,
+  EtatVide,
+  GroupeActionsTableau,
+  IconeStatutTableau,
+  TexteTronque,
+} from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -30,9 +62,10 @@ import {
   criteresActifs,
   CRITERES_VIDES,
   echeanceDepassee,
-  estProjetASurveiller,
+  estProjetEnRetard,
   filtrerProjets,
   largeurJauge,
+  NATURES_PROJET,
   niveauAvancement,
   nomAbrege,
   peutExporterRapportPortefeuille,
@@ -48,8 +81,15 @@ import type {
   FiltreStatutProjet,
   NiveauAvancement,
 } from "@/features/projets/regles";
-import type { Projet, StatutProjet } from "@/features/projets/types";
-import { ABSENT, couleurIndiceSante, formaterDate, formaterMillions, formaterMontant } from "@/lib/format";
+import type { NatureProjet, Projet, StatutProjet } from "@/features/projets/types";
+import {
+  ABSENT,
+  couleurIndiceSante,
+  formaterDate,
+  formaterMillions,
+  formaterMontant,
+  formaterPourcentage,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
@@ -95,6 +135,20 @@ const TON_AVANCEMENT: Record<NiveauAvancement, string> = {
   critique: "text-erreur",
 };
 
+const ICONE_STATUT_PROJET: Record<StatutProjet, LucideIcon> = {
+  EN_ATTENTE: Clock,
+  EN_COURS: Play,
+  EN_RETARD: TriangleAlert,
+  CRITIQUE: CircleAlert,
+  SUSPENDU: Pause,
+  RECEPTIONNE: CheckCheck,
+  TERMINE: CircleCheck,
+  BLOQUE: Ban,
+  DESACTIVE: CircleDashed,
+  RESILIE: CircleX,
+  ARCHIVE: Archive,
+};
+
 const colonne = aideColonnes<Projet>();
 
 export function ListeProjets() {
@@ -106,7 +160,10 @@ export function ListeProjets() {
   const searchParams = useSearchParams();
   const statutUrl = (searchParams.get("statut") ?? "") as FiltreStatutProjet;
   const typeUrl = searchParams.get("type") ?? "";
-  const cleUrl = `${statutUrl}|${typeUrl}`;
+  const natureUrl = (searchParams.get("nature") ?? "") as NatureProjet | "";
+  const chefUrl = searchParams.get("chef") ?? "";
+  const qUrl = searchParams.get("q") ?? "";
+  const cleUrl = `${statutUrl}|${typeUrl}|${natureUrl}|${chefUrl}|${qUrl}`;
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
   const [saisieLocale, setSaisieLocale] = useState<{
     cleUrl: string;
@@ -117,6 +174,9 @@ export function ListeProjets() {
       ...CRITERES_VIDES,
       statut: statutUrl,
       typeProjet: typeUrl,
+      natureProjet: natureUrl,
+      chefProjetId: chefUrl,
+      recherche: qUrl,
     },
   }));
 
@@ -128,15 +188,27 @@ export function ListeProjets() {
             ...CRITERES_VIDES,
             statut: statutUrl,
             typeProjet: typeUrl,
+            natureProjet: natureUrl,
+            chefProjetId: chefUrl,
+            recherche: qUrl,
           },
-    [saisieLocale, cleUrl, statutUrl, typeUrl],
+    [saisieLocale, cleUrl, statutUrl, typeUrl, natureUrl, chefUrl, qUrl],
   );
 
   const setCriteres = useCallback(
     (suivants: CriteresProjets) => {
-      setSaisieLocale({ cleUrl, valeur: suivants });
+      const params = new URLSearchParams();
+      if (suivants.statut) params.set("statut", suivants.statut);
+      if (suivants.typeProjet) params.set("type", suivants.typeProjet);
+      if (suivants.natureProjet) params.set("nature", suivants.natureProjet);
+      if (suivants.chefProjetId) params.set("chef", suivants.chefProjetId);
+      if (suivants.recherche.trim()) params.set("q", suivants.recherche.trim());
+      const nouvelleCle = `${suivants.statut}|${suivants.typeProjet ?? ""}|${suivants.natureProjet ?? ""}|${suivants.chefProjetId}|${suivants.recherche.trim()}`;
+      setSaisieLocale({ cleUrl: nouvelleCle, valeur: suivants });
+      const chaine = params.toString();
+      router.replace(chaine ? `/projets?${chaine}` : "/projets", { scroll: false });
     },
-    [cleUrl],
+    [router],
   );
   const { modifier, basculerSuspension, supprimer, modaux } = useGestionProjet();
 
@@ -156,7 +228,13 @@ export function ListeProjets() {
   const projetsFiltres = useMemo(() => filtrerProjets(projets, criteres), [projets, criteres]);
   const statutsOptions = useMemo(() => {
     const presents = statutsPresents(projets);
-    const ajouts: Exclude<FiltreStatutProjet, "">[] = ["ACTIFS", "A_SURVEILLER", "EN_RETARD", "TERMINES"];
+    const ajouts: Exclude<FiltreStatutProjet, "">[] = [
+      "ACTIFS",
+      "CRITIQUES",
+      "EN_RETARD",
+      "EN_COURS",
+      "CLOS",
+    ];
     return Array.from(new Set<Exclude<FiltreStatutProjet, "">>([...ajouts, ...presents]));
   }, [projets]);
   const typeFiltre = criteres.typeProjet;
@@ -178,10 +256,17 @@ export function ListeProjets() {
   }, [projets, libelleType, typeFiltre, t]);
   const chefs = useMemo(() => chefsDeProjet(projets), [projets]);
   const parStatut = useMemo(() => compterParStatut(projets), [projets]);
-  const nombreASurveiller = useMemo(
-    () => projets.filter((projet) => estProjetASurveiller(projet)).length,
+  const nbCritiques = parStatut.CRITIQUE + parStatut.BLOQUE;
+  const nbEnRetard = useMemo(
+    () => projets.filter((projet) => estProjetEnRetard(projet)).length,
     [projets],
   );
+  const nbClos =
+    parStatut.RECEPTIONNE +
+    parStatut.TERMINE +
+    parStatut.RESILIE +
+    parStatut.ARCHIVE +
+    parStatut.DESACTIVE;
   const filtresActifs = criteresActifs(criteres);
   const peutRapport = peutExporterRapportPortefeuille(droits, profil, projets);
 
@@ -284,12 +369,66 @@ export function ListeProjets() {
     </Button>
   );
 
+  const actionsPourProjet = useCallback(
+    (projetLigne: Projet): ActionMenuTableau[] => {
+      const peutEcrire = peutSurProjet("projets.ecrire", projetLigne);
+      const peutChangerStatut = peutSurProjet("projets.changer_statut", projetLigne);
+      const peutResilier = peutSurProjet("projets.resilier_archiver", projetLigne);
+      const liste: ActionMenuTableau[] = [
+        {
+          id: "consulter",
+          icone: <Eye />,
+          libelle: t("actionConsulter", { nom: projetLigne.nom }),
+          href: `/projets/${projetLigne.id}`,
+        },
+      ];
+      if (peutEcrire) {
+        liste.push({
+          id: "modifier",
+          icone: <Pencil />,
+          libelle: t("actionModifier", { nom: projetLigne.nom }),
+          disabled: !projetModifiable(projetLigne),
+          onClick: () => modifier(projetLigne),
+        });
+      }
+      if (peutChangerStatut && peutSuspendre(projetLigne)) {
+        liste.push({
+          id: "suspendre",
+          icone: <Pause />,
+          libelle: t("actionSuspendre", { nom: projetLigne.nom }),
+          ton: "avertissement",
+          onClick: () => basculerSuspension(projetLigne),
+        });
+      }
+      if (peutChangerStatut && peutReprendre(projetLigne)) {
+        liste.push({
+          id: "reprendre",
+          icone: <Play />,
+          libelle: t("actionReprendre", { nom: projetLigne.nom }),
+          ton: "succes",
+          onClick: () => basculerSuspension(projetLigne),
+        });
+      }
+      if (peutResilier) {
+        liste.push({
+          id: "supprimer",
+          icone: <Trash2 />,
+          libelle: t("actionSupprimer", { nom: projetLigne.nom }),
+          ton: "erreur",
+          onClick: () => supprimer(projetLigne),
+        });
+      }
+      return liste;
+    },
+    [t, peutSurProjet, modifier, basculerSuspension, supprimer],
+  );
+
   const colonnes = useMemo(
     () =>
       colonne.columns([
         colonne.accessor("nom", {
           header: t("colonneNom"),
-          meta: { largeur: "principale" },
+          meta: { largeur: "principaleCompacte" },
           cell: ({ row }) => (
             <Link href={`/projets/${row.original.id}`} className="flex w-full min-w-0 flex-col items-start no-underline">
               <span className="flex w-full min-w-0 items-center gap-2">
@@ -320,7 +459,7 @@ export function ListeProjets() {
         }),
         colonne.accessor("typeProjet", {
           header: t("colonneType"),
-          meta: { largeur: "secondaire" },
+          meta: { largeur: "badges" },
           cell: ({ row, getValue }) => {
             const type = getValue();
             const nature = row.original.natureProjet;
@@ -328,14 +467,14 @@ export function ListeProjets() {
               return <span className="text-neutral-500">{ABSENT}</span>;
             }
             return (
-              <span className="flex w-full min-w-0 items-center gap-2">
+              <span className="flex w-full min-w-0 items-center gap-1.5">
                 {nature && (
                   <Badge variante={nature === "PUBLIC" ? "secondaire" : "primaire"} className="shrink-0">
                     {t(`natureProjet.${nature}`)}
                   </Badge>
                 )}
                 {type && (
-                  <Badge variante="neutre">
+                  <Badge variante="neutre" className="min-w-0 truncate">
                     {libelleType(type)}
                   </Badge>
                 )}
@@ -345,7 +484,7 @@ export function ListeProjets() {
         }),
         colonne.accessor("chefProjet", {
           header: t("colonneChefProjet"),
-          meta: { largeur: "secondaire", classe: "text-neutral-700" },
+          meta: { largeur: "courte", classe: "text-neutral-700" },
           cell: ({ getValue }) => (
             <TexteTronque
               texte={nomAbrege(getValue()) ?? t("sansChefProjet")}
@@ -355,7 +494,7 @@ export function ListeProjets() {
         }),
         colonne.accessor("avancementReel", {
           header: t("colonneAvancementReel"),
-          meta: { largeur: "nombre" },
+          meta: { largeur: "indicateur" },
           cell: ({ row }) => (
             <span
               className={cn(
@@ -363,13 +502,13 @@ export function ListeProjets() {
                 TON_AVANCEMENT[niveauAvancement(row.original)],
               )}
             >
-              {t("pourcentage", { valeur: row.original.avancementReel })}
+              {formaterPourcentage(row.original.avancementReel)}
             </span>
           ),
         }),
         colonne.accessor("indiceSante", {
           header: t("colonneSante"),
-          meta: { largeur: "nombre" },
+          meta: { largeur: "icone", tronquer: false },
           cell: ({ getValue }) => <AnneauSante indice={getValue() ?? null} />,
         }),
         colonne.accessor("dateFinPrevue", {
@@ -413,83 +552,23 @@ export function ListeProjets() {
           header: t("colonneStatut"),
           meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <Badge variante={TON_STATUT[getValue()]}>{t(`statut.${getValue()}`)}</Badge>
+            <IconeStatutTableau
+              icone={ICONE_STATUT_PROJET[getValue()]}
+              ton={TON_STATUT[getValue()]}
+              libelle={t(`statut.${getValue()}`)}
+            />
           ),
         }),
         colonne.display({
           id: "actions",
           header: t("colonneActions"),
-          meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
-          cell: ({ row }) => {
-            const projetLigne = row.original;
-            const peutEcrire = peutSurProjet("projets.ecrire", projetLigne);
-            const peutChangerStatut = peutSurProjet("projets.changer_statut", projetLigne);
-            const peutResilier = peutSurProjet("projets.resilier_archiver", projetLigne);
-            return (
-              <span className="flex items-center gap-1">
-                <Button variant="ghost" size="icon-sm" asChild>
-                  <Link
-                    href={`/projets/${projetLigne.id}`}
-                    aria-label={t("actionConsulter", { nom: projetLigne.nom })}
-                    title={t("actionConsulter", { nom: projetLigne.nom })}
-                  >
-                    <Eye />
-                  </Link>
-                </Button>
-                {peutEcrire && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => modifier(projetLigne)}
-                    disabled={!projetModifiable(projetLigne)}
-                    aria-label={t("actionModifier", { nom: projetLigne.nom })}
-                    title={t("actionModifier", { nom: projetLigne.nom })}
-                  >
-                    <Pencil />
-                  </Button>
-                )}
-                {peutChangerStatut && peutSuspendre(projetLigne) && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => basculerSuspension(projetLigne)}
-                    aria-label={t("actionSuspendre", { nom: projetLigne.nom })}
-                    title={t("actionSuspendre", { nom: projetLigne.nom })}
-                    className="text-avertissement hover:text-avertissement"
-                  >
-                    <Pause />
-                  </Button>
-                )}
-                {peutChangerStatut && peutReprendre(projetLigne) && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => basculerSuspension(projetLigne)}
-                    aria-label={t("actionReprendre", { nom: projetLigne.nom })}
-                    title={t("actionReprendre", { nom: projetLigne.nom })}
-                    className="text-succes hover:text-succes"
-                  >
-                    <Play />
-                  </Button>
-                )}
-                {peutResilier && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => supprimer(projetLigne)}
-                    aria-label={t("actionSupprimer", { nom: projetLigne.nom })}
-                    title={t("actionSupprimer", { nom: projetLigne.nom })}
-                    className="text-erreur hover:text-erreur"
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-              </span>
-            );
-          },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
+          cell: ({ row }) => (
+            <GroupeActionsTableau actions={actionsPourProjet(row.original)} />
+          ),
         }),
       ]),
-    [t, modifier, basculerSuspension, supprimer, peutSurProjet, voitMontants, libelleType],
+    [t, actionsPourProjet, voitMontants, libelleType],
   );
 
   return (
@@ -511,7 +590,7 @@ export function ListeProjets() {
           <>
             <section
               aria-label={t("indicateurs.libelle")}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
             >
               <TuileIndicateur
                 libelle={t("indicateurs.total")}
@@ -520,6 +599,32 @@ export function ListeProjets() {
                 ton="primaire"
                 actif={!criteres.statut}
                 onClick={() => setCriteres({ ...criteres, statut: "" })}
+              />
+              <TuileIndicateur
+                libelle={t("indicateurs.critiques")}
+                valeur={nbCritiques}
+                icone={AlertTriangle}
+                ton={nbCritiques > 0 ? "erreur" : "neutre"}
+                actif={criteres.statut === "CRITIQUES"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    statut: criteres.statut === "CRITIQUES" ? "" : "CRITIQUES",
+                  })
+                }
+              />
+              <TuileIndicateur
+                libelle={t("indicateurs.enRetard")}
+                valeur={nbEnRetard}
+                icone={ClockAlert}
+                ton={nbEnRetard > 0 ? "avertissement" : "neutre"}
+                actif={criteres.statut === "EN_RETARD"}
+                onClick={() =>
+                  setCriteres({
+                    ...criteres,
+                    statut: criteres.statut === "EN_RETARD" ? "" : "EN_RETARD",
+                  })
+                }
               />
               <TuileIndicateur
                 libelle={t("statut.EN_COURS")}
@@ -535,39 +640,15 @@ export function ListeProjets() {
                 }
               />
               <TuileIndicateur
-                libelle={t("indicateurs.aSurveiller")}
-                valeur={nombreASurveiller}
-                sousLigne={
-                  nombreASurveiller > 0
-                    ? t("indicateurs.aSurveillerDetail", {
-                        critiques: parStatut.CRITIQUE + parStatut.BLOQUE,
-                        suspendus: parStatut.SUSPENDU,
-                      })
-                    : t("indicateurs.aucuneAlerte")
-                }
-                icone={AlertTriangle}
-                ton={nombreASurveiller > 0 ? "avertissement" : "neutre"}
-                actif={criteres.statut === "A_SURVEILLER"}
-                onClick={() =>
-                  setCriteres({
-                    ...criteres,
-                    statut: criteres.statut === "A_SURVEILLER" ? "" : "A_SURVEILLER",
-                  })
-                }
-              />
-              <TuileIndicateur
-                libelle={t("statut.TERMINES")}
-                valeur={parStatut.TERMINE}
+                libelle={t("indicateurs.clos")}
+                valeur={nbClos}
                 icone={CheckCircle2}
                 ton="succes"
-                actif={criteres.statut === "TERMINES" || criteres.statut === "TERMINE"}
+                actif={criteres.statut === "CLOS"}
                 onClick={() =>
                   setCriteres({
                     ...criteres,
-                    statut:
-                      criteres.statut === "TERMINES" || criteres.statut === "TERMINE"
-                        ? ""
-                        : "TERMINES",
+                    statut: criteres.statut === "CLOS" ? "" : "CLOS",
                   })
                 }
               />
@@ -581,10 +662,81 @@ export function ListeProjets() {
               filtresActifs={filtresActifs}
               onReinitialiser={() => {
                 setCriteres(CRITERES_VIDES);
-                if (statutUrl || typeUrl) router.replace("/projets", { scroll: false });
               }}
-              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.chefProjetId}|${criteres.typeProjet ?? ""}`}
+              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.chefProjetId}|${criteres.typeProjet ?? ""}|${criteres.natureProjet ?? ""}`}
               exporter={exporter}
+              renduCarteMobile={(projetLigne) => {
+                const lieu = projetLigne.quartier
+                  ? t("localisation", { quartier: projetLigne.quartier, ville: projetLigne.ville })
+                  : projetLigne.ville;
+                return (
+                  <article className="flex flex-col gap-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <Link
+                          href={`/projets/${projetLigne.id}`}
+                          className="truncate text-sm font-semibold text-neutral-900 no-underline hover:text-primary-600 hover:underline"
+                        >
+                          {projetLigne.nom}
+                        </Link>
+                        <span className="truncate text-xs text-neutral-600">
+                          {`${projetLigne.reference} \u00b7 ${lieu}`}
+                        </span>
+                      </div>
+                      <IconeStatutTableau
+                        icone={ICONE_STATUT_PROJET[projetLigne.statut]}
+                        ton={TON_STATUT[projetLigne.statut]}
+                        libelle={t(`statut.${projetLigne.statut}`)}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {projetLigne.natureProjet && (
+                        <Badge
+                          variante={projetLigne.natureProjet === "PUBLIC" ? "secondaire" : "primaire"}
+                        >
+                          {t(`natureProjet.${projetLigne.natureProjet}`)}
+                        </Badge>
+                      )}
+                      {projetLigne.typeProjet && (
+                        <Badge variante="neutre">{libelleType(projetLigne.typeProjet)}</Badge>
+                      )}
+                      <span className="text-neutral-600">
+                        {nomAbrege(projetLigne.chefProjet) ?? t("sansChefProjet")}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-neutral-100 pt-2.5">
+                      <div className="flex items-center gap-3 text-xs tabular-nums">
+                        <AnneauSante indice={projetLigne.indiceSante ?? null} />
+                        <div className="flex flex-col">
+                          <span
+                            className={cn(
+                              "font-semibold",
+                              TON_AVANCEMENT[niveauAvancement(projetLigne)],
+                            )}
+                          >
+                            {formaterPourcentage(projetLigne.avancementReel)}
+                          </span>
+                          <span
+                            className={cn(
+                              echeanceDepassee(projetLigne) ? "text-erreur" : "text-neutral-500",
+                            )}
+                          >
+                            {formaterDate(projetLigne.dateFinPrevue)}
+                          </span>
+                        </div>
+                        {voitMontants && projetLigne.budgetInitial !== null && (
+                          <span className="font-semibold text-neutral-800">
+                            {formaterMillions(projetLigne.budgetInitial)}
+                          </span>
+                        )}
+                      </div>
+                      <GroupeActionsTableau actions={actionsPourProjet(projetLigne)} maxDirect={2} />
+                    </div>
+                  </article>
+                );
+              }}
               actions={
                 peutRapport || peutCreer ? (
                   <>
@@ -611,6 +763,18 @@ export function ListeProjets() {
                     options={statutsOptions.map((statut) => ({
                       valeur: statut,
                       libelle: t(`statut.${statut}`),
+                    }))}
+                  />
+                  <FiltreTableau
+                    valeur={criteres.natureProjet ?? ""}
+                    onChangement={(natureProjet) =>
+                      setCriteres({ ...criteres, natureProjet: natureProjet as NatureProjet | "" })
+                    }
+                    libelle={t("filtreNature")}
+                    libelleTous={t("filtreNatureTous")}
+                    options={NATURES_PROJET.map((nature) => ({
+                      valeur: nature,
+                      libelle: t(`natureProjet.${nature}`),
                     }))}
                   />
                   <FiltreTableau

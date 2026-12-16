@@ -11,6 +11,7 @@ import {
 import type { ColumnDef, RowData } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -46,13 +47,17 @@ import { TexteTronque } from "./texte-tronque";
 export type LargeurColonneTableau =
   | "selection"
   | "icone"
+  | "indicateur"
   | "nombre"
   | "date"
+  | "courte"
   | "statut"
   | "montant"
+  | "badges"
   | "circuit"
   | "moyenne"
   | "secondaire"
+  | "principaleCompacte"
   | "principale"
   | "etendue"
   | "actionsCompactes"
@@ -62,35 +67,43 @@ export type LargeurColonneTableau =
 const LARGEUR_COLONNE_PIXELS: Record<LargeurColonneTableau, number> = {
   selection: 40,
   icone: 76,
+  indicateur: 82,
   nombre: 100,
-  date: 115,
-  statut: 130,
+  date: 108,
+  courte: 110,
+  statut: 76,
   montant: 130,
+  badges: 140,
   circuit: 144,
   moyenne: 150,
   secondaire: 180,
+  principaleCompacte: 212,
   principale: 260,
   etendue: 280,
   actionsCompactes: 104,
-  actions: 148,
-  actionsLarges: 210,
+  actions: 168,
+  actionsLarges: 176,
 };
 
 const LARGEUR_COLONNE_CLASSE: Record<LargeurColonneTableau, string> = {
   selection: "w-10",
   icone: "w-[76px]",
+  indicateur: "w-[82px]",
   nombre: "w-[100px]",
-  date: "w-[115px]",
-  statut: "w-[130px]",
+  date: "w-[108px]",
+  courte: "w-[110px]",
+  statut: "w-[76px]",
   montant: "w-[130px]",
+  badges: "w-[140px]",
   circuit: "w-[144px]",
   moyenne: "w-[150px]",
   secondaire: "w-[180px]",
+  principaleCompacte: "w-[212px]",
   principale: "w-[260px]",
   etendue: "w-[280px]",
   actionsCompactes: "w-[104px]",
-  actions: "w-[148px]",
-  actionsLarges: "w-[210px]",
+  actions: "w-[168px]",
+  actionsLarges: "w-[176px]",
 };
 
 /** Le typage de `meta` est porté par la table elle-même, pas par une fusion globale. */
@@ -141,6 +154,8 @@ interface Props<T extends RowData> {
   selectionnable?: boolean;
   /** Classes de la colonne de sélection injectée — la gouttière de bord lui revient désormais. */
   classeSelection?: string;
+  /** Vue cartes compacte en dessous de `768 px` : remplace le tableau large tout en gardant sa pagination. */
+  renduCarteMobile?: (ligne: T, index: number) => ReactNode;
 }
 
 export function DataTable<T extends RowData>({
@@ -152,6 +167,7 @@ export function DataTable<T extends RowData>({
   tailleDePage,
   selectionnable,
   classeSelection,
+  renduCarteMobile,
 }: Props<T>) {
   const t = useTranslations("dataTable");
 
@@ -212,10 +228,23 @@ export function DataTable<T extends RowData>({
 
   return (
     <div className="flex flex-col">
-      <Table
-        className={cn("table-fixed", className)}
-        style={{ minWidth: `${largeurTotalePx}px` }}
-      >
+      {renduCarteMobile && (
+        <div className="divide-y divide-neutral-100 md:hidden">
+          {lignes.length === 0 ? (
+            <p className="m-0 px-4 py-6 text-center text-sm text-neutral-600">{messageVide}</p>
+          ) : (
+            lignes.map((ligne, idx) => (
+              <div key={ligne.id}>{renduCarteMobile(ligne.original, idx)}</div>
+            ))
+          )}
+        </div>
+      )}
+
+      <div className={cn(renduCarteMobile && "max-md:hidden")}>
+        <Table
+          className={cn("table-fixed", className)}
+          style={{ minWidth: `${largeurTotalePx}px` }}
+        >
         <TableHeader>
           {table.getHeaderGroups().map((groupe) => (
             <TableRow key={groupe.id} className="hover:bg-transparent">
@@ -285,6 +314,7 @@ export function DataTable<T extends RowData>({
           )}
         </TableBody>
       </Table>
+      </div>
 
       {/* La pagination a son propre pied, aligné sur celui de `Tableau` : sans
           gouttière ni filet, elle se collait à la dernière ligne et débordait

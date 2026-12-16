@@ -12,6 +12,7 @@ import type { CellulePdf, DocumentPdf, ImagePdf, SectionPdf, TonPdf } from "@/li
 import {
   ABSENT,
   couleurIndiceSante,
+  ecartDepuisRetard,
   formaterDate,
   formaterDateHeure,
   formaterEcartAvancement,
@@ -148,7 +149,7 @@ export function contenuPortefeuille(t: Traduire, donnees: DonneesPortefeuille): 
       projet.deltaRetard === null
         ? { texte: ABSENT, ton: "neutre" }
         : {
-            texte: formaterEcartAvancement(projet.deltaRetard),
+            texte: formaterEcartAvancement(ecartDepuisRetard(projet.deltaRetard)),
             gras: true,
             ton: TON_RETARD[niveauRetardProjet(projet)],
           },

@@ -11,9 +11,11 @@ import { toast } from "sonner";
 import {
   EtatChargement,
   EtatErreur,
+  GroupeActionsTableau,
   TexteTronque,
   TiroirFormulaire,
 } from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -397,7 +399,7 @@ export function ListePermissions() {
         colonne.display({
           id: "actions",
           header: t("permissions.colonnes.actions"),
-          meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const perm = row.original;
             const modOfficiel = moduleDeLaPermission(
@@ -405,103 +407,80 @@ export function ListePermissions() {
               modulesCatalogue,
             );
             const estRattachee = perm.modules.length > 0;
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "modifier",
+                icone: <Pencil />,
+                libelle: t("permissions.actions.modifier"),
+                disabled: !peutAgir,
+                onClick: () => {
+                  setErreurAction(null);
+                  formulaireModification.reset({
+                    libelle: perm.libelle,
+                    description: perm.description,
+                  });
+                  setAction({
+                    type: "modifier",
+                    permission: perm,
+                  });
+                },
+              },
+            ];
 
-            return (
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!peutAgir}
-                  onClick={() => {
-                    setErreurAction(null);
-                    formulaireModification.reset({
-                      libelle: perm.libelle,
-                      description: perm.description,
-                    });
-                    setAction({
-                      type: "modifier",
-                      permission: perm,
-                    });
-                  }}
-                  aria-label={t("permissions.actions.modifier")}
-                >
-                  <Pencil className="size-4" aria-hidden="true" />
-                </Button>
+            if (!estRattachee && modOfficiel) {
+              actionsLigne.push({
+                id: "rattacher",
+                icone: <Link2 />,
+                libelle: t("permissions.rattacher", { module: modOfficiel.libelle }),
+                disabled: !peutAgir,
+                onClick: () => {
+                  setErreurAction(null);
+                  setAction({
+                    type: "rattacher",
+                    permission: perm,
+                    module: modOfficiel,
+                  });
+                },
+              });
+            }
 
-                {!estRattachee && modOfficiel && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={!peutAgir}
-                    onClick={() => {
-                      setErreurAction(null);
-                      setAction({
-                        type: "rattacher",
-                        permission: perm,
-                        module: modOfficiel,
-                      });
-                    }}
-                    aria-label={t("permissions.rattacher", {
-                      module: modOfficiel.libelle,
-                    })}
-                    title={t("permissions.rattacher", {
-                      module: modOfficiel.libelle,
-                    })}
-                  >
-                    <Link2 className="size-4" aria-hidden="true" />
-                  </Button>
-                )}
+            if (estRattachee) {
+              const libelleModule =
+                perm.modules.map((m) => m.libelle).join(", ") ||
+                (modOfficiel?.libelle ?? "");
+              actionsLigne.push({
+                id: "detacher",
+                icone: <Unlink2 />,
+                libelle: t("permissions.detacher", { module: libelleModule }),
+                disabled: !peutAgir,
+                onClick: () => {
+                  setErreurAction(null);
+                  setAction({
+                    type: "detacher",
+                    permission: perm,
+                    moduleLibelle: libelleModule,
+                  });
+                },
+              });
+            }
 
-                {estRattachee && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={!peutAgir}
-                    onClick={() => {
-                      setErreurAction(null);
-                      const libelleModule =
-                        perm.modules.map((m) => m.libelle).join(", ") ||
-                        (modOfficiel?.libelle ?? "");
-                      setAction({
-                        type: "detacher",
-                        permission: perm,
-                        moduleLibelle: libelleModule,
-                      });
-                    }}
-                    aria-label={t("permissions.detacher", {
-                      module: perm.modules.map((m) => m.libelle).join(", "),
-                    })}
-                    title={t("permissions.detacher", {
-                      module: perm.modules.map((m) => m.libelle).join(", "),
-                    })}
-                  >
-                    <Unlink2 className="size-4" aria-hidden="true" />
-                  </Button>
-                )}
+            actionsLigne.push({
+              id: "supprimer",
+              icone: <Trash2 />,
+              libelle: t("permissions.actions.supprimer"),
+              ton: "erreur",
+              disabled: !peutAgir,
+              onClick: () => {
+                setErreurAction(null);
+                setCodeConfirmation("");
+                setAction({
+                  type: "supprimer",
+                  permission: perm,
+                });
+              },
+            });
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!peutAgir}
-                  onClick={() => {
-                    setErreurAction(null);
-                    setCodeConfirmation("");
-                    setAction({
-                      type: "supprimer",
-                      permission: perm,
-                    });
-                  }}
-                  aria-label={t("permissions.actions.supprimer")}
-                  className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
-            );
+            return <GroupeActionsTableau actions={actionsLigne} />;
           },
         }),
       ]),

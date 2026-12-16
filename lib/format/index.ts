@@ -308,8 +308,32 @@ export function formaterEcartAvancement(
   return `${prefixe}${texteNombre}${INSECABLE}${unite}`;
 }
 
+export type TonEcartAvancement = "erreur" | "neutre" | "succes";
+
+/**
+ * Convertit l'écart envoyé par le serveur (`temporel - physique`, où > 0 signifie retard) en
+ * écart signé uniforme `Physique - Temporel` (ex. `+12` retard → `-12`, `-4` avance → `+4`).
+ */
+export function ecartDepuisRetard(deltaRetard: string | number | null | undefined): number | null {
+  if (deltaRetard === null || deltaRetard === undefined) return null;
+  const brut = typeof deltaRetard === "string" ? Number.parseFloat(deltaRetard) : deltaRetard;
+  if (!Number.isFinite(brut)) return null;
+  return brut === 0 ? 0 : -brut;
+}
+
+/**
+ * Ton visuel d'un écart signé `Physique - Temporel` :
+ * `< -5 %` en rouge (`erreur`), `-5 % .. 0 %` neutre, `> 0 %` en vert (`succes`).
+ */
+export function tonEcartAvancement(ecartSigne: number | null): TonEcartAvancement {
+  if (ecartSigne === null) return "neutre";
+  if (ecartSigne < -5) return "erreur";
+  if (ecartSigne > 0) return "succes";
+  return "neutre";
+}
+
 export const SEUIL_SANTE_BON = 80;
-export const SEUIL_SANTE_VIGILANCE = 60;
+export const SEUIL_SANTE_VIGILANCE = 50;
 
 /** Indice de santé 0-100 → couleur sémantique de la charte (aligné sur le serveur). */
 export function couleurIndiceSante(indice: number | null | undefined): "vert" | "orange" | "rouge" | "inconnu" {

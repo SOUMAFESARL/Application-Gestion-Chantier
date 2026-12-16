@@ -94,7 +94,7 @@ export function EquipesDeLaCase({
         </ul>
       )}
       {!directes && equipes.length > 0 && <span className="text-xs text-neutral-500">{t("heritees")}</span>}
-      <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
+      <div className="flex flex-wrap items-center gap-2">
         <Combobox
           taille="sm"
           options={proposees.map((equipe) => ({ valeur: equipe.id, libelle: equipe.nom }))}
@@ -102,7 +102,7 @@ export function EquipesDeLaCase({
           onChange={setChoisie}
           placeholder={t("choisir")}
           aria-label={t("choisir")}
-          className="w-56"
+          className="w-full sm:w-56"
           disabled={!permis}
         />
         <BoutonPermis

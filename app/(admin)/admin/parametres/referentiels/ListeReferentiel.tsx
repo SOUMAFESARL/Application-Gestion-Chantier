@@ -7,7 +7,14 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SelecteurModeBase } from "@/components/metier/SelecteurModeBase";
-import { Badge, EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import {
+  Badge,
+  EtatChargement,
+  EtatErreur,
+  GroupeActionsTableau,
+  TexteTronque,
+  TiroirFormulaire,
+} from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
@@ -179,30 +186,26 @@ export function ListeReferentiel({ categorie }: { categorie: CategorieReferentie
           meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) =>
             peutAgir && (
-              <div className="flex justify-end gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={tCommun("modifier")}
-                  onClick={() => ouvrir(row.original)}
-                >
-                  <Pencil className="size-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-erreur"
-                  aria-label={tCommun("supprimer")}
-                  onClick={() => {
-                    setErreur(null);
-                    setAction({ type: "suppression", entree: row.original });
-                  }}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
+              <GroupeActionsTableau
+                actions={[
+                  {
+                    id: "modifier",
+                    icone: <Pencil />,
+                    libelle: tCommun("modifier"),
+                    onClick: () => ouvrir(row.original),
+                  },
+                  {
+                    id: "supprimer",
+                    icone: <Trash2 />,
+                    libelle: tCommun("supprimer"),
+                    ton: "erreur",
+                    onClick: () => {
+                      setErreur(null);
+                      setAction({ type: "suppression", entree: row.original });
+                    },
+                  },
+                ]}
+              />
             ),
         }),
       ]),

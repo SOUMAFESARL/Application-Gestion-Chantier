@@ -1,13 +1,12 @@
 "use client";
 
 import { Eye, ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, EtatVide, TexteTronque } from "@/components/ui";
-import { Button } from "@/components/ui/button";
+import { BoutonActionTableau, EtatVide, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
   BORD_DROIT_TABLEAU,
@@ -101,9 +100,16 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           header: t("colonnes.date"),
           meta: { largeur: "date" },
           cell: ({ row }) => (
-            <span className="tabular-nums" title={formaterDate(row.original.entree.date)}>
-              {formaterJourMoisNumerique(row.original.entree.date)}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="cursor-help tabular-nums">
+                  {formaterJourMoisNumerique(row.original.entree.date)}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="tabular-nums">
+                {formaterDate(row.original.entree.date)}
+              </TooltipContent>
+            </Tooltip>
           ),
         }),
         colonne.display({
@@ -150,10 +156,10 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
           header: t("colonnes.statut"),
           meta: { largeur: "statut" },
           cell: ({ row }) => (
-            <div className="flex w-full min-w-0 items-center gap-2">
-              <IconeSituation situation={row.original.entree.situation} />
-              {row.original.horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
-            </div>
+            <IconeSituation
+              situation={row.original.entree.situation}
+              detail={row.original.horsDelai ? t("horsDelai") : undefined}
+            />
           ),
         }),
         colonne.display({
@@ -183,15 +189,11 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
                   />
                 )}
                 <BoutonTelechargerRapport id={entree.id} reference={entree.reference} />
-                <Button variant="ghost" size="icon-sm" asChild>
-                  <Link
-                    href={`/rapports/${entree.id}`}
-                    aria-label={tHist("voir", { reference: entree.reference ?? "" })}
-                    title={tHist("voir", { reference: entree.reference ?? "" })}
-                  >
-                    <Eye />
-                  </Link>
-                </Button>
+                <BoutonActionTableau
+                  href={`/rapports/${entree.id}`}
+                  icone={<Eye />}
+                  libelle={tHist("voir", { reference: entree.reference ?? "" })}
+                />
               </div>
             );
           },

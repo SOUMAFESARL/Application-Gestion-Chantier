@@ -1,15 +1,24 @@
+import { Suspense } from "react";
+
+import { Skeleton } from "@/components/ui/skeleton";
+
 import { ListeAlertes } from "./ListeAlertes";
 
 /**
- * Écran « Alertes de retard »
- *
- * Motif d'interface : Liste filtrable avec détail latéral
- *
- * La page ne porte que le gabarit : la liste lit les alertes côté navigateur
- * (React Query), donc tout ce qui dépend de la réponse vit dans `ListeAlertes`.
- * Ni `<main>`, ni gouttière, ni largeur centrée ici — `app/(entreprise)/layout.tsx`
- * pose la seule marge de l'écran.
+ * Écran « Alertes de retard » : liste filtrable synchronisée par l'URL avec tiroir de détail et clôture en ligne.
  */
 export default function Page() {
-  return <ListeAlertes />;
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-24 w-full rounded-cadre" />
+          <Skeleton className="h-80 w-full rounded-cadre" />
+        </div>
+      }
+    >
+      <ListeAlertes />
+    </Suspense>
+  );
 }

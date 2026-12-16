@@ -93,6 +93,8 @@ interface PropsTableauListe<T extends RowData> {
   tailleDePage?: number;
   /** Cases à cocher par ligne — seulement quand une action groupée porte sur la sélection. */
   selectionnable?: boolean;
+  /** Cartes compactes en dessous de `768 px` (partage les filtres, l'export et la pagination). */
+  renduCarteMobile?: (ligne: T, index: number) => ReactNode;
 }
 
 export function TableauListe<T extends RowData>({
@@ -108,6 +110,7 @@ export function TableauListe<T extends RowData>({
   cleCriteres,
   tailleDePage = TAILLE_DE_PAGE_LISTE,
   selectionnable = false,
+  renduCarteMobile,
 }: PropsTableauListe<T>) {
   const t = useTranslations("dataTable");
 
@@ -151,6 +154,7 @@ export function TableauListe<T extends RowData>({
         selectionnable={selectionnable}
         classeSelection={BORD_GAUCHE_TABLEAU}
         tailleDePage={tailleDePage}
+        renduCarteMobile={renduCarteMobile}
         className="[&_td]:py-3"
       />
     </Card>
@@ -242,13 +246,13 @@ export function FiltreTableau<V extends string>({
   return (
     <Combobox
       taille="sm"
+      largeur="filtre"
       options={optionsFiltre}
       valeur={valeur || TOUS}
       onChange={(choisie) => onChangement(choisie === TOUS ? "" : (choisie as V))}
       placeholder={libelleTous}
       aria-label={libelle}
-      className="min-w-0 flex-1 bg-card sm:w-auto sm:min-w-44 sm:flex-none"
-      classeMenu="w-auto min-w-(--radix-popover-trigger-width) max-w-80"
+      className="bg-card sm:flex-none"
     />
   );
 }

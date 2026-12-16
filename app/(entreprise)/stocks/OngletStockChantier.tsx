@@ -3,14 +3,23 @@
 import {
   ArrowLeftRight,
   Boxes,
+  CircleAlert,
+  CircleCheck,
   PackageMinus,
   PackagePlus,
   SlidersHorizontal,
+  TriangleAlert,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { Badge, EtatVide, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  BoutonActionTableau,
+  EtatVide,
+  IconeStatutTableau,
+  TexteTronque,
+} from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -127,9 +136,31 @@ export function OngletStockChantier({
           meta: { largeur: "statut" },
           cell: ({ row }) => {
             const s = row.original;
-            if (s.enRupture) return <Badge variante="erreur">{t("etat.rupture")}</Badge>;
-            if (s.enAlerte) return <Badge variante="avertissement">{t("etat.alerte")}</Badge>;
-            return <Badge variante="succes">{t("etat.normal")}</Badge>;
+            if (s.enRupture) {
+              return (
+                <IconeStatutTableau
+                  icone={CircleAlert}
+                  ton="erreur"
+                  libelle={t("etat.rupture")}
+                />
+              );
+            }
+            if (s.enAlerte) {
+              return (
+                <IconeStatutTableau
+                  icone={TriangleAlert}
+                  ton="avertissement"
+                  libelle={t("etat.alerte")}
+                />
+              );
+            }
+            return (
+              <IconeStatutTableau
+                icone={CircleCheck}
+                ton="succes"
+                libelle={t("etat.normal")}
+              />
+            );
           },
         }),
         ...(voirMontants
@@ -153,15 +184,11 @@ export function OngletStockChantier({
             const s = row.original;
             if (!gestesDe(s.projetId).reglerSeuil) return null;
             return (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("reglerSeuil")}
+              <BoutonActionTableau
+                icone={<SlidersHorizontal />}
+                libelle={t("reglerSeuil")}
                 onClick={() => setSeuilCible(s)}
-              >
-                <SlidersHorizontal />
-              </Button>
+              />
             );
           },
         }),

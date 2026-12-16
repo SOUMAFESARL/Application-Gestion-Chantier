@@ -244,7 +244,7 @@
       "erreurPlanRequis": "Choisissez un plan.",
       "plan": "Plan",
       "titre": "Changer le plan de {client}",
-      "export": {
+    "export": {
         "titre": "Abonnements",
         "nomFichier": "abonnements",
         "montantMensuel": "Montant mensuel (FCFA)",
@@ -283,7 +283,7 @@
       "titre": "Clients",
       "villePays": "{ville} · {pays}",
       "voir": "Ouvrir la fiche",
-      "export": {
+    "export": {
         "titre": "Clients de la plateforme",
         "nomFichier": "clients",
         "raisonSociale": "Raison sociale"
@@ -625,7 +625,7 @@
         "erreurEmailRequis": "L’adresse professionnelle est requise.",
         "erreurEmailInvalide": "Cette adresse n’est pas valide.",
         "erreurRoleRequis": "Choisissez un rôle.",
-        "export": {
+    "export": {
           "titre": "Comptes administrateurs",
           "nomFichier": "comptes-administrateurs",
           "prenom": "Prénom",
@@ -715,7 +715,7 @@
         "erreurDescriptionLongue": "La description ne doit pas dépasser {max} caractères.",
         "erreurOrdre": "L’ordre est un nombre entier entre 0 et 999.",
         "erreurIcone": "Le nom d’icône s’écrit en minuscules, avec des tirets (ex. folder-kanban).",
-        "export": {
+    "export": {
           "titre": "Modules",
           "nomFichier": "modules"
         }
@@ -848,7 +848,7 @@
         "succesModificationValeur": "Valeur modifiée.",
         "succesSuppressionValeur": "Valeur retirée.",
         "erreur": "L’opération n’a pas abouti. Réessayez.",
-        "export": {
+    "export": {
           "titre": "Listes de valeurs de découpage (Plateforme)",
           "nomFichier": "listes-decoupage-plateforme",
           "colonneLibelle": "Nom de la liste",
@@ -945,7 +945,7 @@
         "succesSuppression": "Modèle retiré de la plateforme.",
         "succesImportExcel": "{lignes, plural, =0 {Niveaux importés depuis le fichier} one {# ligne type importée depuis le fichier} other {# lignes types importées depuis le fichier}}.",
         "erreur": "L’opération n’a pas abouti. Réessayez.",
-        "export": {
+    "export": {
           "titre": "Modèles de découpage (Plateforme)",
           "nomFichier": "modeles-decoupage-plateforme",
           "colonneNom": "Nom du modèle",
@@ -1184,7 +1184,7 @@
         "fermer": "Fermer"
       },
       "tronque": "{total} lignes correspondent : seules les {plafond} plus récentes sont affichées. Resserrez la période pour voir les autres.",
-      "export": {
+    "export": {
         "titre": "Journal de la plateforme",
         "nomFichier": "journal-plateforme",
         "colonneCode": "Code",
@@ -1303,7 +1303,7 @@
       },
       "oui": "Oui",
       "non": "Non",
-      "export": {
+    "export": {
         "titre": "Catalogue des permissions",
         "nomFichier": "permissions"
       }
@@ -1383,6 +1383,12 @@
       "RESOLUE": "Résolue",
       "IGNOREE": "Ignorée"
     },
+    "kpis": {
+      "libelle": "Indicateurs des alertes",
+      "ouvertes": "Alertes ouvertes",
+      "critiques": "Critiques actives",
+      "resolues": "Alertes résolues"
+    },
     "export": {
       "nomFichier": "alertes-retard",
       "titrePdf": "Alertes de retard",
@@ -1424,6 +1430,8 @@
       "sectionResolution": "Résolution",
       "resoluePar": "Clôturée par {nom} le {date}",
       "resolueLe": "Clôturée le {date}",
+      "actionAvancement": "Voir l’avancement du lot",
+      "retourDetail": "Annuler la clôture",
       "cloturer": "Clôturer l’alerte"
     },
     "cloture": {
@@ -2131,13 +2139,36 @@
     "onglets": {
       "libelle": "Sections du projet",
       "synthese": "Synthèse",
-      "decoupage": "Découpage",
+      "etudes-dqe": "Études & Devis",
+      "planning": "Planning",
       "avancement": "Avancement",
       "equipes": "Équipes",
-      "avenants": "Avenants",
-      "configuration": "Configuration",
-      "planning": "Planning",
+      "avenants": "Contrat & Avenants",
       "documents": "Documents"
+    },
+    "moaDrawer": {
+      "ouvrirBouton": "Compléter la fiche client (PDF)",
+      "consulterBouton": "Consulter la fiche client",
+      "titre": "Fiche client imprimable (Maître d’ouvrage)",
+      "sousTitre": "Renseignez les rubriques éditoriales, financières et opérationnelles destinées au document PDF client.",
+      "banniereTitre": "Fiche client officielle du projet",
+      "banniereDescription": "Complétez le programme, le financement, les risques et la note du chef de projet pour éditer le PDF client sans modifier le devis des travaux.",
+      "navigationOnglets": "Rubriques de la fiche client",
+      "apercuPdf": "Aperçu PDF",
+      "enregistrer": "Enregistrer la fiche client",
+      "enregistrementEnCours": "Enregistrement…",
+      "succesEnregistrement": "La fiche client a été enregistrée.",
+      "erreurEnregistrement": "Impossible d'enregistrer la fiche client.",
+      "onglets": {
+        "s1": "Client & Tutelle",
+        "s2": "Programme",
+        "s4": "Financement",
+        "s7": "Risques",
+        "s8": "Narration & Note"
+      }
+    },
+    "encadrement": {
+      "equipeChantierSousTitre": "Encadrement clé et collaborateurs affectés avec leurs rôles et périmètres sur ce chantier."
     },
     "configuration": {
       "titre": "Configuration et informations complémentaires",
@@ -2512,7 +2543,7 @@
         "depuis": "Depuis",
         "actions": "Actions"
       },
-      "export": {
+    "export": {
         "titre": "Collaborateurs affectés — {projet}",
         "nomFichier": "affectations",
         "rolePlateforme": "Rôle sur la plateforme",
@@ -2956,6 +2987,8 @@
     },
     "filtreChefProjet": "Filtrer par chef de projet",
     "filtreChefProjetTous": "Tous les chefs de projet",
+    "filtreNature": "Filtrer par nature",
+    "filtreNatureTous": "Public & Privé",
     "filtreStatut": "Filtrer par statut",
     "filtreStatutTous": "Tous les statuts",
     "filtreType": "Filtrer par catégorie",
@@ -2966,7 +2999,10 @@
     },
     "indicateurs": {
       "libelle": "Répartition des projets par statut",
-      "total": "Total des projets",
+      "total": "Total",
+      "critiques": "Critiques",
+      "enRetard": "En retard",
+      "clos": "Clos / Autres",
       "aSurveiller": "À surveiller",
       "aSurveillerDetail": "{critiques} critiques · {suspendus} suspendus",
       "aucuneAlerte": "Aucune situation critique"
@@ -3026,7 +3062,9 @@
     "statut": {
       "ACTIFS": "En cours & actifs",
       "ARCHIVE": "Archivé",
+      "CLOS": "Clos / Autres",
       "CRITIQUE": "Critique",
+      "CRITIQUES": "Critiques",
       "EN_ATTENTE": "En attente",
       "EN_COURS": "En cours",
       "EN_RETARD": "En retard",
@@ -3068,6 +3106,12 @@
       "champReferencePlaceholder": "Générée à la création",
       "champType": "Catégorie d'ouvrage",
       "champVille": "Localisation (ville)",
+      "champQuartier": "Quartier / Zone (optionnel)",
+      "champQuartierPlaceholder": "Ex : Cocody Riviera",
+      "erreurQuartierTropLong": "Le quartier ne doit pas dépasser 150 caractères.",
+      "accordeonCalendrier": "Calendrier & Budget (optionnel)",
+      "accordeonContrat": "Contrat & Ordre de service (optionnel)",
+      "resumeRenseigne": "Renseigné",
       "colonneDateDebut": "Date début",
       "colonneDateFin": "Date fin",
       "colonneModeExecution": "Mode d'exécution",
@@ -3412,7 +3456,7 @@
         "succesModification": "Lot {code} « {nom} » modifié.",
         "erreurModification": "Le lot n'a pas pu être modifié. Réessayez."
       },
-      "export": {
+    "export": {
         "nomFichier": "lots-activites",
         "lot": "Lot",
         "code": "Code",
@@ -3625,7 +3669,7 @@
         "erreurActiviteRequise": "Choisissez l'activité à affecter.",
         "erreurEquipeRequise": "Choisissez l'équipe."
       },
-      "export": {
+    "export": {
         "titre": "Affectations des équipes",
         "nomFichier": "affectations",
         "lot": "Lot",
@@ -3654,7 +3698,7 @@
         "actionAjouter": "Ajouter un membre",
         "actionChangerRole": "Changer le rôle de {nom}",
         "actionRetirer": "Retirer {nom} de l'équipe",
-        "export": {
+    "export": {
           "titre": "Membres de l'équipe {nom}",
           "nomFichier": "membres-equipe",
           "prenom": "Prénom",
@@ -4072,7 +4116,123 @@
     "editeur": {
       "aide": "Cochez les permissions que ce rôle accorde. Chaque module a les siennes ; ce qui est coché est exactement ce que le rôle permet.",
       "catalogueVide": "Vous ne détenez aucune permission que vous puissiez accorder.",
-      "ged": {
+      "etudes": {
+    "livrablesDecoupage": {
+      "titre": "Tâches d’études du découpage",
+      "description": "Livrables rattachés au découpage du chantier, modifiables et mesurables directement ici.",
+      "ajouter": "Ajouter une tâche d’étude",
+      "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
+      "vide": "Aucune tâche classée en Études pour le moment.",
+      "colonneElement": "Tâche d’étude",
+      "colonneDates": "Dates prévues",
+      "colonnePhysique": "Physique",
+      "colonneEcart": "Écart",
+      "colonneStatut": "Statut",
+      "colonneActions": "Actions",
+      "actionOuvrir": "Ouvrir le panneau"
+    },
+    "foncier": {
+      "titre": "Foncier, autorisations & études préalables",
+      "description": "Données officielles enregistrées sur la fiche du chantier (emprise, permis de construire et études préalables).",
+      "enregistrer": "Enregistrer le dossier",
+      "enregistre": "Foncier, autorisations et études préalables enregistrés.",
+      "erreurEnregistrement": "Impossible d’enregistrer les informations d’études et de foncier.",
+      "ajouterEtude": "Ajouter une étude préalable",
+      "retirerEtude": "Retirer cette étude",
+      "confirmerSuppressionTitre": "Retirer l’étude préalable ?",
+      "confirmerSuppressionDescription": "Cette ligne sera retirée de la liste après validation."
+    },
+    "visas": {
+      "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
+      "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
+      "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
+      "deposer": "Déposer un livrable",
+      "videTitre": "Aucun livrable déposé pour visa",
+      "videAide": "Déposez un plan, une note de calcul ou un dossier technique afin de lancer le circuit BET → Normalisation → MOE.",
+      "filtreRecherchePlaceholder": "Rechercher un livrable (code, titre)…",
+      "colonnes": {
+        "code": "Code",
+        "titre": "Livrable & portée",
+        "indice": "Ind.",
+        "bet": "1. BET",
+        "normalisation": "2. Normalisation",
+        "moe": "3. MOE",
+        "statut": "Statut",
+        "actions": "Actions"
+      },
+      "etapes": {
+        "BET": "BET",
+        "NORMALISATION": "Normalisation",
+        "MOE": "MOE"
+      },
+      "verdicts": {
+        "EN_ATTENTE": "En attente",
+        "VSO": "VSO — Validé sans observation",
+        "VAO": "VAO — Validé avec observations",
+        "REFUSE": "Refusé"
+      },
+      "verdictsCourts": {
+        "EN_ATTENTE": "En attente",
+        "VSO": "VSO",
+        "VAO": "VAO",
+        "REFUSE": "Refusé"
+      },
+      "portees": {
+        "GLOBAL": "Global chantier",
+        "CIBLE": "Ciblé sur une tâche"
+      },
+      "actions": {
+        "examiner": "Examiner / Viser",
+        "nouvelleRevision": "Nouvelle révision",
+        "supprimer": "Supprimer"
+      },
+      "depot": {
+        "titre": "Déposer un livrable pour visa",
+        "description": "Renseignez les informations du document à soumettre au contrôle en trois étapes.",
+        "code": "Code document",
+        "codePlaceholder": "Ex. : NDC-BET-004",
+        "titreChamp": "Intitulé du livrable",
+        "titrePlaceholder": "Ex. : Note de calcul coffrage fondations",
+        "portee": "Portée",
+        "elementLie": "Élément ciblé du découpage",
+        "elementPlaceholder": "Choisir un élément du chantier…",
+        "fichier": "Référence / Nom du fichier",
+        "fichierPlaceholder": "Ex. : Fondations_IndA.pdf",
+        "commentaire": "Note de dépôt",
+        "valider": "Soumettre au visa",
+        "succes": "Livrable « {code} » soumis au circuit BET."
+      },
+      "examen": {
+        "titre": "Circuit de visa — {code}",
+        "description": "Historique des indices et décision de validation par étape.",
+        "historiqueRevisions": "Révisions déposées",
+        "depotRevisionTitre": "Déposer un nouvel indice ({indice})",
+        "fichier": "Nouveau fichier / référence",
+        "commentaire": "Motif de la révision",
+        "validerRevision": "Publier l’indice",
+        "revisionAjoutee": "Indice « {indice} » publié : le circuit redémarre au BET.",
+        "etapeSelectionnee": "Étape visée",
+        "verdict": "Décision du visa",
+        "observation": "Observations techniques",
+        "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
+        "enregistrerVisa": "Enregistrer le visa",
+        "visaEnregistre": "Visa « {etape} » enregistré.",
+        "indiceCourant": "Indice {indice} · {fichier}",
+        "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
+      },
+      "suppression": {
+        "titre": "Supprimer le livrable « {code} » ?",
+        "description": "Le livrable et son historique de visas seront retirés de ce chantier.",
+        "action": "Supprimer",
+        "succes": "Livrable « {code} » supprimé."
+      },
+      "erreurs": {
+        "champsRequis": "Renseignez le code et l’intitulé du livrable.",
+        "elementRequis": "Sélectionnez l’élément ciblé dans le découpage."
+      }
+    }
+  },
+  "ged": {
         "colonneCategorie": "Catégorie documentaire",
         "badgeSuppression": "AD / CP",
         "indisponible": "—",
@@ -4411,7 +4571,7 @@
         "description": "Enregistrez une reprise de stock initial, une réception ou un achat direct pour alimenter vos chantiers.",
         "filtre": "Aucun article ne correspond à votre recherche."
       },
-      "export": {
+    "export": {
         "nomFichier": "stock-chantiers"
       }
     },
@@ -4631,7 +4791,7 @@
         "titre": "Aucun mouvement enregistré",
         "description": "Chaque entrée en stock, sortie ou transfert apparaît ici de manière immuable."
       },
-      "export": {
+    "export": {
         "nomFichier": "mouvements-stock"
       }
     },
@@ -4672,7 +4832,7 @@
         "description": "Ajoutez vos matériaux, consommables et équipements de référence.",
         "filtre": "Aucun article trouvé."
       },
-      "export": {
+    "export": {
         "nomFichier": "catalogue-articles"
       },
       "tiroir": {
@@ -5338,6 +5498,7 @@
     "fermer": "Fermer",
     "menuMobile": "Menu",
     "navigationMobile": "Navigation de l’application",
+    "plusActions": "Plus d'actions",
     "rechercherListe": "Rechercher…",
     "tiroirAbandon": {
       "continuer": "Continuer la saisie",
@@ -5620,7 +5781,7 @@
         "circuit": "Circuit",
         "actions": "Actions"
       },
-      "export": {
+    "export": {
         "titre": "Rapports journaliers du jour",
         "nomFichier": "rapports-du-jour"
       },
@@ -5661,7 +5822,7 @@
         "circuit": "Circuit",
         "actions": "Actions"
       },
-      "export": {
+    "export": {
         "titre": "Circuit de validation des rapports",
         "nomFichier": "circuit-validation-rapports",
         "etatDelai": "Délai",
@@ -5706,7 +5867,7 @@
         "statut": "Statut",
         "actions": "Actions"
       },
-      "export": {
+    "export": {
         "titre": "Historique des rapports journaliers",
         "nomFichier": "journal-chantier",
         "date": "Date",
@@ -7006,6 +7167,11 @@
       "choisirDate": "Choisir…",
       "periode": "{debut} → {fin}",
       "intituleNoeudRequis": "Renseignez l’intitulé de chaque élément avant de continuer.",
+      "brouillonRestaure": "Brouillon local restauré automatiquement.",
+      "ignorerBrouillon": "Revenir au modèle initial",
+      "elementRetire": "Élément retiré du tableau.",
+      "annulerSuppression": "Annuler",
+      "collageReussi": "{lignes, plural, one {# ligne collée} other {# lignes collées}} dans le découpage.",
       "verifier": "Vérifier",
       "appliquer": "Appliquer le découpage",
       "apercu": "Aperçu : {cases, plural, one {# case} other {# cases}}, dont {feuilles, plural, one {# tâche} other {# tâches}}, sur {niveaux, plural, one {# niveau} other {# niveaux}}.",
@@ -7041,6 +7207,22 @@
         "SANS_EFFET": "Sans effet",
         "AUTRE": "Contrôle"
       }
+    },
+    "nature": {
+      "TRAVAUX": "Devis des travaux",
+      "ETUDE": "Études & Visas",
+      "badgeTravaux": "Travaux",
+      "badgeEtude": "Étude"
+    },
+    "etudesDevis": {
+      "ongletsAria": "Espaces Études et Devis",
+      "devisTravaux": "Devis des travaux",
+      "devisCompteur": "Devis des travaux ({nombre})",
+      "espaceEtudes": "Espace Études & Visas",
+      "etudesCompteur": "Espace Études & Visas ({nombre})",
+      "videTravauxTitre": "Aucun élément dans le devis des travaux",
+      "videTravauxAide": "Ajoutez un lot travaux ou basculez un élément depuis l’espace Études.",
+      "ajouterLotTravaux": "Ajouter un lot travaux"
     },
     "modesMesure": {
       "QUANTITE": "Quantité",
@@ -7085,8 +7267,10 @@
         "physique": "Physique",
         "temporel": "Temporel",
         "ecart": "Écart",
-        "statut": "Statut"
+        "statut": "Statut",
+        "actions": "Actions"
       },
+      "ouvrirElement": "Ouvrir l’élément",
       "etats": {
         "desactivee": "Désactivée",
         "cloturee": "Clôturée",
@@ -7108,7 +7292,20 @@
       "motifDesactivation": "Désactivée : {motif}",
       "avancement": "Avancement",
       "physique": "Physique",
-      "ecart": "Écart (temporel − physique)",
+      "temporel": "Temporel",
+      "ecart": "Écart (physique − temporel)",
+      "ongletsAria": "Sections de l’élément",
+      "ongletGeneral": "Général & Mesure",
+      "ongletPlanning": "Planning & Dépendances",
+      "ongletEquipes": "Équipes",
+      "sectionMesureRapide": "Saisir l’avancement",
+      "sectionProprietes": "Propriétés et budget",
+      "sectionCycleVie": "Actions sur l’élément",
+      "nature": "Classement (Travaux / Étude)",
+      "retourFiche": "Revenir à l’élément",
+      "lectureSeule": "Lecture seule sur cet élément.",
+      "fermer": "Fermer",
+      "aucunChangement": "Aucune modification détectée.",
       "modeMesure": "Mesure",
       "quantites": "Réalisé / prévu",
       "quantitesValeur": "{realise} / {prevu} {unite}",
@@ -7315,7 +7512,30 @@
       "repereFinEstimee": "Estimée",
       "depassements": "Dépassements ({nombre})",
       "aucunDepassement": "Aucune tâche ne dépasse sa quantité prévue.",
-      "depassement": "+{valeur} % sur le prévu"
+      "depassement": "+{valeur} % sur le prévu",
+      "tauxDelai": "Taux de délai consommé",
+      "tauxDelaiNonPlanifie": "Non planifié",
+      "joursRestants": "{jours, plural, one {# jour restant} other {# jours restants}}",
+      "joursDepassement": "+{jours, plural, one {# jour de dépassement} other {# jours de dépassement}}",
+      "modeCourbeAria": "Unité d’affichage de la courbe en S",
+      "modePourcentage": "Pourcentage (%)",
+      "modeMontant": "Montant (FCFA)",
+      "repereAujourdhui": "Aujourd’hui",
+      "tooltipEcart": "Écart (Réel − Prévu)",
+      "tableauLotsTitre": "Avancement détaillé par lot",
+      "tableauLotsVide": "Aucun lot structuré sur ce chantier.",
+      "voirLotCourbe": "Filtrer la courbe sur ce lot",
+      "masquerLotCourbe": "Afficher le projet entier",
+      "lotColonneElement": "Lot / Élément",
+      "lotColonneDates": "Dates prévues",
+      "lotColonneMontant": "Montant (k FCFA)",
+      "lotColonnePhysique": "Physique",
+      "lotColonneTemporel": "Temporel",
+      "lotColonneEcart": "Écart",
+      "lotColonneStatut": "Statut",
+      "lotColonneActions": "Courbe",
+      "exportLotsTitre": "Avancement par lot",
+      "exportLotsFichier": "avancement-par-lot"
     },
     "listes": {
       "titre": "Listes de valeurs des niveaux de découpage",
@@ -7481,6 +7701,12 @@
     "retirer": "Retirer du registre",
     "retiree": "{nom} est retiré du registre.",
     "erreur": "L’opération n’a pas abouti. Réessayez.",
+    "confirmerSuppression": {
+      "titre": "Retirer {nom} du registre ?",
+      "description": "Cette personne ne pourra plus être affectée aux nouvelles équipes du chantier.",
+      "annuler": "Annuler",
+      "confirmer": "Retirer du registre"
+    },
     "ajouter": "Ajouter une personne",
     "rechercher": "Rechercher",
     "rechercherExemple": "Nom, métier, entreprise…",
@@ -7601,8 +7827,15 @@
       "titreEditionMembre": "Modifier {nom}",
       "descriptionEditionMembre": "Modifiez la fonction sur le chantier et la date d’arrivée dans l’équipe.",
       "membreModifie": "Membre mis à jour.",
-      "fairePartir": "Faire partir",
+      "fairePartir": "Déclarer un départ",
       "supprimerMembre": "Supprimer (ajouté par erreur)",
+      "confirmerSuppressionMembre": {
+        "titre": "Supprimer {nom} de l’équipe ?",
+        "description": "Utilisez la suppression uniquement pour une erreur de saisie : l’historique de présence sera effacé. Pour un départ réel en cours de chantier, préférez déclarer un départ.",
+        "annuler": "Annuler",
+        "prefererDepart": "Déclarer un départ",
+        "confirmer": "Supprimer définitivement"
+      },
       "titreAjoutMembre": "Ajouter des membres à {equipe}",
       "descriptionAjoutMembre": "Choisissez la fonction sur le chantier et cochez une ou plusieurs personnes partageant cette fonction.",
       "ongletUtilisateurs": "Collaborateurs ({nombre})",
@@ -7666,6 +7899,25 @@
     "document": "Télécharger l’avenant signé",
     "retirer": "Retirer l’avenant",
     "enregistrer": "Enregistrer un avenant",
+    "kpis": {
+      "libelle": "Synthèse contrat & avenants",
+      "nombre": "Avenants enregistrés",
+      "prolongationCumul": "Prolongations accordées",
+      "finContractuelle": "Fin : {date}",
+      "budgetAvenants": "Cumul financier des avenants",
+      "budgetContractuelActuel": "Marché en vigueur : {montant}",
+      "dureeContratNonDefinie": "Non définie — contrat requis",
+      "budgetContractuelNonDefini": "Aucun contrat chiffré enregistré"
+    },
+    "contratCadre": {
+      "titre": "Contrat du marché & Ordre de service de démarrage",
+      "aucunContrat": "Aucun contrat déposé pour ce chantier.",
+      "aucunOs": "Aucun ordre de service de démarrage déposé.",
+      "enregistrerPieces": "Enregistrer les pièces",
+      "remplacerOuAjouter": "Déposer / remplacer contrat ou OS",
+      "fermerDepot": "Masquer le dépôt",
+      "piecesEnregistrees": "Pièces contractuelles mises à jour."
+    },
     "colonnes": {
       "numero": "N°",
       "date": "Signé le",
@@ -7786,9 +8038,20 @@
       "aujourdhui": "Aujourd'hui",
       "reinitialiserFiltres": "Réinitialiser les filtres"
     },
+    "agenda": {
+      "basculerVueAria": "Basculer entre l’agenda chantier et la frise chronologique",
+      "modeAgenda": "Agenda",
+      "modeFrise": "Frise",
+      "groupement": "Regroupement",
+      "parLot": "Par lot",
+      "chronologique": "Chronologique",
+      "sansLot": "Général",
+      "nonPlanifiees": "Non planifiées"
+    },
     "gantt": {
       "colonneTache": "Tâche",
       "colonneAvancement": "Avanc.",
+      "redimensionnerColonne": "Redimensionner la colonne des tâches",
       "diagrammeAria": "Diagramme de Gantt du chantier",
       "replierNoeud": "Replier {libelle}",
       "deplierNoeud": "Déplier {libelle}",
@@ -7832,7 +8095,7 @@
         "finBaseline": "Fin baseline",
         "avancement": "Avancement physique (%)",
         "avancementTemporel": "Avancement théorique (%)",
-        "deltaRetard": "Écart retard (%)",
+        "deltaRetard": "Écart avancement (%)",
         "statut": "Statut"
       },
       "types": {
@@ -7986,6 +8249,122 @@
       "SS": "SS — Début → Début",
       "FF": "FF — Fin → Fin",
       "SF": "SF — Début → Fin"
+    }
+  },
+  "etudes": {
+    "livrablesDecoupage": {
+      "titre": "Tâches d’études du découpage",
+      "description": "Livrables rattachés au découpage du chantier, modifiables et mesurables directement ici.",
+      "ajouter": "Ajouter une tâche d’étude",
+      "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
+      "vide": "Aucune tâche classée en Études pour le moment.",
+      "colonneElement": "Tâche d’étude",
+      "colonneDates": "Dates prévues",
+      "colonnePhysique": "Physique",
+      "colonneEcart": "Écart",
+      "colonneStatut": "Statut",
+      "colonneActions": "Actions",
+      "actionOuvrir": "Ouvrir le panneau"
+    },
+    "foncier": {
+      "titre": "Foncier, autorisations & études préalables",
+      "description": "Données officielles enregistrées sur la fiche du chantier (emprise, permis de construire et études préalables).",
+      "enregistrer": "Enregistrer le dossier",
+      "enregistre": "Foncier, autorisations et études préalables enregistrés.",
+      "erreurEnregistrement": "Impossible d’enregistrer les informations d’études et de foncier.",
+      "ajouterEtude": "Ajouter une étude préalable",
+      "retirerEtude": "Retirer cette étude",
+      "confirmerSuppressionTitre": "Retirer l’étude préalable ?",
+      "confirmerSuppressionDescription": "Cette ligne sera retirée de la liste après validation."
+    },
+    "visas": {
+      "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
+      "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
+      "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
+      "deposer": "Déposer un livrable",
+      "videTitre": "Aucun livrable déposé pour visa",
+      "videAide": "Déposez un plan, une note de calcul ou un dossier technique afin de lancer le circuit BET → Normalisation → MOE.",
+      "filtreRecherchePlaceholder": "Rechercher un livrable (code, titre)…",
+      "colonnes": {
+        "code": "Code",
+        "titre": "Livrable & portée",
+        "indice": "Ind.",
+        "bet": "1. BET",
+        "normalisation": "2. Normalisation",
+        "moe": "3. MOE",
+        "statut": "Statut",
+        "actions": "Actions"
+      },
+      "etapes": {
+        "BET": "BET",
+        "NORMALISATION": "Normalisation",
+        "MOE": "MOE"
+      },
+      "verdicts": {
+        "EN_ATTENTE": "En attente",
+        "VSO": "VSO — Validé sans observation",
+        "VAO": "VAO — Validé avec observations",
+        "REFUSE": "Refusé"
+      },
+      "verdictsCourts": {
+        "EN_ATTENTE": "En attente",
+        "VSO": "VSO",
+        "VAO": "VAO",
+        "REFUSE": "Refusé"
+      },
+      "portees": {
+        "GLOBAL": "Global chantier",
+        "CIBLE": "Ciblé sur une tâche"
+      },
+      "actions": {
+        "examiner": "Examiner / Viser",
+        "nouvelleRevision": "Nouvelle révision",
+        "supprimer": "Supprimer"
+      },
+      "depot": {
+        "titre": "Déposer un livrable pour visa",
+        "description": "Renseignez les informations du document à soumettre au contrôle en trois étapes.",
+        "code": "Code document",
+        "codePlaceholder": "Ex. : NDC-BET-004",
+        "titreChamp": "Intitulé du livrable",
+        "titrePlaceholder": "Ex. : Note de calcul coffrage fondations",
+        "portee": "Portée",
+        "elementLie": "Élément ciblé du découpage",
+        "elementPlaceholder": "Choisir un élément du chantier…",
+        "fichier": "Référence / Nom du fichier",
+        "fichierPlaceholder": "Ex. : Fondations_IndA.pdf",
+        "commentaire": "Note de dépôt",
+        "valider": "Soumettre au visa",
+        "succes": "Livrable « {code} » soumis au circuit BET."
+      },
+      "examen": {
+        "titre": "Circuit de visa — {code}",
+        "description": "Historique des indices et décision de validation par étape.",
+        "historiqueRevisions": "Révisions déposées",
+        "depotRevisionTitre": "Déposer un nouvel indice ({indice})",
+        "fichier": "Nouveau fichier / référence",
+        "commentaire": "Motif de la révision",
+        "validerRevision": "Publier l’indice",
+        "revisionAjoutee": "Indice « {indice} » publié : le circuit redémarre au BET.",
+        "etapeSelectionnee": "Étape visée",
+        "verdict": "Décision du visa",
+        "observation": "Observations techniques",
+        "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
+        "enregistrerVisa": "Enregistrer le visa",
+        "visaEnregistre": "Visa « {etape} » enregistré.",
+        "indiceCourant": "Indice {indice} · {fichier}",
+        "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
+      },
+      "suppression": {
+        "titre": "Supprimer le livrable « {code} » ?",
+        "description": "Le livrable et son historique de visas seront retirés de ce chantier.",
+        "action": "Supprimer",
+        "succes": "Livrable « {code} » supprimé."
+      },
+      "erreurs": {
+        "champsRequis": "Renseignez le code et l’intitulé du livrable.",
+        "elementRequis": "Sélectionnez l’élément ciblé dans le découpage."
+      }
     }
   },
   "ged": {
@@ -8431,7 +8810,6 @@
       "choisirChantier": "Choisir un chantier…",
       "dateDebut": "Date de début",
       "dateFinPrevue": "Fin prévue",
-      "choisirDate": "Sélectionner une date…",
       "tarifJourOptionnel": "Tarif journalier spécifique (FCFA)",
       "validerMobilisation": "Confirmer l’affectation",
       "aucuneAffectation": "Cet engin n’a encore jamais été affecté à un chantier.",

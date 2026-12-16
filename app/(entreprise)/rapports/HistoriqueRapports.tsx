@@ -1,13 +1,12 @@
 "use client";
 
 import { Eye } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { TexteTronque } from "@/components/ui";
-import { Button } from "@/components/ui/button";
+import { BoutonActionTableau, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
   BORD_DROIT_TABLEAU,
@@ -90,9 +89,14 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
           header: t("colonnes.date"),
           meta: { largeur: "date" },
           cell: ({ getValue }) => (
-            <span className="tabular-nums" title={formaterDate(getValue())}>
-              {formaterJourMoisNumerique(getValue())}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="cursor-help tabular-nums">
+                  {formaterJourMoisNumerique(getValue())}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="tabular-nums">{formaterDate(getValue())}</TooltipContent>
+            </Tooltip>
           ),
         }),
         colonne.display({
@@ -192,15 +196,11 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
             aUnDocument(row.original) ? (
               <div className="flex items-center justify-end gap-1">
                 <BoutonTelechargerRapport id={row.original.id} reference={row.original.reference} />
-                <Button variant="ghost" size="icon-sm" asChild>
-                  <Link
-                    href={`/rapports/${row.original.id}`}
-                    aria-label={t("voir", { reference: row.original.reference ?? "" })}
-                    title={t("voir", { reference: row.original.reference ?? "" })}
-                  >
-                    <Eye />
-                  </Link>
-                </Button>
+                <BoutonActionTableau
+                  href={`/rapports/${row.original.id}`}
+                  icone={<Eye />}
+                  libelle={t("voir", { reference: row.original.reference ?? "" })}
+                />
               </div>
             ) : null,
         }),

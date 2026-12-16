@@ -1,12 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, FilePlus2, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileDown,
+  FilePlus2,
+  FileText,
+  History,
+  LoaderCircle,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  Wallet,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
+import { Badge, EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -23,15 +37,29 @@ import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
 import { Textarea } from "@/components/ui/textarea";
+import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { cleDecoupage } from "@/features/decoupage/cles";
-import { MONTANT_MASQUE } from "@/features/decoupage/components/CellulesCase";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { CLE_TOUTES_LISTES_DOCUMENTS_GED } from "@/features/ged/cles";
 import { peutVoirCategorie } from "@/features/ged/regles";
-import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
-import { cleProjet } from "@/features/projets/cles";
-import { aProlongationContractuelle } from "@/features/projets/regles";
-import type { Projet } from "@/features/projets/types";
+import { BoutonActionPermis, BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
+import {
+  modifierProjet,
+  telechargerContratProjet,
+  telechargerOrdreServiceProjet,
+} from "@/features/projets/adaptateur";
+import { CLE_LISTE_PROJETS, cleProjet } from "@/features/projets/cles";
+import {
+  FORMAT_CONTRAT,
+  NOMBRE_MAX_CONTRATS,
+  TAILLE_MAX_CONTRAT,
+  aProlongationContractuelle,
+  dureeContractuelleTotale,
+  nomFichierSansExtension,
+  projetModifiable,
+  refusContrat,
+} from "@/features/projets/regles";
+import type { ContratProjet, Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
 import {
   ABSENT,
@@ -40,6 +68,7 @@ import {
   formaterDureeCalendaire,
   formaterMontant,
   formaterSaisieMontant,
+  formaterTailleFichier,
   saisieEnCentimes,
 } from "@/lib/format";
 
@@ -63,22 +92,47 @@ function libelleProlongationAvenant(avenant: Pick<Avenant, "anneesAccordees" | "
   });
 }
 
+function prochainNumeroAvenant(avenants: readonly Avenant[]): string {
+  let maxNum = 0;
+  for (const av of avenants) {
+    const correspondances = av.numero.match(/\d+/g);
+    if (correspondances && correspondances.length > 0) {
+      const num = Number.parseInt(correspondances[correspondances.length - 1], 10);
+      if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+    }
+  }
+  const suivant = Math.max(maxNum + 1, avenants.length + 1);
+  return `AV-${String(suivant).padStart(2, "0")}`;
+}
+
 /**
- * L'onglet Avenants de la fiche projet :
- * - exige qu'un contrat du marché soit déposé sur le projet ;
- * - exige l'avenant signé en premier puis l'ordre de service lié (public et privé) ;
- * - prolongation en années / mois / jours (>= 0) et montant (>= 0), jamais négatifs ;
- * - met à jour automatiquement la fin contractuelle et le budget contractuel du projet.
+ * L'onglet « Contrat & Avenants » de la fiche projet :
+ * - centralise le contrat du marché (actif + historique), l'OS de démarrage et leur dépôt ;
+ * - synthétise le cumul délai & budget des avenants (sans montants si `!voitMontants`) ;
+ * - pré-remplit le numéro d'avenant (`AV-01`, `AV-02`…) tout en le gardant éditable.
  */
 export function OngletAvenants({ projet }: { projet: Projet }) {
   const t = useTranslations("avenants");
+  const tCreation = useTranslations("projets.tiroirCreation");
   const { droits, peutSurProjet, voitMontants } = useDroits();
   const peutVoirContrats = peutVoirCategorie(droits, "CONTRATS");
+  const peutModifierProjet = peutSurProjet("projets.ecrire", projet) && projetModifiable(projet);
   const permis = peutSurProjet(PERMISSIONS.AVENANTS_GERER, projet);
-  const aContrat = projet.contrats.length > 0;
+  const contratActif = projet.contratActif ?? projet.contrats[0] ?? null;
+  const anciennesVersionsContrat = useMemo(
+    () =>
+      projet.historiqueContrats.filter((c) => !c.estActif && c.id !== contratActif?.id),
+    [projet.historiqueContrats, contratActif?.id],
+  );
+  const aContrat = Boolean(contratActif || projet.contrats.length > 0);
   const client = useQueryClient();
   const [creation, setCreation] = useState(false);
   const [aRetirer, setARetirer] = useState<Avenant | null>(null);
+  const [depotOuvert, setDepotOuvert] = useState(false);
+  const [historiqueContratOuvert, setHistoriqueContratOuvert] = useState(false);
+  const [nouveauxContrats, setNouveauxContrats] = useState<File[]>([]);
+  const [nouvelOs, setNouvelOs] = useState<File[]>([]);
+  const [enregistrementPieces, setEnregistrementPieces] = useState(false);
 
   const requete = useQuery({ queryKey: cleAvenants(projet.id), queryFn: ({ signal }) => listerAvenants(projet.id, signal) });
 
@@ -134,17 +188,19 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
           <TexteTronque texte={libelleProlongationAvenant(row.original)} variante="colonne" />
         ),
       }),
-      colonne.display({
-        id: "montant",
-        header: t("colonnes.montant"),
-        meta: { largeur: "montant" },
-        cell: ({ row }) =>
-          !voitMontants
-            ? MONTANT_MASQUE
-            : row.original.montant === null
-              ? ABSENT
-              : formaterMontant(row.original.montant),
-      }),
+      ...(voitMontants
+        ? [
+            colonne.display({
+              id: "montant",
+              header: t("colonnes.montant"),
+              meta: { largeur: "montant" },
+              cell: ({ row }) =>
+                row.original.montant === null
+                  ? ABSENT
+                  : formaterMontant(row.original.montant),
+            }),
+          ]
+        : []),
       colonne.display({
         id: "porte",
         header: t("colonnes.porteSur"),
@@ -228,17 +284,14 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
         meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => (
           <span className="flex justify-end gap-1">
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("retirer")}
-              title={t("retirer")}
+            <BoutonActionPermis
+              icone={<Trash2 />}
+              libelle={t("retirer")}
+              ton="erreur"
               permis={permis}
               permission={PERMISSIONS.AVENANTS_GERER}
               onClick={() => setARetirer(row.original)}
-            >
-              <Trash2 />
-            </BoutonPermis>
+            />
           </span>
         ),
       }),
@@ -283,23 +336,332 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
     await client.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED });
   }
 
+  async function telechargerContratActif(contrat: ContratProjet) {
+    try {
+      const fichier = await telechargerContratProjet(projet.id, contrat.id);
+      const lien = window.document.createElement("a");
+      lien.href = URL.createObjectURL(fichier);
+      lien.download = contrat.nom || `contrat-${projet.reference}`;
+      lien.click();
+      URL.revokeObjectURL(lien.href);
+    } catch (e) {
+      toast.error(e instanceof ErreurApi && e.message ? e.message : t("erreur"));
+    }
+  }
+
+  async function telechargerOsDemarrage() {
+    try {
+      const fichier = await telechargerOrdreServiceProjet(projet.id);
+      const lien = window.document.createElement("a");
+      lien.href = URL.createObjectURL(fichier);
+      lien.download = projet.ordreService?.nom || `ordre-service-${projet.reference}`;
+      lien.click();
+      URL.revokeObjectURL(lien.href);
+    } catch (e) {
+      toast.error(e instanceof ErreurApi && e.message ? e.message : t("erreur"));
+    }
+  }
+
+  function motifRefusContrat(fichier: File): string | null {
+    switch (refusContrat(fichier)) {
+      case "FORMAT":
+        return tCreation("refusContratFormat");
+      case "TAILLE":
+        return tCreation("refusContratTaille", {
+          taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+        });
+      default:
+        return null;
+    }
+  }
+
+  async function enregistrerPiecesContrat() {
+    if (!peutModifierProjet || (nouveauxContrats.length === 0 && nouvelOs.length === 0)) return;
+    setEnregistrementPieces(true);
+    try {
+      const projetMaj = await modifierProjet(projet.id, {
+        contrats: nouveauxContrats.length > 0 ? nouveauxContrats.slice(0, 1) : undefined,
+        ordreService: nouvelOs[0] ?? undefined,
+      });
+      client.setQueryData(cleProjet(projet.id), projetMaj);
+      void client.invalidateQueries({ queryKey: CLE_LISTE_PROJETS });
+      void client.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED });
+      setNouveauxContrats([]);
+      setNouvelOs([]);
+      setDepotOuvert(false);
+      toast.success(t("contratCadre.piecesEnregistrees"));
+    } catch (e) {
+      toast.error(messageErreur(e, t("erreur")));
+    } finally {
+      setEnregistrementPieces(false);
+    }
+  }
+
   if (requete.isPending) return <EtatChargement />;
   if (requete.isError) return <EtatErreur onReessayer={() => void requete.refetch()} />;
 
+  const avenantsListe = requete.data;
+  const numeroSuggere = prochainNumeroAvenant(avenantsListe);
   const aProlongation = aProlongationContractuelle(projet);
-  const resumeTexte = aProlongation
-    ? t("resumeContractuel", {
-        prolongation: formaterDureeCalendaire({
-          annees: projet.prolongationAnnees,
-          mois: projet.prolongationMois,
-          jours: projet.prolongationJours,
-        }),
-        fin: formaterDate(projet.dateFinContractuelle),
+  const cumulMontantAvenants =
+    projet.syntheseAvenantsDelai?.montantAvenants ?? projet.montantAvenants;
+  const budgetContractuelActuel =
+    projet.budgetContractuelInitial === null
+      ? null
+      : (projet.syntheseAvenantsDelai?.budgetContractuel ??
+          projet.budgetContractuelInitial + projet.montantAvenants);
+  const dureeTotaleContrat = dureeContractuelleTotale(projet);
+  const texteProlongation = aProlongation
+    ? formaterDureeCalendaire({
+        annees: projet.prolongationAnnees,
+        mois: projet.prolongationMois,
+        jours: projet.prolongationJours,
       })
-    : t("resumeSansProlongation", { fin: formaterDate(projet.dateFinContractuelle) });
+    : ABSENT;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
+      <section
+        aria-label={t("kpis.libelle")}
+        className={
+          voitMontants
+            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2"
+        }
+      >
+        <TuileIndicateur
+          libelle={t("kpis.nombre")}
+          valeur={avenantsListe.length}
+          sousLigne={
+            dureeTotaleContrat
+              ? formaterDureeCalendaire(dureeTotaleContrat)
+              : t("kpis.dureeContratNonDefinie")
+          }
+          icone={FileText}
+          ton="primaire"
+        />
+        <TuileIndicateur
+          libelle={t("kpis.prolongationCumul")}
+          valeur={texteProlongation === ABSENT ? t("jours", { nombre: 0 }) : `+${texteProlongation}`}
+          sousLigne={t("kpis.finContractuelle", { date: formaterDate(projet.dateFinContractuelle) })}
+          icone={Clock}
+          ton={aProlongation ? "avertissement" : "neutre"}
+        />
+        {voitMontants && (
+          <TuileIndicateur
+            libelle={t("kpis.budgetAvenants")}
+            valeur={
+              cumulMontantAvenants > 0
+                ? `+${formaterMontant(cumulMontantAvenants)}`
+                : formaterMontant(0)
+            }
+            sousLigne={
+              budgetContractuelActuel !== null
+                ? t("kpis.budgetContractuelActuel", {
+                    montant: formaterMontant(budgetContractuelActuel),
+                  })
+                : t("kpis.budgetContractuelNonDefini")
+            }
+            icone={Wallet}
+            ton={cumulMontantAvenants > 0 ? "primaire" : "neutre"}
+          />
+        )}
+      </section>
+
+      {/* Contrat actif, historique des versions & OS de démarrage */}
+      <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-card p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="m-0 text-sm font-semibold text-neutral-900">
+            {t("contratCadre.titre")}
+          </h2>
+          {peutModifierProjet && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDepotOuvert((o) => !o)}
+            >
+              {depotOuvert ? (
+                <ChevronUp className="size-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="size-4" aria-hidden="true" />
+              )}
+              <span>
+                {depotOuvert ? t("contratCadre.fermerDepot") : t("contratCadre.remplacerOuAjouter")}
+              </span>
+            </Button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-50/70 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-xs font-semibold text-neutral-600">
+                  {tCreation("sectionContrat")}
+                </span>
+                {contratActif && (
+                  <Badge variante="primaire">
+                    {tCreation("versionContrat", { version: contratActif.version })}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {anciennesVersionsContrat.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs text-neutral-600"
+                    onClick={() => setHistoriqueContratOuvert((o) => !o)}
+                  >
+                    <History className="size-3.5" aria-hidden="true" />
+                    {tCreation("historiqueVersions", { nombre: anciennesVersionsContrat.length })}
+                  </Button>
+                )}
+                {contratActif && peutVoirContrats && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => void telechargerContratActif(contratActif)}
+                  >
+                    <FileDown className="size-3.5" aria-hidden="true" />
+                    {tCreation("telechargerContrat")}
+                  </Button>
+                )}
+              </div>
+            </div>
+            <span className="truncate text-xs text-neutral-800">
+              {contratActif
+                ? contratActif.nomSansExtension || nomFichierSansExtension(contratActif.nom)
+                : t("contratCadre.aucunContrat")}
+            </span>
+            {historiqueContratOuvert && anciennesVersionsContrat.length > 0 && (
+              <ul className="m-0 flex list-none flex-col gap-1.5 border-0 border-t border-solid border-neutral-200 p-0 pt-2">
+                {anciennesVersionsContrat.map((version) => (
+                  <li
+                    key={version.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-700"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Badge variante="neutre">
+                        {tCreation("versionContrat", { version: version.version })}
+                      </Badge>
+                      <span className="truncate font-medium">
+                        {version.nomSansExtension || nomFichierSansExtension(version.nom)}
+                      </span>
+                      {version.creeLe && (
+                        <span className="text-neutral-500">{formaterDate(version.creeLe)}</span>
+                      )}
+                    </span>
+                    {peutVoirContrats && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-primary-600"
+                        onClick={() => void telechargerContratActif(version)}
+                      >
+                        <FileDown className="size-3.5" aria-hidden="true" />
+                        {tCreation("telechargerContrat")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-50/70 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-neutral-600">
+                {tCreation("sectionOrdreService")}
+              </span>
+              {projet.ordreService && peutVoirContrats && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => void telechargerOsDemarrage()}
+                >
+                  <FileDown className="size-3.5" aria-hidden="true" />
+                  {tCreation("telechargerOrdreService")}
+                </Button>
+              )}
+            </div>
+            <span className="truncate text-xs text-neutral-800">
+              {projet.ordreService ? projet.ordreService.nom : t("contratCadre.aucunOs")}
+            </span>
+          </div>
+        </div>
+
+        {depotOuvert && peutModifierProjet && (
+          <div className="flex flex-col gap-4 border-t border-neutral-200 pt-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-neutral-700">
+                  {contratActif ? tCreation("champContratRemplacer") : tCreation("champContrats")}
+                </span>
+                <ZoneDepotFichiers
+                  fichiers={nouveauxContrats}
+                  onChange={(fichiers) =>
+                    setNouveauxContrats(fichiers.slice(0, NOMBRE_MAX_CONTRATS))
+                  }
+                  name="contrats_avenants"
+                  accept={FORMAT_CONTRAT}
+                  maximum={NOMBRE_MAX_CONTRATS}
+                  refuser={motifRefusContrat}
+                  consigne={tCreation("consigneContratUnique", {
+                    taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+                  })}
+                  disabled={enregistrementPieces}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-neutral-700">
+                  {projet.ordreService
+                    ? tCreation("champOrdreServiceRemplacer")
+                    : tCreation("champOrdreService")}
+                </span>
+                <ZoneDepotFichiers
+                  fichiers={nouvelOs}
+                  onChange={setNouvelOs}
+                  name="os_avenants"
+                  accept={FORMAT_CONTRAT}
+                  maximum={1}
+                  refuser={motifRefusContrat}
+                  consigne={tCreation("consigneOrdreService", {
+                    taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+                  })}
+                  disabled={enregistrementPieces}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                disabled={
+                  enregistrementPieces || (nouveauxContrats.length === 0 && nouvelOs.length === 0)
+                }
+                aria-busy={enregistrementPieces}
+                onClick={() => void enregistrerPiecesContrat()}
+              >
+                {enregistrementPieces ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Upload className="size-4" aria-hidden="true" />
+                )}
+                <span>{t("contratCadre.enregistrerPieces")}</span>
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
       {!aContrat && (
         <Alert variant="avertissement">
           <TriangleAlert className="size-4" aria-hidden="true" />
@@ -307,10 +669,9 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
           <AlertDescription>{t("contratRequisDescription")}</AlertDescription>
         </Alert>
       )}
-      <p className="m-0 text-sm text-neutral-600">{resumeTexte}</p>
       <TableauListe
         colonnes={colonnes}
-        donnees={requete.data}
+        donnees={avenantsListe}
         cleLigne={(a) => a.id}
         messageVide={t("vide")}
         exporter={exporter}
@@ -328,7 +689,12 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
         }
       />
       {creation && aContrat && (
-        <TiroirAvenant projet={projet} onFermer={() => setCreation(false)} onEnregistre={actualiser} />
+        <TiroirAvenant
+          projet={projet}
+          numeroSuggere={numeroSuggere}
+          onFermer={() => setCreation(false)}
+          onEnregistre={actualiser}
+        />
       )}
       {aRetirer && (
         <FenetreRetrait avenant={aRetirer} onFermer={() => setARetirer(null)} onRetire={actualiser} />
@@ -348,11 +714,21 @@ function messageErreur(e: unknown, repli: string): string {
   return repli;
 }
 
-function TiroirAvenant({ projet, onFermer, onEnregistre }: { projet: Projet; onFermer: () => void; onEnregistre: () => Promise<void> }) {
+function TiroirAvenant({
+  projet,
+  numeroSuggere,
+  onFermer,
+  onEnregistre,
+}: {
+  projet: Projet;
+  numeroSuggere: string;
+  onFermer: () => void;
+  onEnregistre: () => Promise<void>;
+}) {
   const t = useTranslations("avenants.creation");
   const tCreationProjet = useTranslations("projets.tiroirCreation");
   const { voitMontants } = useDroits();
-  const [numero, setNumero] = useState("");
+  const [numero, setNumero] = useState(numeroSuggere);
   const [date, setDate] = useState("");
   const [objet, setObjet] = useState("");
   const [annees, setAnnees] = useState("0");
@@ -415,7 +791,7 @@ function TiroirAvenant({ projet, onFermer, onEnregistre }: { projet: Projet; onF
 
   const champsBaseComplets = Boolean(numero.trim() && date && objet.trim());
   const modifie = Boolean(
-    numero.trim() ||
+    numero.trim() !== numeroSuggere ||
       date ||
       objet.trim() ||
       annees !== "0" ||
@@ -459,6 +835,7 @@ function TiroirAvenant({ projet, onFermer, onEnregistre }: { projet: Projet; onF
                 </span>
               </span>
               <SelecteurDate
+                largeur="pleine"
                 valeur={date}
                 onChange={setDate}
                 placeholder={tCreationProjet("champDateChoisir")}

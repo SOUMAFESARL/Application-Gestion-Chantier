@@ -7,11 +7,12 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
-  classesChamp,
+  classesSelection,
   type LargeurChamp,
   type TailleChamp,
 } from "@/components/ui/champ-variantes";
-import { TexteTronque } from "@/components/ui/texte-tronque";
+import { useMesureDebordement } from "@/components/ui/infobulle-debordement";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Command,
   CommandEmpty,
@@ -88,52 +89,69 @@ export function SelecteurPays({
     );
   }
 
-  return (
-    <Popover open={ouvert} onOpenChange={setOuvert}>
-      <PopoverTrigger asChild>
-        <Button
-          data-champ=""
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={ouvert}
-          aria-invalid={invalide || undefined}
-          disabled={disabled}
-          className={cn(
-            classesChamp({ taille, largeur }),
-            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card",
-          )}
-          {...autresProps}
-        >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            {value ? (
-              <>
-                <Drapeau code={value} largeur={20} />
-                <TexteTronque
-                  texte={nomDePays(value)}
-                  dansElementInteractif
-                  className="min-w-0 max-w-none flex-1 text-left"
-                />
-                <span className="shrink-0 text-xs text-muted-foreground">{value}</span>
-              </>
-            ) : (
-              <span className="truncate text-muted-foreground">{t("champPaysChoisir")}</span>
-            )}
-          </span>
-          <ChevronsUpDown className="shrink-0 text-primary" />
-        </Button>
-      </PopoverTrigger>
+  const nomPays = value ? nomDePays(value) : "";
+  const texteDeclencheur = nomPays || t("champPaysChoisir");
+  const { refTexte, estTronque, infobulleOuverte, surChangementOuverture } =
+    useMesureDebordement(texteDeclencheur, ouvert);
 
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-        <Command>
-          <CommandInput placeholder={t("champPaysRecherche")} />
-          <CommandList>
-            <CommandEmpty>{t("champPaysAucunResultat")}</CommandEmpty>
-            <CommandGroup>{PAYS_TRIES.map(entree)}</CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+  return (
+    <Tooltip open={infobulleOuverte} onOpenChange={surChangementOuverture}>
+      <Popover open={ouvert} onOpenChange={setOuvert}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              data-champ=""
+              id={id}
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={ouvert}
+              aria-invalid={invalide || undefined}
+              disabled={disabled}
+              className={cn(
+                classesSelection({ taille, largeur }),
+                "justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card",
+              )}
+              {...autresProps}
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                {value ? (
+                  <>
+                    <Drapeau code={value} largeur={20} />
+                    <span ref={refTexte} className="min-w-0 flex-1 truncate text-left">
+                      {nomPays}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{value}</span>
+                  </>
+                ) : (
+                  <span ref={refTexte} className="truncate text-muted-foreground">
+                    {t("champPaysChoisir")}
+                  </span>
+                )}
+              </span>
+              <ChevronsUpDown className="shrink-0 text-primary" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        {estTronque && !ouvert && (
+          <TooltipContent className="max-w-sm whitespace-normal break-words">
+            {texteDeclencheur}
+          </TooltipContent>
+        )}
+
+        <PopoverContent
+          className="w-max min-w-(--radix-popover-trigger-width) max-w-[min(calc(100vw-2rem),24rem)] p-0"
+          align="start"
+        >
+          <Command>
+            <CommandInput placeholder={t("champPaysRecherche")} />
+            <CommandList>
+              <CommandEmpty>{t("champPaysAucunResultat")}</CommandEmpty>
+              <CommandGroup>{PAYS_TRIES.map(entree)}</CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </Tooltip>
   );
 }

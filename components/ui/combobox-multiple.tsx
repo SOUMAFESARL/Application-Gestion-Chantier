@@ -8,11 +8,12 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import {
   afficherRechercheListe,
-  classesChamp,
+  classesSelection,
   type LargeurChamp,
   type TailleChamp,
 } from "@/components/ui/champ-variantes"
-import { TexteTronque } from "@/components/ui/texte-tronque"
+import { useMesureDebordement } from "@/components/ui/infobulle-debordement"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   Command,
   CommandEmpty,
@@ -74,37 +75,53 @@ function ComboboxMultiple({
     )
   }
 
-  return (
-    <Popover open={ouvert} onOpenChange={setOuvert}>
-      <PopoverTrigger asChild>
-        <Button
-          data-champ=""
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={ouvert}
-          disabled={disabled}
-          className={cn(
-            classesChamp({ taille, largeur }),
-            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
-            "aria-invalid:border-destructive",
-            className
-          )}
-          {...props}
-        >
-          <TexteTronque
-            texte={affichage || placeholder}
-            dansElementInteractif
-            className={cn(
-              "min-w-0 flex-1 max-w-none text-left",
-              !affichage && "text-muted-foreground"
-            )}
-          />
-          <ChevronsUpDownIcon className="shrink-0 text-neutral-500" />
-        </Button>
-      </PopoverTrigger>
+  const texteDeclencheur = affichage || placeholder
+  const { refTexte, estTronque, infobulleOuverte, surChangementOuverture } =
+    useMesureDebordement(texteDeclencheur, ouvert)
 
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+  return (
+    <Tooltip open={infobulleOuverte} onOpenChange={surChangementOuverture}>
+      <Popover open={ouvert} onOpenChange={setOuvert} modal>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              data-champ=""
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={ouvert}
+              disabled={disabled}
+              className={cn(
+                classesSelection({ taille, largeur }),
+                "justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+                "aria-invalid:border-destructive",
+                className
+              )}
+              {...props}
+            >
+              <span
+                ref={refTexte}
+                className={cn(
+                  "min-w-0 flex-1 truncate text-left",
+                  !affichage && "text-muted-foreground"
+                )}
+              >
+                {texteDeclencheur}
+              </span>
+              <ChevronsUpDownIcon className="shrink-0 text-neutral-500" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        {estTronque && !ouvert && (
+          <TooltipContent className="max-w-sm whitespace-normal break-words">
+            {texteDeclencheur}
+          </TooltipContent>
+        )}
+
+        <PopoverContent
+          className="w-max min-w-(--radix-popover-trigger-width) max-w-[min(calc(100vw-2rem),24rem)] p-0"
+          align="start"
+        >
         <Command shouldFilter={rechercheVisible}>
           {rechercheVisible && (
             <CommandInput placeholder={placeholderRecherche ?? tUi("rechercherListe")} />
@@ -131,7 +148,8 @@ function ComboboxMultiple({
           </CommandList>
         </Command>
       </PopoverContent>
-    </Popover>
+      </Popover>
+    </Tooltip>
   )
 }
 

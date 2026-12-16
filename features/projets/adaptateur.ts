@@ -594,7 +594,7 @@ export function versProjet(charge: ChargeProjet, affectations: ChargeAffectation
     budgetContractuelInitial: versMontant(charge.budget_contractuel_initial),
     budgetCourant: versMontant(charge.budget_contractuel),
     montantAvenants: versMontant(charge.montant_avenants) ?? 0,
-    budgetConsomme: charge.budget_consomme_montant ?? 0,
+    budgetConsomme: versMontant(charge.budget_consomme_montant),
     budgetDecoupage: charge.budget_decoupage_montant ?? null,
     dureeContractuelleAnnees: charge.duree_contractuelle_annees ?? null,
     dureeContractuelleMois: charge.duree_contractuelle_mois ?? null,

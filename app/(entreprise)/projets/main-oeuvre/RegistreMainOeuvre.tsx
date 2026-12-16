@@ -7,7 +7,13 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import {
+  Badge,
+  DialogueConfirmation,
+  EtatChargement,
+  EtatErreur,
+  TexteTronque,
+} from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -22,7 +28,7 @@ import { FenetreImportPersonnes } from "@/features/equipes/components/FenetreImp
 import { FenetrePersonne } from "@/features/equipes/components/FenetrePersonne";
 import { filtrerRegistre, ORIGINES_PERSONNE, type OriginePersonne } from "@/features/equipes/regles";
 import type { Personne } from "@/features/equipes/types";
-import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
+import { BoutonActionPermis, BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { afficherTelephone } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT } from "@/lib/format";
@@ -38,6 +44,7 @@ export function RegistreMainOeuvre() {
   const [origine, setOrigine] = useState<OriginePersonne | "">("");
   const [fenetre, setFenetre] = useState<{ personne: Personne | null } | null>(null);
   const [importOuvert, setImportOuvert] = useState(false);
+  const [personneARetirer, setPersonneARetirer] = useState<Personne | null>(null);
 
   const requete = useQuery({
     queryKey: cleRegistre(),
@@ -48,6 +55,7 @@ export function RegistreMainOeuvre() {
     mutationFn: (personne: Personne) => retirerPersonne(personne.id),
     onSuccess: async (_, personne) => {
       toast.success(t("retiree", { nom: personne.nomComplet }));
+      setPersonneARetirer(null);
       await client.invalidateQueries({ queryKey: CLE_REGISTRE });
     },
     onError: (e) => toast.error(e instanceof ErreurApi && e.message ? e.message : t("erreur")),
@@ -116,29 +124,22 @@ export function RegistreMainOeuvre() {
         meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => (
           <span className="flex justify-end gap-1">
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("modifier")}
-              title={t("modifier")}
+            <BoutonActionPermis
+              icone={<Pencil />}
+              libelle={t("modifier")}
               permis={peutGerer}
               permission={PERMISSIONS.MAIN_OEUVRE_GERER}
               onClick={() => setFenetre({ personne: row.original })}
-            >
-              <Pencil />
-            </BoutonPermis>
-            <BoutonPermis
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("retirer")}
-              title={t("retirer")}
+            />
+            <BoutonActionPermis
+              icone={<Trash2 />}
+              libelle={t("retirer")}
+              ton="erreur"
               permis={peutGerer}
               permission={PERMISSIONS.MAIN_OEUVRE_GERER}
               disabled={retrait.isPending}
-              onClick={() => retrait.mutate(row.original)}
-            >
-              <Trash2 />
-            </BoutonPermis>
+              onClick={() => setPersonneARetirer(row.original)}
+            />
           </span>
         ),
       }),
@@ -229,6 +230,19 @@ export function RegistreMainOeuvre() {
         />
       )}
       {importOuvert && <FenetreImportPersonnes onFermer={() => setImportOuvert(false)} />}
+      {personneARetirer && (
+        <DialogueConfirmation
+          ouvert
+          onFermer={() => setPersonneARetirer(null)}
+          titre={t("confirmerSuppression.titre", { nom: personneARetirer.nomComplet })}
+          description={t("confirmerSuppression.description")}
+          libelleAnnuler={t("confirmerSuppression.annuler")}
+          libelleConfirmer={t("confirmerSuppression.confirmer")}
+          variante="destructive"
+          enCours={retrait.isPending}
+          onConfirmer={() => retrait.mutate(personneARetirer)}
+        />
+      )}
     </div>
   );
 }
