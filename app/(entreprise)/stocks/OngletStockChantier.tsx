@@ -76,25 +76,35 @@ export function OngletStockChantier({
         colonne.accessor("projetNom", {
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <TexteTronque texte={row.original.projetNom} className="font-medium text-neutral-900" />
+            <TexteTronque
+              texte={row.original.projetNom}
+              variante="colonne"
+              className="font-medium text-neutral-900"
+            />
           ),
         }),
         colonne.display({
           id: "article",
           header: t("colonnes.article"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => {
             const art = article(row.original.articleId);
             return (
-              <div className="flex flex-col items-start">
+              <div className="flex w-full min-w-0 flex-col items-start">
                 <TexteTronque
                   texte={art?.designation ?? libelleArticle(row.original.articleId)}
-                  variante="secondaire"
+                  variante="colonne"
                   className="font-semibold text-neutral-900"
                 />
-                <span className="text-xs text-neutral-500 tabular-nums">
-                  {art ? [art.code, art.unite].join(SEP) : ""}
-                </span>
+                {art && (
+                  <TexteTronque
+                    texte={[art.code, art.unite].join(SEP)}
+                    variante="colonne"
+                    className="text-xs text-neutral-500 tabular-nums"
+                  />
+                )}
               </div>
             );
           },
@@ -102,18 +112,19 @@ export function OngletStockChantier({
         colonne.accessor("quantite", {
           id: "quantite",
           header: t("colonnes.quantite"),
-          meta: { classe: "tabular-nums whitespace-nowrap font-semibold" },
+          meta: { largeur: "nombre", classe: "tabular-nums whitespace-nowrap font-semibold" },
           cell: ({ row }) => formaterQuantite(row.original.quantite),
         }),
         colonne.accessor("seuilMinimum", {
           id: "seuil",
           header: t("colonnes.seuil"),
-          meta: { classe: "tabular-nums whitespace-nowrap" },
+          meta: { largeur: "nombre", classe: "tabular-nums whitespace-nowrap" },
           cell: ({ row }) => formaterQuantite(row.original.seuilMinimum),
         }),
         colonne.display({
           id: "etat",
           header: t("colonnes.etat"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => {
             const s = row.original;
             if (s.enRupture) return <Badge variante="erreur">{t("etat.rupture")}</Badge>;
@@ -126,7 +137,7 @@ export function OngletStockChantier({
               colonne.display({
                 id: "valorisation",
                 header: t("colonnes.valorisation"),
-                meta: { classe: "tabular-nums whitespace-nowrap" },
+                meta: { largeur: "montant", classe: "tabular-nums whitespace-nowrap" },
                 cell: ({ row }) =>
                   row.original.valorisationCentimes != null
                     ? formaterMontant(row.original.valorisationCentimes)
@@ -137,7 +148,7 @@ export function OngletStockChantier({
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const s = row.original;
             if (!gestesDe(s.projetId).reglerSeuil) return null;

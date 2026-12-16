@@ -20,18 +20,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatVide, TiroirFormulaire } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDateHeure, formaterTailleFichier } from "@/lib/format";
@@ -64,9 +56,6 @@ import {
 import type { ActionAuditGed, DocumentGed, VersionDocumentGed } from "../types";
 
 export type OngletDetailGed = "metadonnees" | "versions" | "journal";
-
-const ASCENSEUR_FIN =
-  "[scrollbar-width:thin] [scrollbar-color:var(--color-neutral-300)_transparent]";
 
 function varianteAudit(action: ActionAuditGed): VarianteBadge {
   switch (action) {
@@ -238,32 +227,35 @@ export function TiroirDetailDocument({
   ];
 
   return (
-    <Sheet open={ouverte} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[620px]">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variante="neutre">{t(`categories.${docCourant.categorie}`)}</Badge>
-            {docCourant.estReference && (
-              <Badge
-                variante="avertissement"
-                icone={<Star size={12} className="fill-current" aria-hidden="true" />}
-              >
-                {t("detail.badgeReference")}
-              </Badge>
-            )}
-          </div>
-          <SheetTitle className="mt-1 text-lg font-semibold text-neutral-900">
-            {docCourant.nom}
-          </SheetTitle>
-          <SheetDescription>
-            {docCourant.projetNom
-              ? docCourant.projetReference
-                ? `${docCourant.projetNom} (${docCourant.projetReference})`
-                : docCourant.projetNom
-              : t(`categories.${docCourant.categorie}`)}
-          </SheetDescription>
-        </SheetHeader>
-
+    <TiroirFormulaire
+      ouverte={ouverte}
+      onFermer={onFermer}
+      taille="xl"
+      titre={
+        <>
+          <Badge variante={varianteAudit(docCourant.categorie as ActionAuditGed)}>{t(`categories.${docCourant.categorie}`)}</Badge>
+          {docCourant.estReference && (
+            <Badge
+              variante="avertissement"
+              icone={<Star size={12} className="fill-current" aria-hidden="true" />}
+            >
+              {t("detail.badgeReference")}
+            </Badge>
+          )}
+          <span className="w-full">{docCourant.nom}</span>
+        </>
+      }
+      description={
+        docCourant.projetNom
+          ? docCourant.projetReference
+            ? `${docCourant.projetNom} (${docCourant.projetReference})`
+            : docCourant.projetNom
+          : t(`categories.${docCourant.categorie}`)
+      }
+      afficherValidation={false}
+      libelleAnnuler={t("actions.fermer")}
+      classeCorps="gap-5"
+      sousEnTete={
         <nav
           aria-label={t("detail.navigationOnglets")}
           className="flex gap-1 overflow-x-auto border-0 border-b border-solid border-neutral-200 px-6"
@@ -300,8 +292,8 @@ export function TiroirDetailDocument({
             );
           })}
         </nav>
-
-        <div className={cn("flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5", ASCENSEUR_FIN)}>
+      }
+    >
           {ongletEffectif === "metadonnees" && (
             <>
               <div className="flex flex-wrap items-center gap-2">
@@ -591,16 +583,6 @@ export function TiroirDetailDocument({
               )}
             </div>
           )}
-        </div>
-
-        <SheetFooter className="border-t border-neutral-200 px-6 py-4">
-          <div className="flex justify-end">
-            <Button type="button" variant="secondary" size="sm" onClick={onFermer}>
-              {t("actions.fermer")}
-            </Button>
-          </div>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }

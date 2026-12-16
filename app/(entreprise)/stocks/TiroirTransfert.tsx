@@ -1,22 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { TiroirFormulaire } from "@/components/ui";
-import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -26,6 +16,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { LONGUEUR_MIN_MOTIF, type TransfertStock } from "@/features/stocks";
@@ -294,75 +285,60 @@ export function ModaleConfirmationTransfert({
     }
   }
 
+  function fermer() {
+    setQuantiteTexte("");
+    setMotifEcart("");
+    setErreur(null);
+    onFermer();
+  }
+
   return (
-    <Dialog
-      open={transfert !== null}
-      onOpenChange={(o) => {
-        if (!o && !enCours) {
-          setQuantiteTexte("");
-          setMotifEcart("");
-          setErreur(null);
-          onFermer();
-        }
-      }}
+    <TiroirFormulaire
+      ouverte={transfert !== null}
+      onFermer={fermer}
+      modifie={Boolean(quantiteTexte.trim() || motifEcart.trim())}
+      taille="md"
+      titre={t("titreArrivee", { ref: transfert?.reference ?? "" })}
+      description={
+        transfert
+          ? t("detailArrivee", {
+              article: libelleArticle(transfert.articleId),
+              source: transfert.projetSourceNom,
+              qte: formaterQuantite(transfert.quantiteExpediee),
+            })
+          : undefined
+      }
+      enCours={enCours}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("confirmerArrivee")}
+      onValider={() => void confirmer()}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {t("titreArrivee", { ref: transfert?.reference ?? "" })}
-          </DialogTitle>
-          <DialogDescription>
-            {transfert
-              ? t("detailArrivee", {
-                  article: libelleArticle(transfert.articleId),
-                  source: transfert.projetSourceNom,
-                  qte: formaterQuantite(transfert.quantiteExpediee),
-                })
-              : ""}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="qte-recue-transfert" className="text-sm font-medium text-neutral-800">
-              {t("quantiteRecue")}
-            </label>
-            <Input
-              id="qte-recue-transfert"
-              inputMode="decimal"
-              placeholder={String(qteDefaut)}
-              value={quantiteTexte}
-              disabled={enCours}
-              onChange={(e) => setQuantiteTexte(e.target.value)}
-            />
-          </div>
-          {ecart && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor="motif-ecart-transfert" className="text-sm font-medium text-neutral-800">
-                {t("motifEcart")} <Requis />
-              </label>
-              <Textarea
-                id="motif-ecart-transfert"
-                rows={3}
-                value={motifEcart}
-                disabled={enCours}
-                onChange={(e) => setMotifEcart(e.target.value)}
-              />
-            </div>
-          )}
-          {erreur && <p className="m-0 text-sm text-erreur">{erreur}</p>}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="qte-recue-transfert">{t("quantiteRecue")}</Label>
+        <Input
+          id="qte-recue-transfert"
+          inputMode="decimal"
+          placeholder={String(qteDefaut)}
+          value={quantiteTexte}
+          disabled={enCours}
+          onChange={(e) => setQuantiteTexte(e.target.value)}
+        />
+      </div>
+      {ecart && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="motif-ecart-transfert">
+            {t("motifEcart")} <Requis />
+          </Label>
+          <Textarea
+            id="motif-ecart-transfert"
+            rows={3}
+            value={motifEcart}
+            disabled={enCours}
+            onChange={(e) => setMotifEcart(e.target.value)}
+          />
         </div>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-            {t("annuler")}
-          </Button>
-          <Button type="button" onClick={() => void confirmer()} disabled={enCours}>
-            {enCours && <LoaderCircle className="animate-spin" />}
-            <span>{t("confirmerArrivee")}</span>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+      {erreur && <p className="m-0 text-sm text-erreur">{erreur}</p>}
+    </TiroirFormulaire>
   );
 }

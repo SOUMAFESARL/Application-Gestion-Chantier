@@ -79,75 +79,92 @@ export function ListeClients() {
         colonne.accessor("nomCommercial", {
           id: "client",
           header: t("clients.colonneClient"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
             <Link
               href={`/admin/clients/${row.original.id}`}
-              className="flex flex-col items-start no-underline"
+              className="flex w-full min-w-0 flex-col items-start no-underline"
             >
               <TexteTronque
                 texte={row.original.nomCommercial}
+                variante="colonne"
                 dansElementInteractif
                 className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
               />
-              <span className="text-xs text-neutral-600">{row.original.slug}</span>
+              <TexteTronque
+                texte={row.original.slug}
+                variante="colonne"
+                dansElementInteractif
+                className="text-xs text-neutral-600"
+              />
             </Link>
           ),
         }),
         colonne.accessor("ville", {
           id: "pays",
           header: t("clients.colonnePays"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ row }) =>
-            t("clients.villePays", {
-              ville: row.original.ville,
-              pays: nomDePays(row.original.pays),
-            }),
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
+          cell: ({ row }) => (
+            <TexteTronque
+              texte={t("clients.villePays", {
+                ville: row.original.ville,
+                pays: nomDePays(row.original.pays),
+              })}
+              variante="colonne"
+            />
+          ),
         }),
         colonne.accessor("statut", {
           header: t("clients.colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_STATUT_CLIENT[getValue()]}`}>
-              {t(`statutClient.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_CLIENT[getValue()]}`}>
+              <TexteTronque texte={t(`statutClient.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor((client) => client.abonnement.plan, {
           id: "plan",
           header: t("clients.colonnePlan"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ row }) => libellePlan(row.original.abonnement.plan),
+          meta: { largeur: "moyenne", classe: "text-neutral-700" },
+          cell: ({ row }) => (
+            <TexteTronque texte={libellePlan(row.original.abonnement.plan)} variante="colonne" />
+          ),
         }),
         colonne.accessor((client) => client.abonnement.dateFin, {
           id: "finAbonnement",
           header: t("clients.colonneFinAbonnement"),
-          meta: { classe: "text-neutral-700 tabular-nums" },
+          meta: { largeur: "date", classe: "text-neutral-700 tabular-nums" },
           cell: ({ getValue }) => formaterDate(getValue()),
         }),
         colonne.accessor("nbUtilisateurs", {
           header: t("clients.colonneUtilisateurs"),
-          meta: { classe: "text-right tabular-nums text-neutral-700" },
+          meta: { largeur: "nombre", classe: "text-right tabular-nums text-neutral-700" },
         }),
         colonne.accessor("nbProjets", {
           header: t("clients.colonneProjets"),
-          meta: { classe: "text-right tabular-nums text-neutral-700" },
+          meta: { largeur: "nombre", classe: "text-right tabular-nums text-neutral-700" },
         }),
         colonne.display({
           id: "alerte",
           header: t("clients.colonneAlerte"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => {
             const alerte = alerteClient(row.original);
             if (!alerte) {
               return <span className="text-neutral-400">{t("alerte.aucune")}</span>;
             }
             return (
-              <span className={`${BADGE} ${TON_ALERTE[alerte]}`}>{t(`alerte.${alerte}`)}</span>
+              <span className={`${BADGE} max-w-full min-w-0 ${TON_ALERTE[alerte]}`}>
+                <TexteTronque texte={t(`alerte.${alerte}`)} variante="colonne" />
+              </span>
             );
           },
         }),
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("clients.colonneActions")}</span>,
-          meta: { classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actions", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => (
             <Button
               type="button"

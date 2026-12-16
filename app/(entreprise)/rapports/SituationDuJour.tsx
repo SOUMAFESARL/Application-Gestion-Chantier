@@ -115,14 +115,16 @@ export function SituationDuJour({
         colonne.display({
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <span className="flex flex-col items-start">
+            <span className="flex w-full min-w-0 flex-col items-start">
               <Link
                 href={`/projets/${row.original.chantier.projetId}`}
-                className="no-underline hover:underline"
+                className="max-w-full no-underline hover:underline"
               >
                 <TexteTronque
                   texte={row.original.chantier.projetNom}
+                  variante="colonne"
                   dansElementInteractif
                   className="font-medium text-neutral-900 hover:text-primary-600 hover:underline"
                 />
@@ -133,6 +135,7 @@ export function SituationDuJour({
                     ? codesLots(row.original.lots)
                     : row.original.chantier.projetReference
                 }
+                variante="colonne"
                 className="text-xs text-neutral-600"
               />
             </span>
@@ -141,50 +144,55 @@ export function SituationDuJour({
         colonne.display({
           id: "redacteur",
           header: t("colonnes.redacteur"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
           cell: ({ row }) => (
-            <TexteTronque texte={row.original.chantier.redacteur} variante="secondaire" />
+            <TexteTronque texte={row.original.chantier.redacteur} variante="colonne" />
           ),
         }),
         colonne.display({
           id: "effectifs",
           header: t("colonnes.effectifs"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => {
             const { effectifPresent, effectifPrevu, situation } = row.original;
             if (estManquant(situation) || effectifPresent === null) return ABSENT;
             return (
-              <span className="tabular-nums">
-                {tHist("effectifs", {
+              <TexteTronque
+                texte={tHist("effectifs", {
                   presents: effectifPresent,
                   prevus: effectifPrevu ?? 0,
                   taux: tauxPresence(effectifPresent, effectifPrevu) ?? 0,
                 })}
-              </span>
+                variante="colonne"
+                className="tabular-nums"
+              />
             );
           },
         }),
         colonne.display({
           id: "avancement",
           header: t("colonnes.avancement"),
+          meta: { largeur: "nombre" },
           cell: ({ row }) => {
             const { avancement, situation } = row.original;
             if (estManquant(situation) || avancement === null) return ABSENT;
             const retard = retardPoints(row.original);
             return (
-              <span
+              <TexteTronque
+                texte={tHist("pourcent", { valeur: avancement })}
+                variante="colonne"
                 className={cn(
                   "tabular-nums",
                   retard !== null && retard >= 10 && "font-semibold text-erreur",
                 )}
-              >
-                {tHist("pourcent", { valeur: avancement })}
-              </span>
+              />
             );
           },
         }),
         colonne.display({
           id: "incidents",
           header: t("colonnes.incidents"),
+          meta: { largeur: "nombre" },
           cell: ({ row }) => {
             if (estManquant(row.original.situation)) return ABSENT;
             const valeur = row.original.incidents ?? 0;
@@ -203,6 +211,7 @@ export function SituationDuJour({
         colonne.display({
           id: "blocages",
           header: t("colonnes.blocages"),
+          meta: { largeur: "nombre" },
           cell: ({ row }) => {
             if (estManquant(row.original.situation)) return ABSENT;
             const valeur = row.original.blocages ?? 0;
@@ -215,11 +224,13 @@ export function SituationDuJour({
         }),
         colonne.accessor("situation", {
           header: t("colonnes.statut"),
+          meta: { largeur: "icone", tronquer: false },
           cell: ({ getValue }) => <IconeSituation situation={getValue()} />,
         }),
         colonne.display({
           id: "circuit",
           header: t("colonnes.circuit"),
+          meta: { largeur: "circuit" },
           cell: ({ row }) =>
             estManquant(row.original.situation) ? (
               <span className="text-neutral-500">{ABSENT}</span>
@@ -230,7 +241,7 @@ export function SituationDuJour({
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const entree = row.original;
             return (

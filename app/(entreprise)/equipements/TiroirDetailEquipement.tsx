@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -47,13 +47,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -204,29 +197,30 @@ export function TiroirDetailEquipement({
 
   return (
     <>
-      <Sheet open onOpenChange={(ouvert) => !ouvert && onFermer()}>
-        <SheetContent
-          side="right"
-          className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl"
-        >
-          <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-            <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
-                <Truck className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <SheetTitle className="truncate text-lg text-neutral-900">
-                  {equipement.designation}
-                </SheetTitle>
-                <SheetDescription className="flex flex-wrap items-center gap-2">
-                  <span className="tabular-nums">{equipement.code}</span>
-                  <Badge variante="information">{tStatuts(equipement.statut)}</Badge>
-                </SheetDescription>
-              </div>
-            </div>
-
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        taille="lg"
+        titre={
+          <span className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
+              <Truck className="size-4" aria-hidden="true" />
+            </span>
+            <span className="truncate">{equipement.designation}</span>
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="tabular-nums">{equipement.code}</span>
+            <Badge variante="information">{tStatuts(equipement.statut)}</Badge>
+          </span>
+        }
+        afficherValidation={false}
+        classeCorps="gap-5"
+        sousEnTete={
+          <div className="border-b border-neutral-200 px-6 pb-4 pt-3">
             {peutGerer && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mb-3 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   size="sm"
@@ -255,7 +249,7 @@ export function TiroirDetailEquipement({
             <div
               role="tablist"
               aria-label={t("ongletsAria")}
-              className="mt-4 grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
+              className="grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
             >
               {(["fiche", "affectations", "maintenance"] as const).map((cle) => (
                 <button
@@ -275,9 +269,9 @@ export function TiroirDetailEquipement({
                 </button>
               ))}
             </div>
-          </SheetHeader>
-
-          <div className="flex flex-col gap-5 px-6 py-5">
+          </div>
+        }
+      >
             {erreur && !confirmSuppression && (
               <Alert variant="erreur">
                 <AlertCircle aria-hidden="true" />
@@ -697,9 +691,7 @@ export function TiroirDetailEquipement({
                 )}
               </section>
             )}
-          </div>
-        </SheetContent>
-      </Sheet>
+      </TiroirFormulaire>
 
       <AlertDialog open={confirmSuppression} onOpenChange={setConfirmSuppression}>
         <AlertDialogContent>

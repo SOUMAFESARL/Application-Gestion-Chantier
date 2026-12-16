@@ -12,6 +12,7 @@ import {
   EtatChargement,
   EtatErreur,
   TexteTronque,
+  TiroirFormulaire,
 } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import type { ExportTableau } from "@/components/ui/export-tableau";
+import { Label } from "@/components/ui/label";
 import {
   BORD_DROIT_TABLEAU,
   FiltreTableau,
@@ -312,24 +314,30 @@ export function ListePermissions() {
         colonne.accessor("code", {
           id: "code",
           header: t("permissions.colonnes.code"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
-            <span className="font-mono text-xs font-semibold text-neutral-800">
-              {row.original.code}
-            </span>
+            <TexteTronque
+              texte={row.original.code}
+              variante="colonne"
+              className="font-mono text-xs font-semibold text-neutral-800"
+            />
           ),
         }),
         colonne.accessor("libelle", {
           id: "libelle",
           header: t("permissions.colonnes.libelle"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <div className="flex flex-col items-start">
+            <div className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.libelle}
+                variante="colonne"
                 className="font-medium text-neutral-900"
               />
               {row.original.description && (
                 <TexteTronque
                   texte={row.original.description}
+                  variante="colonne"
                   className="text-xs text-neutral-500"
                 />
               )}
@@ -339,15 +347,16 @@ export function ListePermissions() {
         colonne.display({
           id: "modules",
           header: t("permissions.colonnes.modules"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
-            <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+            <div className="flex w-full min-w-0 flex-wrap gap-x-2.5 gap-y-1">
               {row.original.modules.length > 0 ? (
                 row.original.modules.map((m: ModulePermission) => (
                   <span
                     key={m.id || m.code}
-                    className={`${BADGE} text-neutral-700`}
+                    className={`${BADGE} max-w-full min-w-0 text-neutral-700`}
                   >
-                    {m.libelle}
+                    <TexteTronque texte={m.libelle} variante="colonne" />
                   </span>
                 ))
               ) : (
@@ -361,6 +370,7 @@ export function ListePermissions() {
         colonne.accessor("actif", {
           id: "active",
           header: t("permissions.colonnes.active"),
+          meta: { largeur: "icone" },
           cell: ({ row }) => (
             <Checkbox
               checked={row.original.actif}
@@ -387,7 +397,7 @@ export function ListePermissions() {
         colonne.display({
           id: "actions",
           header: t("permissions.colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsLarges", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const perm = row.original;
             const modOfficiel = moduleDeLaPermission(
@@ -626,175 +636,141 @@ export function ListePermissions() {
         }
       />
 
-      {/* Modale de création / rétablissement */}
-      <Dialog open={action?.type === "creer"} onOpenChange={(o) => !o && fermer()}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>{t("permissions.creerTitre")}</DialogTitle>
-          </DialogHeader>
-          <form
-            id={ID_FORM_CREATION}
-            noValidate
-            onSubmit={formulaireCreation.handleSubmit((valeurs) => {
-              if (!moduleDeduit) return;
-              setErreurAction(null);
-              creation.mutate({
-                code: valeurs.code,
-                libelle: valeurs.libelle,
-                description: valeurs.description,
-                modules: [moduleDeduit.code],
-              });
-            })}
-            className="flex flex-col gap-4"
-          >
-            <p className="text-sm text-neutral-600">
-              {t("permissions.creerDescription")}
+      {/* Tiroir de création / rétablissement */}
+      <TiroirFormulaire
+        ouverte={action?.type === "creer"}
+        onFermer={fermer}
+        modifie={formulaireCreation.formState.isDirty}
+        taille="md"
+        titre={t("permissions.creerTitre")}
+        description={t("permissions.creerDescription")}
+        formId={ID_FORM_CREATION}
+        onSubmit={formulaireCreation.handleSubmit((valeurs) => {
+          if (!moduleDeduit) return;
+          setErreurAction(null);
+          creation.mutate({
+            code: valeurs.code,
+            libelle: valeurs.libelle,
+            description: valeurs.description,
+            modules: [moduleDeduit.code],
+          });
+        })}
+        enCours={creation.isPending}
+        desactiverValidation={!moduleDeduit || creation.isPending}
+        libelleAnnuler={t("permissions.annuler")}
+        libelleValider={t("permissions.creerConfirmer")}
+      >
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+
+        <div>
+          <ChampFormulaire
+            libelle={t("permissions.champs.code")}
+            taille="md"
+            required
+            placeholder={t("permissions.placeholderCode")}
+            aide={t("permissions.codeAide")}
+            erreur={erreursCreation.code?.message}
+            disabled={creation.isPending}
+            {...formulaireCreation.register("code")}
+          />
+          {moduleDeduit && (
+            <p className="mt-1 text-xs text-neutral-600">
+              {t("permissions.moduleDeduit", {
+                libelle: moduleDeduit.libelle,
+                code: moduleDeduit.code,
+              })}
             </p>
+          )}
+          {prefixeInconnu && (
+            <p className="mt-1 text-xs text-erreur">
+              {t("permissions.moduleInconnu", {
+                code: prefixeSaisi ?? "",
+              })}
+            </p>
+          )}
+        </div>
 
-            {erreurAction && (
-              <Alert variant="erreur">
-                <CircleX aria-hidden="true" />
-                <AlertDescription>{erreurAction}</AlertDescription>
-              </Alert>
-            )}
+        <ChampFormulaire
+          libelle={t("permissions.champs.libelle")}
+          taille="md"
+          required
+          placeholder={t("permissions.champs.libelle")}
+          erreur={erreursCreation.libelle?.message}
+          disabled={creation.isPending}
+          {...formulaireCreation.register("libelle")}
+        />
 
-            <div>
-              <ChampFormulaire
-                libelle={t("permissions.champs.code")}
-                taille="md"
-                required
-                placeholder={t("permissions.placeholderCode")}
-                aide={t("permissions.codeAide")}
-                erreur={erreursCreation.code?.message}
-                disabled={creation.isPending}
-                {...formulaireCreation.register("code")}
-              />
-              {moduleDeduit && (
-                <p className="mt-1 text-xs text-neutral-600">
-                  {t("permissions.moduleDeduit", {
-                    libelle: moduleDeduit.libelle,
-                    code: moduleDeduit.code,
-                  })}
-                </p>
-              )}
-              {prefixeInconnu && (
-                <p className="mt-1 text-xs text-erreur">
-                  {t("permissions.moduleInconnu", {
-                    code: prefixeSaisi ?? "",
-                  })}
-                </p>
-              )}
-            </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("permissions.champs.description")}</Label>
+          <Textarea
+            rows={3}
+            placeholder={t("permissions.placeholderDescription")}
+            disabled={creation.isPending}
+            {...formulaireCreation.register("description")}
+          />
+        </div>
+      </TiroirFormulaire>
 
-            <ChampFormulaire
-              libelle={t("permissions.champs.libelle")}
-              taille="md"
-              required
-              placeholder={t("permissions.champs.libelle")}
-              erreur={erreursCreation.libelle?.message}
-              disabled={creation.isPending}
-              {...formulaireCreation.register("libelle")}
-            />
-
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-semibold text-neutral-800">
-                {t("permissions.champs.description")}
-              </label>
-              <Textarea
-                rows={3}
-                placeholder={t("permissions.placeholderDescription")}
-                disabled={creation.isPending}
-                {...formulaireCreation.register("description")}
-              />
-            </div>
-          </form>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Button>
-            <Button
-              type="submit"
-              form={ID_FORM_CREATION}
-              disabled={!moduleDeduit}
-              enCours={creation.isPending}
-            >
-              {t("permissions.creerConfirmer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modale de modification (libellé, description) */}
-      <Dialog open={action?.type === "modifier"} onOpenChange={(o) => !o && fermer()}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>
-              {action?.type === "modifier"
-                ? t("permissions.modifierTitre", {
-                    code: action.permission.code,
-                  })
-                : ""}
-            </DialogTitle>
-          </DialogHeader>
-          {action?.type === "modifier" && (
-            <form
-              id={ID_FORM_MODIFICATION}
-              noValidate
-              onSubmit={formulaireModification.handleSubmit((valeurs) => {
+      {/* Tiroir de modification (libellé, description) */}
+      <TiroirFormulaire
+        ouverte={action?.type === "modifier"}
+        onFermer={fermer}
+        modifie={formulaireModification.formState.isDirty}
+        taille="md"
+        titre={
+          action?.type === "modifier"
+            ? t("permissions.modifierTitre", {
+                code: action.permission.code,
+              })
+            : ""
+        }
+        description={t("permissions.modifierDescription")}
+        formId={ID_FORM_MODIFICATION}
+        onSubmit={
+          action?.type === "modifier"
+            ? formulaireModification.handleSubmit((valeurs) => {
                 setErreurAction(null);
                 modification.mutate({
                   id: action.permission.id,
                   valeurs,
                 });
-              })}
-              className="flex flex-col gap-4"
-            >
-              <p className="text-sm text-neutral-600">
-                {t("permissions.modifierDescription")}
-              </p>
+              })
+            : undefined
+        }
+        enCours={modification.isPending}
+        libelleAnnuler={t("permissions.annuler")}
+        libelleValider={t("permissions.modifierConfirmer")}
+      >
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
 
-              {erreurAction && (
-                <Alert variant="erreur">
-                  <CircleX aria-hidden="true" />
-                  <AlertDescription>{erreurAction}</AlertDescription>
-                </Alert>
-              )}
+        <ChampFormulaire
+          libelle={t("permissions.champs.libelle")}
+          taille="md"
+          required
+          erreur={erreursModification.libelle?.message}
+          disabled={modification.isPending}
+          {...formulaireModification.register("libelle")}
+        />
 
-              <ChampFormulaire
-                libelle={t("permissions.champs.libelle")}
-                taille="md"
-                required
-                erreur={erreursModification.libelle?.message}
-                disabled={modification.isPending}
-                {...formulaireModification.register("libelle")}
-              />
-
-              <div className="flex flex-col gap-1">
-                <label className="text-sm font-semibold text-neutral-800">
-                  {t("permissions.champs.description")}
-                </label>
-                <Textarea
-                  rows={3}
-                  disabled={modification.isPending}
-                  {...formulaireModification.register("description")}
-                />
-              </div>
-            </form>
-          )}
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer}>
-              {t("permissions.annuler")}
-            </Button>
-            <Button
-              type="submit"
-              form={ID_FORM_MODIFICATION}
-              enCours={modification.isPending}
-            >
-              {t("permissions.modifierConfirmer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("permissions.champs.description")}</Label>
+          <Textarea
+            rows={3}
+            disabled={modification.isPending}
+            {...formulaireModification.register("description")}
+          />
+        </div>
+      </TiroirFormulaire>
 
       {/* Modale de confirmation de rattachement */}
       <DialogueConfirmation

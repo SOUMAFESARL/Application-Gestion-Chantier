@@ -53,8 +53,9 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "date",
         header: t("colonnes.date"),
+        meta: { largeur: "date" },
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-xs text-neutral-600">
+          <span className="whitespace-nowrap text-xs text-neutral-600 tabular-nums">
             {formaterDate(row.original.le)}
           </span>
         ),
@@ -62,6 +63,7 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "type",
         header: t("colonnes.type"),
+        meta: { largeur: "statut" },
         cell: ({ row }) => (
           <Badge variante="neutre">
             {t(`typesObjet.${row.original.typeObjet}`)}
@@ -71,9 +73,11 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "objet",
         header: t("colonnes.objet"),
+        meta: { largeur: "principale" },
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.objet}
+            variante="colonne"
             className="text-xs font-medium text-neutral-900"
           />
         ),
@@ -81,15 +85,22 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "avantApres",
         header: t("colonnes.apres"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => (
-          <span className="text-xs whitespace-nowrap">
-            {t("transitionDates", { avant: formaterDate(row.original.avant), apres: formaterDate(row.original.apres) })}
-          </span>
+          <TexteTronque
+            texte={t("transitionDates", {
+              avant: formaterDate(row.original.avant),
+              apres: formaterDate(row.original.apres),
+            })}
+            variante="colonne"
+            className="text-xs tabular-nums"
+          />
         ),
       }),
       colonne.display({
         id: "ecart",
         header: t("colonnes.ecart"),
+        meta: { largeur: "nombre" },
         cell: ({ row }) => {
           const ecart = row.original.ecartJours ?? 0;
           return (
@@ -107,10 +118,11 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "motif",
         header: t("colonnes.motif"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.motif}
-            variante="secondaire"
+            variante="colonne"
             className="text-xs font-medium text-neutral-800"
           />
         ),
@@ -118,10 +130,11 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "justification",
         header: t("colonnes.justification"),
+        meta: { largeur: "principale" },
         cell: ({ row }) => (
           <TexteTronque
             texte={row.original.justification}
-            variante="secondaire"
+            variante="colonne"
             className="text-xs text-neutral-600"
           />
         ),
@@ -129,11 +142,13 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
       colonne.display({
         id: "auteur",
         header: t("colonnes.auteur"),
-        meta: { classe: BORD_DROIT_TABLEAU },
+        meta: { largeur: "secondaire", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => (
-          <span className="text-xs text-neutral-600 whitespace-nowrap">
-            {row.original.auteur}
-          </span>
+          <TexteTronque
+            texte={row.original.auteur}
+            variante="colonne"
+            className="text-xs text-neutral-600"
+          />
         ),
       }),
     ],

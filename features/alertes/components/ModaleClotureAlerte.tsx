@@ -2,21 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { CircleX, LoaderCircle } from "lucide-react";
+import { CircleX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -56,18 +48,13 @@ interface Props {
  * qui dit pourquoi, et la modale reste ouverte pour qu'on le lise.
  */
 export function ModaleClotureAlerte({ alerte, onFermer, onCloturee }: Props) {
-  return (
-    <Dialog open={alerte !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <DialogContent className="sm:max-w-[520px]">
-        {alerte && <FormulaireCloture alerte={alerte} onFermer={onFermer} onCloturee={onCloturee} />}
-      </DialogContent>
-    </Dialog>
-  );
+  if (!alerte) return null;
+  return <FormulaireCloture alerte={alerte} onFermer={onFermer} onCloturee={onCloturee} />;
 }
 
 /**
- * Le formulaire vit dans le contenu de la modale : Radix le démonte à la
- * fermeture, donc chaque ouverture repart d'un commentaire vide et sans erreur.
+ * Le formulaire vit dans ce composant : démonté à la fermeture, chaque
+ * ouverture repart d'un commentaire vide et sans erreur.
  */
 function FormulaireCloture({
   alerte,
@@ -104,81 +91,65 @@ function FormulaireCloture({
   const erreur = mutation.error;
 
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{t("titre")}</DialogTitle>
-        <DialogDescription>
-          {t("description", {
-            projet: alerte.projet.nom,
-            lot: alerte.lot ? t("cible", { code: alerte.lot.code, libelle: alerte.lot.libelle }) : t("cibleProjet"),
-          })}
-        </DialogDescription>
-      </DialogHeader>
+    <Form {...form}>
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        modifie={longueur > 0}
+        taille="md"
+        titre={t("titre")}
+        description={t("description", {
+          projet: alerte.projet.nom,
+          lot: alerte.lot ? t("cible", { code: alerte.lot.code, libelle: alerte.lot.libelle }) : t("cibleProjet"),
+        })}
+        formId={FORM_ID}
+        onSubmit={form.handleSubmit((saisie) => mutation.mutate(saisie))}
+        enCours={mutation.isPending}
+        desactiverValidation={mutation.isPending || longueur < COMMENTAIRE_CLOTURE_MIN}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("confirmer")}
+      >
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleX />
+            <AlertDescription>
+              {erreur instanceof ErreurApi && erreur.message ? erreur.message : t("erreurGenerique")}
+            </AlertDescription>
+          </Alert>
+        )}
 
-      {erreur && (
-        <Alert variant="erreur">
-          <CircleX />
-          <AlertDescription>
-            {erreur instanceof ErreurApi && erreur.message ? erreur.message : t("erreurGenerique")}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <Form {...form}>
-        <form
-          id={FORM_ID}
-          onSubmit={form.handleSubmit((saisie) => mutation.mutate(saisie))}
-          noValidate
-          className="flex flex-col gap-4"
-        >
-          <FormField
-            control={form.control}
-            name="commentaire"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between">
-                  <FormLabel>{t("commentaire")}</FormLabel>
-                  <span
-                    className={cn(
-                      "text-xs",
-                      longueur >= COMMENTAIRE_CLOTURE_MIN
-                        ? "text-neutral-500"
-                        : "font-medium text-avertissement",
-                    )}
-                  >
-                    {t("compteur", { actuel: longueur, min: COMMENTAIRE_CLOTURE_MIN })}
-                  </span>
-                </div>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    rows={4}
-                    placeholder={t("commentairePlaceholder")}
-                    disabled={mutation.isPending}
-                  />
-                </FormControl>
-                <FormDescription>{t("commentaireAide")}</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </form>
-      </Form>
-
-      <DialogFooter className="flex-row justify-end gap-2 max-sm:flex-col-reverse">
-        <Button type="button" variant="outline" onClick={onFermer} disabled={mutation.isPending}>
-          {t("annuler")}
-        </Button>
-        <Button
-          type="submit"
-          form={FORM_ID}
-          disabled={mutation.isPending || longueur < COMMENTAIRE_CLOTURE_MIN}
-          aria-busy={mutation.isPending}
-        >
-          {mutation.isPending && <LoaderCircle className="animate-spin" />}
-          {t("confirmer")}
-        </Button>
-      </DialogFooter>
-    </>
+        <FormField
+          control={form.control}
+          name="commentaire"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex items-center justify-between">
+                <FormLabel>{t("commentaire")}</FormLabel>
+                <span
+                  className={cn(
+                    "text-xs",
+                    longueur >= COMMENTAIRE_CLOTURE_MIN
+                      ? "text-neutral-500"
+                      : "font-medium text-avertissement",
+                  )}
+                >
+                  {t("compteur", { actuel: longueur, min: COMMENTAIRE_CLOTURE_MIN })}
+                </span>
+              </div>
+              <FormControl>
+                <Textarea
+                  {...field}
+                  rows={4}
+                  placeholder={t("commentairePlaceholder")}
+                  disabled={mutation.isPending}
+                />
+              </FormControl>
+              <FormDescription>{t("commentaireAide")}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TiroirFormulaire>
+    </Form>
   );
 }

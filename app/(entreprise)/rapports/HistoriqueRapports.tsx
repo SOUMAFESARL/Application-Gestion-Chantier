@@ -88,6 +88,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
       colonne.columns([
         colonne.accessor("date", {
           header: t("colonnes.date"),
+          meta: { largeur: "date" },
           cell: ({ getValue }) => (
             <span className="tabular-nums" title={formaterDate(getValue())}>
               {formaterJourMoisNumerique(getValue())}
@@ -97,15 +98,18 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         colonne.display({
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <span className="flex flex-col items-start">
+            <span className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.chantier.projetNom}
+                variante="colonne"
                 className="font-medium text-neutral-900"
               />
               {row.original.lots.length > 0 && (
                 <TexteTronque
                   texte={codesLots(row.original.lots)}
+                  variante="colonne"
                   className="text-xs text-neutral-600"
                 />
               )}
@@ -115,30 +119,34 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         colonne.display({
           id: "redacteur",
           header: t("colonnes.redacteur"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
           cell: ({ row }) => (
-            <TexteTronque texte={row.original.chantier.redacteur} variante="secondaire" />
+            <TexteTronque texte={row.original.chantier.redacteur} variante="colonne" />
           ),
         }),
         colonne.display({
           id: "effectifs",
           header: t("colonnes.effectifs"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => {
             const { effectifPresent, effectifPrevu } = row.original;
             if (effectifPresent === null) return ABSENT;
             return (
-              <span className="tabular-nums">
-                {t("effectifs", {
+              <TexteTronque
+                texte={t("effectifs", {
                   presents: effectifPresent,
                   prevus: effectifPrevu ?? 0,
                   taux: tauxPresence(effectifPresent, effectifPrevu) ?? 0,
                 })}
-              </span>
+                variante="colonne"
+                className="tabular-nums"
+              />
             );
           },
         }),
         colonne.accessor("avancement", {
           header: t("colonnes.avancement"),
+          meta: { largeur: "nombre" },
           cell: ({ getValue }) =>
             getValue() === null ? (
               ABSENT
@@ -148,6 +156,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         }),
         colonne.accessor("incidents", {
           header: t("colonnes.incidents"),
+          meta: { largeur: "nombre" },
           cell: ({ getValue }) => (
             <span
               className={cn(
@@ -161,6 +170,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         }),
         colonne.accessor("blocages", {
           header: t("colonnes.blocages"),
+          meta: { largeur: "nombre" },
           cell: ({ getValue }) => (
             <span
               className={cn("tabular-nums", (getValue() ?? 0) > 0 && "font-semibold text-erreur")}
@@ -171,12 +181,13 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
         }),
         colonne.accessor("situation", {
           header: t("colonnes.statut"),
+          meta: { largeur: "icone", tronquer: false },
           cell: ({ getValue }) => <IconeSituation situation={getValue()} />,
         }),
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) =>
             aUnDocument(row.original) ? (
               <div className="flex items-center justify-end gap-1">

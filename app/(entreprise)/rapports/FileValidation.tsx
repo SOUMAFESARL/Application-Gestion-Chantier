@@ -99,6 +99,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         colonne.display({
           id: "date",
           header: t("colonnes.date"),
+          meta: { largeur: "date" },
           cell: ({ row }) => (
             <span className="tabular-nums" title={formaterDate(row.original.entree.date)}>
               {formaterJourMoisNumerique(row.original.entree.date)}
@@ -108,23 +109,27 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         colonne.display({
           id: "chantier",
           header: t("colonnes.chantier"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => {
             const { entree, motifRejet, signataireRejet } = row.original;
             return (
-              <span className="flex flex-col items-start">
+              <span className="flex w-full min-w-0 flex-col items-start">
                 <TexteTronque
                   texte={entree.chantier.projetNom}
+                  variante="colonne"
                   className="font-medium text-neutral-900"
                 />
                 {entree.lots.length > 0 && (
                   <TexteTronque
                     texte={codesLots(entree.lots)}
+                    variante="colonne"
                     className="text-xs text-neutral-600"
                   />
                 )}
                 {motifRejet && (
                   <TexteTronque
                     texte={t("motif", { nom: signataireRejet ?? "", motif: motifRejet })}
+                    variante="colonne"
                     className="mt-0.5 text-xs text-erreur"
                   />
                 )}
@@ -135,16 +140,17 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         colonne.display({
           id: "redacteur",
           header: t("colonnes.redacteur"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
           cell: ({ row }) => (
-            <TexteTronque texte={row.original.entree.chantier.redacteur} variante="secondaire" />
+            <TexteTronque texte={row.original.entree.chantier.redacteur} variante="colonne" />
           ),
         }),
         colonne.display({
           id: "statut",
           header: t("colonnes.statut"),
+          meta: { largeur: "statut" },
           cell: ({ row }) => (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div className="flex w-full min-w-0 items-center gap-2">
               <IconeSituation situation={row.original.entree.situation} />
               {row.original.horsDelai && <Badge variante="erreur">{t("horsDelai")}</Badge>}
             </div>
@@ -153,6 +159,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         colonne.display({
           id: "circuit",
           header: t("colonnes.circuit"),
+          meta: { largeur: "circuit" },
           cell: ({ row }) => (
             <CircuitCompact
               circuit={row.original.entree.circuit}
@@ -163,7 +170,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         colonne.display({
           id: "actions",
           header: t("colonnes.actions"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actions", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => {
             const { entree, etape } = row.original;
             return (

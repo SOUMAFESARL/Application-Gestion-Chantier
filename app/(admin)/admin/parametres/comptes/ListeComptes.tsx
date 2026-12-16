@@ -8,17 +8,10 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -175,57 +168,68 @@ export function ListeComptes() {
         colonne.accessor("nomComplet", {
           id: "agent",
           header: t("parametres.comptes.colonneAgent"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <span className="flex flex-col items-start">
-              <span className="flex items-center gap-2 font-semibold text-neutral-900">
-                <TexteTronque texte={row.original.nomComplet} />
+            <span className="flex w-full min-w-0 flex-col items-start">
+              <span className="flex w-full min-w-0 items-center gap-2 font-semibold text-neutral-900">
+                <TexteTronque texte={row.original.nomComplet} variante="colonne" />
                 {row.original.id === profil?.id && (
-                  <span className={`${BADGE} text-primary-800`}>
+                  <span className={`${BADGE} shrink-0 text-primary-800`}>
                     {t("parametres.comptes.vous")}
                   </span>
                 )}
               </span>
-              <TexteTronque texte={row.original.email} className="text-xs text-neutral-600" />
+              <TexteTronque
+                texte={row.original.email}
+                variante="colonne"
+                className="text-xs text-neutral-600"
+              />
             </span>
           ),
         }),
         colonne.accessor("role", {
           header: t("parametres.comptes.colonneRole"),
+          meta: { largeur: "secondaire" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_ROLE_ADMINISTRATEUR[getValue()]}`}>
-              {t(`role.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_ROLE_ADMINISTRATEUR[getValue()]}`}>
+              <TexteTronque texte={t(`role.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor("statut", {
           header: t("parametres.comptes.colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_STATUT_COMPTE[getValue()]}`}>
-              {t(`parametres.comptes.statut.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_COMPTE[getValue()]}`}>
+              <TexteTronque texte={t(`parametres.comptes.statut.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor("derniereConnexion", {
           header: t("parametres.comptes.colonneDerniereConnexion"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "date", classe: "text-neutral-700 tabular-nums" },
           cell: ({ getValue }) => {
             const date = getValue();
             return date ? (
               formaterDate(date)
             ) : (
-              <span className="text-neutral-400">{t("parametres.comptes.jamaisConnecte")}</span>
+              <TexteTronque
+                texte={t("parametres.comptes.jamaisConnecte")}
+                variante="colonne"
+                className="text-neutral-400"
+              />
             );
           },
         }),
         colonne.accessor("creeLe", {
           header: t("parametres.comptes.colonneCreeLe"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "date", classe: "text-neutral-700 tabular-nums" },
           cell: ({ getValue }) => formaterDate(getValue()),
         }),
         colonne.display({
           id: "actions",
           header: () => <span className="sr-only">{t("parametres.comptes.colonneActions")}</span>,
-          meta: { classe: `${BORD_DROIT_TABLEAU} text-right` },
+          meta: { largeur: "actions", classe: `${BORD_DROIT_TABLEAU} text-right` },
           cell: ({ row }) => {
             const compte = row.original;
             if (suspensionComptePossible(compte, profil)) {
@@ -358,70 +362,56 @@ export function ListeComptes() {
         }
       />
 
-      <Dialog open={action?.type === "creation"} onOpenChange={(o) => !o && fermer()}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>{t("parametres.comptes.creation.titre")}</DialogTitle>
-          </DialogHeader>
-          <form
-            id={ID_FORM_CREATION}
-            noValidate
-            onSubmit={formulaire.handleSubmit((valeurs) => {
-              setErreurAction(null);
-              creation.mutate(valeurs);
-            })}
-            className="flex flex-col"
-          >
-            <p className="mb-4 text-sm text-neutral-600">{t("parametres.comptes.creation.description")}</p>
-            <ChampFormulaire
-              libelle={t("parametres.comptes.creation.prenom")}
-              taille="md"
-              required
-              erreur={errors.prenom?.message}
-              disabled={creation.isPending}
-              {...formulaire.register("prenom")}
-            />
-            <ChampFormulaire
-              libelle={t("parametres.comptes.creation.nom")}
-              taille="md"
-              required
-              erreur={errors.nom?.message}
-              disabled={creation.isPending}
-              {...formulaire.register("nom")}
-            />
-            <ChampFormulaire
-              libelle={t("parametres.comptes.creation.email")}
-              type="email"
-              taille="md"
-              required
-              placeholder={t("parametres.comptes.creation.emailPlaceholder")}
-              erreur={errors.email?.message}
-              disabled={creation.isPending}
-              {...formulaire.register("email")}
-            />
-            {erreurAction && (
-              <div className="mt-3">
-                <Alert variant="erreur">
-                  <CircleX aria-hidden="true" />
-                  <AlertDescription>{erreurAction}</AlertDescription>
-                </Alert>
-              </div>
-            )}
-          </form>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={fermer}>
-              {t("parametres.comptes.creation.annuler")}
-            </Button>
-            <Button
-              type="submit"
-              form={ID_FORM_CREATION}
-              enCours={creation.isPending}
-            >
-              {creation.isPending ? t("parametres.comptes.creation.enCours") : t("parametres.comptes.creation.confirmer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <TiroirFormulaire
+        ouverte={action?.type === "creation"}
+        onFermer={fermer}
+        modifie={formulaire.formState.isDirty}
+        taille="md"
+        titre={t("parametres.comptes.creation.titre")}
+        description={t("parametres.comptes.creation.description")}
+        formId={ID_FORM_CREATION}
+        onSubmit={formulaire.handleSubmit((valeurs) => {
+          setErreurAction(null);
+          creation.mutate(valeurs);
+        })}
+        enCours={creation.isPending}
+        libelleAnnuler={t("parametres.comptes.creation.annuler")}
+        libelleValider={t("parametres.comptes.creation.confirmer")}
+        libelleEnCours={t("parametres.comptes.creation.enCours")}
+      >
+        <ChampFormulaire
+          libelle={t("parametres.comptes.creation.prenom")}
+          taille="md"
+          required
+          erreur={errors.prenom?.message}
+          disabled={creation.isPending}
+          {...formulaire.register("prenom")}
+        />
+        <ChampFormulaire
+          libelle={t("parametres.comptes.creation.nom")}
+          taille="md"
+          required
+          erreur={errors.nom?.message}
+          disabled={creation.isPending}
+          {...formulaire.register("nom")}
+        />
+        <ChampFormulaire
+          libelle={t("parametres.comptes.creation.email")}
+          type="email"
+          taille="md"
+          required
+          placeholder={t("parametres.comptes.creation.emailPlaceholder")}
+          erreur={errors.email?.message}
+          disabled={creation.isPending}
+          {...formulaire.register("email")}
+        />
+        {erreurAction && (
+          <Alert variant="erreur">
+            <CircleX aria-hidden="true" />
+            <AlertDescription>{erreurAction}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
 
       <DialogueConfirmation
         ouvert={action?.type === "suspension"}

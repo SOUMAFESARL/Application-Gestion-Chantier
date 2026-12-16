@@ -43,15 +43,68 @@ import { TexteTronque } from "./texte-tronque";
  * carte, là où `table.tsx` seul obligeait à réécrire l'entête à la main.
  */
 
+export type LargeurColonneTableau =
+  | "selection"
+  | "icone"
+  | "nombre"
+  | "date"
+  | "statut"
+  | "montant"
+  | "circuit"
+  | "moyenne"
+  | "secondaire"
+  | "principale"
+  | "etendue"
+  | "actionsCompactes"
+  | "actions"
+  | "actionsLarges";
+
+const LARGEUR_COLONNE_PIXELS: Record<LargeurColonneTableau, number> = {
+  selection: 40,
+  icone: 76,
+  nombre: 100,
+  date: 115,
+  statut: 130,
+  montant: 130,
+  circuit: 144,
+  moyenne: 150,
+  secondaire: 180,
+  principale: 260,
+  etendue: 280,
+  actionsCompactes: 104,
+  actions: 148,
+  actionsLarges: 210,
+};
+
+const LARGEUR_COLONNE_CLASSE: Record<LargeurColonneTableau, string> = {
+  selection: "w-10",
+  icone: "w-[76px]",
+  nombre: "w-[100px]",
+  date: "w-[115px]",
+  statut: "w-[130px]",
+  montant: "w-[130px]",
+  circuit: "w-[144px]",
+  moyenne: "w-[150px]",
+  secondaire: "w-[180px]",
+  principale: "w-[260px]",
+  etendue: "w-[280px]",
+  actionsCompactes: "w-[104px]",
+  actions: "w-[148px]",
+  actionsLarges: "w-[210px]",
+};
+
 /** Le typage de `meta` est porté par la table elle-même, pas par une fusion globale. */
 export interface MetaColonne {
   /** Classes posées sur l'en-tête *et* les cellules : alignement, gouttière. */
   classe?: string;
+  /** Gabarit de largeur fixe de la colonne, indépendant du contenu. */
+  largeur?: LargeurColonneTableau;
   /**
    * Limite automatiquement la largeur d'une colonne textuelle simple au
-   * réglage responsive (`principale` par défaut, ou `secondaire`).
+   * réglage de la colonne (`colonne` par défaut, ou `principale` / `secondaire`),
+   * ou `false` pour désactiver la troncature automatique.
    */
-  tronquer?: boolean | "principale" | "secondaire";
+  tronquer?: boolean | "principale" | "secondaire" | "colonne";
 }
 
 export const FONCTIONNALITES_TABLEAU = tableFeatures({
@@ -127,11 +180,21 @@ export function DataTable<T extends RowData>({
           aria-label={t("selectionnerLigne")}
         />
       ),
-      meta: { classe: cn("w-10 pr-0", classeSelection) },
+      meta: { classe: cn("pr-0", classeSelection), largeur: "selection", tronquer: false },
     };
 
     return [colonneSelection, ...colonnes];
   }, [colonnes, selectionnable, classeSelection, t]);
+
+  const largeurTotalePx = useMemo(
+    () =>
+      colonnesEffectives.reduce(
+        (total, def) =>
+          total + LARGEUR_COLONNE_PIXELS[def.meta?.largeur ?? "moyenne"],
+        0,
+      ),
+    [colonnesEffectives],
+  );
 
   const table = useTable(
     {
@@ -149,18 +212,29 @@ export function DataTable<T extends RowData>({
 
   return (
     <div className="flex flex-col">
-      <Table className={className}>
+      <Table
+        className={cn("table-fixed", className)}
+        style={{ minWidth: `${largeurTotalePx}px` }}
+      >
         <TableHeader>
           {table.getHeaderGroups().map((groupe) => (
             <TableRow key={groupe.id} className="hover:bg-transparent">
-              {groupe.headers.map((entete) => (
-                <TableHead
-                  key={entete.id}
-                  className={cn(entete.column.columnDef.meta?.classe)}
-                >
-                  {entete.isPlaceholder ? null : <table.FlexRender header={entete} />}
-                </TableHead>
-              ))}
+              {groupe.headers.map((entete) => {
+                const largeur = LARGEUR_COLONNE_CLASSE[entete.column.columnDef.meta?.largeur ?? "moyenne"];
+                const headerDef = entete.column.columnDef.header;
+                return (
+                  <TableHead
+                    key={entete.id}
+                    className={cn("overflow-hidden", largeur, entete.column.columnDef.meta?.classe)}
+                  >
+                    {entete.isPlaceholder ? null : typeof headerDef === "string" ? (
+                      <TexteTronque texte={headerDef} variante="colonne" />
+                    ) : (
+                      <table.FlexRender header={entete} />
+                    )}
+                  </TableHead>
+                );
+              })}
             </TableRow>
           ))}
         </TableHeader>
@@ -179,18 +253,26 @@ export function DataTable<T extends RowData>({
             lignes.map((ligne) => (
               <TableRow key={ligne.id}>
                 {ligne.getAllCells().map((cellule) => {
-                  const tronquer = cellule.column.columnDef.meta?.tronquer;
+                  const meta = cellule.column.columnDef.meta;
+                  const largeur = LARGEUR_COLONNE_CLASSE[meta?.largeur ?? "moyenne"];
+                  const tronquer = meta?.tronquer ?? (!cellule.column.columnDef.cell ? "colonne" : false);
                   const valeurTexte = tronquer ? cellule.getValue() : undefined;
                   return (
                     <TableCell
                       key={cellule.id}
-                      className={cn(cellule.column.columnDef.meta?.classe)}
+                      className={cn("overflow-hidden", largeur, meta?.classe)}
                     >
                       {tronquer &&
                       (typeof valeurTexte === "string" || typeof valeurTexte === "number") ? (
                         <TexteTronque
                           texte={String(valeurTexte)}
-                          variante={tronquer === "secondaire" ? "secondaire" : "principale"}
+                          variante={
+                            tronquer === "secondaire"
+                              ? "secondaire"
+                              : tronquer === "principale"
+                                ? "principale"
+                                : "colonne"
+                          }
                         />
                       ) : (
                         <table.FlexRender cell={cellule} />

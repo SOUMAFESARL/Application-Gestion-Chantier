@@ -7,18 +7,12 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ErreurApi } from "@/lib/api";
 
 import { cleTiers, creerTiers, listerTiers } from "../adaptateur";
@@ -124,79 +118,59 @@ export function ComboboxTiers({
         {...props}
       />
 
-      <Dialog
-        open={aCreer !== null}
-        onOpenChange={(ouvert) => {
-          if (!ouvert && !creation.isPending) fermer();
+      <TiroirFormulaire
+        ouverte={aCreer !== null}
+        onFermer={() => {
+          if (!creation.isPending) fermer();
         }}
+        modifie={Boolean(aCreer?.trim() || telephone)}
+        taille="md"
+        titre={titreModale}
+        enCours={creation.isPending}
+        desactiverValidation={!aCreer?.trim() || !numeroValide || creation.isPending}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("creer")}
+        onValider={() => creation.mutate()}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{titreModale}</DialogTitle>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="tiers-raison-sociale" className="text-sm font-medium text-neutral-800">
-                {t("raisonSociale")}
-              </label>
-              <Input
-                id="tiers-raison-sociale"
-                value={aCreer ?? ""}
-                maxLength={200}
-                disabled={creation.isPending}
-                onChange={(e) => setACreer(e.target.value)}
-              />
-            </div>
-            {!role && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-neutral-800">{t("role")}</span>
-                <Combobox
-                  options={ROLES_TIERS.map((r) => ({ valeur: r, libelle: tRoles(r) }))}
-                  valeur={roleChoisi}
-                  onChange={(v) => setRoleChoisi(v as RoleTiers)}
-                  placeholder={t("role")}
-                  disabled={creation.isPending}
-                />
-              </div>
-            )}
-            <ChampTelephone
-              libelle={t("telephone")}
-              paysDefaut={paysDefaut}
-              international
-              required
-              valeur={telephone}
-              erreur={erreurTelephone}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="tiers-raison-sociale">{t("raisonSociale")}</Label>
+          <Input
+            id="tiers-raison-sociale"
+            value={aCreer ?? ""}
+            maxLength={200}
+            disabled={creation.isPending}
+            onChange={(e) => setACreer(e.target.value)}
+          />
+        </div>
+        {!role && (
+          <div className="flex flex-col gap-1.5">
+            <Label>{t("role")}</Label>
+            <Combobox
+              options={ROLES_TIERS.map((r) => ({ valeur: r, libelle: tRoles(r) }))}
+              valeur={roleChoisi}
+              onChange={(v) => setRoleChoisi(v as RoleTiers)}
+              placeholder={t("role")}
               disabled={creation.isPending}
-              onChange={setTelephone}
             />
-            {erreur && (
-              <Alert variant="erreur">
-                <AlertCircle aria-hidden="true" />
-                <AlertDescription>{erreur}</AlertDescription>
-              </Alert>
-            )}
           </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={fermer}
-              disabled={creation.isPending}
-            >
-              {t("annuler")}
-            </Button>
-            <Button
-              type="button"
-              disabled={!aCreer?.trim() || !numeroValide || creation.isPending}
-              onClick={() => creation.mutate()}
-            >
-              {t("creer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+        <ChampTelephone
+          libelle={t("telephone")}
+          paysDefaut={paysDefaut}
+          international
+          required
+          valeur={telephone}
+          erreur={erreurTelephone}
+          disabled={creation.isPending}
+          onChange={setTelephone}
+        />
+        {erreur && (
+          <Alert variant="erreur">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+      </TiroirFormulaire>
     </>
   );
 }

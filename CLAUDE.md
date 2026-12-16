@@ -383,6 +383,13 @@ Two things that migration surfaced, worth knowing before reading old code:
     les énumérations strictement bornées en code à `<= 7` valeurs et les sélecteurs à
     saisie/création libre (`libelleSaisieLibre` avec libellé explicite *« Rechercher ou
     créer… »*) y échappent — zéro exception arbitraire.
+15. **Tiroirs latéraux et largeurs fixes des tableaux de listes :**
+    tout formulaire d'ajout/édition (et tout panneau latéral) passe par
+    `TiroirFormulaire` (`components/ui/tiroir-formulaire.tsx`), la fenêtre centrée
+    restant strictement réservée aux confirmations simples. Dans tout `DataTable` /
+    tableau multi-colonnes, chaque colonne déclare sa largeur fixe (`meta.largeur`),
+    et tout texte ou badge dépassant cette largeur se coupe sur une ligne avec `…`
+    et infobulle au survol (`TexteTronque` variante `"colonne"`).
 
 ### Skills
 

@@ -54,52 +54,58 @@ export function DerniersAbonnements({ clients }: { clients: ClientPlateforme[] }
         colonne.accessor((client) => client.abonnement.referenceTransaction, {
           id: "reference",
           header: t("derniersAbonnements.colonneReference"),
-          meta: { classe: `${BORD_GAUCHE} font-mono text-xs text-neutral-600` },
-          cell: ({ getValue }) => `#${getValue()}`,
+          meta: { largeur: "moyenne", classe: `${BORD_GAUCHE} font-mono text-xs text-neutral-600` },
+          cell: ({ getValue }) => <TexteTronque texte={`#${getValue()}`} variante="colonne" />,
         }),
         colonne.accessor("nomCommercial", {
           header: t("derniersAbonnements.colonneClient"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
-            <Link href={`/admin/clients/${row.original.id}`} className="flex flex-col items-start">
+            <Link href={`/admin/clients/${row.original.id}`} className="flex w-full min-w-0 flex-col items-start">
               <TexteTronque
                 texte={row.original.nomCommercial}
+                variante="colonne"
                 dansElementInteractif
                 className="font-medium text-neutral-900 hover:underline"
               />
-              <span className="text-xs text-neutral-600">
-                {t("clients.villePays", {
+              <TexteTronque
+                texte={t("clients.villePays", {
                   ville: row.original.ville,
                   pays: nomDePays(row.original.pays),
                 })}
-              </span>
+                variante="colonne"
+                dansElementInteractif
+                className="text-xs text-neutral-600"
+              />
             </Link>
           ),
         }),
         colonne.accessor((client) => client.abonnement.plan, {
           id: "plan",
           header: t("derniersAbonnements.colonnePlan"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => libellePlan(getValue()),
+          meta: { largeur: "moyenne", classe: "text-neutral-700" },
+          cell: ({ getValue }) => <TexteTronque texte={libellePlan(getValue())} variante="colonne" />,
         }),
         colonne.accessor((client) => client.abonnement.statut, {
           id: "statut",
           header: t("derniersAbonnements.colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_STATUT_ABONNEMENT[getValue()]}`}>
-              {t(`statutAbonnement.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_ABONNEMENT[getValue()]}`}>
+              <TexteTronque texte={t(`statutAbonnement.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor((client) => client.abonnement.montantMensuelCentimes, {
           id: "montant",
           header: t("derniersAbonnements.colonneMontant"),
-          meta: { classe: "text-right font-medium tabular-nums text-neutral-900" },
+          meta: { largeur: "montant", classe: "text-right font-medium tabular-nums text-neutral-900" },
           cell: ({ getValue }) => formaterMontant(getValue()),
         }),
         colonne.accessor((client) => client.abonnement.dateDebut, {
           id: "dateDebut",
           header: t("derniersAbonnements.colonneDate"),
-          meta: { classe: `${BORD_DROIT} tabular-nums text-neutral-600` },
+          meta: { largeur: "date", classe: `${BORD_DROIT} tabular-nums text-neutral-600` },
           cell: ({ getValue }) => formaterDate(getValue()),
         }),
       ]),

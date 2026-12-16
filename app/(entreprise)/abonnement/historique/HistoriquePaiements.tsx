@@ -7,7 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
   type StatutFacture,
 } from "@/features/abonnement/api";
 import { ErreurApi } from "@/lib/api";
-import { formaterDate, formaterMontant } from "@/lib/format";
+import { ABSENT, formaterDate, formaterMontant } from "@/lib/format";
 
 const CLE_FACTURES = ["abonnement", "factures"] as const;
 
@@ -71,29 +71,38 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
       colonne.columns([
         colonne.accessor("date_emission", {
           header: t("colonneDate"),
-          meta: { classe: "text-neutral-600 tabular-nums" },
+          meta: { largeur: "date", classe: "text-neutral-600 tabular-nums" },
           cell: ({ getValue }) => formaterDate(getValue()),
         }),
         colonne.accessor("numero", {
           header: t("colonneFacture"),
-          meta: { classe: "font-mono text-xs text-neutral-800 font-medium" },
+          meta: { largeur: "moyenne", classe: "font-mono text-xs text-neutral-800 font-medium" },
         }),
         colonne.display({
           id: "plan",
           header: t("colonnePlan"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ row }) =>
-            row.original.contexte_facturation?.prestation?.designation ?? "—",
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
+          cell: ({ row }) => (
+            <TexteTronque
+              texte={row.original.contexte_facturation?.prestation?.designation ?? ABSENT}
+              variante="colonne"
+            />
+          ),
         }),
         colonne.display({
           id: "reference",
           header: t("colonneReference"),
-          meta: { classe: "font-mono text-xs text-neutral-600" },
-          cell: ({ row }) =>
-            row.original.paiements?.[0]?.reference_transaction ?? "—",
+          meta: { largeur: "moyenne", classe: "font-mono text-xs text-neutral-600" },
+          cell: ({ row }) => (
+            <TexteTronque
+              texte={row.original.paiements?.[0]?.reference_transaction ?? ABSENT}
+              variante="colonne"
+            />
+          ),
         }),
         colonne.accessor("statut", {
           header: t("colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ row, getValue }) => (
             <Badge variante={varianteStatut(getValue())}>
               {row.original.statut_affichage || getValue()}
@@ -103,13 +112,13 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
         colonne.accessor("montant_ttc", {
           id: "montant",
           header: t("colonneMontant"),
-          meta: { classe: "text-right tabular-nums font-medium text-neutral-900" },
+          meta: { largeur: "montant", classe: "text-right tabular-nums font-medium text-neutral-900" },
           cell: ({ getValue }) => formaterMontant(getValue()),
         }),
         colonne.display({
           id: "actions",
           header: t("colonnePdf"),
-          meta: { classe: "pr-4 text-right sm:pr-6" },
+          meta: { largeur: "actions", classe: "pr-4 text-right sm:pr-6" },
           cell: ({ row }) => {
             const facture = row.original;
             const enCours = pdfEnCours === facture.id;

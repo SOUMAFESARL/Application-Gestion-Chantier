@@ -121,14 +121,17 @@ export function JournalPlateforme() {
         colonne.accessor("horodatage", {
           id: "date",
           header: t("journal.colonnes.date"),
+          meta: { largeur: "moyenne", classe: "tabular-nums" },
           cell: ({ row }) => formaterDateHeure(row.original.horodatage),
         }),
         colonne.accessor("agent", {
           id: "agent",
           header: t("journal.colonnes.agent"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) => (
             <TexteTronque
               texte={row.original.agent}
+              variante="colonne"
               className="font-medium text-neutral-900"
             />
           ),
@@ -136,6 +139,7 @@ export function JournalPlateforme() {
         colonne.accessor("action", {
           id: "action",
           header: t("journal.colonnes.action"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => {
             const code = row.original.action;
             const libelle = t.has(`journal.actions.${code}`)
@@ -144,7 +148,7 @@ export function JournalPlateforme() {
             return (
               <TexteTronque
                 texte={libelle}
-                variante="secondaire"
+                variante="colonne"
                 className="text-neutral-800"
               />
             );
@@ -153,11 +157,12 @@ export function JournalPlateforme() {
         colonne.accessor("entreprise", {
           id: "entreprise",
           header: t("journal.colonnes.entreprise"),
+          meta: { largeur: "secondaire" },
           cell: ({ row }) =>
             row.original.entreprise ? (
               <TexteTronque
                 texte={row.original.entreprise}
-                variante="secondaire"
+                variante="colonne"
                 className="text-neutral-700"
               />
             ) : (
@@ -167,16 +172,19 @@ export function JournalPlateforme() {
         colonne.accessor("adresseIp", {
           id: "adresseIp",
           header: t("journal.colonnes.adresseIp"),
+          meta: { largeur: "moyenne" },
           cell: ({ row }) => (
-            <span className="font-mono text-xs text-neutral-600">
-              {row.original.adresseIp || ABSENT}
-            </span>
+            <TexteTronque
+              texte={row.original.adresseIp || ABSENT}
+              variante="colonne"
+              className="font-mono text-xs text-neutral-600"
+            />
           ),
         }),
         colonne.display({
           id: "detail",
           header: t("journal.colonnes.detail"),
-          meta: { classe: BORD_DROIT_TABLEAU },
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
           cell: ({ row }) => (
             <Button
               type="button"

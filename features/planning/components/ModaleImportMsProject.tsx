@@ -12,26 +12,16 @@ import {
   Diamond,
   FileCode2,
   ListTree,
-  LoaderCircle,
   Lock,
-  Upload,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui";
+import { Badge, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { cleDecoupage } from "@/features/decoupage/cles";
@@ -100,19 +90,16 @@ export function ModaleImportMsProject({
   onFermer,
   onSuccesImport,
 }: PropsModaleImportMsProject) {
+  if (!ouverte) return null;
   return (
-    <Sheet open={ouverte} onOpenChange={(visible) => !visible && onFermer()}>
-      {ouverte && (
-        <ContenuModaleImportMsProject
-          key={projetId}
-          projetId={projetId}
-          nomProjet={nomProjet}
-          etatImport={etatImport}
-          onFermer={onFermer}
-          onSuccesImport={onSuccesImport}
-        />
-      )}
-    </Sheet>
+    <ContenuModaleImportMsProject
+      key={projetId}
+      projetId={projetId}
+      nomProjet={nomProjet}
+      etatImport={etatImport}
+      onFermer={onFermer}
+      onSuccesImport={onSuccesImport}
+    />
   );
 }
 
@@ -245,27 +232,58 @@ function ContenuModaleImportMsProject({
     !mutationImporter.isPending;
 
   return (
-    <SheetContent
-      side="right"
-      className={cn(
-        "flex w-full flex-col gap-0 overflow-hidden p-0",
-        etapeApercu ? "sm:max-w-4xl" : "sm:max-w-xl",
-      )}
-    >
-      <SheetHeader className="border-b border-border px-6 py-4">
-        <SheetTitle className="flex items-center gap-2">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={etapeApercu}
+      taille={etapeApercu ? "2xl" : "lg"}
+      titre={
+        <>
           <FileCode2 className="size-5 text-primary-600" aria-hidden="true" />
           <span>{etapeApercu ? t("titreApercu") : t("titre")}</span>
-        </SheetTitle>
-        <SheetDescription>
-          {etapeApercu
-            ? t("descriptionApercu", { fichier: fichierSelectionne?.name ?? nomProjet })
-            : t("description", { projet: nomProjet })}
-        </SheetDescription>
-      </SheetHeader>
-
-      {/* Contenu défilant */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+        </>
+      }
+      description={
+        etapeApercu
+          ? t("descriptionApercu", { fichier: fichierSelectionne?.name ?? nomProjet })
+          : t("description", { projet: nomProjet })
+      }
+      enCours={enCours}
+      libelleAnnuler={t("actions.annuler")}
+      libelleValider={!etapeApercu ? t("actions.analyser") : t("actions.importer")}
+      desactiverValidation={
+        !etapeApercu
+          ? !etatEffectif.autorise || !fichierSelectionne || mutationAnalyser.isPending
+          : !peutValiderImport
+      }
+      onValider={() => {
+        if (!etapeApercu) {
+          if (fichierSelectionne) mutationAnalyser.mutate(fichierSelectionne);
+        } else {
+          mutationImporter.mutate();
+        }
+      }}
+      piedSupplementaire={
+        etapeApercu ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={enCours}
+            onClick={() => {
+              setAnalyse(null);
+              setConfirmerRemplacement(false);
+              setImporterMontants(false);
+              setTauxConversionSaisi("1");
+              setMontantsDejaFcfa(false);
+              setErreur(null);
+            }}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span>{t("actions.changerFichier")}</span>
+          </Button>
+        ) : undefined
+      }
+    >
         {/* État verrouillé si le projet a déjà démarré */}
         {!etatEffectif.autorise && (
           <Alert variant="erreur">
@@ -557,21 +575,40 @@ function ContenuModaleImportMsProject({
             {onglet === "LISTE" && (
               <div className="flex flex-col gap-4">
                 <div className="max-h-72 overflow-auto rounded-cadre border border-solid border-neutral-200">
-                  <table className="w-full border-collapse text-xs">
+                  <table
+                    className={cn(
+                      "w-full table-fixed border-collapse text-xs",
+                      afficherMontants ? "min-w-[890px]" : "min-w-[780px]",
+                    )}
+                  >
                     <thead className="sticky top-0 bg-neutral-50 text-neutral-700">
                       <tr className="border-0 border-b border-solid border-neutral-200">
-                        <th className="px-3 py-2 text-left font-semibold">{t("liste.numero")}</th>
-                        <th className="px-3 py-2 text-left font-semibold">{t("liste.tache")}</th>
-                        <th className="px-3 py-2 text-left font-semibold">{t("liste.niveau")}</th>
-                        <th className="px-3 py-2 text-left font-semibold">{t("liste.debut")}</th>
-                        <th className="px-3 py-2 text-left font-semibold">{t("liste.fin")}</th>
-                        <th className="px-3 py-2 text-right font-semibold">{t("liste.duree")}</th>
+                        <th className="w-[80px] overflow-hidden px-3 py-2 text-left font-semibold">
+                          <TexteTronque texte={t("liste.numero")} variante="colonne" />
+                        </th>
+                        <th className="w-[240px] overflow-hidden px-3 py-2 text-left font-semibold">
+                          <TexteTronque texte={t("liste.tache")} variante="colonne" />
+                        </th>
+                        <th className="w-[110px] overflow-hidden px-3 py-2 text-left font-semibold">
+                          <TexteTronque texte={t("liste.niveau")} variante="colonne" />
+                        </th>
+                        <th className="w-[95px] overflow-hidden px-3 py-2 text-left font-semibold">
+                          <TexteTronque texte={t("liste.debut")} variante="colonne" />
+                        </th>
+                        <th className="w-[95px] overflow-hidden px-3 py-2 text-left font-semibold">
+                          <TexteTronque texte={t("liste.fin")} variante="colonne" />
+                        </th>
+                        <th className="w-[80px] overflow-hidden px-3 py-2 text-right font-semibold">
+                          <TexteTronque texte={t("liste.duree")} variante="colonne" />
+                        </th>
                         {afficherMontants && (
-                          <th className="px-3 py-2 text-right font-semibold">
-                            {t("liste.montantFcfa")}
+                          <th className="w-[110px] overflow-hidden px-3 py-2 text-right font-semibold">
+                            <TexteTronque texte={t("liste.montantFcfa")} variante="colonne" />
                           </th>
                         )}
-                        <th className="px-3 py-2 text-right font-semibold">{t("liste.avancementXml")}</th>
+                        <th className="w-[80px] overflow-hidden px-3 py-2 text-right font-semibold">
+                          <TexteTronque texte={t("liste.avancementXml")} variante="colonne" />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -596,12 +633,12 @@ function ContenuModaleImportMsProject({
                               inactive && "bg-neutral-50/80 text-neutral-400 opacity-75",
                             )}
                           >
-                            <td className="px-3 py-2 font-mono text-neutral-500">
-                              {tache.numero ?? ABSENT}
+                            <td className="w-[80px] overflow-hidden px-3 py-2 font-mono text-neutral-500">
+                              <TexteTronque texte={tache.numero ?? ABSENT} variante="colonne" />
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="w-[240px] overflow-hidden px-3 py-2">
                               <div
-                                className="flex flex-wrap items-center gap-1.5"
+                                className="flex w-full min-w-0 items-center gap-1.5"
                                 style={{ paddingLeft: Math.min(profondeur, 6) * 14 }}
                               >
                                 {tache.estJalon && (
@@ -610,46 +647,53 @@ function ContenuModaleImportMsProject({
                                     aria-hidden="true"
                                   />
                                 )}
-                                <span
+                                <TexteTronque
+                                  texte={tache.libelle}
+                                  variante="colonne"
                                   className={cn(
+                                    "min-w-0 flex-1",
                                     !tache.estFeuille
                                       ? "font-semibold text-neutral-900"
                                       : "text-neutral-800",
                                     inactive && "font-normal text-neutral-500 line-through",
                                   )}
-                                >
-                                  {tache.libelle}
-                                </span>
+                                />
                                 {inactive && (
-                                  <Badge variante="neutre">{t("liste.badgeDesactivee")}</Badge>
+                                  <Badge variante="neutre" className="max-w-20 shrink-0">
+                                    {t("liste.badgeDesactivee")}
+                                  </Badge>
                                 )}
                                 {aBaseline && (
-                                  <Badge variante="neutre">{t("liste.badgeBaseline")}</Badge>
+                                  <Badge variante="neutre" className="max-w-20 shrink-0">
+                                    {t("liste.badgeBaseline")}
+                                  </Badge>
                                 )}
                               </div>
                             </td>
-                            <td className="px-3 py-2 text-neutral-600">{tache.niveau ?? ABSENT}</td>
-                            <td className="px-3 py-2 text-neutral-600 tabular-nums">
-                              <div>{formaterDate(tache.debut)}</div>
+                            <td className="w-[110px] overflow-hidden px-3 py-2 text-neutral-600">
+                              <TexteTronque texte={tache.niveau ?? ABSENT} variante="colonne" />
+                            </td>
+                            <td className="w-[95px] overflow-hidden px-3 py-2 text-neutral-600 tabular-nums">
+                              <div className="truncate">{formaterDate(tache.debut)}</div>
                               {baselineDiff && tache.debutBaseline && (
-                                <div className="text-[10px] text-neutral-400">
+                                <div className="truncate text-[10px] text-neutral-400">
                                   {t("liste.baselineDate", {
                                     date: formaterDate(tache.debutBaseline),
                                   })}
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-neutral-600 tabular-nums">
-                              <div>{formaterDate(tache.fin)}</div>
+                            <td className="w-[95px] overflow-hidden px-3 py-2 text-neutral-600 tabular-nums">
+                              <div className="truncate">{formaterDate(tache.fin)}</div>
                               {baselineDiff && tache.finBaseline && (
-                                <div className="text-[10px] text-neutral-400">
+                                <div className="truncate text-[10px] text-neutral-400">
                                   {t("liste.baselineDate", {
                                     date: formaterDate(tache.finBaseline),
                                   })}
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-right text-neutral-600 tabular-nums">
+                            <td className="w-[80px] overflow-hidden px-3 py-2 text-right text-neutral-600 tabular-nums">
                               {tache.dureeHeures !== null
                                 ? t("liste.heures", { heures: tache.dureeHeures })
                                 : ABSENT}
@@ -657,16 +701,21 @@ function ContenuModaleImportMsProject({
                             {afficherMontants && (
                               <td
                                 className={cn(
-                                  "px-3 py-2 text-right whitespace-nowrap text-neutral-700 tabular-nums",
+                                  "w-[110px] overflow-hidden px-3 py-2 text-right whitespace-nowrap text-neutral-700 tabular-nums",
                                   inactive && "text-neutral-400 line-through",
                                 )}
                               >
-                                {centimesLigne !== null
-                                  ? formaterMontant(centimesLigne, { avecDevise: false })
-                                  : ABSENT}
+                                <TexteTronque
+                                  texte={
+                                    centimesLigne !== null
+                                      ? formaterMontant(centimesLigne, { avecDevise: false })
+                                      : ABSENT
+                                  }
+                                  variante="colonne"
+                                />
                               </td>
                             )}
-                            <td className="px-3 py-2 text-right text-neutral-600 tabular-nums">
+                            <td className="w-[80px] overflow-hidden px-3 py-2 text-right text-neutral-600 tabular-nums">
                               {formaterPourcentage(tache.pourcentageXml)}
                             </td>
                           </tr>
@@ -759,67 +808,7 @@ function ContenuModaleImportMsProject({
             <AlertDescription>{erreur}</AlertDescription>
           </Alert>
         )}
-      </div>
-
-      {/* Pied de tiroir */}
-      <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border bg-neutral-50/70 px-6 py-4 max-sm:flex-col-reverse">
-        <div>
-          {etapeApercu && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={enCours}
-              onClick={() => {
-                setAnalyse(null);
-                setConfirmerRemplacement(false);
-                setImporterMontants(false);
-                setTauxConversionSaisi("1");
-                setMontantsDejaFcfa(false);
-                setErreur(null);
-              }}
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span>{t("actions.changerFichier")}</span>
-            </Button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-            {t("actions.annuler")}
-          </Button>
-
-          {!etapeApercu ? (
-            <Button
-              type="button"
-              disabled={!etatEffectif.autorise || !fichierSelectionne || mutationAnalyser.isPending}
-              aria-busy={mutationAnalyser.isPending}
-              onClick={() => fichierSelectionne && mutationAnalyser.mutate(fichierSelectionne)}
-            >
-              {mutationAnalyser.isPending ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Upload className="size-4" aria-hidden="true" />
-              )}
-              <span>{t("actions.analyser")}</span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              disabled={!peutValiderImport}
-              aria-busy={mutationImporter.isPending}
-              onClick={() => mutationImporter.mutate()}
-            >
-              {mutationImporter.isPending && (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              )}
-              <span>{t("actions.importer")}</span>
-            </Button>
-          )}
-        </div>
-      </SheetFooter>
-    </SheetContent>
+    </TiroirFormulaire>
   );
 }
 

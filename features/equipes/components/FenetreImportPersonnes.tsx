@@ -7,18 +7,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
-import { Badge } from "@/components/ui";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui/Badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -181,14 +173,20 @@ export function FenetreImportPersonnes({ onFermer }: { onFermer: () => void }) {
   const peutEnregistrer = comptes.VALIDE > 0 && !occupe && !verificationEnCours;
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !occupe && onFermer()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        <SheetHeader className="border-b border-border px-6 py-4">
-          <SheetTitle>{t("titre")}</SheetTitle>
-          <SheetDescription>{t("description")}</SheetDescription>
-        </SheetHeader>
-
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={Boolean(lignes && lignes.length > 0)}
+      taille="2xl"
+      titre={t("titre")}
+      description={t("description")}
+      enCours={occupe}
+      libelleAnnuler={bilan && (lignes?.length ?? 0) === 0 ? t("fermer") : t("annuler")}
+      afficherValidation={Boolean(lignes && lignes.length > 0)}
+      libelleValider={t("enregistrer", { nombre: comptes.VALIDE })}
+      desactiverValidation={!peutEnregistrer}
+      onValider={() => lignes && enregistrement.mutate(lignes)}
+    >
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fichier}
@@ -274,21 +272,7 @@ export function FenetreImportPersonnes({ onFermer }: { onFermer: () => void }) {
         )}
 
         {lignes && lignes.length === 0 && bilan && <p className="text-sm text-neutral-600">{t("toutEnregistre")}</p>}
-        </div>
-
-        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onFermer} disabled={occupe}>
-            {bilan && (lignes?.length ?? 0) === 0 ? t("fermer") : t("annuler")}
-          </Button>
-          {lignes && lignes.length > 0 && (
-            <Button type="button" onClick={() => enregistrement.mutate(lignes)} disabled={!peutEnregistrer}>
-              {enregistrement.isPending && <LoaderCircle className="animate-spin" />}
-              {t("enregistrer", { nombre: comptes.VALIDE })}
-            </Button>
-          )}
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }
 

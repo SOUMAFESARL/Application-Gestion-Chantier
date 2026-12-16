@@ -5,15 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { TiroirFormulaire } from "@/components/ui";
 import type { AlerteRetard } from "@/features/alertes/types";
 import { ABSENT, formaterDate, formaterDateHeure, formaterQuantite } from "@/lib/format";
 
@@ -58,23 +50,36 @@ export function TiroirAlerte({ alerte, onFermer, peutCloturer, onCloturer }: Pro
   const t = useTranslations("alertes.detail");
 
   return (
-    <Sheet open={alerte !== null} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
-        {alerte && (
+    <TiroirFormulaire
+      ouverte={alerte !== null}
+      onFermer={onFermer}
+      taille="md"
+      titre={
+        alerte ? (
           <>
-            <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-              <SheetTitle className="flex flex-wrap items-center gap-2 text-lg text-neutral-900">
-                {alerte.lot
-                  ? t("titreLot", { code: alerte.lot.code })
-                  : t("titreProjet")}
-                <BadgeNiveauAlerte niveau={alerte.niveau} />
-              </SheetTitle>
-              <SheetDescription>
-                {t("sousTitre", { reference: alerte.projet.reference, nom: alerte.projet.nom })}
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
+            <span>
+              {alerte.lot
+                ? t("titreLot", { code: alerte.lot.code })
+                : t("titreProjet")}
+            </span>
+            <BadgeNiveauAlerte niveau={alerte.niveau} />
+          </>
+        ) : (
+          ""
+        )
+      }
+      description={
+        alerte
+          ? t("sousTitre", { reference: alerte.projet.reference, nom: alerte.projet.nom })
+          : undefined
+      }
+      afficherValidation={Boolean(alerte && peutCloturer)}
+      libelleValider={t("cloturer")}
+      onValider={alerte && peutCloturer ? () => onCloturer(alerte) : undefined}
+      classeCorps="gap-6"
+    >
+      {alerte && (
+        <>
               <Section titre={t("sectionAlerte")}>
                 <dl className="m-0 flex flex-col gap-2">
                   <Ligne libelle={t("projet")}>
@@ -154,18 +159,8 @@ export function TiroirAlerte({ alerte, onFermer, peutCloturer, onCloturer }: Pro
                   </p>
                 </Section>
               )}
-            </div>
-
-            {peutCloturer && (
-              <SheetFooter className="border-t border-neutral-200 px-6 py-4">
-                <Button type="button" onClick={() => onCloturer(alerte)}>
-                  {t("cloturer")}
-                </Button>
-              </SheetFooter>
-            )}
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+        </>
+      )}
+    </TiroirFormulaire>
   );
 }

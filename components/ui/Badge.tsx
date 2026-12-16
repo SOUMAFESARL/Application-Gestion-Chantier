@@ -1,6 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+
+import { TexteTronque } from "./texte-tronque";
 
 export type VarianteBadge =
   | "primaire"
@@ -18,6 +22,7 @@ interface Props {
   children: ReactNode;
   icone?: ReactNode;
   title?: string;
+  dansElementInteractif?: boolean;
 }
 
 /**
@@ -56,19 +61,31 @@ export function Badge({
   children,
   icone,
   title,
+  dansElementInteractif = false,
 }: Props) {
+  const contenu =
+    typeof children === "string" || typeof children === "number" ? (
+      <TexteTronque
+        texte={String(children)}
+        variante="colonne"
+        dansElementInteractif={dansElementInteractif}
+      />
+    ) : (
+      <span className="min-w-0 truncate">{children}</span>
+    );
+
   return (
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 py-0.5 font-semibold whitespace-nowrap",
+        "inline-flex max-w-full min-w-0 items-center gap-1.5 py-0.5 font-semibold whitespace-nowrap",
         TAILLES[taille],
         VARIANTES[variante],
         className,
       )}
     >
-      {icone}
-      {children}
+      {icone && <span className="inline-flex shrink-0">{icone}</span>}
+      {contenu}
     </span>
   );
 }

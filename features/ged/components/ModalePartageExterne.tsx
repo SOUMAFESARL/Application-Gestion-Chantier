@@ -6,18 +6,11 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatVide, TiroirFormulaire } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ErreurApi } from "@/lib/api";
@@ -170,18 +163,15 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
   const partages = requetePartages.data ?? [];
 
   return (
-    <Sheet
-      open={ouverte}
-      onOpenChange={(ouvert) => {
-        if (!ouvert) onFermer();
-      }}
+    <TiroirFormulaire
+      ouverte={ouverte}
+      onFermer={onFermer}
+      taille="lg"
+      titre={t("partage.titre")}
+      afficherValidation={false}
+      libelleAnnuler={t("actions.fermer")}
+      classeCorps="gap-5"
     >
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <SheetHeader className="border-b border-border px-6 py-4">
-          <SheetTitle>{t("partage.titre")}</SheetTitle>
-        </SheetHeader>
-
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
           <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
             <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
             <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-neutral-600">
@@ -399,14 +389,6 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
             </ul>
           )}
           </section>
-        </div>
-
-        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" size="sm" onClick={onFermer}>
-            {t("actions.fermer")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }

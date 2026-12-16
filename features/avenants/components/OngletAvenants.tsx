@@ -108,33 +108,62 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
 
   const colonnes = useMemo(
     () => [
-      colonne.display({ id: "numero", header: t("colonnes.numero"), cell: ({ row }) => <span className="font-medium">{row.original.numero}</span> }),
-      colonne.display({ id: "date", header: t("colonnes.date"), cell: ({ row }) => formaterDate(row.original.dateSignature) }),
+      colonne.display({
+        id: "numero",
+        header: t("colonnes.numero"),
+        meta: { largeur: "date" },
+        cell: ({ row }) => <span className="font-medium">{row.original.numero}</span>,
+      }),
+      colonne.display({
+        id: "date",
+        header: t("colonnes.date"),
+        meta: { largeur: "date" },
+        cell: ({ row }) => formaterDate(row.original.dateSignature),
+      }),
       colonne.display({
         id: "objet",
         header: t("colonnes.objet"),
-        cell: ({ row }) => <TexteTronque texte={row.original.objet} />,
+        meta: { largeur: "principale" },
+        cell: ({ row }) => <TexteTronque texte={row.original.objet} variante="colonne" />,
       }),
       colonne.display({
         id: "jours",
         header: t("colonnes.jours"),
-        cell: ({ row }) => libelleProlongationAvenant(row.original),
+        meta: { largeur: "nombre" },
+        cell: ({ row }) => (
+          <TexteTronque texte={libelleProlongationAvenant(row.original)} variante="colonne" />
+        ),
       }),
       colonne.display({
         id: "montant",
         header: t("colonnes.montant"),
+        meta: { largeur: "montant" },
         cell: ({ row }) =>
-          !voitMontants ? MONTANT_MASQUE : row.original.montant === null ? ABSENT : formaterMontant(row.original.montant),
+          !voitMontants
+            ? MONTANT_MASQUE
+            : row.original.montant === null
+              ? ABSENT
+              : formaterMontant(row.original.montant),
       }),
       colonne.display({
         id: "porte",
         header: t("colonnes.porteSur"),
-        cell: ({ row }) =>
-          row.original.porteSur === "PROJET" ? t("projetEntier") : row.original.cases.map((c) => c.libelle).join(", "),
+        meta: { largeur: "secondaire" },
+        cell: ({ row }) => (
+          <TexteTronque
+            texte={
+              row.original.porteSur === "PROJET"
+                ? t("projetEntier")
+                : row.original.cases.map((c) => c.libelle).join(", ")
+            }
+            variante="colonne"
+          />
+        ),
       }),
       colonne.display({
         id: "avenant",
         header: t("colonnes.avenant"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) =>
           row.original.document ? (
             peutVoirContrats ? (
@@ -142,19 +171,20 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                 type="button"
                 onClick={() => document.mutate(row.original)}
                 disabled={document.isPending}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                className="inline-flex w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
               >
                 <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
                 <TexteTronque
                   texte={row.original.document.nom}
+                  variante="colonne"
                   dansElementInteractif
-                  className="max-w-44"
                 />
               </button>
             ) : (
               <TexteTronque
                 texte={row.original.document.nom}
-                className="max-w-44 text-xs text-neutral-500"
+                variante="colonne"
+                className="text-xs text-neutral-500"
               />
             )
           ) : (
@@ -164,6 +194,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
       colonne.display({
         id: "ordreService",
         header: t("colonnes.ordreService"),
+        meta: { largeur: "secondaire" },
         cell: ({ row }) =>
           row.original.ordreService ? (
             peutVoirContrats ? (
@@ -171,19 +202,20 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                 type="button"
                 onClick={() => ordreService.mutate(row.original)}
                 disabled={ordreService.isPending}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                className="inline-flex w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
               >
                 <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
                 <TexteTronque
                   texte={row.original.ordreService.nom}
+                  variante="colonne"
                   dansElementInteractif
-                  className="max-w-44"
                 />
               </button>
             ) : (
               <TexteTronque
                 texte={row.original.ordreService.nom}
-                className="max-w-44 text-xs text-neutral-500"
+                variante="colonne"
+                className="text-xs text-neutral-500"
               />
             )
           ) : (
@@ -193,6 +225,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
       colonne.display({
         id: "actions",
         header: () => <span className="sr-only">{t("colonnes.actions")}</span>,
+        meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
         cell: ({ row }) => (
           <span className="flex justify-end gap-1">
             <BoutonPermis
@@ -208,7 +241,6 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
             </BoutonPermis>
           </span>
         ),
-        meta: { classe: BORD_DROIT_TABLEAU },
       }),
     ],
     [t, voitMontants, peutVoirContrats, permis, document, ordreService],

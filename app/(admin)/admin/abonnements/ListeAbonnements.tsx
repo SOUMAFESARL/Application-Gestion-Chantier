@@ -83,51 +83,59 @@ export function ListeAbonnements() {
         colonne.accessor("nomCommercial", {
           id: "client",
           header: t("clients.colonneClient"),
+          meta: { largeur: "principale" },
           cell: ({ row }) => (
             <Link
               href={`/admin/clients/${row.original.id}`}
-              className="flex flex-col items-start no-underline"
+              className="flex w-full min-w-0 flex-col items-start no-underline"
             >
               <TexteTronque
                 texte={row.original.nomCommercial}
+                variante="colonne"
                 dansElementInteractif
                 className="font-semibold text-neutral-900 hover:text-primary-600 hover:underline"
               />
-              <span className="text-xs text-neutral-600">{row.original.slug}</span>
+              <TexteTronque
+                texte={row.original.slug}
+                variante="colonne"
+                dansElementInteractif
+                className="text-xs text-neutral-600"
+              />
             </Link>
           ),
         }),
         colonne.accessor((client) => client.abonnement.plan, {
           id: "plan",
           header: t("clients.colonnePlan"),
-          meta: { classe: "text-neutral-700" },
-          cell: ({ getValue }) => libellePlan(getValue()),
+          meta: { largeur: "moyenne", classe: "text-neutral-700" },
+          cell: ({ getValue }) => <TexteTronque texte={libellePlan(getValue())} variante="colonne" />,
         }),
         colonne.accessor((client) => client.abonnement.statut, {
           id: "statut",
           header: t("clients.colonneStatut"),
+          meta: { largeur: "statut" },
           cell: ({ getValue }) => (
-            <span className={`${BADGE} ${TON_STATUT_ABONNEMENT[getValue()]}`}>
-              {t(`statutAbonnement.${getValue()}`)}
+            <span className={`${BADGE} max-w-full min-w-0 ${TON_STATUT_ABONNEMENT[getValue()]}`}>
+              <TexteTronque texte={t(`statutAbonnement.${getValue()}`)} variante="colonne" />
             </span>
           ),
         }),
         colonne.accessor((client) => client.abonnement.montantMensuelCentimes, {
           id: "montant",
           header: t("fiche.montantMensuel"),
-          meta: { classe: "text-right font-medium tabular-nums text-neutral-900" },
+          meta: { largeur: "montant", classe: "text-right font-medium tabular-nums text-neutral-900" },
           cell: ({ getValue }) => formaterMontant(getValue()),
         }),
         colonne.accessor((client) => client.abonnement.renouvellementAuto, {
           id: "renouvellement",
           header: t("fiche.renouvellementAuto"),
-          meta: { classe: "text-neutral-700" },
+          meta: { largeur: "moyenne", classe: "text-neutral-700" },
           cell: ({ getValue }) => (getValue() ? t("fiche.oui") : t("fiche.non")),
         }),
         colonne.accessor((client) => client.abonnement.dateFin, {
           id: "echeance",
           header: t("fiche.dateFin"),
-          meta: { classe: `${BORD_DROIT_TABLEAU} tabular-nums text-neutral-600` },
+          meta: { largeur: "date", classe: `${BORD_DROIT_TABLEAU} tabular-nums text-neutral-600` },
           cell: ({ getValue }) => {
             const depassee = joursAvant(getValue()) < 0;
             return (

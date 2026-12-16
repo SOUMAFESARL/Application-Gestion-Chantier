@@ -12,15 +12,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  * `--table-cell-secondary-max-width` (180 / 240 px) dans `styles/tokens.css`.
  * Modifier ces jetons met à jour toutes les listes du produit d'un seul geste.
  */
-export const LARGEUR_MAX_CELLULE_LISTE = "max-w-[var(--table-cell-max-width)]";
-export const LARGEUR_MAX_CELLULE_SECONDAIRE = "max-w-[var(--table-cell-secondary-max-width)]";
+export const LARGEUR_MAX_CELLULE_LISTE = "max-w-[min(100%,var(--table-cell-max-width))]";
+export const LARGEUR_MAX_CELLULE_SECONDAIRE = "max-w-[min(100%,var(--table-cell-secondary-max-width))]";
+export const LARGEUR_MAX_CELLULE_COLONNE = "max-w-full";
 
-export type VarianteLargeurTexteTronque = "principale" | "secondaire";
+export type VarianteLargeurTexteTronque = "principale" | "secondaire" | "colonne";
 
 interface PropsTexteTronque {
   /** Texte intégral à afficher sur une ligne, coupé par points de suspension s'il dépasse. */
   texte: string;
-  /** `principale` (480 px sur grand écran) ou `secondaire` (240 px sur grand écran). */
+  /** `principale`, `secondaire` ou `colonne` (borne exacte à 100 % de la colonne fixe). */
   variante?: VarianteLargeurTexteTronque;
   className?: string;
   /**
@@ -90,9 +91,11 @@ export function TexteTronque({
           tabIndex={estTronque && !dansElementInteractif ? 0 : undefined}
           className={cn(
             "inline-block truncate align-bottom",
-            variante === "secondaire"
-              ? LARGEUR_MAX_CELLULE_SECONDAIRE
-              : LARGEUR_MAX_CELLULE_LISTE,
+            variante === "colonne"
+              ? LARGEUR_MAX_CELLULE_COLONNE
+              : variante === "secondaire"
+                ? LARGEUR_MAX_CELLULE_SECONDAIRE
+                : LARGEUR_MAX_CELLULE_LISTE,
             estTronque && !dansElementInteractif && "cursor-help",
             className,
           )}

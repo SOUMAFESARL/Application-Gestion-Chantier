@@ -23,7 +23,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement } from "@/components/ui";
+import { Badge, EtatChargement, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -39,13 +39,6 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { PERMISSIONS, peutCode, useDroits } from "@/features/habilitations";
 import { afficherTelephone, PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
@@ -224,31 +217,32 @@ export function TiroirDetailTiers({
 
   return (
     <>
-      <Sheet open onOpenChange={(ouvert) => !ouvert && onFermer()}>
-        <SheetContent
-          side="right"
-          className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl"
-        >
-          <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
-                <IconeType className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <SheetTitle className="truncate text-lg text-neutral-900">
-                  {tiers.raisonSociale}
-                </SheetTitle>
-                <SheetDescription className="flex flex-wrap items-center gap-2">
-                  <span>{tTypes(tiers.typeTiers)}</span>
-                  <Badge variante={tiers.estActif ? "succes" : "neutre"}>
-                    {tStatuts(tiers.estActif ? "ACTIF" : "INACTIF")}
-                  </Badge>
-                </SheetDescription>
-              </div>
-            </div>
-
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        taille="lg"
+        titre={
+          <span className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-cadre bg-primary-50 text-primary-700">
+              <IconeType className="size-4" aria-hidden="true" />
+            </span>
+            <span className="truncate">{tiers.raisonSociale}</span>
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>{tTypes(tiers.typeTiers)}</span>
+            <Badge variante={tiers.estActif ? "succes" : "neutre"}>
+              {tStatuts(tiers.estActif ? "ACTIF" : "INACTIF")}
+            </Badge>
+          </span>
+        }
+        afficherValidation={false}
+        classeCorps="gap-5"
+        sousEnTete={
+          <div className="border-b border-neutral-200 px-6 pb-4 pt-3">
             {peutEcrire && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
@@ -291,7 +285,7 @@ export function TiroirDetailTiers({
             <div
               role="tablist"
               aria-label={t("ongletsAria")}
-              className="mt-4 grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
+              className="grid grid-cols-3 gap-1 rounded-cadre border border-neutral-200 bg-neutral-100 p-1"
             >
               {(["fiche", "catalogue", "historique"] as const).map((cle) => (
                 <button
@@ -311,9 +305,9 @@ export function TiroirDetailTiers({
                 </button>
               ))}
             </div>
-          </SheetHeader>
-
-          <div className="flex flex-col gap-5 px-6 py-5">
+          </div>
+        }
+      >
             {erreurAction && !confirmationSuppression && (
               <Alert variant="erreur">
                 <AlertCircle aria-hidden="true" />
@@ -695,9 +689,7 @@ export function TiroirDetailTiers({
                 )}
               </section>
             )}
-          </div>
-        </SheetContent>
-      </Sheet>
+      </TiroirFormulaire>
 
       <AlertDialog
         open={confirmationSuppression}
