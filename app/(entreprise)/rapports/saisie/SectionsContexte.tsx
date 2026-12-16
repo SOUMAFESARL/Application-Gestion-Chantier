@@ -7,8 +7,8 @@ import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LONGUEUR_MIN_NOTE } from "@/features/chantier";
 import type { ActivitePreparee, EquipeDuJour, MeteoSuggeree, Prevision } from "@/features/chantier";
 import {
@@ -24,7 +24,6 @@ import {
   BoutonAjout,
   CarteLigne,
   CarteSection,
-  CHAMP,
   ChampPuces,
   ChampTexte,
   PAIRE,
@@ -201,9 +200,19 @@ export function SectionPrevisions({
                   <span className="text-sm font-medium text-neutral-700">
                     {t("previsions.tacheArbre")}
                   </span>
-                  <Select
-                    value={courante?.activiteId || SAISIE_LIBRE}
-                    onValueChange={(choisi) => {
+                  <Combobox
+                    options={[
+                      { valeur: SAISIE_LIBRE, libelle: t("previsions.saisieLibre") },
+                      ...activites.map((act) => ({
+                        valeur: act.activiteId,
+                        libelle: t("avancement.activiteValeur", {
+                          code: act.code,
+                          libelle: act.cheminLibelle || act.libelle,
+                        }),
+                      })),
+                    ]}
+                    valeur={courante?.activiteId || SAISIE_LIBRE}
+                    onChange={(choisi) => {
                       const options = { shouldDirty: true } as const;
                       if (choisi === SAISIE_LIBRE) {
                         setValue(`previsions.${rang}.activiteId`, "", options);
@@ -215,22 +224,8 @@ export function SectionPrevisions({
                         setValue(`previsions.${rang}.activite`, feuille.libelle, options);
                       }
                     }}
-                  >
-                    <SelectTrigger className={cn(CHAMP, "w-full bg-card")}>
-                      <SelectValue placeholder={t("previsions.choisirTache")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={SAISIE_LIBRE}>{t("previsions.saisieLibre")}</SelectItem>
-                      {activites.map((act) => (
-                        <SelectItem key={act.activiteId} value={act.activiteId}>
-                          {t("avancement.activiteValeur", {
-                            code: act.code,
-                            libelle: act.cheminLibelle || act.libelle,
-                          })}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder={t("previsions.choisirTache")}
+                  />
                 </div>
 
                 {equipes.length > 0 && (
@@ -238,9 +233,16 @@ export function SectionPrevisions({
                     <span className="text-sm font-medium text-neutral-700">
                       {t("previsions.equipeConfiguree")}
                     </span>
-                    <Select
-                      value={courante?.equipeId || SAISIE_LIBRE}
-                      onValueChange={(choisi) => {
+                    <Combobox
+                      options={[
+                        { valeur: SAISIE_LIBRE, libelle: t("previsions.saisieLibre") },
+                        ...equipes.map((eq) => ({
+                          valeur: eq.equipeId,
+                          libelle: eq.nom,
+                        })),
+                      ]}
+                      valeur={courante?.equipeId || SAISIE_LIBRE}
+                      onChange={(choisi) => {
                         const options = { shouldDirty: true } as const;
                         if (choisi === SAISIE_LIBRE) {
                           setValue(`previsions.${rang}.equipeId`, "", options);
@@ -252,19 +254,8 @@ export function SectionPrevisions({
                           setValue(`previsions.${rang}.equipe`, eq.nom, options);
                         }
                       }}
-                    >
-                      <SelectTrigger className={cn(CHAMP, "w-full bg-card")}>
-                        <SelectValue placeholder={t("previsions.choisirEquipe")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={SAISIE_LIBRE}>{t("previsions.saisieLibre")}</SelectItem>
-                        {equipes.map((eq) => (
-                          <SelectItem key={eq.equipeId} value={eq.equipeId}>
-                            {eq.nom}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder={t("previsions.choisirEquipe")}
+                    />
                   </div>
                 )}
               </div>

@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -516,20 +517,18 @@ function TiroirArticleCatalogue({
                 <FormLabel>
                   {t("unite")} <Requis />
                 </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                  <FormControl>
-                    <SelectTrigger size="champ" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {UNITES_ARTICLE.map((u) => (
-                      <SelectItem key={u} value={u}>
-                        {libelles.unite(u)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <Combobox
+                    options={UNITES_ARTICLE.map((u) => ({
+                      valeur: u,
+                      libelle: libelles.unite(u),
+                    }))}
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    placeholder={t("unite")}
+                    disabled={enCours}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

@@ -4,13 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import type { Projet } from "@/features/projets/types";
 import { cn } from "@/lib/utils";
 
@@ -73,21 +67,17 @@ export function BarreProjet({
       <label htmlFor="choix-projet" className="shrink-0 text-sm font-medium text-neutral-700">
         {t("choixProjet")}
       </label>
-      <Select value={projetId} onValueChange={onChanger}>
-        <SelectTrigger
-          id="choix-projet"
-          className="h-[var(--input-height-md)] w-80 max-w-full bg-card max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent align="start">
-          {projets.map((projet) => (
-            <SelectItem key={projet.id} value={projet.id}>
-              {projet.nom}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Combobox
+        id="choix-projet"
+        options={projets.map((projet) => ({
+          valeur: projet.id,
+          libelle: projet.nom,
+        }))}
+        valeur={projetId}
+        onChange={onChanger}
+        placeholder={t("choixProjet")}
+        className="w-80 max-w-full max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+      />
     </div>
   );
 }

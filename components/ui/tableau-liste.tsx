@@ -13,8 +13,8 @@ import { DataTable } from "./data-table";
 import type { ColonneDonnees } from "./data-table";
 import { MenuExport } from "./export-tableau";
 import type { ExportTableau } from "./export-tableau";
+import { Combobox, type OptionCombobox } from "./combobox";
 import { Input } from "./input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 export {
   LARGEUR_MAX_CELLULE_LISTE,
   LARGEUR_MAX_CELLULE_SECONDAIRE,
@@ -220,11 +220,9 @@ interface PropsFiltreTableau<V extends string> {
 /**
  * Un filtre de la barre d'outils.
  *
- * `Select` de shadcn plutôt que le `<select>` natif : la liste native est
- * dessinée par le système, donc ni la charte ni la largeur du champ ne
- * l'atteignent — sur Android elle s'ouvre en plein écran, et le chevron y est
- * celui du navigateur. Et un `Select` plutôt que des boutons-bascules : ceux-ci
- * ne tiennent plus sur une ligne passé trois valeurs.
+ * Passe par `Combobox` en taille `sm` : aucune barre de recherche jusqu'à 7
+ * choix au total (« Tous » inclus), puis barre de recherche automatique dès
+ * 8 choix, sur les deux espaces de la plateforme.
  */
 export function FiltreTableau<V extends string>({
   valeur,
@@ -233,26 +231,24 @@ export function FiltreTableau<V extends string>({
   libelleTous,
   options,
 }: PropsFiltreTableau<V>) {
+  const optionsFiltre: OptionCombobox[] = useMemo(
+    () => [
+      { valeur: TOUS, libelle: libelleTous },
+      ...options.map((option) => ({ valeur: option.valeur, libelle: option.libelle })),
+    ],
+    [libelleTous, options],
+  );
+
   return (
-    <Select
-      value={valeur || TOUS}
-      onValueChange={(choisie) => onChangement(choisie === TOUS ? "" : (choisie as V))}
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={libelle}
-        className="min-w-0 flex-1 sm:min-w-44 sm:flex-none"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={TOUS}>{libelleTous}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.valeur} value={option.valeur}>
-            {option.libelle}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Combobox
+      taille="sm"
+      options={optionsFiltre}
+      valeur={valeur || TOUS}
+      onChange={(choisie) => onChangement(choisie === TOUS ? "" : (choisie as V))}
+      placeholder={libelleTous}
+      aria-label={libelle}
+      className="min-w-0 flex-1 bg-card sm:w-auto sm:min-w-44 sm:flex-none"
+      classeMenu="w-auto min-w-(--radix-popover-trigger-width) max-w-80"
+    />
   );
 }

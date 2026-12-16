@@ -375,6 +375,14 @@ Two things that migration surfaced, worth knowing before reading old code:
     d'avancement et tout écart/retard d'avancement passe par `formaterPourcentage`
     et `formaterEcartAvancement` (`lib/format/index.ts`, `UNITE_AVANCEMENT = "%"`) —
     jamais par une clé i18n locale `pts` / `points`.
+14. **Seuil unique de barre de recherche dans les listes (`SEUIL_RECHERCHE_LISTE = 7`) :**
+    toute liste de sélection (fermée, multiple, filtre de tableau ou liste dynamique)
+    passe par `afficherRechercheListe(options.length, saisieLibre)` dans
+    `components/ui/champ-variantes.ts` (`<= 7` options : aucune barre de recherche ;
+    `> 7` options : barre de recherche affichée automatiquement). Seuls `<Select>`
+    les énumérations strictement bornées en code à `<= 7` valeurs et les sélecteurs à
+    saisie/création libre (`libelleSaisieLibre` avec libellé explicite *« Rechercher ou
+    créer… »*) y échappent — zéro exception arbitraire.
 
 ### Skills
 

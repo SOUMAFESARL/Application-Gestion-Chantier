@@ -15,13 +15,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { creerSortieManuelle } from "@/features/stocks/adaptateur";
 import {
@@ -110,20 +103,15 @@ export function TiroirMouvement({
               <FormLabel>
                 {t("chantier")} <Requis />
               </FormLabel>
-              <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                <FormControl>
-                  <SelectTrigger size="champ" className="w-full">
-                    <SelectValue placeholder={t("choisir")} />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {projetsPermis.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.nom}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FormControl>
+                <Combobox
+                  options={projetsPermis.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+                  valeur={field.value}
+                  onChange={field.onChange}
+                  placeholder={t("choisir")}
+                  disabled={enCours}
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

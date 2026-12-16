@@ -7,14 +7,8 @@ import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreationRolePayload } from "../api";
 import { codesDuRole } from "../regles";
@@ -206,18 +200,16 @@ export function ModalNouveauRole({
             <Label htmlFor="role-modele" className="font-normal">
               {t("champModele")}
             </Label>
-            <Select value={modele} onValueChange={copierDepuis}>
-              <SelectTrigger id="role-modele" size="champ" className="w-full data-placeholder:text-neutral-400">
-                <SelectValue placeholder={t("choisirModele")} />
-              </SelectTrigger>
-              <SelectContent>
-                {rolesExistant.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {t("copierDroitsDe", { role: r.libelle })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="role-modele"
+              options={rolesExistant.map((r) => ({
+                valeur: r.id,
+                libelle: t("copierDroitsDe", { role: r.libelle }),
+              }))}
+              valeur={modele}
+              onChange={copierDepuis}
+              placeholder={t("choisirModele")}
+            />
             {nbCodesEcartes > 0 && (
               <div className="mt-1">
                 <Alert variant="information">

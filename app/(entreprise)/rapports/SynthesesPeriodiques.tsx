@@ -6,7 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import {
   moisRecents,
@@ -111,18 +111,16 @@ export function SynthesesPeriodiques({ journal }: { journal: Journal }) {
           <label htmlFor="synthese-chantier" className="text-sm font-medium text-neutral-700">
             {t("chantier")}
           </label>
-          <Select value={projetId} onValueChange={setProjetId}>
-            <SelectTrigger id="synthese-chantier" size="champ" className="w-full">
-              <SelectValue placeholder={t("chantierPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              {chantiers.map((chantier) => (
-                <SelectItem key={chantier.id} value={chantier.id}>
-                  {chantier.nom}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id="synthese-chantier"
+            options={chantiers.map((chantier) => ({
+              valeur: chantier.id,
+              libelle: chantier.nom,
+            }))}
+            valeur={projetId}
+            onChange={setProjetId}
+            placeholder={t("chantierPlaceholder")}
+          />
         </div>
 
         {type === "HEBDOMADAIRE" && (
@@ -130,19 +128,16 @@ export function SynthesesPeriodiques({ journal }: { journal: Journal }) {
             <label htmlFor="synthese-semaine" className="text-sm font-medium text-neutral-700">
               {t("semaineChoix")}
             </label>
-            <Select value={rangSemaine} onValueChange={setRangSemaine}>
-              <SelectTrigger id="synthese-semaine" size="champ" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {semaines.map((semaine, rang) => (
-                  <SelectItem key={semaine.debut} value={String(rang)}>
-                    {libelleSemaine(semaine)}
-                    {!periodeClose(semaine, journal.aujourdhui) && t("suffixeEnCours")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="synthese-semaine"
+              options={semaines.map((semaine, rang) => ({
+                valeur: String(rang),
+                libelle: `${libelleSemaine(semaine)}${!periodeClose(semaine, journal.aujourdhui) ? t("suffixeEnCours") : ""}`,
+              }))}
+              valeur={rangSemaine}
+              onChange={setRangSemaine}
+              placeholder={t("semaineChoix")}
+            />
           </div>
         )}
 
@@ -151,19 +146,17 @@ export function SynthesesPeriodiques({ journal }: { journal: Journal }) {
             <label htmlFor="synthese-mois" className="text-sm font-medium text-neutral-700">
               {t("moisChoix")}
             </label>
-            <Select value={rangMois} onValueChange={setRangMois}>
-              <SelectTrigger id="synthese-mois" size="champ" className="w-full capitalize">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {mois.map((periodeMois, rang) => (
-                  <SelectItem key={periodeMois.debut} value={String(rang)} className="capitalize">
-                    {libelleMois(periodeMois)}
-                    {!periodeClose(periodeMois, journal.aujourdhui) && t("suffixeEnCours")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="synthese-mois"
+              options={mois.map((periodeMois, rang) => ({
+                valeur: String(rang),
+                libelle: `${libelleMois(periodeMois)}${!periodeClose(periodeMois, journal.aujourdhui) ? t("suffixeEnCours") : ""}`,
+              }))}
+              valeur={rangMois}
+              onChange={setRangMois}
+              placeholder={t("moisChoix")}
+              className="capitalize"
+            />
           </div>
         )}
 

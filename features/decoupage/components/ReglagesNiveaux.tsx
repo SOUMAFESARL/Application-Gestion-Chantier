@@ -8,8 +8,8 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
@@ -136,29 +136,27 @@ function LigneNiveau({
         className="w-48"
         disabled={desactive}
       />
-      <Select
-        value={liste ? `${liste.origine}:${liste.id}` : SANS_LISTE}
-        onValueChange={(valeur) => {
+      <Combobox
+        options={[
+          { valeur: SANS_LISTE, libelle: t("sansListe") },
+          ...(liste && !listes.some((l) => l.id === liste.id)
+            ? [{ valeur: `${liste.origine}:${liste.id}`, libelle: liste.libelle }]
+            : []),
+          ...listes.map((l) => ({
+            valeur: `${l.origine}:${l.id}`,
+            libelle: l.libelle,
+          })),
+        ]}
+        valeur={liste ? `${liste.origine}:${liste.id}` : SANS_LISTE}
+        onChange={(valeur) => {
           const choisie = listes.find((l) => `${l.origine}:${l.id}` === valeur);
           setListe(choisie ? { origine: choisie.origine, id: choisie.id, libelle: choisie.libelle } : null);
         }}
+        placeholder={t("sansListe")}
+        aria-label={t("liste")}
+        className="w-56"
         disabled={desactive}
-      >
-        <SelectTrigger className="w-56" aria-label={t("liste")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={SANS_LISTE}>{t("sansListe")}</SelectItem>
-          {liste && !listes.some((l) => l.id === liste.id) && (
-            <SelectItem value={`${liste.origine}:${liste.id}`}>{liste.libelle}</SelectItem>
-          )}
-          {listes.map((l) => (
-            <SelectItem key={`${l.origine}:${l.id}`} value={`${l.origine}:${l.id}`}>
-              {l.libelle}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
         <Checkbox checked={alerter} onCheckedChange={(v) => setAlerter(v === true)} disabled={desactive} />
         {t("alerter")}

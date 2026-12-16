@@ -38,3 +38,15 @@ export function classesChamp({
 } = {}): string {
   return cn(CLASSE_HAUTEUR_CHAMP[taille], CLASSE_LARGEUR_CHAMP[largeur]);
 }
+
+/**
+ * Seuil unique d'affichage de la barre de recherche dans toute liste de choix :
+ * jusqu'à 7 éléments le balayage visuel est immédiat ; à partir de 8 éléments,
+ * la barre de recherche apparaît automatiquement.
+ */
+export const SEUIL_RECHERCHE_LISTE = 7;
+
+/** Indique si une liste de choix doit afficher une zone de recherche. */
+export function afficherRechercheListe(nombreOptions: number, saisieLibre = false): boolean {
+  return saisieLibre || nombreOptions > SEUIL_RECHERCHE_LISTE;
+}

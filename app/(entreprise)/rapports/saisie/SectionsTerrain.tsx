@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -627,8 +628,8 @@ function SelecteurAjout({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="end">
-        <Command>
-          <CommandInput placeholder={recherche} />
+        <Command shouldFilter={afficherRechercheListe(options.length)}>
+          {afficherRechercheListe(options.length) && <CommandInput placeholder={recherche} />}
           <CommandList>
             <CommandEmpty>{aucunResultat}</CommandEmpty>
             <CommandGroup>

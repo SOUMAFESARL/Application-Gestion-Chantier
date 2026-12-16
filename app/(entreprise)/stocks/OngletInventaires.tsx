@@ -6,14 +6,8 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { SessionInventaire } from "@/features/stocks";
 import {
   enregistrerComptage,
@@ -66,18 +60,13 @@ export function OngletInventaires() {
       {projetsInventaire.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Select value={projetOuverture} onValueChange={setProjetOuverture}>
-              <SelectTrigger className="w-64 bg-card">
-                <SelectValue placeholder={t("choisirChantier")} />
-              </SelectTrigger>
-              <SelectContent>
-                {projetsInventaire.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.nom}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              options={projetsInventaire.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+              valeur={projetOuverture}
+              onChange={setProjetOuverture}
+              placeholder={t("choisirChantier")}
+              className="w-64"
+            />
             <Button
               type="button"
               disabled={!projetOuverture}

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -14,13 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { RoleItem } from "../types";
 
 interface Props {
@@ -88,29 +82,21 @@ export function ModalReassignationRole({
                 *
               </span>
             </Label>
-            <Select
-              value={roleCibleId}
-              onValueChange={(valeur) => {
+            <Combobox
+              id="role-remplacement"
+              options={rolesEligibles.map((r) => ({
+                valeur: r.id,
+                libelle: `${r.libelle} (${r.code})`,
+              }))}
+              valeur={roleCibleId}
+              onChange={(valeur) => {
                 setRoleCibleId(valeur);
                 setErreur(null);
               }}
+              placeholder={t("choisirRemplacement")}
               disabled={enCours}
-            >
-              <SelectTrigger
-                id="role-remplacement"
-                className="w-full data-placeholder:text-neutral-400"
-                aria-invalid={Boolean(erreur)}
-              >
-                <SelectValue placeholder={t("choisirRemplacement")} />
-              </SelectTrigger>
-              <SelectContent>
-                {rolesEligibles.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.libelle} ({r.code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-invalid={Boolean(erreur)}
+            />
             {erreur && <span className="text-xs text-erreur">{erreur}</span>}
           </div>
         </div>

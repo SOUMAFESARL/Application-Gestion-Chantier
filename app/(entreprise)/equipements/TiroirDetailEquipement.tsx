@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
@@ -380,20 +381,17 @@ export function TiroirDetailEquipement({
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>{t("chantier")}</FormLabel>
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <FormControl>
-                                <SelectTrigger size="champ" className="w-full">
-                                  <SelectValue placeholder={t("choisirChantier")} />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {(requeteProjets.data ?? []).map((p) => (
-                                  <SelectItem key={p.id} value={p.id}>
-                                    {p.nom}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <FormControl>
+                              <Combobox
+                                options={(requeteProjets.data ?? []).map((p) => ({
+                                  valeur: p.id,
+                                  libelle: p.nom,
+                                }))}
+                                valeur={field.value}
+                                onChange={field.onChange}
+                                placeholder={t("choisirChantier")}
+                              />
+                            </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}

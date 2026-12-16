@@ -3830,7 +3830,8 @@
     },
     "referentiels": {
       "selectionner": "Sélectionner…",
-      "rechercher": "Rechercher ou saisir…",
+      "rechercher": "Rechercher ou créer…",
+      "rechercherSeul": "Rechercher…",
       "aucun": "Aucun résultat.",
       "ajouter": "Ajouter « {saisie} » à la liste",
       "groupeEntreprise": "Ajoutés par l’entreprise",
@@ -3950,7 +3951,7 @@
     "libelleDefaut": "Ville / Commune",
     "optionPersonnalisee": "Autre localité — saisie libre…",
     "placeholderPersonnalise": "Nom de la localité",
-    "rechercher": "Rechercher une ville ou une commune…",
+    "rechercher": "Rechercher ou créer une ville…",
     "utiliserSaisie": "Utiliser « {saisie} »"
   },
   "reglageDocuments": {
@@ -5332,10 +5333,12 @@
   },
   "uiGenerique": {
     "annuler": "Annuler",
+    "aucunResultatListe": "Aucun résultat.",
     "basculerBarreLaterale": "Basculer la barre latérale",
     "fermer": "Fermer",
     "menuMobile": "Menu",
     "navigationMobile": "Navigation de l’application",
+    "rechercherListe": "Rechercher…",
     "tiroirAbandon": {
       "continuer": "Continuer la saisie",
       "message": "Les modifications non enregistrées dans ce formulaire seront perdues.",
@@ -6721,7 +6724,7 @@
   },
   "tiersAjoutRapide": {
     "selectionner": "Sélectionner…",
-    "rechercher": "Rechercher ou saisir un nom…",
+    "rechercher": "Rechercher ou créer…",
     "aucun": "Aucun résultat.",
     "ajouter": "Ajouter « {saisie} »",
     "titreDefaut": "Nouveau partenaire",

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { EtatChargement, EtatErreur, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { aideColonnes } from "@/components/ui/data-table";
 import {
   Dialog,
@@ -20,7 +21,6 @@ import {
 } from "@/components/ui/dialog";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { BoutonPermis, PERMISSIONS, peutDesignerChefProjet, useDroits } from "@/features/habilitations";
@@ -387,51 +387,41 @@ export function TiroirAffectationCollaborateur({
       libelleValider={affectation ? t("enregistrer") : t("affecter")}
     >
           {!affectation && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-              {t("champCollaborateur")}
-              <Select
-                value={utilisateurId}
-                onValueChange={(valeur) => {
+            <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+              <span>{t("champCollaborateur")}</span>
+              <Combobox
+                options={proposes.map((candidat) => ({
+                  valeur: candidat.id,
+                  libelle: t("candidat", { nom: candidat.nom, role: candidat.role }),
+                }))}
+                valeur={utilisateurId}
+                onChange={(valeur) => {
                   setUtilisateurId(valeur);
                   // Par défaut, le rôle sur le projet est celui de la plateforme.
                   const candidat = candidats.data?.find((c) => c.id === valeur);
                   if (candidat && !role) setRole(candidat.roleCode);
                 }}
-              >
-                <SelectTrigger size="champ" className="w-full">
-                  <SelectValue placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {proposes.map((candidat) => (
-                    <SelectItem key={candidat.id} value={candidat.id}>
-                      {t("candidat", { nom: candidat.nom, role: candidat.role })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+                placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")}
+              />
+            </div>
           )}
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            {t("champRole")}
-            <Select value={role} onValueChange={setRole}>
-              <SelectTrigger size="champ" className="w-full">
-                <SelectValue placeholder={t("choisirRole")} />
-              </SelectTrigger>
-              <SelectContent>
-                {rolesProposes.map((r) => (
-                  <SelectItem key={r.id} value={r.code.toUpperCase()}>
-                    {r.libelle}
-                    {r.unique_par_projet ? ` — ${t("unique")}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+            <span>{t("champRole")}</span>
+            <Combobox
+              options={rolesProposes.map((r) => ({
+                valeur: r.code.toUpperCase(),
+                libelle: `${r.libelle}${r.unique_par_projet ? ` — ${t("unique")}` : ""}`,
+              }))}
+              valeur={role}
+              onChange={setRole}
+              placeholder={t("choisirRole")}
+            />
             <span className="text-xs font-normal text-neutral-500">
               {candidatChoisi
                 ? t("aideRoleAvecPlateforme", { role: candidatChoisi.role })
                 : t("aideRole")}
             </span>
-          </label>
+          </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-neutral-700">{t("champPerimetre")}</span>
             {projet.decoupageCree ? (
@@ -509,21 +499,18 @@ export function FenetreRemplacement({
           </DialogTitle>
           <DialogDescription>{t("descriptionRemplacement")}</DialogDescription>
         </DialogHeader>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-          {t("champNouveauTitulaire")}
-          <Select value={utilisateurId} onValueChange={setUtilisateurId}>
-            <SelectTrigger size="champ" className="w-full">
-              <SelectValue placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")} />
-            </SelectTrigger>
-            <SelectContent>
-              {proposes.map((candidat) => (
-                <SelectItem key={candidat.id} value={candidat.id}>
-                  {t("candidat", { nom: candidat.nom, role: candidat.role })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+          <span>{t("champNouveauTitulaire")}</span>
+          <Combobox
+            options={proposes.map((candidat) => ({
+              valeur: candidat.id,
+              libelle: t("candidat", { nom: candidat.nom, role: candidat.role }),
+            }))}
+            valeur={utilisateurId}
+            onChange={setUtilisateurId}
+            placeholder={candidats.isPending ? t("chargement") : t("choisirCollaborateur")}
+          />
+        </div>
         <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
           <span>{t("champDateChangement")}</span>
           <SelecteurDate

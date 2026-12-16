@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -539,8 +540,10 @@ function ChampIntituleNoeud({
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-72 p-0" align="end">
-            <Command>
-              <CommandInput placeholder={libelles.rechercherValeur} />
+            <Command shouldFilter={afficherRechercheListe(liste.valeurs.length)}>
+              {afficherRechercheListe(liste.valeurs.length) && (
+                <CommandInput placeholder={libelles.rechercherValeur} />
+              )}
               <CommandList>
                 <CommandEmpty>{libelles.aucuneValeur}</CommandEmpty>
                 {groupes.map(([groupe, entrees]) => (

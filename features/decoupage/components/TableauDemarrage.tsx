@@ -22,6 +22,7 @@ import { Badge, EtatChargement, EtatErreur, TiroirFormulaire } from "@/component
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -31,16 +32,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
@@ -494,55 +485,43 @@ function EditeurTableau({
         </header>
 
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-64 flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            {t("modele")}
-            <Select value={valeurModele} onValueChange={choisirModele} disabled={enCours}>
-              <SelectTrigger className="w-full min-w-64">
-                <SelectValue placeholder={t("modeleAucun")} />
-              </SelectTrigger>
-              <SelectContent>
-                {!initial.modele && <SelectItem value={MODELE_DEFAUT}>{t("modeleAucun")}</SelectItem>}
-                {initial.modele && !modeleInitialPresent && (
-                  <SelectItem value={valeurModele}>{initial.modele.nom}</SelectItem>
-                )}
-                {modelesEntreprise.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>{t("groupeModelesEntreprise")}</SelectLabel>
-                    {modelesEntreprise.map((m) => (
-                      <SelectItem key={`${m.origine}:${m.id}`} value={`${m.origine}:${m.id}`}>
-                        {m.nomAffiche}
-                        {m.niveaux.length > 0 ? t("niveauxModele", { niveaux: m.niveaux.join(" → ") }) : ""}
-                        {m.parDefaut
-                          ? ` — ${t("modeleParDefaut")}`
-                          : m.pourCeType
-                            ? ` — ${t("modelePourCeType")}`
-                            : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-                {modelesEntreprise.length > 0 && modelesPlateforme.length > 0 && (
-                  <SelectSeparator />
-                )}
-                {modelesPlateforme.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>{t("groupeModelesPlateforme")}</SelectLabel>
-                    {modelesPlateforme.map((m) => (
-                      <SelectItem key={`${m.origine}:${m.id}`} value={`${m.origine}:${m.id}`}>
-                        {m.nomAffiche}
-                        {m.niveaux.length > 0 ? t("niveauxModele", { niveaux: m.niveaux.join(" → ") }) : ""}
-                        {m.parDefaut
-                          ? ` — ${t("modeleParDefaut")}`
-                          : m.pourCeType
-                            ? ` — ${t("modelePourCeType")}`
-                            : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-              </SelectContent>
-            </Select>
-          </label>
+          <div className="flex min-w-64 flex-col gap-1.5 text-sm font-medium text-neutral-700">
+            <span>{t("modele")}</span>
+            <Combobox
+              className="min-w-64"
+              options={[
+                ...(!initial.modele
+                  ? [{ valeur: MODELE_DEFAUT, libelle: t("modeleAucun") }]
+                  : []),
+                ...(initial.modele && !modeleInitialPresent
+                  ? [{ valeur: valeurModele, libelle: initial.modele.nom }]
+                  : []),
+                ...[
+                  [modelesEntreprise, t("groupeModelesEntreprise")] as const,
+                  [modelesPlateforme, t("groupeModelesPlateforme")] as const,
+                ].flatMap(([groupeModeles, titreGroupe]) =>
+                  groupeModeles.map((m) => ({
+                    valeur: `${m.origine}:${m.id}`,
+                    libelle: `${m.nomAffiche}${
+                      m.niveaux.length > 0 ? t("niveauxModele", { niveaux: m.niveaux.join(" → ") }) : ""
+                    }${
+                      m.parDefaut
+                        ? ` — ${t("modeleParDefaut")}`
+                        : m.pourCeType
+                          ? ` — ${t("modelePourCeType")}`
+                          : ""
+                    }`,
+                    groupe: titreGroupe,
+                  }))
+                ),
+              ]}
+              valeur={valeurModele}
+              onChange={choisirModele}
+              disabled={enCours}
+              placeholder={t("modeleAucun")}
+              aria-label={t("modele")}
+            />
+          </div>
 
           <div className="ml-auto flex flex-wrap gap-2">
             <input
@@ -858,9 +837,24 @@ function ReglageNiveaux({
                 onChange={(evenement) => onModifier(index, { libelle: evenement.target.value })}
                 disabled={desactive}
               />
-              <Select
-                value={niveau.liste ? `${niveau.liste.origine}:${niveau.liste.id}` : SANS_LISTE}
-                onValueChange={(valeur) => {
+              <Combobox
+                options={[
+                  { valeur: SANS_LISTE, libelle: t("sansListe") },
+                  ...(niveau.liste && !listes.some((l) => l.id === niveau.liste?.id)
+                    ? [
+                        {
+                          valeur: `${niveau.liste.origine}:${niveau.liste.id}`,
+                          libelle: niveau.liste.libelle,
+                        },
+                      ]
+                    : []),
+                  ...listes.map((liste) => ({
+                    valeur: `${liste.origine}:${liste.id}`,
+                    libelle: liste.libelle,
+                  })),
+                ]}
+                valeur={niveau.liste ? `${niveau.liste.origine}:${niveau.liste.id}` : SANS_LISTE}
+                onChange={(valeur) => {
                   if (valeur === SANS_LISTE) {
                     onModifier(index, { liste: null });
                     return;
@@ -873,24 +867,9 @@ function ReglageNiveaux({
                   }
                 }}
                 disabled={desactive}
-              >
-                <SelectTrigger size="champ" className="w-full" aria-label={t("niveauListe")}>
-                  <SelectValue placeholder={t("sansListe")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={SANS_LISTE}>{t("sansListe")}</SelectItem>
-                  {niveau.liste && !listes.some((l) => l.id === niveau.liste?.id) && (
-                    <SelectItem value={`${niveau.liste.origine}:${niveau.liste.id}`}>
-                      {niveau.liste.libelle}
-                    </SelectItem>
-                  )}
-                  {listes.map((liste) => (
-                    <SelectItem key={`${liste.origine}:${liste.id}`} value={`${liste.origine}:${liste.id}`}>
-                      {liste.libelle}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={t("sansListe")}
+                aria-label={t("niveauListe")}
+              />
               <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
                 <Checkbox
                   checked={niveau.alerter}

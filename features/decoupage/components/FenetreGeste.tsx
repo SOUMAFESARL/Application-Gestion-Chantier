@@ -10,7 +10,9 @@ import { toast } from "sonner";
 import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Command,
   CommandEmpty,
@@ -338,8 +340,10 @@ function ChampIntituleCase({
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0" align="end">
-          <Command>
-            <CommandInput placeholder={t("rechercherDansListe")} />
+          <Command shouldFilter={afficherRechercheListe(liste.valeurs.length)}>
+            {afficherRechercheListe(liste.valeurs.length) && (
+              <CommandInput placeholder={t("rechercherDansListe")} />
+            )}
             <CommandList>
               <CommandEmpty>{t("aucuneValeur")}</CommandEmpty>
               {groupes.map(([groupe, entrees]) => (
@@ -752,18 +756,15 @@ function FenetrePlanification({ projet, cible, onFermer }: { projet: Projet; cib
             </AlertDescription>
           </Alert>
           <Champ libelle={t("champs.motifReport")}>
-            <Select value={motifId} onValueChange={setMotifId}>
-              <SelectTrigger size="champ" className="w-full">
-                <SelectValue placeholder={t("champs.choisirMotif")} />
-              </SelectTrigger>
-              <SelectContent>
-                {(motifs.data ?? []).map((motif) => (
-                  <SelectItem key={motif.id} value={motif.id}>
-                    {motif.libelle}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              options={(motifs.data ?? []).map((motif) => ({
+                valeur: motif.id,
+                libelle: motif.libelle,
+              }))}
+              valeur={motifId}
+              onChange={setMotifId}
+              placeholder={t("champs.choisirMotif")}
+            />
           </Champ>
           <Champ libelle={t("champs.justification")} aide={t("planification.justificationAide")}>
             <Textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3} />
