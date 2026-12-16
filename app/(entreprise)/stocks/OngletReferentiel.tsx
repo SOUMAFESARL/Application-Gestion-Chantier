@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Package, Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
+import { Package, Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { Badge, EtatVide, TexteTronque } from "@/components/ui";
+import { Badge, EtatVide, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,13 +37,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   BORD_DROIT_TABLEAU,
   RechercheTableau,
   TableauListe,
@@ -67,9 +60,6 @@ import { formaterMontant, formaterQuantite } from "@/lib/format";
 import {
   Requis,
   SEP,
-  TIROIR_CORPS,
-  TIROIR_ENTETE,
-  TIROIR_PIED,
   useLibellesArticle,
 } from "./composants";
 import { useEcriture, useStock } from "./contexte";
@@ -369,7 +359,6 @@ function TiroirArticleCatalogue({
   const t = useTranslations("stocks.referentiel.tiroir");
   const libelles = useLibellesArticle();
   const ecrire = useEcriture();
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   const form = useForm<FormulaireArticle>({
     resolver: zodResolver(schemaArticle),
@@ -401,15 +390,6 @@ function TiroirArticleCatalogue({
 
   const enCours = form.formState.isSubmitting;
 
-  function demanderFermeture() {
-    if (enCours) return;
-    if (form.formState.isDirty) {
-      setConfirmAbandon(true);
-      return;
-    }
-    onFermer();
-  }
-
   async function soumettre(v: FormulaireArticle) {
     const pu = Number((v.prixUnitaireIndicatifFcfa || "").replace(/\s+/g, ""));
     const payload = {
@@ -434,196 +414,175 @@ function TiroirArticleCatalogue({
   }
 
   return (
-    <>
-      <Sheet open onOpenChange={(o) => !o && demanderFermeture()}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className={TIROIR_ENTETE}>
-            <SheetTitle>{article ? t("titreModification") : t("titreCreation")}</SheetTitle>
-          </SheetHeader>
+    <Form {...form} preRempli={article !== null}>
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        modifie={form.formState.isDirty}
+        confirmationAbandon={{
+          titre: t("abandonTitre"),
+          message: t("abandonMessage"),
+          continuer: t("continuerEdition"),
+          quitter: t("quitterSansEnregistrer"),
+        }}
+        taille="md"
+        titre={article ? t("titreModification") : t("titreCreation")}
+        formId={FORM_ARTICLE}
+        onSubmit={form.handleSubmit(soumettre)}
+        enCours={enCours}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("code")} <Requis />
+                </FormLabel>
+                <FormControl>
+                  <Input {...field} maxLength={50} disabled={enCours} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="famille"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("famille")}</FormLabel>
+                <FormControl>
+                  <Input {...field} maxLength={100} disabled={enCours} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
 
-          <Form {...form}>
-            <form
-              id={FORM_ARTICLE}
-              onSubmit={form.handleSubmit(soumettre)}
-              noValidate
-              className={TIROIR_CORPS}
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="code"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("code")} <Requis />
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} maxLength={50} disabled={enCours} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="famille"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("famille")}</FormLabel>
-                      <FormControl>
-                        <Input {...field} maxLength={100} disabled={enCours} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+        <FormField
+          control={form.control}
+          name="designation"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                {t("designation")} <Requis />
+              </FormLabel>
+              <FormControl>
+                <Input {...field} maxLength={200} disabled={enCours} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-              <FormField
-                control={form.control}
-                name="designation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t("designation")} <Requis />
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} maxLength={200} disabled={enCours} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="categorie"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("categorie")} <Requis />
+                </FormLabel>
+                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
+                  <FormControl>
+                    <SelectTrigger size="champ" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {CATEGORIES_ARTICLE.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {libelles.categorie(c)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="categorie"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("categorie")} <Requis />
-                      </FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                        <FormControl>
-                          <SelectTrigger size="champ" className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {CATEGORIES_ARTICLE.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {libelles.categorie(c)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+          <FormField
+            control={form.control}
+            name="uniteMesure"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("unite")} <Requis />
+                </FormLabel>
+                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
+                  <FormControl>
+                    <SelectTrigger size="champ" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {UNITES_ARTICLE.map((u) => (
+                      <SelectItem key={u} value={u}>
+                        {libelles.unite(u)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
 
-                <FormField
-                  control={form.control}
-                  name="uniteMesure"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("unite")} <Requis />
-                      </FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                        <FormControl>
-                          <SelectTrigger size="champ" className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {UNITES_ARTICLE.map((u) => (
-                            <SelectItem key={u} value={u}>
-                              {libelles.unite(u)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="seuilDefaut"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("seuil")} <Requis />
+                </FormLabel>
+                <FormControl>
+                  <Input {...field} inputMode="decimal" disabled={enCours} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {voirMontants && (
+            <FormField
+              control={form.control}
+              name="prixUnitaireIndicatifFcfa"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("prix")}</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="number" min={0} disabled={enCours} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+        </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="seuilDefaut"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("seuil")} <Requis />
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} inputMode="decimal" disabled={enCours} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                {voirMontants && (
-                  <FormField
-                    control={form.control}
-                    name="prixUnitaireIndicatifFcfa"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("prix")}</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" min={0} disabled={enCours} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-              </div>
-
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("description")}</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} rows={2} disabled={enCours} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </form>
-          </Form>
-
-          <SheetFooter className={TIROIR_PIED}>
-            <Button type="button" variant="outline" onClick={demanderFermeture} disabled={enCours}>
-              {t("annuler")}
-            </Button>
-            <Button type="submit" form={FORM_ARTICLE} disabled={enCours}>
-              {enCours && <LoaderCircle className="animate-spin" />}
-              <span>{t("enregistrer")}</span>
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      <AlertDialog open={confirmAbandon} onOpenChange={setConfirmAbandon}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("abandonTitre")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("abandonMessage")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("continuerEdition")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onFermer}>{t("quitterSansEnregistrer")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("description")}</FormLabel>
+              <FormControl>
+                <Textarea {...field} rows={2} disabled={enCours} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TiroirFormulaire>
+    </Form>
   );
 }

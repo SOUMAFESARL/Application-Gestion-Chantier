@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { EtatChargement, EtatErreur, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -21,7 +21,6 @@ import {
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { BoutonPermis, PERMISSIONS, peutDesignerChefProjet, useDroits } from "@/features/habilitations";
@@ -362,17 +361,31 @@ export function TiroirAffectationCollaborateur({
   });
 
   const candidatChoisi = candidats.data?.find((c) => c.id === utilisateurId);
+  const perimetresInitiaux = affectation?.perimetres.map((c) => c.id) ?? [];
+  const modifie = affectation
+    ? role !== affectation.roleProjet ||
+      perimetres.length !== perimetresInitiaux.length ||
+      perimetres.some((id, i) => id !== perimetresInitiaux[i])
+    : Boolean(utilisateurId || role !== roleInitial || perimetres.length > 0);
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="text-lg text-neutral-900">
-            {affectation ? t("titreModification", { nom: affectation.utilisateur.nomComplet }) : t("titreAffectation")}
-          </SheetTitle>
-          <SheetDescription>{t("sousTitre")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col gap-4 px-6 py-5">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="lg"
+      titre={
+        affectation
+          ? t("titreModification", { nom: affectation.utilisateur.nomComplet })
+          : t("titreAffectation")
+      }
+      description={t("sousTitre")}
+      onValider={() => ecriture.mutate()}
+      enCours={ecriture.isPending}
+      desactiverValidation={(!affectation && !utilisateurId) || !role}
+      libelleAnnuler={t("annuler")}
+      libelleValider={affectation ? t("enregistrer") : t("affecter")}
+    >
           {!affectation && (
             <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
               {t("champCollaborateur")}
@@ -432,18 +445,7 @@ export function TiroirAffectationCollaborateur({
               <AlertDescription>{erreur}</AlertDescription>
             </Alert>
           )}
-        </div>
-        <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Button variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
-            {t("annuler")}
-          </Button>
-          <Button onClick={() => ecriture.mutate()} disabled={ecriture.isPending || (!affectation && !utilisateurId) || !role}>
-            {ecriture.isPending && <LoaderCircle className="animate-spin" />}
-            {affectation ? t("enregistrer") : t("affecter")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }
 

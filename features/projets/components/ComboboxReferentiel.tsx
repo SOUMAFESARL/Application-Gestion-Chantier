@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 import { toast } from "sonner";
 
+import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { ErreurApi } from "@/lib/api";
 
@@ -22,6 +23,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
   valeurPar: "code" | "libelle";
   valeur: string;
   onChange: (valeur: string) => void;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**

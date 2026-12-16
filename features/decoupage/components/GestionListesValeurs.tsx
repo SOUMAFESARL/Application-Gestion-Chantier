@@ -6,18 +6,11 @@ import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -527,19 +520,25 @@ export function GestionListesValeurs() {
       )}
 
       {/* Tiroir de création ou modification d'une liste */}
-      <Sheet
-        open={modaleListe !== null}
-        onOpenChange={(ouvert) => {
-          if (!ouvert && !enregistrementListe.isPending) setModaleListe(null);
-        }}
+      <TiroirFormulaire
+        ouverte={modaleListe !== null}
+        onFermer={() => setModaleListe(null)}
+        modifie={
+          modaleListe?.mode === "modifier"
+            ? libelleListe !== modaleListe.liste.libelle ||
+              descriptionListe !== modaleListe.liste.description
+            : Boolean(libelleListe.trim() || descriptionListe.trim() || valeursInitiales.trim())
+        }
+        taille="md"
+        titre={
+          modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")
+        }
+        onValider={() => enregistrementListe.mutate()}
+        enCours={enregistrementListe.isPending}
+        desactiverValidation={!libelleListe.trim()}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
       >
-        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <SheetHeader className="border-b border-border px-6 py-4">
-            <SheetTitle>
-              {modaleListe?.mode === "modifier" ? t("titreModifierListe") : t("titreCreerListe")}
-            </SheetTitle>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
             <ChampFormulaire
               libelle={t("champLibelleListe")}
               placeholder={t("placeholderLibelleListe")}
@@ -577,27 +576,7 @@ export function GestionListesValeurs() {
                 <AlertDescription>{erreurModaleListe}</AlertDescription>
               </Alert>
             )}
-          </div>
-          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setModaleListe(null)}
-              disabled={enregistrementListe.isPending}
-            >
-              {t("annuler")}
-            </Button>
-            <Button
-              type="button"
-              enCours={enregistrementListe.isPending}
-              disabled={!libelleListe.trim() || enregistrementListe.isPending}
-              onClick={() => enregistrementListe.mutate()}
-            >
-              {t("enregistrer")}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      </TiroirFormulaire>
 
       {/* Modale de suppression d'une liste */}
       <DialogueConfirmation

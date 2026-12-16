@@ -18,7 +18,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,14 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
@@ -720,16 +712,19 @@ function EditeurTableau({
         </DialogContent>
       </Dialog>
 
-      <Sheet
-        open={modaleModeleOuverte}
-        onOpenChange={(ouvert) => !ouvert && !sauvegardeModele.isPending && setModaleModeleOuverte(false)}
+      <TiroirFormulaire
+        ouverte={modaleModeleOuverte}
+        onFermer={() => setModaleModeleOuverte(false)}
+        modifie={Boolean(nomNouveauModele.trim() || descriptionNouveauModele.trim() || parDefautCeType)}
+        taille="md"
+        titre={t("enregistrerCommeModeleTitre")}
+        description={t("enregistrerCommeModeleDescription")}
+        onValider={() => sauvegardeModele.mutate()}
+        enCours={sauvegardeModele.isPending}
+        desactiverValidation={!nomNouveauModele.trim()}
+        libelleAnnuler={t("garderSaisie")}
+        libelleValider={t("confirmerEnregistrerModele")}
       >
-        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <SheetHeader className="border-b border-border px-6 py-4">
-            <SheetTitle>{t("enregistrerCommeModeleTitre")}</SheetTitle>
-            <SheetDescription>{t("enregistrerCommeModeleDescription")}</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
             <label className="flex flex-col gap-1 text-sm font-medium text-neutral-800">
               {t("nomModele")}
               <Input
@@ -760,25 +755,7 @@ function EditeurTableau({
                 <span>{t("parDefautPourCeType")}</span>
               </label>
             )}
-          </div>
-          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-            <Button
-              variant="outline"
-              disabled={sauvegardeModele.isPending}
-              onClick={() => setModaleModeleOuverte(false)}
-            >
-              {t("garderSaisie")}
-            </Button>
-            <Button
-              disabled={!nomNouveauModele.trim() || sauvegardeModele.isPending}
-              onClick={() => sauvegardeModele.mutate()}
-            >
-              {sauvegardeModele.isPending && <LoaderCircle className="animate-spin" />}
-              {t("confirmerEnregistrerModele")}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      </TiroirFormulaire>
     </div>
   );
 }

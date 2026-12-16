@@ -5,6 +5,11 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type Ref } from "react";
 
 import {
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes";
+import {
   Command,
   CommandEmpty,
   CommandGroup,
@@ -51,6 +56,8 @@ interface Props {
   className?: string;
   /** Accès au champ du numéro — pour lui donner le focus après l'ajout d'une ligne. */
   refChamp?: Ref<HTMLInputElement>;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -85,6 +92,8 @@ export function ChampTelephone({
   international = false,
   className,
   refChamp,
+  taille = "md",
+  largeur = "pleine",
 }: Props) {
   const t = useTranslations("telephone");
   const idAuto = useId();
@@ -154,7 +163,8 @@ export function ChampTelephone({
       <div
         data-champ=""
         className={cn(
-          "flex h-[var(--input-height)] items-stretch overflow-hidden rounded-md border border-input bg-card",
+          classesChamp({ taille, largeur }),
+          "flex max-w-full min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-card",
           "transition-[border-color,box-shadow]",
           "focus-within:border-primary-500 focus-within:shadow-[var(--shadow-focus)]",
           enErreur && "border-erreur",
@@ -238,7 +248,7 @@ export function ChampTelephone({
         <input
           id={identifiant}
           ref={refChamp}
-          className="min-w-0 flex-1 border-0 bg-transparent px-[var(--input-padding-x)] text-base tracking-[0.02em] text-neutral-900 tabular-nums outline-none disabled:cursor-not-allowed disabled:text-neutral-500"
+          className="min-w-0 flex-1 border-0 bg-transparent px-[var(--input-padding-x)] text-base tracking-[0.02em] text-neutral-900 text-ellipsis tabular-nums outline-none disabled:cursor-not-allowed disabled:text-neutral-500"
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"

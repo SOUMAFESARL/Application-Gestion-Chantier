@@ -9,6 +9,7 @@ import type { ComponentProps } from "react";
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import {
   Dialog,
@@ -42,6 +43,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
   onChange: (valeur: string) => void;
   /** Le pays propose pour le telephone d'un tiers ajoute. */
   paysDefaut: string;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**

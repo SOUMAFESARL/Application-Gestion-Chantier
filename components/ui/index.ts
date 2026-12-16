@@ -7,6 +7,13 @@ export type { VarianteBadge } from "./Badge";
 
 export { ChampFormulaire } from "./champ-formulaire";
 
+export {
+  CLASSE_HAUTEUR_CHAMP,
+  CLASSE_LARGEUR_CHAMP,
+  classesChamp,
+} from "./champ-variantes";
+export type { LargeurChamp, TailleChamp } from "./champ-variantes";
+
 export { DialogueConfirmation } from "./dialogue-confirmation";
 
 export { EtatChargement, EtatErreur, EtatVide } from "./Etats";
@@ -19,3 +26,10 @@ export {
   TexteTronque,
 } from "./texte-tronque";
 export type { VarianteLargeurTexteTronque } from "./texte-tronque";
+
+export { TiroirFormulaire } from "./tiroir-formulaire";
+export type {
+  PropsTiroirFormulaire,
+  TailleTiroir,
+  TextesAbandonTiroir,
+} from "./tiroir-formulaire";

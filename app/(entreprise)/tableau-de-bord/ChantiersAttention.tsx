@@ -177,7 +177,7 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
   const hrefAction = peutLireAlertes ? "/projets/alertes" : "/projets?statut=EN_RETARD";
 
   return (
-    <Card className="flex h-full min-w-0 flex-col gap-4 overflow-hidden">
+    <Card className="flex h-full min-w-0 flex-col gap-4">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre-interne bg-avertissement-fond text-avertissement">
@@ -295,10 +295,21 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
-            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0 overflow-hidden">
-              <ChartContainer config={chartConfig} className="aspect-auto h-full w-full">
+            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0">
+              <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center px-7 text-center">
+                <span className="text-lg font-bold leading-tight text-neutral-900 tabular-nums">
+                  {totalSuivis}
+                </span>
+                <span className="mt-0.5 line-clamp-2 text-[11px] font-medium text-muted-foreground">
+                  {t("centreSuivis", { n: totalSuivis })}
+                </span>
+              </div>
+
+              <ChartContainer config={chartConfig} className="relative z-10 aspect-auto h-full w-full">
                 <PieChart>
                   <ChartTooltip
+                    allowEscapeViewBox={{ x: true, y: true }}
+                    wrapperStyle={{ zIndex: 30, pointerEvents: "none" }}
                     content={
                       <ChartTooltipContent
                         masquerEtiquette
@@ -329,6 +340,11 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
                     animationBegin={0}
                     animationDuration={DUREE_ANIMATION_MS}
                     animationEasing={EASING_GRAPHIQUE}
+                    onMouseEnter={(_donnees, index) => {
+                      const cible = tranchesPie[index];
+                      if (cible) setSurvolCle(cible.cle);
+                    }}
+                    onMouseLeave={() => setSurvolCle(null)}
                     onClick={(_donnees, index) => {
                       const cible = tranchesPie[index];
                       if (cible) ouvrirTranche(cible);
@@ -345,18 +361,9 @@ export function ChantiersAttention({ chantiers, alertes, peutLireAlertes }: Prop
                   </Pie>
                 </PieChart>
               </ChartContainer>
-
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
-                <span className="text-lg font-bold leading-tight text-neutral-900 tabular-nums">
-                  {totalSuivis}
-                </span>
-                <span className="mt-0.5 line-clamp-2 text-[11px] font-medium text-muted-foreground">
-                  {t("centreSuivis", { n: totalSuivis })}
-                </span>
-              </div>
             </div>
 
-            <ul className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
+            <ul className="m-0 flex w-full min-w-0 flex-1 list-none flex-col gap-1.5 p-0">
               {tranches.map((tranche) => {
                 const cliquable = tranche.nombre > 0;
                 return (

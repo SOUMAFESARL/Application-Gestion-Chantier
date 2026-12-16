@@ -5331,10 +5331,17 @@
     "maximumAtteint": "{max, plural, one {# fichier} other {# fichiers}} au plus : les fichiers en trop ont été écartés."
   },
   "uiGenerique": {
+    "annuler": "Annuler",
     "basculerBarreLaterale": "Basculer la barre latérale",
     "fermer": "Fermer",
     "menuMobile": "Menu",
-    "navigationMobile": "Navigation de l’application"
+    "navigationMobile": "Navigation de l’application",
+    "tiroirAbandon": {
+      "continuer": "Continuer la saisie",
+      "message": "Les modifications non enregistrées dans ce formulaire seront perdues.",
+      "quitter": "Quitter sans enregistrer",
+      "titre": "Quitter sans enregistrer ?"
+    }
   },
   "journal": {
     "titre": "Journal de chantier",

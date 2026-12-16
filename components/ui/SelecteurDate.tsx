@@ -7,7 +7,13 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TexteTronque } from "@/components/ui/texte-tronque";
 import { LOCALE_CALENDRIER } from "@/i18n/langue";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +60,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "o
    * le calendrier sous le clic.
    */
   onBlur?: () => void;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -77,6 +85,8 @@ export function SelecteurDate({
   auPlusTot,
   auPlusTard,
   classeCalendrier,
+  taille = "md",
+  largeur = "pleine",
   className,
   disabled,
   onBlur,
@@ -100,6 +110,10 @@ export function SelecteurDate({
     ...(finBorne ? [{ after: finBorne }] : []),
   ];
 
+  const texteAffiche = date
+    ? format(date, FORMAT_AFFICHAGE, { locale: LOCALE_CALENDRIER })
+    : placeholder;
+
   return (
     <Popover open={ouvert} onOpenChange={changerOuverture}>
       <PopoverTrigger asChild>
@@ -112,7 +126,8 @@ export function SelecteurDate({
             if (!ouvert) onBlur?.();
           }}
           className={cn(
-            "h-[var(--input-height)] w-full justify-start gap-2 rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+            classesChamp({ taille, largeur }),
+            "max-w-full min-w-0 justify-start gap-2 overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
             !date && "text-muted-foreground",
             className,
@@ -120,9 +135,11 @@ export function SelecteurDate({
           {...props}
         >
           <CalendarIcon className="shrink-0 text-neutral-500" />
-          <span className="truncate">
-            {date ? format(date, FORMAT_AFFICHAGE, { locale: LOCALE_CALENDRIER }) : placeholder}
-          </span>
+          <TexteTronque
+            texte={texteAffiche}
+            dansElementInteractif
+            className="min-w-0 max-w-none flex-1 text-left"
+          />
         </Button>
       </PopoverTrigger>
 

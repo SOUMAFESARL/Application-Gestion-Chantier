@@ -82,6 +82,7 @@
   "designSystem": [
     "etats",
     "meta",
-    "pagination"
+    "pagination",
+    "uiGenerique"
   ]
 }

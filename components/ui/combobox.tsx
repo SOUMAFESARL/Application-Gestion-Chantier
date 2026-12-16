@@ -5,6 +5,11 @@ import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes"
 import { TexteTronque } from "@/components/ui/texte-tronque"
 import {
   Command,
@@ -41,6 +46,8 @@ interface Props
    * Absente, la liste est fermée.
    */
   libelleSaisieLibre?: (recherche: string) => string
+  taille?: TailleChamp
+  largeur?: LargeurChamp
 }
 
 /**
@@ -61,6 +68,8 @@ function Combobox({
   placeholderRecherche,
   aucunResultat,
   libelleSaisieLibre,
+  taille = "md",
+  largeur = "pleine",
   className,
   disabled,
   ...props
@@ -110,7 +119,8 @@ function Combobox({
           aria-expanded={ouvert}
           disabled={disabled}
           className={cn(
-            "h-[var(--input-height)] w-full max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+            classesChamp({ taille, largeur }),
+            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
             className
           )}

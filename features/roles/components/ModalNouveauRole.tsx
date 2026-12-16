@@ -3,8 +3,8 @@
 import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -15,22 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreationRolePayload } from "../api";
 import { codesDuRole } from "../regles";
 import type { ModuleCatalogue, RoleItem } from "../types";
 import { EditeurPermissions } from "./EditeurPermissions";
-
-/** Ascenseur fin, dans le ton du contenu qu'il défile — même recette que `sidebar.tsx`. */
-const ASCENSEUR_FIN = "[scrollbar-width:thin] [scrollbar-color:var(--color-neutral-300)_transparent]";
 
 /** Des exemples, pas des valeurs : le texte indicatif s'efface devant la saisie. */
 const INDICATIF_LEGER = "placeholder:font-normal placeholder:text-neutral-400";
@@ -135,15 +124,23 @@ export function ModalNouveauRole({
     });
   }
 
-  return (
-    <Sheet open={ouverte} onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[560px]">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="text-lg font-medium text-neutral-900">{t("titreCreation")}</SheetTitle>
-          <SheetDescription>{t("sousTitreCreation")}</SheetDescription>
-        </SheetHeader>
+  const modifie = Boolean(
+    libelle.trim() || code.trim() || description.trim() || unique || codes.length > 0,
+  );
 
-        <div className={`flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 ${ASCENSEUR_FIN}`}>
+  return (
+    <TiroirFormulaire
+      ouverte={ouverte}
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="lg"
+      titre={t("titreCreation")}
+      description={t("sousTitreCreation")}
+      onValider={() => void valider()}
+      enCours={enCours}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("creer")}
+    >
           <div className="grid grid-cols-[1.4fr_1fr] gap-3">
             <div className="flex flex-col gap-1">
               <Label htmlFor="role-libelle" className="font-normal">
@@ -240,17 +237,6 @@ export function ModalNouveauRole({
               disabled={enCours}
             />
           </div>
-        </div>
-
-        <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-            {t("annuler")}
-          </Button>
-          <Button type="button" onClick={valider} enCours={enCours}>
-            {t("creer")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }

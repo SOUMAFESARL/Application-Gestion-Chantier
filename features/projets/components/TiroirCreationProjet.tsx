@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
+import { FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import type { ReactNode } from "react";
 
 import { ComboboxVille } from "@/components/metier/ComboboxVille";
-import { Badge } from "@/components/ui";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,14 +33,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -95,22 +87,11 @@ import { ModaleReprogrammation } from "./ModaleReprogrammation";
 
 const FORM_ID = "form-creation-projet";
 
-/** La hauteur « moyenne » des champs du tiroir — 40 px au lieu des 48 px terrain. */
-const CHAMP = "h-[var(--input-height-md)]";
-
-/**
- * Des ascenseurs fins et d'un gris léger pour le corps du tiroir.
- * `scrollbar-color` s'hérite, `scrollbar-width` non : il est posé sur le
- * conteneur qui défile.
- */
-const ASCENSEUR_FIN =
-  "[scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]";
-
 /** Deux champs par ligne, un seul sur téléphone. */
 const RANGEE = "grid grid-cols-2 gap-x-4 gap-y-4 max-[640px]:grid-cols-1";
 
-/** Trois champs par ligne — les dates et la durée du planning. */
-const RANGEE_TROIS = "grid grid-cols-3 gap-x-4 gap-y-4 max-[640px]:grid-cols-1";
+/** Répartition 2/3 + 1/3 pour nom du projet et référence courte. */
+const RANGEE_NOM_REFERENCE = "grid grid-cols-3 gap-x-4 gap-y-4 max-[640px]:grid-cols-1";
 
 /** Un champ calculé ou proposé : lisible, mais visiblement pas une saisie libre. */
 const CHAMP_CALCULE = "bg-[var(--input-fond-pre-rempli)]";
@@ -387,29 +368,33 @@ export function TiroirCreationProjet({
     await executerSoumission(saisie);
   }
 
-  return (
-    <Sheet open={ouverte} onOpenChange={(ouvert) => !ouvert && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-4xl">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="text-lg text-neutral-900">
-            {projet ? t("titreModification", { nom: projet.nom }) : t("titre")}
-          </SheetTitle>
-          <SheetDescription>
-            {modification ? t("sousTitreModification") : t("sousTitre")}
-          </SheetDescription>
-        </SheetHeader>
+  function abandonnerSaisie() {
+    form.reset(projet ? saisieDepuisProjet(projet) : saisieProjetVide());
+    setDatesFixees({
+      debut: projet?.dateDebutPrevue ?? null,
+      fin: projet?.dateFinPrevue ?? null,
+    });
+    onFermer();
+  }
 
-        {/* Seul le corps défile : l'en-tête et les boutons restent en vue. */}
-        <Form {...form} preRempli={modification}>
-          <form
-            id={FORM_ID}
-            onSubmit={form.handleSubmit(soumettre)}
-            noValidate
-            className={cn(
-              "flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5",
-              ASCENSEUR_FIN,
-            )}
-          >
+  return (
+    <>
+      <Form {...form} preRempli={modification}>
+        <TiroirFormulaire
+          ouverte={ouverte}
+          onFermer={onFermer}
+          modifie={form.formState.isDirty}
+          onConfirmerAbandon={abandonnerSaisie}
+          taille="lg"
+          titre={projet ? t("titreModification", { nom: projet.nom }) : t("titre")}
+          description={modification ? t("sousTitreModification") : t("sousTitre")}
+          formId={FORM_ID}
+          onSubmit={form.handleSubmit(soumettre)}
+          enCours={enCours}
+          libelleAnnuler={t("annuler")}
+          libelleValider={modification ? t("enregistrer") : t("creer")}
+          libelleEnCours={modification ? t("enregistrementEnCours") : t("creationEnCours")}
+        >
             <TitreSection>{t("sectionIdentification")}</TitreSection>
 
             <FormField
@@ -459,19 +444,18 @@ export function TiroirCreationProjet({
               )}
             />
 
-            <div className={RANGEE}>
+            <div className={RANGEE_NOM_REFERENCE}>
               <FormField
                 control={form.control}
                 name="nom"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="col-span-2 max-[640px]:col-span-1">
                     <FormLabel>
                       {t("champNom")} <Requis />
                     </FormLabel>
                     <FormControl>
                       <Input
                         {...field}
-                        className={CHAMP}
                         maxLength={LONGUEUR_MAX_NOM}
                         placeholder={t("champNomPlaceholder")}
                         disabled={enCours || (Boolean(projet) && !projet?.peutRenommer)}
@@ -500,7 +484,7 @@ export function TiroirCreationProjet({
                         déjà émis : elle ne change plus une fois le projet ouvert. */}
                       <Input
                         {...field}
-                        className={cn(CHAMP, CHAMP_CALCULE)}
+                        className={CHAMP_CALCULE}
                         placeholder={t("champReferencePlaceholder")}
                         readOnly={modification}
                         disabled={enCours}
@@ -510,6 +494,9 @@ export function TiroirCreationProjet({
                   </FormItem>
                 )}
               />
+            </div>
+
+            <div className={RANGEE}>
               <FormField
                 control={form.control}
                 name="typeProjet"
@@ -523,7 +510,6 @@ export function TiroirCreationProjet({
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
-                        className={CHAMP}
                         disabled={enCours}
                       />
                     </FormControl>
@@ -545,7 +531,6 @@ export function TiroirCreationProjet({
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
-                        className={CHAMP}
                         disabled={enCours}
                       />
                     </FormControl>
@@ -568,7 +553,6 @@ export function TiroirCreationProjet({
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
-                        className={CHAMP}
                         disabled={enCours}
                       />
                     </FormControl>
@@ -589,7 +573,6 @@ export function TiroirCreationProjet({
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
-                        className={CHAMP}
                         disabled={enCours}
                       />
                     </FormControl>
@@ -627,7 +610,7 @@ export function TiroirCreationProjet({
               </div>
             )}
 
-            <div className={RANGEE_TROIS}>
+            <div className={RANGEE}>
               <FormField
                 control={form.control}
                 name="dateDebut"
@@ -646,7 +629,6 @@ export function TiroirCreationProjet({
                         }}
                         onBlur={field.onBlur}
                         auPlusTard={valeurs.dateFin || undefined}
-                        className={CHAMP}
                         placeholder={t("champDateChoisir")}
                         disabled={enCours || (modification && verrou.debut)}
                       />
@@ -667,7 +649,6 @@ export function TiroirCreationProjet({
                         onChange={field.onChange}
                         onBlur={field.onBlur}
                         auPlusTot={valeurs.dateDebut || undefined}
-                        className={CHAMP}
                         placeholder={t("champDateChoisir")}
                         disabled={enCours || (modification && verrou.fin)}
                       />
@@ -676,7 +657,10 @@ export function TiroirCreationProjet({
                   </FormItem>
                 )}
               />
-              <div className="flex flex-col gap-2">
+            </div>
+
+            <div className={RANGEE}>
+              <div className="flex min-w-0 flex-col gap-2">
                 <span className="flex items-center gap-2 text-sm leading-none font-medium">
                   {t("champDuree")}{" "}
                   <Badge variante="primaire">{t("badgeCalculee")}</Badge>
@@ -691,51 +675,28 @@ export function TiroirCreationProjet({
                       : formaterDuree(duree)
                   }
                   placeholder={t("dureePlaceholder")}
-                  className={cn(CHAMP, CHAMP_CALCULE)}
+                  className={CHAMP_CALCULE}
                 />
               </div>
-            </div>
 
-            {!modification && (
-              <div className={RANGEE}>
-                {voitMontants && (
-                  <FormField
-                    control={form.control}
-                    name="budget"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("champBudget")}</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            onChange={(evenement) =>
-                              field.onChange(
-                                formaterSaisieMontant(evenement.target.value),
-                              )
-                            }
-                            className={cn(CHAMP, "tabular-nums")}
-                            inputMode="numeric"
-                            placeholder={t("champBudgetPlaceholder")}
-                            disabled={enCours}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
+              {!modification && voitMontants && (
                 <FormField
                   control={form.control}
-                  name="description"
+                  name="budget"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
-                      <FormLabel>{t("champDescription")}</FormLabel>
+                    <FormItem>
+                      <FormLabel>{t("champBudget")}</FormLabel>
                       <FormControl>
-                        <Textarea
+                        <Input
                           {...field}
-                          rows={2}
-                          maxLength={LONGUEUR_MAX_DESCRIPTION}
-                          placeholder={t("champDescriptionPlaceholder")}
+                          onChange={(evenement) =>
+                            field.onChange(
+                              formaterSaisieMontant(evenement.target.value),
+                            )
+                          }
+                          className="tabular-nums"
+                          inputMode="numeric"
+                          placeholder={t("champBudgetPlaceholder")}
                           disabled={enCours}
                         />
                       </FormControl>
@@ -743,7 +704,29 @@ export function TiroirCreationProjet({
                     </FormItem>
                   )}
                 />
-              </div>
+              )}
+            </div>
+
+            {!modification && (
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("champDescription")}</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        rows={2}
+                        maxLength={LONGUEUR_MAX_DESCRIPTION}
+                        placeholder={t("champDescriptionPlaceholder")}
+                        disabled={enCours}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
 
             <TitreSection>{t("sectionContrat")}</TitreSection>
@@ -895,7 +878,6 @@ export function TiroirCreationProjet({
                             field.onChange(formaterSaisieMontant(evenement.target.value))
                           }
                           className={cn(
-                            CHAMP,
                             "tabular-nums",
                             budgetContractuelVerrouille && CHAMP_CALCULE,
                           )}
@@ -938,7 +920,6 @@ export function TiroirCreationProjet({
                             step={1}
                             inputMode="numeric"
                             className={cn(
-                              CHAMP,
                               "tabular-nums",
                               dureeContractuelleVerrouillee && CHAMP_CALCULE,
                             )}
@@ -966,7 +947,6 @@ export function TiroirCreationProjet({
                             step={1}
                             inputMode="numeric"
                             className={cn(
-                              CHAMP,
                               "tabular-nums",
                               dureeContractuelleVerrouillee && CHAMP_CALCULE,
                             )}
@@ -994,7 +974,6 @@ export function TiroirCreationProjet({
                             step={1}
                             inputMode="numeric"
                             className={cn(
-                              CHAMP,
                               "tabular-nums",
                               dureeContractuelleVerrouillee && CHAMP_CALCULE,
                             )}
@@ -1081,7 +1060,7 @@ export function TiroirCreationProjet({
                       valeur={field.value}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      className={CHAMP}
+                      largeur="demi"
                       placeholder={t("champDateChoisir")}
                       disabled={enCours}
                     />
@@ -1095,34 +1074,8 @@ export function TiroirCreationProjet({
                 </FormItem>
               )}
             />
-          </form>
-        </Form>
-
-        <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onFermer}
-            disabled={enCours}
-          >
-            {t("annuler")}
-          </Button>
-          <Button
-            type="submit"
-            form={FORM_ID}
-            disabled={enCours}
-            aria-busy={enCours}
-          >
-            {enCours ? <LoaderCircle className="animate-spin" /> : null}
-            {enCours &&
-              (modification
-                ? t("enregistrementEnCours")
-                : t("creationEnCours"))}
-            {!enCours && (modification ? t("enregistrer") : t("creer"))}
-            {!enCours && <ArrowUpRight />}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
+        </TiroirFormulaire>
+      </Form>
 
       {saisieAConfirmer && (
         <Dialog
@@ -1219,6 +1172,6 @@ export function TiroirCreationProjet({
           }}
         />
       )}
-    </Sheet>
+    </>
   );
 }

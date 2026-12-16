@@ -35,7 +35,10 @@ With no test suite, this is the only thing that can prove a refactor changed
 nothing on screen — which is literally the acceptance criterion of lot 1. See
 `docs/recette/README.md`.
 
-Demo login against a connected backend: `admin@demo.ci` / `Demo1234!`.
+Local accounts (local dev DB only — `DEBUG=True`, never in production):
+- **Real non-demo company (`SOUMAFE BTP`, max `PROMOTEUR` plan active 1 year / 365 days):** `dg@soumafe-btp.local` / `SoumafeLocal2026!` (recreate if needed via `manage.py creer_compte_local_dev` in `../API-Gestion-Chantier`).
+- **Seeded demo company (`demo`, sample projects/data):** `admin@demo.ci` / `Demo1234!`.
+- **Docker startup:** Run `docker compose up -d` in `../API-Gestion-Chantier` (`db`, `redis`, `mailpit`). If Docker Desktop / daemon is not running, **stop immediately and ask the user to start Docker Desktop**. See skill `environnement-local`.
 
 ## Companies: one API host, the company travels in the token
 
@@ -380,6 +383,7 @@ Two things that migration surfaced, worth knowing before reading old code:
 | `sprint-task-lifecycle` | Running a sprint task, from framing to the merge into `develop` |
 | `brancher-api` | Wiring a screen to a real backend endpoint, or taking a domain out of simulation |
 | `revue-frontend` | Reviewing a change before it is merged |
+| `environnement-local` | Starting local Docker services and logging in with the real 1-year `PROMOTEUR` local account (`dg@soumafe-btp.local`) |
 
 The source is `.agents/skills/`; `.claude/skills/` is the copy Claude Code
 reads and is never edited by hand. After changing a skill, run
