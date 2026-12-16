@@ -1,23 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
-import { Badge } from "@/components/ui";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
@@ -35,14 +23,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { paysEntreprise } from "@/features/configuration/api";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
@@ -57,7 +37,7 @@ import {
 import { ComboboxTiers } from "@/features/tiers/components/ComboboxTiers";
 import { formaterDate } from "@/lib/format";
 
-import { LignesArticles, Requis, TIROIR_CORPS, TIROIR_ENTETE, TIROIR_PIED } from "./composants";
+import { LignesArticles, Requis } from "./composants";
 import { useEcriture, useStock } from "./contexte";
 
 const FORM_ID = "form-commande";
@@ -80,7 +60,6 @@ export function TiroirCommande({
   const ecrire = useEcriture();
 
   const [pays, setPays] = useState("");
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   useEffect(() => {
     let vivant = true;
@@ -142,15 +121,6 @@ export function TiroirCommande({
     : donnees.articles.filter((m) => m.actif);
   const enCours = form.formState.isSubmitting;
 
-  function demanderFermeture() {
-    if (enCours) return;
-    if (form.formState.isDirty) {
-      setConfirmAbandon(true);
-      return;
-    }
-    onFermer();
-  }
-
   async function soumettre(valeurs: FormulaireCommande) {
     const saisie = {
       demandeId: demande?.id ?? null,
@@ -178,185 +148,164 @@ export function TiroirCommande({
   }
 
   return (
-    <>
-      <Sheet open={ouverte} onOpenChange={(o) => !o && demanderFermeture()}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
-          <SheetHeader className={TIROIR_ENTETE}>
-            <SheetTitle className="flex flex-wrap items-center gap-2 text-lg text-neutral-900">
-              {demande ? t("titreDepuisDemande") : t("titreDirecte")}
-              {demande && <Badge variante="primaire">{demande.reference}</Badge>}
-            </SheetTitle>
-            <SheetDescription>
-              {demande ? t("sousTitreDemande") : t("sousTitreDirecte")}
-            </SheetDescription>
-          </SheetHeader>
+    <Form {...form} preRempli={Boolean(demande)}>
+      <TiroirFormulaire
+        ouverte={ouverte}
+        onFermer={onFermer}
+        modifie={form.formState.isDirty}
+        confirmationAbandon={{
+          titre: t("abandonTitre"),
+          message: t("abandonMessage"),
+          continuer: t("continuerEdition"),
+          quitter: t("quitterSansEnregistrer"),
+        }}
+        taille="lg"
+        titre={
+          <>
+            {demande ? t("titreDepuisDemande") : t("titreDirecte")}
+            {demande && <Badge variante="primaire">{demande.reference}</Badge>}
+          </>
+        }
+        description={demande ? t("sousTitreDemande") : t("sousTitreDirecte")}
+        formId={FORM_ID}
+        onSubmit={form.handleSubmit(soumettre)}
+        enCours={enCours}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("emettre")}
+      >
+        {demande ? (
+          <dl className="grid grid-cols-2 gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-sm">
+            <div>
+              <dt className="text-xs text-neutral-500">{t("chantier")}</dt>
+              <dd className="font-medium text-neutral-900">{libelleProjet(demande.projetId)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-neutral-500">{t("souhaitee")}</dt>
+              <dd className="font-medium text-neutral-900">
+                {demande.dateSouhaitee ? formaterDate(demande.dateSouhaitee) : "-"}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <FormField
+            control={form.control}
+            name="projetId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("chantier")} <Requis />
+                </FormLabel>
+                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
+                  <FormControl>
+                    <SelectTrigger size="champ" className="w-full" onBlur={field.onBlur}>
+                      <SelectValue placeholder={t("choisir")} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {projetsPermis.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.nom}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
-          <Form {...form} preRempli={Boolean(demande)}>
-            <form
-              id={FORM_ID}
-              onSubmit={form.handleSubmit(soumettre)}
-              noValidate
-              className={TIROIR_CORPS}
-            >
-              {demande ? (
-                <dl className="grid grid-cols-2 gap-3 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-sm">
-                  <div>
-                    <dt className="text-xs text-neutral-500">{t("chantier")}</dt>
-                    <dd className="font-medium text-neutral-900">{libelleProjet(demande.projetId)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-neutral-500">{t("souhaitee")}</dt>
-                    <dd className="font-medium text-neutral-900">
-                      {demande.dateSouhaitee ? formaterDate(demande.dateSouhaitee) : "-"}
-                    </dd>
-                  </div>
-                </dl>
-              ) : (
-                <FormField
-                  control={form.control}
-                  name="projetId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("chantier")} <Requis />
-                      </FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                        <FormControl>
-                          <SelectTrigger size="champ" className="w-full" onBlur={field.onBlur}>
-                            <SelectValue placeholder={t("choisir")} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {projetsPermis.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.nom}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="fournisseurId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t("fournisseur")} <Requis />
+                </FormLabel>
+                <FormControl>
+                  <ComboboxTiers
+                    mode="id"
+                    role="FOURNISSEUR"
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
+                    disabled={enCours}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="dateLivraisonPrevue"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("livraisonPrevue")}</FormLabel>
+                <FormControl>
+                  <SelecteurDate
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    auPlusTot={aujourdhui()}
+                    placeholder={t("choisirDate")}
+                    disabled={enCours}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <LignesArticles
+          articles={articles}
+          plafonds={demande ? plafonds : undefined}
+          avecPrix={voirMontants}
+          prixSuggeres={prixSuggeres}
+          desactive={enCours}
+        />
+
+        <FormField
+          control={form.control}
+          name="observation"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("observation")}</FormLabel>
+              <FormControl>
+                <Textarea
+                  {...field}
+                  rows={2}
+                  maxLength={LONGUEUR_MAX_OBSERVATION}
+                  disabled={enCours}
                 />
-              )}
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="fournisseurId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t("fournisseur")} <Requis />
-                      </FormLabel>
-                      <FormControl>
-                        <ComboboxTiers
-                          mode="id"
-                          role="FOURNISSEUR"
-                          valeur={field.value}
-                          onChange={field.onChange}
-                          paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
-                          disabled={enCours}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+        <FormField
+          control={form.control}
+          name="transmettre"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center gap-2.5 space-y-0 rounded-cadre border border-neutral-200 p-3">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={(c) => field.onChange(c === true)}
+                  disabled={enCours}
                 />
-                <FormField
-                  control={form.control}
-                  name="dateLivraisonPrevue"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("livraisonPrevue")}</FormLabel>
-                      <FormControl>
-                        <SelecteurDate
-                          valeur={field.value}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          auPlusTot={aujourdhui()}
-                          placeholder={t("choisirDate")}
-                          disabled={enCours}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <LignesArticles
-                articles={articles}
-                plafonds={demande ? plafonds : undefined}
-                avecPrix={voirMontants}
-                prixSuggeres={prixSuggeres}
-                desactive={enCours}
-              />
-
-              <FormField
-                control={form.control}
-                name="observation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("observation")}</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={2}
-                        maxLength={LONGUEUR_MAX_OBSERVATION}
-                        disabled={enCours}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="transmettre"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-2.5 space-y-0 rounded-cadre border border-neutral-200 p-3">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={(c) => field.onChange(c === true)}
-                        disabled={enCours}
-                      />
-                    </FormControl>
-                    <FormLabel className="cursor-pointer font-normal">
-                      {t("transmettreDirectement")}
-                    </FormLabel>
-                  </FormItem>
-                )}
-              />
-            </form>
-          </Form>
-
-          <SheetFooter className={TIROIR_PIED}>
-            <Button type="button" variant="outline" onClick={demanderFermeture} disabled={enCours}>
-              {t("annuler")}
-            </Button>
-            <Button type="submit" form={FORM_ID} disabled={enCours}>
-              {enCours && <LoaderCircle className="animate-spin" />}
-              <span>{t("emettre")}</span>
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      <AlertDialog open={confirmAbandon} onOpenChange={setConfirmAbandon}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("abandonTitre")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("abandonMessage")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("continuerEdition")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onFermer}>{t("quitterSansEnregistrer")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              </FormControl>
+              <FormLabel className="cursor-pointer font-normal">
+                {t("transmettreDirectement")}
+              </FormLabel>
+            </FormItem>
+          )}
+        />
+      </TiroirFormulaire>
+    </Form>
   );
 }

@@ -2,12 +2,16 @@
 
 import type { ComponentProps } from "react";
 
+import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
+
 import { REFERENTIEL_TYPES_PROJET } from "../referentiels";
 import { ComboboxReferentiel } from "./ComboboxReferentiel";
 
 interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "children"> {
   valeur: string;
   onChange: (valeur: string) => void;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**

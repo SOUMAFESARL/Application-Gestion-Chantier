@@ -10,8 +10,8 @@ import { toast } from "sonner";
 
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import { ComboboxVille } from "@/components/metier/ComboboxVille";
+import { classesChamp, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
@@ -22,14 +22,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -153,31 +145,28 @@ export function TiroirFormulaireTiers({
   const enCours = mutation.isPending;
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
-      <SheetContent
-        side="right"
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-xl"
+    <Form {...form} preRempli={enModification}>
+      <TiroirFormulaire
+        ouverte
+        onFermer={onFermer}
+        modifie={form.formState.isDirty}
+        taille="lg"
+        titre={
+          enModification
+            ? t("titreModification", { nom: tiers.raisonSociale })
+            : t("titreCreation")
+        }
+        description={t("description")}
+        formId={FORM_TIERS_ID}
+        onSubmit={form.handleSubmit((valeurs) => {
+          setErreurServeur(null);
+          mutation.mutate(valeurs);
+        })}
+        enCours={enCours}
+        libelleAnnuler={t("annuler")}
+        libelleValider={enModification ? t("enregistrer") : t("creer")}
+        libelleEnCours={t("enregistrement")}
       >
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="text-lg text-neutral-900">
-            {enModification
-              ? t("titreModification", { nom: tiers.raisonSociale })
-              : t("titreCreation")}
-          </SheetTitle>
-          <SheetDescription>{t("description")}</SheetDescription>
-        </SheetHeader>
-
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <Form {...form} preRempli={enModification}>
-            <form
-              id={FORM_TIERS_ID}
-              onSubmit={form.handleSubmit((valeurs) => {
-                setErreurServeur(null);
-                mutation.mutate(valeurs);
-              })}
-              noValidate
-              className="flex flex-col gap-5"
-            >
               {/* Type de tiers */}
               <FormField
                 control={form.control}
@@ -448,7 +437,7 @@ export function TiroirFormulaireTiers({
                     name="estActif"
                     render={({ field }) => (
                       <FormItem className="flex flex-col justify-end">
-                        <label className="flex h-[var(--input-height)] cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium text-neutral-800">
+                        <label className={cn(classesChamp(), "flex cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium text-neutral-800")}>
                           <Checkbox
                             checked={field.value}
                             disabled={enCours}
@@ -468,23 +457,7 @@ export function TiroirFormulaireTiers({
                   <AlertDescription>{erreurServeur}</AlertDescription>
                 </Alert>
               )}
-            </form>
-          </Form>
-        </div>
-
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-neutral-200 px-6 py-4">
-          <Button type="button" variant="ghost" onClick={onFermer} disabled={enCours}>
-            {t("annuler")}
-          </Button>
-          <Button type="submit" form={FORM_TIERS_ID} disabled={enCours} enCours={enCours}>
-            {enCours
-              ? t("enregistrement")
-              : enModification
-                ? t("enregistrer")
-                : t("creer")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </TiroirFormulaire>
+    </Form>
   );
 }

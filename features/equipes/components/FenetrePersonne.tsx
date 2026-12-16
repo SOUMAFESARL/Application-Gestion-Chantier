@@ -1,23 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ChampTelephone } from "@/components/metier/ChampTelephone";
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -172,22 +165,31 @@ export function FenetrePersonne({
     ecriture.mutate();
   }
 
+  const entrepriseInitiale = personne?.entreprise.id ?? entrepriseParDefaut ?? INTERNE;
+  const modifie =
+    nom !== (personne?.nom ?? "") ||
+    prenom !== (personne?.prenom ?? "") ||
+    telephone !== (personne?.telephone ?? "") ||
+    metier !== (personne?.metier ?? "") ||
+    entreprise !== entrepriseInitiale;
+
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          noValidate
-          onSubmit={(evenement) => {
-            evenement.preventDefault();
-            valider();
-          }}
-        >
-          <SheetHeader className="border-b border-border px-6 py-4">
-            <SheetTitle>{personne ? t("titreModification", { nom: personne.nomComplet }) : t("titreAjout")}</SheetTitle>
-            <SheetDescription>{t("description")}</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="md"
+      titre={personne ? t("titreModification", { nom: personne.nomComplet }) : t("titreAjout")}
+      description={t("description")}
+      onSubmit={(evenement) => {
+        evenement.preventDefault();
+        valider();
+      }}
+      enCours={ecriture.isPending}
+      desactiverValidation={ajoutMetier.isPending}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("enregistrer")}
+    >
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
               {t("prenom")}
@@ -253,18 +255,6 @@ export function FenetrePersonne({
               <AlertDescription>{erreur}</AlertDescription>
             </Alert>
           )}
-          </div>
-          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
-              {t("annuler")}
-            </Button>
-            <Button type="submit" disabled={ecriture.isPending || ajoutMetier.isPending}>
-              {ecriture.isPending && <LoaderCircle className="animate-spin" />}
-              {t("enregistrer")}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }

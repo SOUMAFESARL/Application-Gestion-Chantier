@@ -4,6 +4,11 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
+import {
+  CLASSE_HAUTEUR_CHAMP,
+  CLASSE_LARGEUR_CHAMP,
+  type LargeurChamp,
+} from "./champ-variantes"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
 const SELECTEUR_VALEUR = '[data-slot="select-value"]'
@@ -48,18 +53,25 @@ function SelectValue({
 function SelectTrigger({
   className,
   size = "default",
+  largeur,
   children,
   onMouseEnter,
   onMouseLeave,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default" | "champ"
+  largeur?: LargeurChamp
 }) {
   const [texteInfobulle, setTexteInfobulle] = React.useState("")
   const [ouvert, setOuvert] = React.useState(false)
 
   return (
-    <Tooltip open={ouvert}>
+    <Tooltip
+      open={ouvert}
+      onOpenChange={(prochain) => {
+        if (!prochain) setOuvert(false)
+      }}
+    >
       <TooltipTrigger asChild>
         <SelectPrimitive.Trigger
           data-slot="select-trigger"
@@ -82,7 +94,11 @@ function SelectTrigger({
           className={cn(
             "flex w-fit max-w-full min-w-0 cursor-pointer appearance-none items-center justify-between gap-2 overflow-hidden rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none",
             "data-[size=default]:h-[var(--button-height-md)] data-[size=sm]:h-[var(--button-height-sm)]",
-            "data-[size=champ]:h-[var(--input-height)] data-[size=champ]:bg-card data-[size=champ]:px-[var(--input-padding-x)] data-[size=champ]:text-base data-[size=champ]:shadow-none",
+            size === "champ" && [
+              CLASSE_HAUTEUR_CHAMP.md,
+              "bg-card px-[var(--input-padding-x)] text-base shadow-none",
+            ],
+            largeur && CLASSE_LARGEUR_CHAMP[largeur],
             "data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
             "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
             "disabled:cursor-not-allowed disabled:opacity-50",
@@ -98,7 +114,11 @@ function SelectTrigger({
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
       </TooltipTrigger>
-      {texteInfobulle && <TooltipContent>{texteInfobulle}</TooltipContent>}
+      {texteInfobulle && (
+        <TooltipContent className="max-w-sm whitespace-normal break-words">
+          {texteInfobulle}
+        </TooltipContent>
+      )}
     </Tooltip>
   )
 }

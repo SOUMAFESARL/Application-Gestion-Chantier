@@ -3,6 +3,7 @@
 import { forwardRef, useId } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 
+import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,8 @@ interface ChampFormulaireProps extends Omit<InputHTMLAttributes<HTMLInputElement
   aide?: string;
   iconeDroite?: ReactNode;
   actionDroite?: ReactNode;
-  taille?: "lg" | "md";
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -28,7 +30,8 @@ export const ChampFormulaire = forwardRef<HTMLInputElement, ChampFormulaireProps
       aide,
       iconeDroite,
       actionDroite,
-      taille = "lg",
+      taille = "md",
+      largeur = "pleine",
       required,
       className,
       ...reste
@@ -40,7 +43,7 @@ export const ChampFormulaire = forwardRef<HTMLInputElement, ChampFormulaireProps
     const enErreur = Boolean(erreur);
 
     return (
-      <div className={cn("mb-4 flex flex-col gap-1.5", className)}>
+      <div className={cn("mb-4 flex min-w-0 flex-col gap-1.5", className)}>
         <Label htmlFor={identifiant} className="text-sm font-semibold text-neutral-800">
           {libelle}
           {required && (
@@ -54,10 +57,9 @@ export const ChampFormulaire = forwardRef<HTMLInputElement, ChampFormulaireProps
           <Input
             ref={ref}
             id={identifiant}
-            className={cn(
-              taille === "md" && "h-[var(--input-height-md)]",
-              (iconeDroite || actionDroite) && "pr-12",
-            )}
+            taille={taille}
+            largeur={largeur}
+            className={cn((iconeDroite || actionDroite) && "pr-12")}
             aria-invalid={enErreur || undefined}
             aria-describedby={erreur || aide ? idAide : undefined}
             aria-required={required || undefined}

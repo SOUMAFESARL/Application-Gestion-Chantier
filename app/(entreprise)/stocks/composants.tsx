@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 
+import { TiroirFormulaire } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import {
@@ -16,14 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import {
   Form,
   FormControl,
@@ -46,9 +39,6 @@ import { formaterMontant, formaterQuantite } from "@/lib/format";
 
 export const SEP = " \u00b7 ";
 export const FLECHE = " \u2192 ";
-export const TIROIR_ENTETE = "border-b border-neutral-200 px-6 py-5 pr-14";
-export const TIROIR_CORPS = "flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5";
-export const TIROIR_PIED = "border-t border-neutral-200 px-6 py-4";
 
 export function Requis() {
   return (
@@ -360,45 +350,35 @@ export function ModaleSeuil({
   }
 
   return (
-    <Sheet open={ouverte} onOpenChange={(o) => !o && !enCours && onFermer()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className={TIROIR_ENTETE}>
-          <SheetTitle>{t("titre", { nom: designation })}</SheetTitle>
-          <SheetDescription>{t("description", { unite })}</SheetDescription>
-        </SheetHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(soumettre)} className="flex min-h-0 flex-1 flex-col">
-            <div className={TIROIR_CORPS}>
-              <FormField
-                control={form.control}
-                name="seuil"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t("libelle")} <Requis />
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} inputMode="decimal" disabled={enCours} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <SheetFooter className={TIROIR_PIED}>
-              <div className="flex w-full items-center justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onFermer} disabled={enCours}>
-                  {t("annuler")}
-                </Button>
-                <Button type="submit" disabled={enCours}>
-                  {enCours && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-                  <span>{t("enregistrer")}</span>
-                </Button>
-              </div>
-            </SheetFooter>
-          </form>
-        </Form>
-      </SheetContent>
-    </Sheet>
+    <Form {...form} preRempli>
+      <TiroirFormulaire
+        ouverte={ouverte}
+        onFermer={onFermer}
+        modifie={form.formState.isDirty}
+        taille="md"
+        titre={t("titre", { nom: designation })}
+        description={t("description", { unite })}
+        onSubmit={form.handleSubmit(soumettre)}
+        enCours={enCours}
+        libelleAnnuler={t("annuler")}
+        libelleValider={t("enregistrer")}
+      >
+        <FormField
+          control={form.control}
+          name="seuil"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                {t("libelle")} <Requis />
+              </FormLabel>
+              <FormControl>
+                <Input {...field} inputMode="decimal" largeur="demi" disabled={enCours} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TiroirFormulaire>
+    </Form>
   );
 }

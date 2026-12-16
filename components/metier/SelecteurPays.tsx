@@ -7,6 +7,12 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes";
+import { TexteTronque } from "@/components/ui/texte-tronque";
+import {
   Command,
   CommandEmpty,
   CommandGroup,
@@ -32,6 +38,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "i
   id?: string;
   disabled?: boolean;
   invalide?: boolean;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -51,6 +59,8 @@ export function SelecteurPays({
   id,
   disabled,
   invalide,
+  taille = "md",
+  largeur = "pleine",
   ...autresProps
 }: Props) {
   const t = useTranslations("inscription");
@@ -90,18 +100,25 @@ export function SelecteurPays({
           aria-expanded={ouvert}
           aria-invalid={invalide || undefined}
           disabled={disabled}
-          className="h-[var(--input-height)] w-full justify-between rounded-md border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card"
+          className={cn(
+            classesChamp({ taille, largeur }),
+            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] font-normal shadow-none hover:bg-card",
+          )}
           {...autresProps}
         >
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2">
             {value ? (
               <>
                 <Drapeau code={value} largeur={20} />
-                <span className="truncate">{nomDePays(value)}</span>
-                <span className="text-xs text-muted-foreground">{value}</span>
+                <TexteTronque
+                  texte={nomDePays(value)}
+                  dansElementInteractif
+                  className="min-w-0 max-w-none flex-1 text-left"
+                />
+                <span className="shrink-0 text-xs text-muted-foreground">{value}</span>
               </>
             ) : (
-              <span className="text-muted-foreground">{t("champPaysChoisir")}</span>
+              <span className="truncate text-muted-foreground">{t("champPaysChoisir")}</span>
             )}
           </span>
           <ChevronsUpDown className="shrink-0 text-primary" />

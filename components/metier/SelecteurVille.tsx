@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
+import { classesChamp } from "@/components/ui/champ-variantes";
 import { listerVilles, villeConnue } from "@/features/referentiels/villes";
 import { nomDePays } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -18,8 +19,9 @@ const CODE_OPTION_AUTRE = "__autre__";
  * donc sur sa valeur de repli codee en dur, un rouge etranger a la palette.
  */
 const CHAMP = [
-  "h-12 w-full cursor-pointer rounded-md border border-neutral-300 bg-neutral-0 px-3",
-  "text-[15px] text-neutral-900 outline-none transition-[border-color,box-shadow]",
+  classesChamp(),
+  "cursor-pointer rounded-md border border-neutral-300 bg-neutral-0 px-3",
+  "text-[15px] text-neutral-900 text-ellipsis outline-none transition-[border-color,box-shadow]",
   "focus:border-primary-500 focus:shadow-[var(--shadow-focus)]",
   "disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500",
 ].join(" ");

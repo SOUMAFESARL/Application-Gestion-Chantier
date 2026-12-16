@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,14 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -243,41 +236,28 @@ function Cadre({
   }
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !enCours && onFermer()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          noValidate
-          onSubmit={(evenement) => {
-            evenement.preventDefault();
-            onValider();
-          }}
-        >
-          <SheetHeader className="border-b border-border px-6 py-4">
-            <SheetTitle>{titre}</SheetTitle>
-            {description && <SheetDescription>{description}</SheetDescription>}
-          </SheetHeader>
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-            {children}
-            {erreur && (
-              <Alert variant="erreur">
-                <CircleAlert />
-                <AlertDescription>{erreur}</AlertDescription>
-              </Alert>
-            )}
-          </div>
-          <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onFermer} disabled={enCours}>
-              {t("annuler")}
-            </Button>
-            <Button type="submit" disabled={enCours} aria-busy={enCours}>
-              {enCours && <LoaderCircle className="animate-spin" />}
-              {libelleAction}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      taille="md"
+      titre={titre}
+      description={description}
+      onSubmit={(evenement) => {
+        evenement.preventDefault();
+        onValider();
+      }}
+      enCours={enCours}
+      libelleAnnuler={t("annuler")}
+      libelleValider={libelleAction}
+    >
+      {children}
+      {erreur && (
+        <Alert variant="erreur">
+          <CircleAlert />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
+    </TiroirFormulaire>
   );
 }
 

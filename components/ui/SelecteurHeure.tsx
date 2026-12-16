@@ -6,7 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TexteTronque } from "@/components/ui/texte-tronque";
 import { cn } from "@/lib/utils";
 
 /** Le pas des minutes proposées : un chantier ne se pointe pas à la minute. */
@@ -27,6 +33,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
   valeur: string;
   onChange: (valeur: string) => void;
   placeholder: string;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -40,7 +48,16 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
  * changement. Une heure déjà saisie hors du pas de 5 min reste affichée et
  * sélectionnée telle quelle.
  */
-export function SelecteurHeure({ valeur, onChange, placeholder, className, disabled, ...props }: Props) {
+export function SelecteurHeure({
+  valeur,
+  onChange,
+  placeholder,
+  taille = "md",
+  largeur = "pleine",
+  className,
+  disabled,
+  ...props
+}: Props) {
   const t = useTranslations("selecteurHeure");
   const [ouvert, setOuvert] = useState(false);
   const actuelle = decomposer(valeur);
@@ -58,7 +75,8 @@ export function SelecteurHeure({ valeur, onChange, placeholder, className, disab
           variant="outline"
           disabled={disabled}
           className={cn(
-            "h-[var(--input-height)] w-full justify-start gap-2 rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal tabular-nums shadow-none hover:bg-card",
+            classesChamp({ taille, largeur }),
+            "max-w-full min-w-0 justify-start gap-2 overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal tabular-nums shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
             !actuelle && "text-muted-foreground",
             className,
@@ -66,7 +84,11 @@ export function SelecteurHeure({ valeur, onChange, placeholder, className, disab
           {...props}
         >
           <Clock className="shrink-0 text-neutral-500" />
-          <span className="truncate">{actuelle ? valeur : placeholder}</span>
+          <TexteTronque
+            texte={actuelle ? valeur : placeholder}
+            dansElementInteractif
+            className="min-w-0 max-w-none flex-1 text-left"
+          />
         </Button>
       </PopoverTrigger>
 

@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, PieChart as IconeCamembert } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { Cell, Pie, PieChart } from "recharts";
 
-import { Badge } from "@/components/ui";
+import { Badge, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,12 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
 import {
   CODE_AUTRES_CATEGORIES,
@@ -32,7 +25,6 @@ import {
 } from "@/features/tableauDeBord";
 import type { CategorieOuvrage, TableauDeBord } from "@/features/tableauDeBord";
 import { formaterMontantCourt, formaterPourcentage } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 type VueGraphique = "categories" | "chantiers";
 type ModeRepartition = "projets" | "montant";
@@ -42,7 +34,7 @@ interface Props {
   voitMontants: boolean;
 }
 
-interface DonneeTranche {
+interface DonneeBarre {
   cle: string;
   idCible: string;
   nom: string;
@@ -51,7 +43,6 @@ interface DonneeTranche {
   valeurAffichee: string;
   partPourcent: number;
   couleur: string;
-  fill: string;
   categorie?: CategorieOuvrage;
 }
 
@@ -67,9 +58,9 @@ const PALETTE_GRAPHIQUE = [
 ] as const;
 
 const COULEUR_NON_CATEGORISE = "var(--color-neutral-400)";
-const EASING_GRAPHIQUE = "ease-out" as const;
-const DUREE_ANIMATION_MS = 600;
 const SEP = " \u00b7 ";
+const ASCENSEUR_FIN =
+  "[scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]";
 
 function abonnerMouvementReduit(onChange: () => void): () => void {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -97,19 +88,17 @@ function couleurCategorie(code: string, index: number): string {
 }
 
 /**
- * Zone 2 gauche du tableau de bord : camembert dynamique du portefeuille,
- * basculable par catégorie d'ouvrage ou par chantier, avec zoom au clic sur une catégorie.
+ * Zone 2 gauche du tableau de bord : barres horizontales classées du portefeuille,
+ * basculables par catégorie d'ouvrage ou par chantier, avec zoom au clic sur une catégorie.
  */
 export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
   const t = useTranslations("tableauDeBord.categories");
   const router = useRouter();
-  const animationReduite = useAnimationReduite();
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
 
   const [vue, setVue] = useState<VueGraphique>("categories");
   const [modeChoisi, setModeChoisi] = useState<ModeRepartition>("montant");
   const [categorieActive, setCategorieActive] = useState<CategorieOuvrage | null>(null);
-  const [survolCle, setSurvolCle] = useState<string | null>(null);
 
   const mode: ModeRepartition = voitMontants ? modeChoisi : "projets";
   const enModeChantiers = vue === "chantiers" || categorieActive !== null;
@@ -135,14 +124,14 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
     [donnees, categorieActive, voitMontants],
   );
 
-  const { tranches, libelleTotalCentre, valeurTotalCentre } = useMemo(() => {
+  const { barres, maxValeur, valeurResumeTotal } = useMemo(() => {
     if (!enModeChantiers) {
       const totalMontant = categories.reduce((acc, cat) => acc + cat.montantTotal, 0);
       const totalProjets = categories.reduce((acc, cat) => acc + cat.nombreProjets, 0);
       const utiliserMontantPourPart = mode === "montant" && totalMontant > 0;
       const totalBase = utiliserMontantPourPart ? totalMontant : Math.max(1, totalProjets);
 
-      const items: DonneeTranche[] = categories.map((cat, idx) => {
+      const items: DonneeBarre[] = categories.map((cat, idx) => {
         const valeurBrute = utiliserMontantPourPart ? cat.montantTotal : cat.nombreProjets;
         const couleur = couleurCategorie(cat.code, idx);
         const part = totalBase > 0 ? Math.round((valeurBrute / totalBase) * 100) : 0;
@@ -160,21 +149,21 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
           valeurAffichee,
           partPourcent: part,
           couleur,
-          fill: couleur,
           categorie: cat,
         };
       });
 
+      const max = items.reduce((acc, item) => Math.max(acc, item.valeurGraphique), 0);
+      const libelleProjets = t("nbChantiers", { n: totalProjets });
+      const resume =
+        mode === "montant" && totalMontant > 0
+          ? `${formaterMontantCourt(totalMontant)}${SEP}${libelleProjets}`
+          : libelleProjets;
+
       return {
-        tranches: items,
-        libelleTotalCentre:
-          mode === "montant" && totalMontant > 0
-            ? t("totalCentre")
-            : t("nbChantiers", { n: totalProjets }),
-        valeurTotalCentre:
-          mode === "montant" && totalMontant > 0
-            ? formaterMontantCourt(totalMontant)
-            : String(totalProjets),
+        barres: items,
+        maxValeur: max,
+        valeurResumeTotal: resume,
       };
     }
 
@@ -183,7 +172,7 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
       chantiersResultat.tranches.reduce((acc, item) => acc + item.valeurGraphique, 0),
     );
 
-    const items: DonneeTranche[] = chantiersResultat.tranches.map((item, idx) => {
+    const items: DonneeBarre[] = chantiersResultat.tranches.map((item, idx) => {
       const couleur = PALETTE_GRAPHIQUE[idx % PALETTE_GRAPHIQUE.length];
       const part =
         totalGraphique > 0 ? Math.round((item.valeurGraphique / totalGraphique) * 100) : 0;
@@ -203,62 +192,38 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
         valeurAffichee,
         partPourcent: part,
         couleur,
-        fill: couleur,
       };
     });
 
+    const max = items.reduce((acc, item) => Math.max(acc, item.valeurGraphique), 0);
     const nbChantiers = items.length;
-    const afficherMontantCentre =
+    const libelleProjets = t("nbChantiers", { n: nbChantiers });
+    const afficherMontantTotal =
       chantiersResultat.modeEffectif === "montant" && chantiersResultat.totalMontant > 0;
+    const resume = afficherMontantTotal
+      ? `${formaterMontantCourt(chantiersResultat.totalMontant)}${SEP}${libelleProjets}`
+      : libelleProjets;
 
     return {
-      tranches: items,
-      libelleTotalCentre: afficherMontantCentre
-        ? t("totalCentre")
-        : t("nbChantiers", { n: nbChantiers }),
-      valeurTotalCentre: afficherMontantCentre
-        ? formaterMontantCourt(chantiersResultat.totalMontant)
-        : String(nbChantiers),
+      barres: items,
+      maxValeur: max,
+      valeurResumeTotal: resume,
     };
   }, [enModeChantiers, categories, mode, chantiersResultat, t]);
 
-  const tranchesPie = useMemo(
-    () => tranches.filter((tranche) => tranche.valeurGraphique > 0),
-    [tranches],
-  );
-
-  const chartConfig = useMemo<ChartConfig>(() => {
-    const config: ChartConfig = {};
-    for (const tranche of tranches) {
-      config[tranche.cle] = {
-        label: tranche.nom,
-        color: tranche.couleur,
-      };
-    }
-    return config;
-  }, [tranches]);
-
-  const trancheParCle = useMemo(
-    () => new Map(tranches.map((tranche) => [tranche.cle, tranche])),
-    [tranches],
-  );
-
-  function gererClicTranche(tranche: DonneeTranche) {
-    setSurvolCle(null);
-    if (!enModeChantiers && tranche.categorie) {
-      setCategorieActive(tranche.categorie);
+  function gererClicBarre(barre: DonneeBarre) {
+    if (!enModeChantiers && barre.categorie) {
+      setCategorieActive(barre.categorie);
       return;
     }
-    router.push(`/projets/${tranche.idCible}`);
+    router.push(`/projets/${barre.idCible}`);
   }
 
   function changerVue(nouvelleVue: VueGraphique) {
     setVue(nouvelleVue);
     setCategorieActive(null);
-    setSurvolCle(null);
   }
 
-  const cleAnimation = `${vue}-${mode}-${categorieActive?.code ?? "global"}`;
   const description = categorieActive
     ? t("descriptionZoom", { categorie: categorieActive.libelle })
     : vue === "categories"
@@ -271,11 +236,11 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
       : "/projets";
 
   return (
-    <Card className="flex h-full min-w-0 flex-col gap-4 overflow-hidden">
+    <Card className="flex h-full min-w-0 flex-col gap-4">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-cadre-interne bg-primary-50 text-primary-700">
-            <IconeCamembert className="size-4" aria-hidden="true" />
+            <BarChart3 className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <CardTitle className="text-base">
@@ -347,10 +312,7 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
               type="button"
               variant="ghost"
               size="xs"
-              onClick={() => {
-                setCategorieActive(null);
-                setSurvolCle(null);
-              }}
+              onClick={() => setCategorieActive(null)}
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               {t("retourCategories")}
@@ -359,116 +321,83 @@ export function GraphiqueCategoriesOuvrage({ donnees, voitMontants }: Props) {
           </div>
         )}
 
-        {tranches.length === 0 ? (
+        {barres.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-cadre-interne border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-10 text-center">
             <p className="text-sm text-muted-foreground">
               {categorieActive ? t("videCategorie") : t("vide")}
             </p>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-1 flex-col items-center gap-5 sm:flex-row sm:items-center">
-            <div className="relative mx-auto h-[220px] w-full max-w-[220px] shrink-0 overflow-hidden">
-              <ChartContainer config={chartConfig} className="aspect-auto h-full w-full">
-                <PieChart>
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        masquerEtiquette
-                        cleSerie="cle"
-                        formaterValeur={(_valeur, cle) => {
-                          const tranche = trancheParCle.get(cle);
-                          if (!tranche) return null;
-                          return `${tranche.valeurAffichee} (${t("partPourcent", {
-                            part: tranche.partPourcent,
-                          })})`;
-                        }}
-                      />
-                    }
-                  />
-                  <Pie
-                    key={cleAnimation}
-                    data={tranchesPie}
-                    dataKey="valeurGraphique"
-                    nameKey="nom"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={62}
-                    outerRadius={92}
-                    paddingAngle={2}
-                    strokeWidth={0}
-                    isAnimationActive={!animationReduite}
-                    animationBegin={0}
-                    animationDuration={DUREE_ANIMATION_MS}
-                    animationEasing={EASING_GRAPHIQUE}
-                    onClick={(_donnees, index) => {
-                      const cible = tranchesPie[index];
-                      if (cible) gererClicTranche(cible);
-                    }}
-                  >
-                    {tranchesPie.map((tranche) => (
-                      <Cell
-                        key={tranche.cle}
-                        fill={tranche.couleur}
-                        opacity={survolCle && survolCle !== tranche.cle ? 0.45 : 1}
-                        className="cursor-pointer transition-opacity duration-150"
-                      />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
-                <span className="text-lg font-bold leading-tight text-neutral-900 tabular-nums">
-                  {valeurTotalCentre}
-                </span>
-                <span className="mt-0.5 line-clamp-2 text-[11px] font-medium text-muted-foreground">
-                  {libelleTotalCentre}
-                </span>
-              </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-cadre-interne border border-neutral-200 bg-neutral-50 px-3.5 py-2">
+              <span className="text-xs font-medium text-neutral-600">{t("totalCentre")}</span>
+              <span className="text-sm font-bold text-neutral-900 tabular-nums">
+                {valeurResumeTotal}
+              </span>
             </div>
 
-            <ul className="flex max-h-[220px] w-full min-w-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
-              {tranches.map((tranche) => (
-                <li key={tranche.cle} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => gererClicTranche(tranche)}
-                    onMouseEnter={() => setSurvolCle(tranche.cle)}
-                    onMouseLeave={() => setSurvolCle(null)}
-                    className={cn(
-                      "flex w-full cursor-pointer appearance-none items-center justify-between gap-2 rounded-cadre-interne border-0 bg-transparent px-2.5 py-2 text-left transition-colors hover:bg-neutral-50",
-                      survolCle === tranche.cle && "bg-neutral-50",
-                    )}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-xs bg-(--teinte-tranche)"
-                        style={{ "--teinte-tranche": tranche.couleur } as React.CSSProperties}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-neutral-800">
-                          {tranche.nom}
-                        </p>
-                        {tranche.sousLibelle && (
-                          <p className="truncate text-xs text-muted-foreground">
-                            {tranche.sousLibelle}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+            <ul className={`flex max-h-[268px] w-full min-w-0 flex-col gap-1.5 overflow-y-auto pr-1 ${ASCENSEUR_FIN}`}>
+              {barres.map((barre) => {
+                const largeurBarre =
+                  barre.valeurGraphique > 0 && maxValeur > 0
+                    ? Math.max(4, Math.round((barre.valeurGraphique / maxValeur) * 100))
+                    : 0;
 
-                    <div className="shrink-0 text-right tabular-nums">
-                      <p className="text-xs font-semibold text-neutral-900">
-                        {tranche.valeurAffichee}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {t("partPourcent", { part: tranche.partPourcent })}
-                      </p>
-                    </div>
-                  </button>
-                </li>
-              ))}
+                return (
+                  <li key={barre.cle} className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => gererClicBarre(barre)}
+                      className="group flex w-full cursor-pointer appearance-none flex-col gap-1.5 rounded-cadre-interne border-0 bg-transparent px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 focus-visible:bg-neutral-50"
+                    >
+                      <div className="flex w-full min-w-0 items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 rounded-xs bg-(--teinte-tranche)"
+                            style={{ "--teinte-tranche": barre.couleur } as React.CSSProperties}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <TexteTronque
+                              texte={barre.nom}
+                              dansElementInteractif
+                              className="block w-full max-w-none text-sm font-medium text-neutral-800 group-hover:text-primary-700"
+                            />
+                            {barre.sousLibelle && (
+                              <TexteTronque
+                                texte={barre.sousLibelle}
+                                dansElementInteractif
+                                className="block w-full max-w-none text-xs text-muted-foreground"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right tabular-nums">
+                          <p className="text-xs font-semibold text-neutral-900">
+                            {barre.valeurAffichee}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {t("partPourcent", { part: barre.partPourcent })}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+                        <div
+                          className="h-full rounded-full bg-(--teinte-tranche) transition-[opacity,filter] duration-150 group-hover:brightness-95"
+                          style={
+                            {
+                              width: `${largeurBarre}%`,
+                              "--teinte-tranche": barre.couleur,
+                            } as React.CSSProperties
+                          }
+                        />
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

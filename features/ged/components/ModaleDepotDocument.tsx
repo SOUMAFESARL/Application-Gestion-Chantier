@@ -1,22 +1,15 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Star, Upload } from "lucide-react";
+import { AlertCircle, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -201,25 +194,23 @@ export function ModaleDepotDocument({
 
   const idFormulaire = "formulaire-depot-document-ged";
   const estModePv = categorie === "PV";
+  const modifie = Boolean(
+    fichiers.length > 0 || nom.trim() || description.trim() || commentaire.trim() || estReference,
+  );
 
   return (
-    <Sheet
-      open={ouverte}
-      onOpenChange={(ouvert) => {
-        if (!ouvert && !mutation.isPending) onFermer();
-      }}
+    <TiroirFormulaire
+      ouverte={ouverte}
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="lg"
+      titre={estModePv ? t("depot.titrePv") : t("depot.titre")}
+      formId={idFormulaire}
+      onSubmit={soumettre}
+      enCours={mutation.isPending}
+      libelleAnnuler={t("actions.annuler")}
+      libelleValider={estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
     >
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <SheetHeader className="border-b border-border px-6 py-4">
-          <SheetTitle>{estModePv ? t("depot.titrePv") : t("depot.titre")}</SheetTitle>
-        </SheetHeader>
-
-        <form
-          id={idFormulaire}
-          onSubmit={soumettre}
-          noValidate
-          className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5"
-        >
           {erreurGlobale && (
             <Alert variant="erreur">
               <AlertCircle aria-hidden="true" />
@@ -399,29 +390,6 @@ export function ModaleDepotDocument({
             <span className="text-xs text-neutral-500">{t("depot.aideReference")}</span>
           </span>
         </label>
-        </form>
-
-        <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onFermer}
-            disabled={mutation.isPending}
-          >
-            {t("actions.annuler")}
-          </Button>
-          <Button
-            type="submit"
-            form={idFormulaire}
-            size="sm"
-            enCours={mutation.isPending}
-          >
-            <Upload size={16} aria-hidden="true" />
-            {estModePv ? t("depot.soumettrePv") : t("depot.soumettre")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }

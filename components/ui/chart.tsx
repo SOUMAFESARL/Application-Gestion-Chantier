@@ -70,6 +70,7 @@ function ChartContainer({
         data-chart={identifiant}
         className={cn(
           "flex aspect-video justify-center text-xs",
+          "[&_.recharts-tooltip-wrapper]:z-30",
           "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground",
           "[&_.recharts-curve.recharts-tooltip-cursor]:stroke-border",
           "[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted",

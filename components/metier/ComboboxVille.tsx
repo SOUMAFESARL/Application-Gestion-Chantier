@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 
+import type { LargeurChamp, TailleChamp } from "@/components/ui/champ-variantes";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { listerVilles } from "@/features/referentiels/villes";
@@ -12,6 +13,8 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
   pays: string;
   valeur: string;
   onChange: (valeur: string) => void;
+  taille?: TailleChamp;
+  largeur?: LargeurChamp;
 }
 
 /**
@@ -29,7 +32,14 @@ interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "c
  * composant transmet `id` / `aria-*` au contrôle réellement focalisable.
  * `SelecteurVille` reste en place pour les écrans qui n'ont pas migré.
  */
-export function ComboboxVille({ pays, valeur, onChange, ...props }: Props) {
+export function ComboboxVille({
+  pays,
+  valeur,
+  onChange,
+  taille = "md",
+  largeur = "pleine",
+  ...props
+}: Props) {
   const t = useTranslations("referentielVilles");
   const { agglomeration, communes, autres } = listerVilles(pays);
 
@@ -39,6 +49,8 @@ export function ComboboxVille({ pays, valeur, onChange, ...props }: Props) {
     return (
       <Input
         id={id}
+        taille={taille}
+        largeur={largeur}
         disabled={disabled}
         aria-invalid={aria["aria-invalid"]}
         aria-describedby={aria["aria-describedby"]}
@@ -61,6 +73,8 @@ export function ComboboxVille({ pays, valeur, onChange, ...props }: Props) {
       options={options}
       valeur={valeur}
       onChange={onChange}
+      taille={taille}
+      largeur={largeur}
       placeholder={t("choisir")}
       placeholderRecherche={t("rechercher")}
       aucunResultat={t("aucunResultat")}

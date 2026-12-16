@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EtatChargement, EtatErreur, TexteTronque } from "@/components/ui";
+import { EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -21,7 +21,6 @@ import {
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BORD_DROIT_TABLEAU, TableauListe } from "@/components/ui/tableau-liste";
 import { Textarea } from "@/components/ui/textarea";
 import { cleDecoupage } from "@/features/decoupage/cles";
@@ -383,15 +382,33 @@ function TiroirAvenant({ projet, onFermer, onEnregistre }: { projet: Projet; onF
   }
 
   const champsBaseComplets = Boolean(numero.trim() && date && objet.trim());
+  const modifie = Boolean(
+    numero.trim() ||
+      date ||
+      objet.trim() ||
+      annees !== "0" ||
+      mois !== "0" ||
+      jours !== "0" ||
+      montant.trim() ||
+      cases.length > 0 ||
+      fichierAvenant ||
+      ordreServiceFichier,
+  );
 
   return (
-    <Sheet open onOpenChange={(ouvert) => !ouvert && !ecriture.isPending && onFermer()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <SheetHeader className="border-b border-neutral-200 py-5 pr-14 pl-6">
-          <SheetTitle className="text-lg text-neutral-900">{t("titre")}</SheetTitle>
-          <SheetDescription>{t("description")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col gap-4 px-6 py-5">
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      modifie={modifie}
+      taille="lg"
+      titre={t("titre")}
+      description={t("description")}
+      onValider={soumettre}
+      enCours={ecriture.isPending}
+      desactiverValidation={!champsBaseComplets}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("enregistrer")}
+    >
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
               <span>
@@ -507,18 +524,7 @@ function TiroirAvenant({ projet, onFermer, onEnregistre }: { projet: Projet; onF
               <AlertDescription>{erreur}</AlertDescription>
             </Alert>
           )}
-        </div>
-        <SheetFooter className="flex-row justify-end gap-3 border-t border-neutral-200 px-6 py-4">
-          <Button variant="outline" onClick={onFermer} disabled={ecriture.isPending}>
-            {t("annuler")}
-          </Button>
-          <Button onClick={soumettre} disabled={ecriture.isPending || !champsBaseComplets}>
-            {ecriture.isPending && <LoaderCircle className="animate-spin" />}
-            {t("enregistrer")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+    </TiroirFormulaire>
   );
 }
 
