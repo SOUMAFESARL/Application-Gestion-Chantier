@@ -10,6 +10,7 @@ import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -226,30 +227,22 @@ export function ModaleDepotDocument({
                 *
               </span>
             </Label>
-            <Select
-              value={projetId}
-              onValueChange={(valeur) => {
+            <Combobox
+              id="ged-depot-projet"
+              options={projets.map((projet) => ({
+                valeur: projet.id,
+                libelle: `${projet.nom} (${projet.reference})`,
+              }))}
+              valeur={projetId}
+              onChange={(valeur) => {
                 setProjetId(valeur);
                 setErreursChamps((p) => ({ ...p, projetId: "" }));
               }}
+              placeholder={t("depot.placeholderProjet")}
               disabled={mutation.isPending}
-            >
-              <SelectTrigger
-                id="ged-depot-projet"
-                size="champ"
-                className="w-full"
-                aria-invalid={Boolean(erreursChamps.projetId)}
-              >
-                <SelectValue placeholder={t("depot.placeholderProjet")} />
-              </SelectTrigger>
-              <SelectContent className="z-110">
-                {projets.map((projet) => (
-                  <SelectItem key={projet.id} value={projet.id}>
-                    {projet.nom} ({projet.reference})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-invalid={Boolean(erreursChamps.projetId)}
+              classeMenu="z-110"
+            />
             {erreursChamps.projetId && (
               <p className="m-0 text-xs font-medium text-erreur">{erreursChamps.projetId}</p>
             )}

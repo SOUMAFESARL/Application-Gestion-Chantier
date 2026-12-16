@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EtatChargement, EtatErreur } from "@/components/ui";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,8 @@ export function SelecteurPerimetre({
       ),
     [requete.data],
   );
-  const filtre = recherche.trim().toLowerCase();
+  const rechercheVisible = afficherRechercheListe(cases.length);
+  const filtre = rechercheVisible ? recherche.trim().toLowerCase() : "";
   const visibles = filtre ? cases.filter((une) => une.libelle.toLowerCase().includes(filtre)) : cases;
 
   if (requete.isPending) return <EtatChargement />;
@@ -61,13 +63,15 @@ export function SelecteurPerimetre({
 
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        value={recherche}
-        onChange={(e) => setRecherche(e.target.value)}
-        placeholder={t("rechercher")}
-        aria-label={t("rechercher")}
-        disabled={desactive}
-      />
+      {rechercheVisible && (
+        <Input
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+          placeholder={t("rechercher")}
+          aria-label={t("rechercher")}
+          disabled={desactive}
+        />
+      )}
       <p className="m-0 text-xs text-neutral-500">
         {valeur.length === 0
           ? unique

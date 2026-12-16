@@ -19,7 +19,7 @@ import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { brouillonsEnCours, jourSaisissable, joursSaisissables, rapportsEnAttente } from "@/features/chantier";
 import type { RapportDuJour, StatutRapport } from "@/features/chantier";
@@ -169,21 +169,19 @@ export function ChoixRapportSaisie({
             <label htmlFor="saisie-projet" className="text-sm font-semibold text-primary-800">
               {t("choix.projet")}
             </label>
-            <Select value={projet.id} onValueChange={(choisi) => naviguer({ projet: choisi })}>
-              <SelectTrigger id="saisie-projet" className={cn(CHAMP, "w-full bg-card")}>
-                <SelectValue placeholder={t("choix.projetPlaceholder")} />
-              </SelectTrigger>
-              <SelectContent>
-                {projetsPourSaisie.map((candidat) => (
-                  <SelectItem key={candidat.id} value={candidat.id}>
-                    {t("choix.projetValeur", {
-                      reference: candidat.reference,
-                      nom: candidat.nom,
-                    })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="saisie-projet"
+              options={projetsPourSaisie.map((candidat) => ({
+                valeur: candidat.id,
+                libelle: t("choix.projetValeur", {
+                  reference: candidat.reference,
+                  nom: candidat.nom,
+                }),
+              }))}
+              valeur={projet.id}
+              onChange={(choisi) => naviguer({ projet: choisi })}
+              placeholder={t("choix.projetPlaceholder")}
+            />
           </div>
         </div>
       </div>

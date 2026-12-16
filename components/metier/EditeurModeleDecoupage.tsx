@@ -18,14 +18,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   ajouterEnfantArbre,
   ajouterRacineArbre,
@@ -478,10 +472,23 @@ export function EditeurModeleDecoupage({
                   onChange={(e) => modifierNiveau(index, { libelle: e.target.value })}
                 />
 
-                <Select
-                  value={valeurSelect}
+                <Combobox
+                  taille="sm"
+                  className="bg-neutral-0 text-xs"
+                  options={[
+                    { valeur: SANS_LISTE, libelle: libelles.sansListe },
+                    ...(listeActuelleAbsente && niv.liste
+                      ? [{ valeur: cleListeEditeur(niv.liste), libelle: niv.liste.libelle }]
+                      : []),
+                    ...listes.map((l) => ({
+                      valeur: cleListeEditeur(l),
+                      libelle: l.libelle,
+                    })),
+                  ]}
+                  valeur={valeurSelect}
                   disabled={desactive}
-                  onValueChange={(val) => {
+                  placeholder={libelles.sansListe}
+                  onChange={(val) => {
                     if (val === SANS_LISTE) {
                       modifierNiveau(index, { liste: null });
                       return;
@@ -504,27 +511,7 @@ export function EditeurModeleDecoupage({
                           },
                     });
                   }}
-                >
-                  <SelectTrigger className="w-full bg-neutral-0 text-xs">
-                    <SelectValue placeholder={libelles.sansListe} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={SANS_LISTE}>{libelles.sansListe}</SelectItem>
-                    {listeActuelleAbsente && niv.liste && (
-                      <SelectItem value={cleListeEditeur(niv.liste)}>
-                        {niv.liste.libelle}
-                      </SelectItem>
-                    )}
-                    {listes.map((l) => {
-                      const cle = cleListeEditeur(l);
-                      return (
-                        <SelectItem key={cle} value={cle}>
-                          {l.libelle}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                />
 
                 <label className="flex items-center gap-2 text-xs text-neutral-700">
                   <Checkbox

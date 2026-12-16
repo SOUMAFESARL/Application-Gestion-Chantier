@@ -27,13 +27,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -324,24 +318,18 @@ export function ModaleReprogrammation({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t("motif")}</FormLabel>
-                  <Select
-                    value={field.value || undefined}
-                    onValueChange={field.onChange}
-                    disabled={enCours || requeteMotifs.isPending}
-                  >
-                    <FormControl>
-                      <SelectTrigger className={CHAMP}>
-                        <SelectValue placeholder={t("motifPlaceholder")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {motifs.map((motif) => (
-                        <SelectItem key={motif.id} value={motif.id}>
-                          {motif.libelle}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FormControl>
+                    <Combobox
+                      options={motifs.map((motif) => ({
+                        valeur: motif.id,
+                        libelle: motif.libelle,
+                      }))}
+                      valeur={field.value}
+                      onChange={field.onChange}
+                      placeholder={t("motifPlaceholder")}
+                      disabled={enCours || requeteMotifs.isPending}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

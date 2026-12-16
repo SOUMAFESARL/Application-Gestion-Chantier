@@ -19,13 +19,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ErreurApi } from "@/lib/api";
 
 import { cleTiers, creerTiers, listerTiers } from "../adaptateur";
@@ -158,22 +151,13 @@ export function ComboboxTiers({
             {!role && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-neutral-800">{t("role")}</span>
-                <Select
-                  value={roleChoisi}
-                  onValueChange={(v) => setRoleChoisi(v as RoleTiers)}
+                <Combobox
+                  options={ROLES_TIERS.map((r) => ({ valeur: r, libelle: tRoles(r) }))}
+                  valeur={roleChoisi}
+                  onChange={(v) => setRoleChoisi(v as RoleTiers)}
+                  placeholder={t("role")}
                   disabled={creation.isPending}
-                >
-                  <SelectTrigger size="champ" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ROLES_TIERS.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {tRoles(r)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </div>
             )}
             <ChampTelephone

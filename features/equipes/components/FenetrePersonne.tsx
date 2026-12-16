@@ -12,7 +12,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { paysEntreprise } from "@/features/configuration/api";
 import {
   ajouterAuReferentiel,
@@ -234,22 +233,22 @@ export function FenetrePersonne({
               )}
             </div>
           </div>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            {t("entreprise")}
-            <Select value={entreprise} onValueChange={setEntreprise}>
-              <SelectTrigger size="champ" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={INTERNE}>{t("notreEntreprise")}</SelectItem>
-                {partenairesEligibles.map((tiers) => (
-                  <SelectItem key={tiers.id} value={tiers.id}>
-                    {tiers.raisonSociale}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+            <span>{t("entreprise")}</span>
+            <Combobox
+              options={[
+                { valeur: INTERNE, libelle: t("notreEntreprise") },
+                ...partenairesEligibles.map((tiers) => ({
+                  valeur: tiers.id,
+                  libelle: tiers.raisonSociale,
+                })),
+              ]}
+              valeur={entreprise}
+              onChange={setEntreprise}
+              placeholder={t("notreEntreprise")}
+              aria-label={t("entreprise")}
+            />
+          </div>
           {erreur && (
             <Alert variant="erreur">
               <AlertDescription>{erreur}</AlertDescription>

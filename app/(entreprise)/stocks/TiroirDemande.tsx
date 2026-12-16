@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 
 import { Badge, TiroirFormulaire } from "@/components/ui";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
@@ -13,13 +14,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import type { DemandeAppro } from "@/features/stocks";
@@ -147,24 +141,16 @@ export function TiroirDemande({
                 <FormLabel>
                   {t("chantier")} <Requis />
                 </FormLabel>
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  disabled={enCours || demande !== null}
-                >
-                  <FormControl>
-                    <SelectTrigger size="champ" className="w-full" onBlur={field.onBlur}>
-                      <SelectValue placeholder={t("choisir")} />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {projetsPermis.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.nom}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <Combobox
+                    options={projetsPermis.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    placeholder={t("choisir")}
+                    disabled={enCours || demande !== null}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

@@ -26,6 +26,7 @@ const ATTRIBUTS_TECHNIQUES = [
   // Exclusions par défaut du greffon, reprises parce que les redéclarer
   // remplace la liste au lieu de l'étendre.
   "className",
+  "classeMenu",
   "styleName",
   "style",
   "type",
@@ -36,6 +37,7 @@ const ATTRIBUTS_TECHNIQUES = [
   // Propres au projet : des valeurs d'énumération, pas des phrases.
   "variante",
   "taille",
+  "largeur",
   "motif",
   // Les mêmes, côté shadcn : les primitives générées parlent anglais, et leurs
   // props sont des noms de variantes (« icon-sm », « outline »).

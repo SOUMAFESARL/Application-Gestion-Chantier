@@ -22,6 +22,7 @@ import { Badge, type VarianteBadge } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -545,22 +546,17 @@ function ContenuPanneauTache({
                   <label className="text-xs font-medium text-neutral-700">
                     {t("tiroir.motifReport")}
                   </label>
-                  <Select
-                    value={motifId || undefined}
-                    onValueChange={setMotifId}
+                  <Combobox
+                    options={(requeteMotifs.data ?? []).map((motif) => ({
+                      valeur: motif.id,
+                      libelle: motif.libelle,
+                    }))}
+                    valeur={motifId}
+                    onChange={setMotifId}
+                    placeholder={t("tiroir.motifPlaceholder")}
+                    aria-label={t("tiroir.motifReport")}
                     disabled={enCoursDates || requeteMotifs.isPending}
-                  >
-                    <SelectTrigger size="champ" className="w-full">
-                      <SelectValue placeholder={t("tiroir.motifPlaceholder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(requeteMotifs.data ?? []).map((motif) => (
-                        <SelectItem key={motif.id} value={motif.id}>
-                          {motif.libelle}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -719,29 +715,21 @@ function ContenuPanneauTache({
                   <label className="text-xs font-medium text-neutral-700">
                     {t("tiroir.ajouterPredecesseur")}
                   </label>
-                  <Select
-                    value={predecesseurChoisi || undefined}
-                    onValueChange={setPredecesseurChoisi}
+                  <Combobox
+                    options={candidats.map((candidat) => ({
+                      valeur: candidat.id,
+                      libelle: `${candidat.numero ? `${candidat.numero} ` : ""}${candidat.libelle}`,
+                    }))}
+                    valeur={predecesseurChoisi}
+                    onChange={setPredecesseurChoisi}
+                    placeholder={
+                      candidats.length > 0
+                        ? t("tiroir.choisirPredecesseur")
+                        : t("tiroir.aucunCandidat")
+                    }
+                    aria-label={t("tiroir.ajouterPredecesseur")}
                     disabled={mutationAjouterDependance.isPending || candidats.length === 0}
-                  >
-                    <SelectTrigger size="champ" className="w-full">
-                      <SelectValue
-                        placeholder={
-                          candidats.length > 0
-                            ? t("tiroir.choisirPredecesseur")
-                            : t("tiroir.aucunCandidat")
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {candidats.map((candidat) => (
-                        <SelectItem key={candidat.id} value={candidat.id}>
-                          {candidat.numero ? `${candidat.numero} ` : ""}
-                          {candidat.libelle}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
 
                   <div className="grid grid-cols-[1fr_7.5rem_auto] items-end gap-2 max-sm:grid-cols-1">
                     <div className="flex flex-col gap-1">

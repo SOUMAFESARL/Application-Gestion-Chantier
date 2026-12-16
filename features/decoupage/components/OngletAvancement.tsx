@@ -11,7 +11,7 @@ import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { ChartConfig } from "@/components/ui/chart";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import type { Projet } from "@/features/projets/types";
 import { formaterDate, formaterJourMoisNumerique, formaterPourcentage } from "@/lib/format";
 
@@ -137,22 +137,20 @@ export function OngletAvancement({ projet }: { projet: Projet }) {
             <TrendingUp size={18} aria-hidden="true" />
             {t("courbe")}
           </h2>
-          <Select
-            value={caseSelectionneeId ?? PROJET_ENTIER}
-            onValueChange={(v) => setCaseId(v === PROJET_ENTIER ? null : v)}
-          >
-            <SelectTrigger className="w-72 max-sm:w-full" aria-label={t("choisirCase")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={PROJET_ENTIER}>{t("projetEntier")}</SelectItem>
-              {casesCourbe.map((une) => (
-                <SelectItem key={une.id} value={une.id}>
-                  {t("caseNumerotee", { numero: une.numero ?? "", libelle: une.libelle })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            options={[
+              { valeur: PROJET_ENTIER, libelle: t("projetEntier") },
+              ...casesCourbe.map((une) => ({
+                valeur: une.id,
+                libelle: t("caseNumerotee", { numero: une.numero ?? "", libelle: une.libelle }),
+              })),
+            ]}
+            valeur={caseSelectionneeId ?? PROJET_ENTIER}
+            onChange={(v) => setCaseId(v === PROJET_ENTIER ? null : v)}
+            placeholder={t("projetEntier")}
+            aria-label={t("choisirCase")}
+            className="w-72 max-sm:w-full"
+          />
         </header>
         <p className="m-0 text-xs text-neutral-500">{t("courbeAide")}</p>
         {courbe.isPending && <EtatChargement />}

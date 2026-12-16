@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
@@ -319,22 +319,23 @@ function Identite({
             <Input value={corpsEtat} maxLength={200} onChange={(e) => setCorpsEtat(e.target.value)} disabled={!permis} />
           </label>
         </div>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-          {t("entreprise")}
-          <Select value={entreprise} onValueChange={changerEntreprise} disabled={!permis}>
-            <SelectTrigger size="champ" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={INTERNE}>{t("notreEntreprise")}</SelectItem>
-              {partenairesEligibles.map((tiers) => (
-                <SelectItem key={tiers.id} value={tiers.id}>
-                  {tiers.raisonSociale}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+          <span>{t("entreprise")}</span>
+          <Combobox
+            options={[
+              { valeur: INTERNE, libelle: t("notreEntreprise") },
+              ...partenairesEligibles.map((tiers) => ({
+                valeur: tiers.id,
+                libelle: tiers.raisonSociale,
+              })),
+            ]}
+            valeur={entreprise}
+            onChange={changerEntreprise}
+            disabled={!permis}
+            placeholder={t("notreEntreprise")}
+            aria-label={t("entreprise")}
+          />
+        </div>
 
         {!equipe && (
           <div className="mt-2 flex flex-col gap-2.5 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-3">

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import type { EquipeCase } from "@/features/decoupage/types";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -95,18 +95,16 @@ export function EquipesDeLaCase({
       )}
       {!directes && equipes.length > 0 && <span className="text-xs text-neutral-500">{t("heritees")}</span>}
       <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
-        <Select value={choisie} onValueChange={setChoisie} disabled={!permis}>
-          <SelectTrigger className="w-56" size="sm" aria-label={t("choisir")}>
-            <SelectValue placeholder={t("choisir")} />
-          </SelectTrigger>
-          <SelectContent>
-            {proposees.map((equipe) => (
-              <SelectItem key={equipe.id} value={equipe.id}>
-                {equipe.nom}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          taille="sm"
+          options={proposees.map((equipe) => ({ valeur: equipe.id, libelle: equipe.nom }))}
+          valeur={choisie}
+          onChange={setChoisie}
+          placeholder={t("choisir")}
+          aria-label={t("choisir")}
+          className="w-56"
+          disabled={!permis}
+        />
         <BoutonPermis
           size="sm"
           variant="outline"

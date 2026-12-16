@@ -19,9 +19,9 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   escaladeBlocage,
   estDocumentAccepte,
@@ -50,12 +50,10 @@ import {
   type ValeursRapport,
 } from "@/features/chantier/validations";
 import { formaterHeure, formaterQuantite } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 import {
   BoutonAjout,
   CarteLigne,
-  CHAMP,
   ChampPuces,
   ChampTexte,
   PAIRE,
@@ -284,36 +282,31 @@ export function SectionBlocages({
                   <span className="text-sm font-medium text-neutral-700">
                     {t("blocages.elementImpacte")}
                   </span>
-                  <Select
-                    value={courant?.elementId || AUCUN_ELEMENT}
-                    onValueChange={(choisi) =>
+                  <Combobox
+                    options={[
+                      { valeur: AUCUN_ELEMENT, libelle: t("blocages.chantierEntier") },
+                      ...lots.map((lot) => ({
+                        valeur: lot.id,
+                        libelle: t("lotValeur", { code: lot.code, nom: lot.nom }),
+                      })),
+                      ...activites.map((act) => ({
+                        valeur: act.activiteId,
+                        libelle: t("avancement.activiteValeur", {
+                          code: act.code,
+                          libelle: act.cheminLibelle || act.libelle,
+                        }),
+                      })),
+                    ]}
+                    valeur={courant?.elementId || AUCUN_ELEMENT}
+                    onChange={(choisi) =>
                       setValue(
                         `blocages.${rang}.elementId`,
                         choisi === AUCUN_ELEMENT ? "" : choisi,
                         { shouldDirty: true },
                       )
                     }
-                  >
-                    <SelectTrigger className={cn(CHAMP, "w-full bg-card")}>
-                      <SelectValue placeholder={t("blocages.chantierEntier")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={AUCUN_ELEMENT}>{t("blocages.chantierEntier")}</SelectItem>
-                      {lots.map((lot) => (
-                        <SelectItem key={lot.id} value={lot.id}>
-                          {t("lotValeur", { code: lot.code, nom: lot.nom })}
-                        </SelectItem>
-                      ))}
-                      {activites.map((act) => (
-                        <SelectItem key={act.activiteId} value={act.activiteId}>
-                          {t("avancement.activiteValeur", {
-                            code: act.code,
-                            libelle: act.cheminLibelle || act.libelle,
-                          })}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder={t("blocages.chantierEntier")}
+                  />
                 </div>
               )}
             </div>
@@ -533,39 +526,34 @@ export function SectionPhotos({
                     )}
                   />
                   {(lots.length > 0 || activites.length > 0) && (
-                    <Select
-                      value={photo.elementId || AUCUN_ELEMENT}
-                      onValueChange={(choisi) =>
+                    <Combobox
+                      taille="sm"
+                      options={[
+                        { valeur: AUCUN_ELEMENT, libelle: t("photos.sansElement") },
+                        ...lots.map((lot) => ({
+                          valeur: lot.id,
+                          libelle: t("lotValeur", { code: lot.code, nom: lot.nom }),
+                        })),
+                        ...activites.map((act) => ({
+                          valeur: act.activiteId,
+                          libelle: t("avancement.activiteValeur", {
+                            code: act.code,
+                            libelle: act.cheminLibelle || act.libelle,
+                          }),
+                        })),
+                      ]}
+                      valeur={photo.elementId || AUCUN_ELEMENT}
+                      onChange={(choisi) =>
                         setValue(
                           `photos.${rang}.elementId`,
                           choisi === AUCUN_ELEMENT ? null : choisi,
                           { shouldDirty: true },
                         )
                       }
-                    >
-                      <SelectTrigger
-                        className="h-8 w-full bg-card text-xs"
-                        aria-label={t("photos.elementRattache")}
-                      >
-                        <SelectValue placeholder={t("photos.sansElement")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={AUCUN_ELEMENT}>{t("photos.sansElement")}</SelectItem>
-                        {lots.map((lot) => (
-                          <SelectItem key={lot.id} value={lot.id}>
-                            {t("lotValeur", { code: lot.code, nom: lot.nom })}
-                          </SelectItem>
-                        ))}
-                        {activites.map((act) => (
-                          <SelectItem key={act.activiteId} value={act.activiteId}>
-                            {t("avancement.activiteValeur", {
-                              code: act.code,
-                              libelle: act.cheminLibelle || act.libelle,
-                            })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder={t("photos.sansElement")}
+                      aria-label={t("photos.elementRattache")}
+                      className="text-xs"
+                    />
                   )}
                 </div>
               </li>

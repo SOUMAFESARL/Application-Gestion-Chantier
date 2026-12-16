@@ -19,8 +19,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { paysEntreprise } from "@/features/configuration/api";
 import { ErreurApi } from "@/lib/api";
@@ -359,23 +359,22 @@ function LigneApercu({
         />
       </TableCell>
       <TableCell className="min-w-48">
-        <Select
-          value={valeurEntreprise}
+        <Combobox
+          taille="sm"
+          options={[
+            { valeur: INTERNE, libelle: t("notreEntreprise") },
+            ...partenaires.map((partenaire) => ({
+              valeur: partenaire.id,
+              libelle: partenaire.nom,
+            })),
+          ]}
+          valeur={valeurEntreprise}
           disabled={desactive}
-          onValueChange={(valeur) => onCorriger("entreprisePartenaireId", valeur === INTERNE ? null : valeur)}
-        >
-          <SelectTrigger className="w-full" aria-label={t("colonnes.entreprise")} aria-invalid={Boolean(erreurs.entreprise)}>
-            <SelectValue placeholder={entrepriseInconnue ? t("entrepriseInconnue", { nom: ligne.entrepriseSaisie }) : undefined} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={INTERNE}>{t("notreEntreprise")}</SelectItem>
-            {partenaires.map((partenaire) => (
-              <SelectItem key={partenaire.id} value={partenaire.id}>
-                {partenaire.nom}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(valeur) => onCorriger("entreprisePartenaireId", valeur === INTERNE ? null : valeur)}
+          placeholder={entrepriseInconnue ? t("entrepriseInconnue", { nom: ligne.entrepriseSaisie }) : t("notreEntreprise")}
+          aria-label={t("colonnes.entreprise")}
+          aria-invalid={Boolean(erreurs.entreprise)}
+        />
       </TableCell>
       <TableCell className="min-w-48">
         <div className="flex flex-col gap-1">

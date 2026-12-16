@@ -3,8 +3,16 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
+import {
+  afficherRechercheListe,
+  classesChamp,
+  type LargeurChamp,
+  type TailleChamp,
+} from "@/components/ui/champ-variantes"
+import { TexteTronque } from "@/components/ui/texte-tronque"
 import {
   Command,
   CommandEmpty,
@@ -26,18 +34,15 @@ interface Props
   valeurs: string[]
   onChange: (valeurs: string[]) => void
   placeholder: string
-  placeholderRecherche: string
-  aucunResultat: string
+  placeholderRecherche?: string
+  aucunResultat?: string
+  taille?: TailleChamp
+  largeur?: LargeurChamp
 }
 
 /**
- * Le `Combobox` à sélection multiple : même recette shadcn (`Popover` +
- * `Command`), mais la liste reste ouverte et chaque option se coche ou se
- * décoche. Le déclencheur affiche les libellés choisis, séparés par des
- * virgules.
- *
- * Comme `Combobox`, le bouton reçoit toutes les props restantes, pour que
- * `FormControl` y pose `id`, `aria-invalid` et `aria-describedby`.
+ * Le `Combobox` à sélection multiple : applique la même règle de recherche
+ * que `Combobox` (`options.length > 7`).
  */
 function ComboboxMultiple({
   options,
@@ -46,11 +51,15 @@ function ComboboxMultiple({
   placeholder,
   placeholderRecherche,
   aucunResultat,
+  taille = "md",
+  largeur = "pleine",
   className,
   disabled,
   ...props
 }: Props) {
+  const tUi = useTranslations("uiGenerique")
   const [ouvert, setOuvert] = React.useState(false)
+  const rechercheVisible = afficherRechercheListe(options.length)
 
   const affichage = options
     .filter((option) => valeurs.includes(option.valeur))
@@ -76,24 +85,32 @@ function ComboboxMultiple({
           aria-expanded={ouvert}
           disabled={disabled}
           className={cn(
-            "h-[var(--input-height)] w-full justify-between rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+            classesChamp({ taille, largeur }),
+            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
             "aria-invalid:border-destructive",
             className
           )}
           {...props}
         >
-          <span className={cn("truncate", !affichage && "text-muted-foreground")}>
-            {affichage || placeholder}
-          </span>
+          <TexteTronque
+            texte={affichage || placeholder}
+            dansElementInteractif
+            className={cn(
+              "min-w-0 flex-1 max-w-none text-left",
+              !affichage && "text-muted-foreground"
+            )}
+          />
           <ChevronsUpDownIcon className="shrink-0 text-neutral-500" />
         </Button>
       </PopoverTrigger>
 
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-        <Command>
-          <CommandInput placeholder={placeholderRecherche} />
+        <Command shouldFilter={rechercheVisible}>
+          {rechercheVisible && (
+            <CommandInput placeholder={placeholderRecherche ?? tUi("rechercherListe")} />
+          )}
           <CommandList>
-            <CommandEmpty>{aucunResultat}</CommandEmpty>
+            <CommandEmpty>{aucunResultat ?? tUi("aucunResultatListe")}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem

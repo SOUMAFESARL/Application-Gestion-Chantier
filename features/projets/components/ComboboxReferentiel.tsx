@@ -72,7 +72,7 @@ export function ComboboxReferentiel({ categorie, valeurPar, valeur, onChange, ..
       valeur={valeur}
       onChange={choisir}
       placeholder={t("selectionner")}
-      placeholderRecherche={t("rechercher")}
+      placeholderRecherche={droits.peutAjouter ? t("rechercher") : t("rechercherSeul")}
       aucunResultat={t("aucun")}
       libelleSaisieLibre={droits.peutAjouter ? (saisie) => t("ajouter", { saisie }) : undefined}
       {...props}

@@ -17,13 +17,7 @@ import { EnTetePage } from "@/components/layout/EnTetePage";
 import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { useDroits, useProjetsVisibles } from "@/features/habilitations";
 import { peutCode } from "@/features/habilitations/regles";
 import {
@@ -256,27 +250,20 @@ export function GestionStock({
             >
               {t("choixChantier")}
             </label>
-            <Select
-              value={projetChoisi || TOUS}
-              onValueChange={(v) => majUrl({ projet: v === TOUS ? "" : v })}
-            >
-              <SelectTrigger
-                id="stock-chantier"
-                className="h-[var(--input-height-md)] w-80 max-w-full bg-card max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="start">
-                <SelectItem value={TOUS}>
-                  {t("tousChantiers", { n: tousProjets.length })}
-                </SelectItem>
-                {tousProjets.map((projet) => (
-                  <SelectItem key={projet.id} value={projet.id}>
-                    {projet.nom}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="stock-chantier"
+              options={[
+                { valeur: TOUS, libelle: t("tousChantiers", { n: tousProjets.length }) },
+                ...tousProjets.map((projet) => ({
+                  valeur: projet.id,
+                  libelle: projet.nom,
+                })),
+              ]}
+              valeur={projetChoisi || TOUS}
+              onChange={(v) => majUrl({ projet: v === TOUS ? "" : v })}
+              placeholder={t("tousChantiers", { n: tousProjets.length })}
+              className="w-80 max-w-full max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+            />
           </div>
 
           <div className="-mx-2 overflow-x-auto px-2 [scrollbar-width:none]">

@@ -15,9 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LONGUEUR_MIN_APPRECIATION,
@@ -251,22 +251,16 @@ function LigneObjectif({
         <Label htmlFor={`${id}-lot`} className="text-xs">
           {t("lot")}
         </Label>
-        <Select
-          value={objectif.lotCode || SANS_LOT}
-          onValueChange={(valeur) => onChanger({ lotCode: valeur === SANS_LOT ? "" : valeur })}
-        >
-          <SelectTrigger id={`${id}-lot`} className="h-[var(--input-height)] w-full bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={SANS_LOT}>{t("sansLot")}</SelectItem>
-            {lots.map((code) => (
-              <SelectItem key={code} value={code}>
-                {code}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          id={`${id}-lot`}
+          options={[
+            { valeur: SANS_LOT, libelle: t("sansLot") },
+            ...lots.map((code) => ({ valeur: code, libelle: code })),
+          ]}
+          valeur={objectif.lotCode || SANS_LOT}
+          onChange={(valeur) => onChanger({ lotCode: valeur === SANS_LOT ? "" : valeur })}
+          placeholder={t("sansLot")}
+        />
       </div>
       <div className="flex flex-col gap-1 sm:col-span-3">
         <Label htmlFor={`${id}-activite`} className="text-xs">

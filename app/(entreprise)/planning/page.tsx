@@ -8,13 +8,7 @@ import { useMemo, useState } from "react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { useProjetsVisibles } from "@/features/habilitations";
 import { EspacePlanningProjet } from "@/features/planning/components/EspacePlanningProjet";
 
@@ -81,21 +75,17 @@ export default function PlanningPage() {
             <label htmlFor="selecteur-projet-planning" className="shrink-0 text-sm font-medium text-neutral-700">
               {t("page.selecteurProjet")}
             </label>
-            <Select value={projetActif.id} onValueChange={setProjetChoisiId}>
-              <SelectTrigger
-                id="selecteur-projet-planning"
-                className="h-[var(--input-height-md)] w-80 max-w-full bg-card max-sm:w-full"
-              >
-                <SelectValue placeholder={t("page.selecteurPlaceholder")} />
-              </SelectTrigger>
-              <SelectContent align="start">
-                {projets.map((projet) => (
-                  <SelectItem key={projet.id} value={projet.id}>
-                    {projet.nom}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="selecteur-projet-planning"
+              options={projets.map((projet) => ({
+                valeur: projet.id,
+                libelle: projet.nom,
+              }))}
+              valeur={projetActif.id}
+              onChange={setProjetChoisiId}
+              placeholder={t("page.selecteurPlaceholder")}
+              className="w-80 max-w-full max-sm:w-full"
+            />
           </div>
 
           <EspacePlanningProjet projet={projetActif} afficherLienDecoupage />

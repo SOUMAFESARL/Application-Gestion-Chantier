@@ -26,13 +26,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { LONGUEUR_MIN_MOTIF, type TransfertStock } from "@/features/stocks";
@@ -129,20 +122,15 @@ export function TiroirTransfert({
                 <FormLabel>
                   {t("chantierSource")} <Requis />
                 </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                  <FormControl>
-                    <SelectTrigger size="champ" className="w-full">
-                      <SelectValue placeholder={t("choisir")} />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {projetsSources.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.nom}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <Combobox
+                    options={projetsSources.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    placeholder={t("choisir")}
+                    disabled={enCours}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}
@@ -156,22 +144,17 @@ export function TiroirTransfert({
                 <FormLabel>
                   {t("chantierDestination")} <Requis />
                 </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange} disabled={enCours}>
-                  <FormControl>
-                    <SelectTrigger size="champ" className="w-full">
-                      <SelectValue placeholder={t("choisir")} />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {tousProjets
+                <FormControl>
+                  <Combobox
+                    options={tousProjets
                       .filter((p) => p.id !== sourceId)
-                      .map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.nom}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                      .map((p) => ({ valeur: p.id, libelle: p.nom }))}
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    placeholder={t("choisir")}
+                    disabled={enCours}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

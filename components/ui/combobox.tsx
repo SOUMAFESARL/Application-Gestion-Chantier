@@ -3,9 +3,11 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 import {
+  afficherRechercheListe,
   classesChamp,
   type LargeurChamp,
   type TailleChamp,
@@ -38,27 +40,29 @@ interface Props
   valeur: string
   onChange: (valeur: string) => void
   placeholder: string
-  placeholderRecherche: string
-  aucunResultat: string
+  placeholderRecherche?: string
+  aucunResultat?: string
   /**
    * Autorise une valeur hors liste. La fonction reçoit la recherche en cours
    * et rend le libellé de l'entrée qui la valide (« Utiliser « Bingerville » »).
-   * Absente, la liste est fermée.
+   * Absente, la liste est fermée et la recherche n'apparaît que si `options.length > 7`.
    */
   libelleSaisieLibre?: (recherche: string) => string
   taille?: TailleChamp
   largeur?: LargeurChamp
+  classeMenu?: string
 }
 
+const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /**
- * Le combobox de shadcn — un `Popover` qui contient un `Command` — rangé en
- * composant, parce que la recette de la documentation se recopie sinon à
- * chaque écran (voir `SelecteurPays`, qui la porte encore à la main pour
- * son drapeau).
+ * Le combobox unifié de la plateforme — un `Popover` contenant `Command`.
  *
- * Le bouton déclencheur reçoit **toutes** les props restantes : `FormControl`
- * y pose l'`id`, `aria-invalid` et `aria-describedby`, et le libellé du
- * formulaire ne pointerait sur rien s'ils s'arrêtaient au composant.
+ * Conformité stricte sur toute l'application :
+ * - Liste fermée (`libelleSaisieLibre` absent) : aucune barre de recherche tant
+ *   qu'il y a 7 options ou moins ; barre de recherche automatique dès 8 options.
+ * - Liste avec création/saisie libre (`libelleSaisieLibre` défini) : conserve la
+ *   barre « Rechercher ou créer… » même sous 8 options.
  */
 function Combobox({
   options,
@@ -70,16 +74,24 @@ function Combobox({
   libelleSaisieLibre,
   taille = "md",
   largeur = "pleine",
+  classeMenu,
   className,
   disabled,
   ...props
 }: Props) {
+  const tUi = useTranslations("uiGenerique")
   const [ouvert, setOuvert] = React.useState(false)
   const [recherche, setRecherche] = React.useState("")
 
+  const rechercheVisible = afficherRechercheListe(
+    options.length,
+    libelleSaisieLibre !== undefined,
+  )
   const selection = options.find((option) => option.valeur === valeur)
-  // Une valeur hors liste (saisie libre) s'affiche telle quelle.
-  const affichage = selection?.libelle ?? valeur
+  // Une valeur hors liste (saisie libre textuelle) s'affiche telle quelle, jamais un UUID brut en chargement.
+  const valeurAffichable =
+    libelleSaisieLibre !== undefined && valeur && !REGEX_UUID.test(valeur) ? valeur : ""
+  const affichage = selection?.libelle ?? valeurAffichable
 
   const groupes = React.useMemo(() => {
     const ordre = new Map<string, OptionCombobox[]>()
@@ -104,12 +116,17 @@ function Combobox({
     setOuvert(false)
   }
 
+  function changerOuverture(prochain: boolean) {
+    setOuvert(prochain)
+    if (!prochain) setRecherche("")
+  }
+
   // `modal` : dans un tiroir ou une modale (Dialog Radix), le verrou de
   // défilement du dialogue bloque la molette hors de lui — et la liste, rendue
   // en portail, est hors de lui. Un popover modal pose son propre verrou, qui
   // prend le relais et laisse défiler la liste au pavé tactile.
   return (
-    <Popover open={ouvert} onOpenChange={setOuvert} modal>
+    <Popover open={ouvert} onOpenChange={changerOuverture} modal>
       <PopoverTrigger asChild>
         <Button
           data-champ=""
@@ -120,7 +137,10 @@ function Combobox({
           disabled={disabled}
           className={cn(
             classesChamp({ taille, largeur }),
-            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+            "max-w-full min-w-0 justify-between overflow-hidden rounded-md border-input bg-card font-normal shadow-none hover:bg-card",
+            taille === "sm"
+              ? "px-3 text-sm"
+              : "px-[var(--input-padding-x)] text-base",
             "aria-invalid:border-destructive",
             className
           )}
@@ -139,17 +159,21 @@ function Combobox({
       </PopoverTrigger>
 
       <PopoverContent
-        className="w-(--radix-popover-trigger-width) p-0"
+        className={cn("w-(--radix-popover-trigger-width) p-0", classeMenu)}
         align="start"
       >
-        <Command>
-          <CommandInput
-            placeholder={placeholderRecherche}
-            value={recherche}
-            onValueChange={setRecherche}
-          />
+        <Command shouldFilter={rechercheVisible}>
+          {rechercheVisible && (
+            <CommandInput
+              placeholder={placeholderRecherche ?? tUi("rechercherListe")}
+              value={recherche}
+              onValueChange={setRecherche}
+            />
+          )}
           <CommandList>
-            {!saisieProposee && <CommandEmpty>{aucunResultat}</CommandEmpty>}
+            {!saisieProposee && (
+              <CommandEmpty>{aucunResultat ?? tUi("aucunResultatListe")}</CommandEmpty>
+            )}
 
             {groupes.map(([groupe, membres]) => (
               <CommandGroup
