@@ -1,16 +1,23 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, FileCheck2, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarDays, CloudOff, FileCheck2, MapPin } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { jourDe, jourSaisissable, rapportModifiable } from "@/features/chantier";
-import type { PreparationSaisie } from "@/features/chantier";
-import { preparerSaisie } from "@/features/chantier/adaptateur";
+import { lireProfilLocal } from "@/features/auth/api";
+import { jourDe, jourSaisissable, POSTES_JOURNAL, rapportModifiable } from "@/features/chantier";
+import type { PosteJournal, PreparationSaisie } from "@/features/chantier";
+import { preparerHorsLigne, preparerSaisie } from "@/features/chantier/adaptateur";
 import { clePreparation } from "@/features/chantier/cles";
+import {
+  lirePreparationHorsLigne,
+  sauvegarderPreparationHorsLigne,
+} from "@/features/chantier/stockageHorsLigne";
 import {
   AccesNonAutorise,
   peutRedigerSurProjet,
@@ -21,41 +28,104 @@ import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 import { ErreurApi } from "@/lib/api";
 import { formaterDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import { FormulaireRapport } from "../FormulaireRapport";
 
 /**
- * Le rapport journalier d'un chantier pour un jour ouvré, côté rédacteur.
+ * Le rapport journalier d'un chantier pour un jour ouvré et un poste, côté rédacteur.
  *
- * Lit le chantier puis la préparation du formulaire (feuilles attendues de l'arbre,
- * équipes du jour, météo suggérée, calendrier d'entreprise). Un rapport rejeté reste
- * toujours corrigeable ; un jour non ouvré sans rapport n'attend aucune saisie.
+ * Lit le chantier puis la préparation du formulaire ; en cas de perte réseau
+ * sur le terrain, bascule sur la copie préparée dans IndexedDB et pré-charge le
+ * paquet hors ligne dès que le réseau répond.
  */
-export function EcranSaisie({ projetId, date: demandee }: { projetId: string; date: string | null }) {
+export function EcranSaisie({
+  projetId,
+  date: demandee,
+  poste: posteInitial,
+}: {
+  projetId: string;
+  date: string | null;
+  poste: PosteJournal;
+}) {
   const t = useTranslations("journal.saisie");
+  const tPostes = useTranslations("journal.saisie.postes");
+  const router = useRouter();
   const { droits } = useDroits();
+  const utilisateurId = lireProfilLocal()?.id ?? null;
 
   const date = demandee ?? jourDe(new Date());
+  const poste = posteInitial;
+  const [prepHorsLigne, setPrepHorsLigne] = useState<PreparationSaisie | null>(null);
 
   const projet = useQuery({ queryKey: cleProjet(projetId), queryFn: () => lireProjet(projetId) });
 
   const preparation = useQuery({
-    queryKey: clePreparation(projetId, date),
-    queryFn: ({ signal }) => preparerSaisie(projetId, date, signal),
+    queryKey: clePreparation(projetId, date, poste),
+    queryFn: async ({ signal }) => {
+      try {
+        const res = await preparerSaisie(projetId, date, poste, signal);
+        void sauvegarderPreparationHorsLigne(utilisateurId, projetId, date, poste, res);
+        return res;
+      } catch (err) {
+        const horsLigne =
+          (typeof navigator !== "undefined" && !navigator.onLine) ||
+          (err instanceof ErreurApi && err.estTemporaire);
+        if (horsLigne) {
+          const cacheLocal = await lirePreparationHorsLigne(utilisateurId, projetId, date, poste);
+          if (cacheLocal) {
+            setPrepHorsLigne(cacheLocal);
+            return cacheLocal;
+          }
+        }
+        throw err;
+      }
+    },
     enabled: projet.isSuccess,
     staleTime: 0,
     refetchOnMount: "always",
+    retry: false,
   });
 
-  const donnees = preparation.data;
+  // Pré-chargement silencieux du paquet hors ligne (aujourd'hui + demain pour ce poste).
+  useEffect(() => {
+    if (!preparation.isSuccess || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    let annule = false;
+    void preparerHorsLigne(projetId, date, poste)
+      .then((jours) => {
+        if (annule) return;
+        for (const item of jours) {
+          void sauvegarderPreparationHorsLigne(
+            utilisateurId,
+            projetId,
+            item.date,
+            item.poste,
+            item.preparation,
+          );
+        }
+      })
+      .catch(() => {
+        // Silencieux : la sauvegarde d'aujourd'hui est déjà écrite ci-dessus.
+      });
+    return () => {
+      annule = true;
+    };
+  }, [preparation.isSuccess, projetId, date, poste, utilisateurId]);
+
+  const changerPoste = (prochain: PosteJournal) => {
+    if (prochain === poste) return;
+    router.replace(`/rapports/saisie/${projetId}?date=${date}&poste=${prochain}`);
+  };
+
+  const donnees = preparation.data ?? prepHorsLigne;
 
   if (!peutRedigerSurProjet(droits, projetId)) return <AccesNonAutorise />;
-  if (projet.isPending || preparation.isPending) return <EtatChargement />;
+  if (projet.isPending || (preparation.isPending && !prepHorsLigne)) return <EtatChargement />;
   if (projet.isError) {
     return <EtatErreur message={t("erreurChargement")} onReessayer={() => void projet.refetch()} />;
   }
   if (!projetVisible(projet.data, droits)) return <AccesNonAutorise />;
-  if (preparation.isError) {
+  if (preparation.isError && !donnees) {
     const message =
       preparation.error instanceof ErreurApi && preparation.error.message
         ? preparation.error.message
@@ -64,7 +134,15 @@ export function EcranSaisie({ projetId, date: demandee }: { projetId: string; da
   }
   if (!donnees) return null;
   const retourListe = `/rapports/saisie?date=${date}&projet=${projetId}`;
-  const haut = <HautSaisie preparation={donnees} retour={retourListe} />;
+  const modeHorsLigne = Boolean(prepHorsLigne && preparation.isError);
+  const haut = (
+    <HautSaisie
+      preparation={donnees}
+      retour={retourListe}
+      poste={poste}
+      modeHorsLigne={modeHorsLigne}
+    />
+  );
   const titre = <TitreSaisie preparation={donnees} date={date} ville={projet.data.ville} />;
   const entete = (
     <header className="flex flex-col gap-3">
@@ -169,9 +247,24 @@ export function EcranSaisie({ projetId, date: demandee }: { projetId: string; da
           titre={t("dejaSoumis.titre")}
           description={t("dejaSoumis.description")}
           action={
-            <Button asChild>
-              <Link href={`/rapports/${rapport.id}`}>{t("dejaSoumis.action")}</Link>
-            </Button>
+            <div className="flex flex-col items-center gap-3">
+              <Button asChild>
+                <Link href={`/rapports/${rapport.id}`}>{t("dejaSoumis.action")}</Link>
+              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {POSTES_JOURNAL.filter((p) => p !== poste).map((autre) => (
+                  <Button
+                    key={autre}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => changerPoste(autre)}
+                  >
+                    {t("dejaSoumis.autrePoste", { poste: tPostes(autre) })}
+                  </Button>
+                ))}
+              </div>
+            </div>
           }
         />
       </div>
@@ -181,9 +274,11 @@ export function EcranSaisie({ projetId, date: demandee }: { projetId: string; da
   return (
     <div className="w-full">
       <FormulaireRapport
-        key={`${projetId}-${date}`}
+        key={`${projetId}-${date}-${poste}`}
         preparation={donnees}
         date={date}
+        poste={poste}
+        onChangerPoste={changerPoste}
         entete={haut}
         titre={titre}
       />
@@ -194,11 +289,16 @@ export function EcranSaisie({ projetId, date: demandee }: { projetId: string; da
 function HautSaisie({
   preparation,
   retour,
+  poste,
+  modeHorsLigne,
 }: {
   preparation: PreparationSaisie;
   retour: string;
+  poste: PosteJournal;
+  modeHorsLigne: boolean;
 }) {
   const t = useTranslations("journal.saisie");
+  const tPostes = useTranslations("journal.saisie.postes");
   const { lots, rapport } = preparation;
   const statut = rapport?.statut === "REJETE" ? "REJETE" : rapport ? "BROUILLON" : "NOUVEAU";
   return (
@@ -213,7 +313,20 @@ function HautSaisie({
         <Badge variante={statut === "REJETE" ? "erreur" : statut === "BROUILLON" ? "avertissement" : "neutre"}>
           {t(`statuts.${statut}`)}
         </Badge>
+        {poste !== "JOURNEE" && (
+          <Badge variante="information">{tPostes(poste)}</Badge>
+        )}
         {lots.length > 0 && <Badge variante="information">{t("lotsCouverts", { n: lots.length })}</Badge>}
+        {modeHorsLigne && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full bg-avertissement-fond px-2.5 py-0.5 text-xs font-medium text-avertissement",
+            )}
+          >
+            <CloudOff className="size-3.5" aria-hidden="true" />
+            {t("etat.copieHorsLigne")}
+          </span>
+        )}
       </div>
     </div>
   );

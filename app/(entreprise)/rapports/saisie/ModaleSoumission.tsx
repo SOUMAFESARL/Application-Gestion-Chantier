@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Send, TriangleAlert } from "lucide-react";
+import { CloudOff, LoaderCircle, Send, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,8 @@ export function ModaleSoumission({
   resume,
   chantier,
   jour,
+  poste,
+  enLigne = true,
   ouverte,
   enCours,
   onFermer,
@@ -33,6 +35,8 @@ export function ModaleSoumission({
   resume: ResumeSaisie | null;
   chantier: string;
   jour: string;
+  poste?: string;
+  enLigne?: boolean;
   ouverte: boolean;
   enCours: boolean;
   onFermer: () => void;
@@ -88,7 +92,11 @@ export function ModaleSoumission({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>{t("titre")}</DialogTitle>
-          <DialogDescription>{t("description", { chantier, jour })}</DialogDescription>
+          <DialogDescription>
+            {poste
+              ? t("descriptionAvecPoste", { chantier, jour, poste })
+              : t("description", { chantier, jour })}
+          </DialogDescription>
         </DialogHeader>
 
         <dl className="m-0 divide-y divide-neutral-100 rounded-cadre border border-neutral-200">
@@ -107,9 +115,18 @@ export function ModaleSoumission({
           ))}
         </dl>
 
-        <p className="m-0 flex items-start gap-2 rounded-cadre bg-avertissement-fond px-3 py-2 text-sm text-avertissement">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {t("immuable")}
+        <p
+          className={cn(
+            "m-0 flex items-start gap-2 rounded-cadre px-3 py-2 text-sm",
+            enLigne ? "bg-avertissement-fond text-avertissement" : "bg-information-fond text-information",
+          )}
+        >
+          {enLigne ? (
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          )}
+          {enLigne ? t("immuable") : t("horsLigneInfo")}
         </p>
 
         <DialogFooter className="grid grid-cols-2 gap-3 sm:flex">
@@ -118,7 +135,7 @@ export function ModaleSoumission({
           </Button>
           <Button type="button" onClick={onConfirmer} disabled={enCours}>
             {enCours ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}
-            {t("confirmer")}
+            {enLigne ? t("confirmer") : t("confirmerHorsLigne")}
           </Button>
         </DialogFooter>
       </DialogContent>

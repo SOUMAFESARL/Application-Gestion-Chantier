@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { BoutonActionTableau, EtatVide, TexteTronque } from "@/components/ui";
+import { Badge, BoutonActionTableau, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -138,6 +138,9 @@ export function SituationDuJour({
                 variante="colonne"
                 className="text-xs text-neutral-600"
               />
+              {row.original.poste && row.original.poste !== "JOURNEE" && (
+                <Badge variante="information">{t(`postes.${row.original.poste}`)}</Badge>
+              )}
             </span>
           ),
         }),

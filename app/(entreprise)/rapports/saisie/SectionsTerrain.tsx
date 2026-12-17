@@ -522,7 +522,7 @@ function PointDuLot({
 }
 
 /**
- * Les équipes affectées à la feuille qui ont réalisé le travail aujourd'hui (garde-fou A3).
+ * Les équipes affectées à la feuille (ou les journaliers du chantier) qui ont réalisé le travail aujourd'hui (garde-fou A3).
  */
 function ChampEquipesActivite({
   rang,
@@ -538,58 +538,92 @@ function ChampEquipesActivite({
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
   const affectees = equipes.filter((equipe) => activite.equipesAffectees.includes(equipe.equipeId));
+  const journaliersActifs = useWatch({ control, name: "journaliers.actifs" });
+  const manawasEnEquipe = (useWatch({ control, name: "equipes" }) ?? []).some(
+    (eq) => eq.manawasPresents,
+  );
+  const afficherJournaliers = Boolean(journaliersActifs || manawasEnEquipe);
 
   return (
     <FormField
       control={control}
-      name={`activites.${rang}.equipeIds`}
-      render={({ field, fieldState }) => {
-        const choisies: string[] = Array.isArray(field.value) ? field.value : [];
-        const basculerEquipe = (equipeId: string) => {
-          const suivante = choisies.includes(equipeId)
-            ? choisies.filter((id) => id !== equipeId)
-            : [...choisies, equipeId];
-          field.onChange(suivante);
-        };
-
+      name={`activites.${rang}.journaliersAffectes`}
+      render={({ field: champJournaliers }) => {
+        const journaliersChoisis = Boolean(champJournaliers.value);
         return (
-          <FormItem className="gap-1.5">
-            <FormLabel className="flex items-center gap-1.5">
-              <Users className="size-3.5 text-neutral-500" aria-hidden="true" />
-              <span>{t("avancement.equipesIntervenantes")}</span>
-              {requis && <Requis />}
-            </FormLabel>
-            {affectees.length === 0 ? (
-              <Signal ton="avertissement">{t("avancement.aucuneEquipeAffectee")}</Signal>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {affectees.map((equipe) => {
-                  const choisie = choisies.includes(equipe.equipeId);
-                  return (
-                    <button
-                      key={equipe.equipeId}
-                      type="button"
-                      aria-pressed={choisie}
-                      onClick={() => basculerEquipe(equipe.equipeId)}
-                      className={cn(
-                        "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                        choisie
-                          ? "border-primary-500 bg-primary-50 text-primary-800"
-                          : cn(
-                              "bg-card text-neutral-700 hover:bg-neutral-50",
-                              fieldState.error ? "border-erreur" : "border-neutral-200",
-                            ),
+          <FormField
+            control={control}
+            name={`activites.${rang}.equipeIds`}
+            render={({ field, fieldState }) => {
+              const choisies: string[] = Array.isArray(field.value) ? field.value : [];
+              const basculerEquipe = (equipeId: string) => {
+                const suivante = choisies.includes(equipeId)
+                  ? choisies.filter((id) => id !== equipeId)
+                  : [...choisies, equipeId];
+                field.onChange(suivante);
+              };
+              const invalide = Boolean(fieldState.error) && !journaliersChoisis;
+
+              return (
+                <FormItem className="gap-1.5">
+                  <FormLabel className="flex items-center gap-1.5">
+                    <Users className="size-3.5 text-neutral-500" aria-hidden="true" />
+                    <span>{t("avancement.equipesIntervenantes")}</span>
+                    {requis && <Requis />}
+                  </FormLabel>
+                  {affectees.length === 0 && !afficherJournaliers ? (
+                    <Signal ton="avertissement">{t("avancement.aucuneEquipeAffectee")}</Signal>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {affectees.map((equipe) => {
+                        const choisie = choisies.includes(equipe.equipeId);
+                        return (
+                          <button
+                            key={equipe.equipeId}
+                            type="button"
+                            aria-pressed={choisie}
+                            onClick={() => basculerEquipe(equipe.equipeId)}
+                            className={cn(
+                              "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                              choisie
+                                ? "border-primary-500 bg-primary-50 text-primary-800"
+                                : cn(
+                                    "bg-card text-neutral-700 hover:bg-neutral-50",
+                                    invalide ? "border-erreur" : "border-neutral-200",
+                                  ),
+                            )}
+                          >
+                            {choisie && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                            <span>{equipe.nom}</span>
+                          </button>
+                        );
+                      })}
+                      {(afficherJournaliers || journaliersChoisis) && (
+                        <button
+                          type="button"
+                          aria-pressed={journaliersChoisis}
+                          onClick={() => champJournaliers.onChange(!journaliersChoisis)}
+                          className={cn(
+                            "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                            journaliersChoisis
+                              ? "border-primary-500 bg-primary-50 text-primary-800"
+                              : cn(
+                                  "bg-card text-neutral-700 hover:bg-neutral-50",
+                                  invalide ? "border-erreur" : "border-neutral-200",
+                                ),
+                          )}
+                        >
+                          {journaliersChoisis && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                          <span>{t("avancement.journaliersDuChantier")}</span>
+                        </button>
                       )}
-                    >
-                      {choisie && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                      <span>{equipe.nom}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <FormMessage />
-          </FormItem>
+                    </div>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
+          />
         );
       }}
     />

@@ -5,7 +5,7 @@
  * relance écrite depuis un onglet doit invalider la clé que lisent les autres.
  */
 
-import type { DemandeSynthese } from "./types";
+import type { DemandeSynthese, PosteJournal } from "./types";
 
 /** Le journal des dernières semaines, tous chantiers confondus. */
 export const CLE_JOURNAL = ["chantier", "journal"] as const;
@@ -31,7 +31,7 @@ export function cleRapportsProjet(projetId: string) {
   return ["chantier", "saisie", "rapports", projetId] as const;
 }
 
-/** Le formulaire préparé d'un chantier pour un jour. */
-export function clePreparation(projetId: string, date: string) {
-  return ["chantier", "saisie", "preparation", projetId, date] as const;
+/** Le formulaire préparé d'un chantier pour un jour et un poste. */
+export function clePreparation(projetId: string, date: string, poste: PosteJournal = "JOURNEE") {
+  return ["chantier", "saisie", "preparation", projetId, date, poste] as const;
 }

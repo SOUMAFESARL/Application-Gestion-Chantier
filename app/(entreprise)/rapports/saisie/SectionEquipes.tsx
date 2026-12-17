@@ -1,48 +1,115 @@
 "use client";
 
-import { Crown, Users } from "lucide-react";
+import { AlertTriangle, Crown, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useMemo } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { EquipeDuJour } from "@/features/chantier";
+import { FormControl, FormField, FormItem } from "@/components/ui/form";
+import { conflitsIntraJournal, LONGUEUR_MIN_MOTIF_CONFLIT } from "@/features/chantier";
+import type { ConflitEquipeDetecte, EquipeDuJour } from "@/features/chantier";
 import { QUALITES_EXECUTION, type ValeursRapport } from "@/features/chantier/validations";
 import { cn } from "@/lib/utils";
 
-import { ChampPuces, ChampTexte, PAIRE, Signal, SousRubrique, useErreurSection } from "./elementsSaisie";
+import {
+  ChampCompteur,
+  ChampPuces,
+  ChampTexte,
+  PAIRE,
+  Signal,
+  SousRubrique,
+  useErreurSection,
+} from "./elementsSaisie";
 
 /**
- * Le pointage nominatif par équipe (`EquipeChantier`) : membres présents ou en retard,
- * heures travaillées, appréciation qualité éventuelle et motif d'absence.
- * Une équipe configurée mais non mobilisée aujourd'hui (0 présent) ne bloque jamais la soumission.
+ * Le pointage nominatif par équipe (`EquipeChantier`), les Manawas en renfort,
+ * le bloc « Journaliers » hors équipes nominatives, le verrou strict intra-journal
+ * (`1 personne = 1 équipe`) et la justification en cas de conflit inter-journaux.
  */
-export function SectionEquipes({ equipes }: { equipes: EquipeDuJour[] }) {
+export function SectionEquipes({
+  equipes,
+  conflits = [],
+  enLigne = true,
+}: {
+  equipes: EquipeDuJour[];
+  conflits?: ConflitEquipeDetecte[];
+  enLigne?: boolean;
+}) {
   const t = useTranslations("journal.saisie.equipes");
   const { control } = useFormContext<ValeursRapport>();
-  const lignes = useWatch({ control, name: "equipes" }) ?? [];
+  const rawLignes = useWatch({ control, name: "equipes" });
+  const lignes = useMemo(() => rawLignes ?? [], [rawLignes]);
   const erreur = useErreurSection("equipes");
+
+  // Indexe, pour chaque équipe, les personnes déjà cochées dans UNE AUTRE équipe de ce rapport.
+  const doublonsIntra = useMemo(() => {
+    return conflitsIntraJournal(
+      lignes.map((l) => ({ equipeId: l.equipeId, presents: l.presents ?? [] })),
+    );
+  }, [lignes]);
 
   return (
     <SousRubrique titre={t("titre")} description={t("description")} erreur={erreur}>
+      {doublonsIntra.size > 0 && (
+        <Signal ton="erreur" icone={<AlertTriangle />}>
+          {t("alerteDoublonIntra")}
+        </Signal>
+      )}
+
       {lignes.length === 0 && <Signal ton="information">{t("aucune")}</Signal>}
+
       {lignes.map((ligne, rang) => {
         const equipe = equipes.find((e) => e.equipeId === ligne.equipeId);
         if (!equipe) return null;
-        return <CarteEquipe key={equipe.equipeId} equipe={equipe} rang={rang} />;
+
+        const pointeesAilleurs = new Map<string, string>();
+        for (const [autreRang, autreLigne] of lignes.entries()) {
+          if (autreRang === rang) continue;
+          const autreEquipe = equipes.find((e) => e.equipeId === autreLigne.equipeId);
+          if (!autreEquipe) continue;
+          for (const pid of autreLigne.presents ?? []) {
+            if (!pointeesAilleurs.has(pid)) pointeesAilleurs.set(pid, autreEquipe.nom);
+          }
+        }
+
+        return (
+          <CarteEquipe
+            key={equipe.equipeId}
+            equipe={equipe}
+            rang={rang}
+            pointeesAilleurs={pointeesAilleurs}
+          />
+        );
       })}
+
+      <BlocJournaliersCard />
+
+      {(conflits.length > 0 || !enLigne) && (
+        <BanniereConflitsEquipes conflits={conflits} enLigne={enLigne} />
+      )}
     </SousRubrique>
   );
 }
 
-function CarteEquipe({ equipe, rang }: { equipe: EquipeDuJour; rang: number }) {
+function CarteEquipe({
+  equipe,
+  rang,
+  pointeesAilleurs,
+}: {
+  equipe: EquipeDuJour;
+  rang: number;
+  pointeesAilleurs: Map<string, string>;
+}) {
   const t = useTranslations("journal.saisie.equipes");
-  const tQualite = useTranslations("journal.saisie.presence.qualites");
   const { control, setValue } = useFormContext<ValeursRapport>();
   const presents = useWatch({ control, name: `equipes.${rang}.presents` }) ?? [];
   const retards = useWatch({ control, name: `equipes.${rang}.retards` }) ?? [];
+  const manawasPresents = Boolean(useWatch({ control, name: `equipes.${rang}.manawasPresents` }));
   const absents = equipe.membres.length - presents.length;
+  const equipeActive = presents.length > 0 || manawasPresents;
 
   function basculer(liste: "presents" | "retards", personneId: string, coche: boolean) {
     const actuelle = liste === "presents" ? presents : retards;
@@ -58,11 +125,10 @@ function CarteEquipe({ equipe, rang }: { equipe: EquipeDuJour; rang: number }) {
   }
 
   function pointerTous() {
-    setValue(
-      `equipes.${rang}.presents`,
-      equipe.membres.map((membre) => membre.personneId),
-      { shouldDirty: true },
-    );
+    const disponibles = equipe.membres
+      .filter((membre) => presents.includes(membre.personneId) || !pointeesAilleurs.has(membre.personneId))
+      .map((membre) => membre.personneId);
+    setValue(`equipes.${rang}.presents`, disponibles, { shouldDirty: true });
   }
 
   function viderPresents() {
@@ -108,21 +174,34 @@ function CarteEquipe({ equipe, rang }: { equipe: EquipeDuJour; rang: number }) {
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {equipe.membres.map((membre) => {
               const present = presents.includes(membre.personneId);
+              const autreEquipe = !present ? pointeesAilleurs.get(membre.personneId) : undefined;
+              const verrouille = Boolean(autreEquipe);
               return (
                 <li
                   key={membre.personneId}
                   className={cn(
                     "flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-2 py-1.5",
-                    present ? "bg-succes-fond" : "bg-neutral-50",
+                    present ? "bg-succes-fond" : verrouille ? "bg-neutral-100 opacity-75" : "bg-neutral-50",
                   )}
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-neutral-900">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm text-neutral-900">
                     {membre.estChef && <Crown size={14} className="text-primary-600" aria-label={t("chef")} />}
-                    {membre.nom}
+                    <span>{membre.nom}</span>
+                    {autreEquipe && (
+                      <span className="text-xs text-avertissement">
+                        {t("dejaPointeeDans", { equipe: autreEquipe })}
+                      </span>
+                    )}
                   </span>
-                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-neutral-700">
+                  <label
+                    className={cn(
+                      "flex min-h-10 items-center gap-2 text-sm text-neutral-700",
+                      verrouille ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+                    )}
+                  >
                     <Checkbox
                       checked={present}
+                      disabled={verrouille}
                       onCheckedChange={(coche) => basculer("presents", membre.personneId, coche === true)}
                       className="size-5"
                     />
@@ -148,35 +227,185 @@ function CarteEquipe({ equipe, rang }: { equipe: EquipeDuJour; rang: number }) {
           </ul>
         </>
       )}
+
+      <div className="flex flex-col gap-3 rounded-md border border-dashed border-neutral-200 bg-neutral-50 p-2.5">
+        <FormField
+          control={control}
+          name={`equipes.${rang}.manawasPresents`}
+          render={({ field }) => (
+            <FormItem className="space-y-0">
+              <FormControl>
+                <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium text-neutral-800">
+                  <Checkbox
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(coche) => field.onChange(coche === true)}
+                    className="size-5"
+                  />
+                  <span>{t("manawasPresents")}</span>
+                </label>
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        {manawasPresents && (
+          <div className={PAIRE}>
+            <ChampCompteur
+              name={`equipes.${rang}.nombreManawas`}
+              libelle={t("nombreManawas")}
+              min={0}
+            />
+          </div>
+        )}
+      </div>
+
       <div className={PAIRE}>
         <ChampTexte
           name={`equipes.${rang}.heures`}
           libelle={t("heures")}
           inputMode="decimal"
           suffixe={t("uniteHeures")}
-          requis={presents.length > 0}
+          requis={equipeActive}
         />
       </div>
-      {equipe.qualite && presents.length > 0 && (
-        <ChampPuces
-          name={`equipes.${rang}.qualite`}
-          libelle={t("qualite")}
-          requis
-          colonnes={2}
-          options={QUALITES_EXECUTION.map((valeur) => ({
-            valeur,
-            libelle: tQualite(valeur),
-            ton: valeur === "CONFORME" ? "succes" : "erreur",
-          }))}
-        />
-      )}
+      {equipe.qualite && equipeActive && <ChampsQualiteEquipe rang={rang} />}
       <ChampTexte
         name={`equipes.${rang}.observation`}
         libelle={t("observation")}
-        requis={presents.length > 0 && (absents > 0 || retards.length > 0)}
+        requis={equipe.membres.length > 0 && presents.length > 0 && (absents > 0 || retards.length > 0)}
         multiligne
         lignes={2}
       />
     </div>
   );
 }
+
+function ChampsQualiteEquipe({ rang }: { rang: number }) {
+  const t = useTranslations("journal.saisie.equipes");
+  const tQualite = useTranslations("journal.saisie.presence.qualites");
+  return (
+    <ChampPuces
+      name={`equipes.${rang}.qualite`}
+      libelle={t("qualite")}
+      requis
+      colonnes={2}
+      options={QUALITES_EXECUTION.map((valeur) => ({
+        valeur,
+        libelle: tQualite(valeur),
+        ton: valeur === "CONFORME" ? "succes" : "erreur",
+      }))}
+    />
+  );
+}
+
+function BlocJournaliersCard() {
+  const t = useTranslations("journal.saisie.equipes.journaliers");
+  const { control } = useFormContext<ValeursRapport>();
+  const actifs = Boolean(useWatch({ control, name: "journaliers.actifs" }));
+
+  return (
+    <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-card p-3">
+      <FormField
+        control={control}
+        name="journaliers.actifs"
+        render={({ field }) => (
+          <FormItem className="space-y-0">
+            <FormControl>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-neutral-900">
+                <Checkbox
+                  checked={Boolean(field.value)}
+                  onCheckedChange={(coche) => field.onChange(coche === true)}
+                  className="size-5"
+                />
+                <span>{t("activer")}</span>
+              </label>
+            </FormControl>
+            <p className="m-0 pl-7 text-xs text-neutral-500">{t("description")}</p>
+          </FormItem>
+        )}
+      />
+
+      {actifs && (
+        <div className="flex flex-col gap-3 border-t border-neutral-100 pt-3">
+          <div className={PAIRE}>
+            <ChampCompteur name="journaliers.nombre" libelle={t("nombre")} min={0} />
+            <ChampTexte
+              name="journaliers.heures"
+              libelle={t("heures")}
+              inputMode="decimal"
+              suffixe={t("uniteHeures")}
+            />
+          </div>
+          <ChampTexte
+            name="journaliers.corpsEtat"
+            libelle={t("corpsEtat")}
+            placeholder={t("corpsEtatExemple")}
+          />
+          <ChampTexte
+            name="journaliers.observation"
+            libelle={t("observation")}
+            multiligne
+            lignes={2}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BanniereConflitsEquipes({
+  conflits,
+  enLigne,
+}: {
+  conflits: ConflitEquipeDetecte[];
+  enLigne: boolean;
+}) {
+  const t = useTranslations("journal.saisie.equipes.conflits");
+  const { control } = useFormContext<ValeursRapport>();
+  const motif = useWatch({ control, name: "motifConflitEquipes" }) ?? "";
+
+  if (conflits.length === 0 && !enLigne) {
+    return <Signal ton="information">{t("verificationHorsLigne")}</Signal>;
+  }
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-cadre border border-avertissement bg-avertissement-fond p-3.5"
+    >
+      <div className="flex items-start gap-2.5 text-sm font-semibold text-avertissement">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>{t("titre", { n: conflits.length })}</span>
+      </div>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-xs text-neutral-800">
+        {conflits.map((c, idx) => (
+          <li key={`${c.personneId}-${c.poste}-${idx}`}>
+            {c.confidentiel
+              ? t("ligneConfidentielle", {
+                  personne: c.personneNom,
+                  poste: t(`postes.${c.poste}`),
+                })
+              : t("ligneDetail", {
+                  personne: c.personneNom,
+                  projet: c.projetNom || t("memeChantier"),
+                  equipe: c.equipeAutreNom,
+                  poste: t(`postes.${c.poste}`),
+                })}
+          </li>
+        ))}
+      </ul>
+      <ChampTexte
+        name="motifConflitEquipes"
+        libelle={t("motifLabel")}
+        placeholder={t("motifExemple")}
+        requis
+        multiligne
+        lignes={2}
+        aide={t("motifCompteur", {
+          n: motif.trim().length,
+          min: LONGUEUR_MIN_MOTIF_CONFLIT,
+        })}
+      />
+    </div>
+  );
+}
+

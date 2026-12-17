@@ -4,7 +4,7 @@ import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { BoutonActionTableau, TexteTronque } from "@/components/ui";
+import { Badge, BoutonActionTableau, TexteTronque } from "@/components/ui";
 import { aideColonnes } from "@/components/ui/data-table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ExportTableau } from "@/components/ui/export-tableau";
@@ -116,6 +116,9 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
                   variante="colonne"
                   className="text-xs text-neutral-600"
                 />
+              )}
+              {row.original.poste && row.original.poste !== "JOURNEE" && (
+                <Badge variante="information">{t(`postes.${row.original.poste}`)}</Badge>
               )}
             </span>
           ),

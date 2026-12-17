@@ -43,6 +43,8 @@ export const CODES_METIER = [
   "abonnement_suspendu",
   "photos_max_atteint",
   "justification_requise",
+  "journal_deja_vise",
+  "conflit_equipes_non_justifie",
   // Renouvellement des jetons — T-008 §4.2
   "jeton_invalide",
   "jeton_revoque",

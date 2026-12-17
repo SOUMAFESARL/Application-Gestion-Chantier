@@ -1,19 +1,11 @@
 "use client";
 
 import { useQueries, useQuery } from "@tanstack/react-query";
-import {
-  CalendarClock,
-  ChevronRight,
-  CircleDashed,
-  ClipboardList,
-  FileCheck2,
-  FilePen,
-  Undo2,
-} from "lucide-react";
+import { CalendarClock, ChevronRight, CircleDashed, ClipboardList, CloudOff, FileCheck2, FilePen, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
@@ -21,10 +13,13 @@ import type { VarianteBadge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { brouillonsEnCours, jourSaisissable, joursSaisissables, rapportsEnAttente } from "@/features/chantier";
-import type { RapportDuJour, StatutRapport } from "@/features/chantier";
+import { lireProfilLocal } from "@/features/auth/api";
+import { brouillonsEnCours, jourSaisissable, joursSaisissables, POSTES_JOURNAL, rapportsEnAttente } from "@/features/chantier";
+import type { PosteJournal, RapportDuJour, StatutRapport } from "@/features/chantier";
 import { lireRapportsProjet } from "@/features/chantier/adaptateur";
 import { cleRapportsProjet } from "@/features/chantier/cles";
+import { EVENEMENT_SYNC_JOURNAL, listerBrouillonsHorsLigne } from "@/features/chantier/stockageHorsLigne";
+import type { BrouillonIndexedDb } from "@/features/chantier/stockageHorsLigne";
 import {
   AccesNonAutorise,
   peutRedigerJournal,
@@ -121,9 +116,17 @@ export function ChoixRapportSaisie({
       )
     : [];
   const autres = enAttente.filter((rapport) => rapport.date !== jour);
-  const duJour = rapports.data?.rapports.find((rapport) => rapport.date === jour) ?? null;
+  const rapportsDuJour = jour
+    ? (rapports.data?.rapports ?? []).filter((rapport) => rapport.date === jour)
+    : [];
   const estJourNonOuvreSansRapport =
-    jour !== null && jour === aujourdhui && rapports.data?.estJourOuvre === false && !duJour;
+    jour !== null &&
+    jour === aujourdhui &&
+    rapports.data?.estJourOuvre === false &&
+    rapportsDuJour.length === 0;
+  const postesOuvertsJour = jour
+    ? POSTES_JOURNAL.filter((p) => !rapportsDuJour.some((r) => r.poste === p))
+    : [];
 
   const naviguer = (changement: { date?: string; projet?: string }) => {
     const parametres = new URLSearchParams();
@@ -133,7 +136,10 @@ export function ChoixRapportSaisie({
     setAffiches(PAR_PAGE);
     router.replace(`/rapports/saisie?${parametres.toString()}`);
   };
-  const lienSaisie = (date: string) => `/rapports/saisie/${projet.id}?date=${date}`;
+  const lienSaisie = (date: string, poste: PosteJournal = "JOURNEE") =>
+    poste === "JOURNEE"
+      ? `/rapports/saisie/${projet.id}?date=${date}`
+      : `/rapports/saisie/${projet.id}?date=${date}&poste=${poste}`;
 
   return (
     <div className="grid w-full gap-x-6 gap-y-5 xl:grid-cols-[minmax(0,48rem)_minmax(18rem,1fr)] xl:items-start">
@@ -208,18 +214,47 @@ export function ChoixRapportSaisie({
                   </span>
                 </div>
               ) : (
-                <LigneRapport
-                  projet={projet}
-                  date={jour}
-                  etat={duJour?.statut ?? "A_REDIGER"}
-                  enregistreLe={duJour?.enregistreLe ?? null}
-                  lien={
-                    duJour && duJour.statut !== "BROUILLON" && duJour.statut !== "REJETE"
-                      ? `/rapports/${duJour.id}`
-                      : lienSaisie(jour)
-                  }
-                  enAvant
-                />
+                <div className="flex flex-col gap-2">
+                  {rapportsDuJour.length === 0 ? (
+                    <LigneRapport
+                      projet={projet}
+                      date={jour}
+                      etat="A_REDIGER"
+                      enregistreLe={null}
+                      lien={lienSaisie(jour)}
+                      enAvant
+                    />
+                  ) : (
+                    rapportsDuJour.map((rapport, idx) => (
+                      <LigneRapport
+                        key={`${rapport.id}-${rapport.poste}`}
+                        projet={projet}
+                        date={jour}
+                        poste={rapport.poste}
+                        etat={rapport.statut}
+                        enregistreLe={rapport.enregistreLe}
+                        lien={
+                          rapport.statut !== "BROUILLON" && rapport.statut !== "REJETE"
+                            ? `/rapports/${rapport.id}`
+                            : lienSaisie(jour, rapport.poste)
+                        }
+                        enAvant={idx === 0}
+                      />
+                    ))
+                  )}
+                  {rapportsDuJour.length > 0 && postesOuvertsJour.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <span className="text-xs font-medium text-neutral-600">
+                        {t("choix.ajouterAutrePoste")}
+                      </span>
+                      {postesOuvertsJour.map((poste) => (
+                        <Button key={poste} type="button" size="sm" variant="outline" asChild>
+                          <Link href={lienSaisie(jour, poste)}>{t(`postes.${poste}`)}</Link>
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </section>
 
@@ -270,6 +305,19 @@ export function ChoixRapportSaisie({
 
 function PanneauBrouillons({ projets }: { projets: Projet[] }) {
   const t = useTranslations("journal.saisie");
+  const format = useFormatter();
+  const utilisateurId = lireProfilLocal()?.id ?? null;
+  const [locaux, setLocaux] = useState<BrouillonIndexedDb[]>([]);
+
+  useEffect(() => {
+    const charger = () => {
+      void listerBrouillonsHorsLigne(utilisateurId).then(setLocaux);
+    };
+    charger();
+    window.addEventListener(EVENEMENT_SYNC_JOURNAL, charger);
+    return () => window.removeEventListener(EVENEMENT_SYNC_JOURNAL, charger);
+  }, [utilisateurId]);
+
   const requetes = useQueries({
     queries: projets.map((projet) => ({
       queryKey: cleRapportsProjet(projet.id),
@@ -295,25 +343,71 @@ function PanneauBrouillons({ projets }: { projets: Projet[] }) {
     }),
   );
 
+  const clesServeur = new Set(
+    brouillons.map((b) => `${b.projet.id}::${b.rapport.date}::${b.rapport.poste ?? "JOURNEE"}`),
+  );
+  const locauxUniques = locaux.filter(
+    (b) => !clesServeur.has(`${b.projetId}::${b.date}::${b.poste}`),
+  );
+  const total = brouillons.length + locauxUniques.length;
+
   return (
     <aside
       aria-labelledby="mes-brouillons"
       className="flex flex-col gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 p-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-2"
     >
       <h2 id="mes-brouillons" className="m-0 text-sm font-semibold text-neutral-700">
-        {t("choix.brouillons.titre", { n: brouillons.length })}
+        {t("choix.brouillons.titre", { n: total })}
       </h2>
 
-      {enCours && brouillons.length === 0 ? (
+      {enCours && total === 0 ? (
         <EtatChargement />
-      ) : brouillons.length === 0 ? (
+      ) : total === 0 ? (
         <p className="m-0 rounded-cadre border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
           {t("choix.brouillons.aucun")}
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {locauxUniques.map((local) => {
+            const projetLocal = projets.find((p) => p.id === local.projetId);
+            if (!projetLocal) return null;
+            return (
+              <li key={local.cle}>
+                <Link
+                  href={`/rapports/saisie/${local.projetId}?date=${local.date}&poste=${local.poste}`}
+                  className="flex items-center gap-3 rounded-cadre border border-avertissement/40 bg-card p-3 no-underline transition-colors hover:bg-neutral-50"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-avertissement-fond text-avertissement">
+                    <CloudOff className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-sm font-semibold text-neutral-900">
+                      {projetLocal.nom}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
+                      <span>
+                        {format.dateTime(new Date(`${local.date}T00:00:00Z`), {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "long",
+                          timeZone: "UTC",
+                        })}
+                      </span>
+                      {local.poste !== "JOURNEE" && (
+                        <Badge variante="information">{t(`postes.${local.poste}`)}</Badge>
+                      )}
+                    </span>
+                    <span className="text-xs text-avertissement">
+                      {t("choix.brouillons.localEnAttente")}
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                </Link>
+              </li>
+            );
+          })}
           {brouillons.map(({ projet, rapport, redigeable }) => (
-            <li key={`${projet.id}-${rapport.date}`}>
+            <li key={`${projet.id}-${rapport.date}-${rapport.poste ?? "JOURNEE"}`}>
               <LigneBrouillon projet={projet} rapport={rapport} redigeable={redigeable} />
             </li>
           ))}
@@ -335,6 +429,7 @@ function LigneBrouillon({
 }) {
   const t = useTranslations("journal.saisie");
   const format = useFormatter();
+  const poste = rapport.poste ?? "JOURNEE";
 
   const contenu = (
     <>
@@ -348,13 +443,16 @@ function LigneBrouillon({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm font-semibold text-neutral-900">{projet.nom}</span>
-        <span className="text-xs text-neutral-600">
-          {format.dateTime(new Date(`${rapport.date}T00:00:00Z`), {
-            weekday: "short",
-            day: "numeric",
-            month: "long",
-            timeZone: "UTC",
-          })}
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
+          <span>
+            {format.dateTime(new Date(`${rapport.date}T00:00:00Z`), {
+              weekday: "short",
+              day: "numeric",
+              month: "long",
+              timeZone: "UTC",
+            })}
+          </span>
+          {poste !== "JOURNEE" && <Badge variante="information">{t(`postes.${poste}`)}</Badge>}
         </span>
         <span className="text-xs text-neutral-500">
           {redigeable
@@ -369,10 +467,14 @@ function LigneBrouillon({
   );
 
   const classe = cn("flex items-center gap-3 rounded-cadre border border-neutral-200 bg-card p-3 no-underline");
+  const href =
+    poste === "JOURNEE"
+      ? `/rapports/saisie/${projet.id}?date=${rapport.date}`
+      : `/rapports/saisie/${projet.id}?date=${rapport.date}&poste=${poste}`;
 
   return redigeable ? (
     <Link
-      href={`/rapports/saisie/${projet.id}?date=${rapport.date}`}
+      href={href}
       className={cn(classe, "transition-colors hover:bg-neutral-50")}
     >
       {contenu}
@@ -385,6 +487,7 @@ function LigneBrouillon({
 function LigneRapport({
   projet,
   date,
+  poste = "JOURNEE",
   etat,
   enregistreLe,
   lien,
@@ -392,6 +495,7 @@ function LigneRapport({
 }: {
   projet: Projet;
   date: string;
+  poste?: PosteJournal;
   etat: EtatRapport;
   enregistreLe: string | null;
   lien: string | null;
@@ -430,6 +534,7 @@ function LigneRapport({
         <span className="truncate text-sm font-semibold text-neutral-900">{projet.nom}</span>
         <span className="text-xs text-neutral-600">{t("choix.prevuLe", { jour })}</span>
         <span className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+          {poste !== "JOURNEE" && <Badge variante="information">{t(`postes.${poste}`)}</Badge>}
           {horsDelai ? (
             <Badge variante="neutre">{t("choix.horsDelai")}</Badge>
           ) : (

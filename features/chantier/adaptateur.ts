@@ -16,12 +16,15 @@ import type {
   ActivitePreparee,
   AlerteImmediate,
   Appreciation,
+  ArbitrageConflitRapport,
   BesoinRapport,
   Blocage,
   BlocageOuvert,
+  BlocJournaliers,
   ConditionsMeteo,
   ConditionsTravail,
   Conformite,
+  ConflitEquipeDetecte,
   DecideurIncident,
   DemandeSynthese,
   EntreeJournal,
@@ -49,6 +52,7 @@ import type {
   NiveauBlocage,
   ObjectifSuivant,
   Photo,
+  PosteJournal,
   PreparationSaisie,
   PresenceEquipeRapport,
   Prevision,
@@ -155,6 +159,7 @@ interface ChargeEntree {
   id: string;
   reference: string | null;
   date: string;
+  poste?: PosteJournal;
   chantier: ChargeChantier;
   lots: ChargeLot[];
   statut: StatutBrut | "NON_SOUMIS";
@@ -205,6 +210,77 @@ interface ChargePrevision {
   prerequis: string;
 }
 
+interface ChargeConflitEquipe {
+  personne_id: string;
+  personne_nom: string;
+  type: "DOUBLE_POSTE" | "INTER_JOURNAUX";
+  poste: PosteJournal;
+  rapport_id: string | null;
+  projet_id: string | null;
+  projet_nom: string;
+  equipe_autre_nom: string;
+  confidentiel: boolean;
+}
+
+interface ChargeArbitrageConflit {
+  requis?: boolean;
+  acquitte?: boolean;
+  conflits?: ChargeConflitEquipe[];
+  motif_redacteur?: string;
+  motif?: string;
+  par_id?: string;
+  par_nom?: string;
+  arbitre_le?: string;
+}
+
+interface ChargeBlocJournaliers {
+  actifs?: boolean;
+  nombre?: number | null;
+  heures?: number | null;
+  corps_etat?: string;
+  observation?: string;
+}
+
+function versConflitEquipe(charge: ChargeConflitEquipe): ConflitEquipeDetecte {
+  return {
+    personneId: charge.personne_id,
+    personneNom: charge.personne_nom,
+    type: charge.type ?? "INTER_JOURNAUX",
+    poste: charge.poste ?? "JOURNEE",
+    rapportId: charge.rapport_id ?? null,
+    projetId: charge.projet_id ?? null,
+    projetNom: charge.projet_nom ?? "",
+    equipeAutreNom: charge.equipe_autre_nom ?? "",
+    confidentiel: Boolean(charge.confidentiel),
+  };
+}
+
+function versArbitrageConflit(
+  charge: ChargeArbitrageConflit | null | undefined,
+): ArbitrageConflitRapport | null {
+  if (!charge) return null;
+  return {
+    requis: Boolean(charge.requis),
+    acquitte: Boolean(charge.acquitte),
+    conflits: (charge.conflits ?? []).map(versConflitEquipe),
+    motifRedacteur: charge.motif_redacteur,
+    motif: charge.motif,
+    parId: charge.par_id,
+    parNom: charge.par_nom,
+    arbitreLe: charge.arbitre_le,
+  };
+}
+
+function versBlocJournaliers(charge: ChargeBlocJournaliers | null | undefined): BlocJournaliers {
+  return {
+    actifs: Boolean(charge?.actifs),
+    nombre: charge?.nombre ?? null,
+    heures: charge?.heures ?? null,
+    corpsEtat: charge?.corps_etat ?? "",
+    observation: charge?.observation ?? "",
+  };
+}
+
 interface ChargeRapport extends ChargeEntree {
   localisation: string;
   validateurs_nom?: string;
@@ -217,6 +293,7 @@ interface ChargeRapport extends ChargeEntree {
   meteo: {
     matin: ConditionsMeteo["matin"];
     apres_midi: ConditionsMeteo["apresMidi"];
+    nuit?: ConditionsMeteo["nuit"];
     conditions: ConditionsMeteo["conditions"];
   };
   effectifs:
@@ -237,10 +314,13 @@ interface ChargeRapport extends ChargeEntree {
     presents: string[];
     absents: string[];
     retards: string[];
+    manawas_presents?: boolean;
+    nombre_manawas?: number | null;
     heures: number | null;
     qualite: QualiteExecution | null;
     observation: string;
   }[];
+  journaliers?: ChargeBlocJournaliers | null;
   travaux: {
     lot: ChargeLot;
     avancement: number;
@@ -259,6 +339,7 @@ interface ChargeRapport extends ChargeEntree {
       jalon_atteint?: boolean;
       avancement_theorique: number;
       equipes_noms?: string[];
+      journaliers_affectes?: boolean;
       localisation?: string;
       observation?: string | null;
     }[];
@@ -326,6 +407,9 @@ interface ChargeRapport extends ChargeEntree {
   }[];
   pieces_jointes?: { nom: string; type_mime: string; taille: number; fichier?: string | null }[];
   previsions: ChargePrevision[];
+  passation_sortante?: string;
+  motif_conflit_equipes?: string;
+  arbitrage_conflit?: ChargeArbitrageConflit | null;
 }
 
 interface ChargeObjectif {
@@ -456,6 +540,7 @@ function versEntree(charge: ChargeEntree): EntreeJournal {
     id: charge.id,
     reference: charge.reference,
     date: charge.date,
+    poste: charge.poste ?? "JOURNEE",
     chantier: {
       projetId: charge.chantier.projet_id,
       projetNom: charge.chantier.projet_nom,
@@ -520,6 +605,8 @@ function versRapport(charge: ChargeRapport): RapportJournalier {
     presents: equipe.presents,
     absents: equipe.absents,
     retards: equipe.retards,
+    manawasPresents: Boolean(equipe.manawas_presents),
+    nombreManawas: equipe.nombre_manawas ?? null,
     heures: equipe.heures,
     qualite: equipe.qualite,
     observation: equipe.observation,
@@ -544,6 +631,7 @@ function versRapport(charge: ChargeRapport): RapportJournalier {
         jalonAtteint: ligne.jalon_atteint ?? false,
         avancementTheorique: ligne.avancement_theorique,
         equipesNoms: ligne.equipes_noms ?? [],
+        journaliersAffectes: Boolean(ligne.journaliers_affectes),
         localisation: ligne.localisation ?? "",
         observation: ligne.observation ?? null,
       }),
@@ -632,10 +720,12 @@ function versRapport(charge: ChargeRapport): RapportJournalier {
     meteo: {
       matin: charge.meteo.matin ?? "",
       apresMidi: charge.meteo.apres_midi ?? "",
+      nuit: charge.meteo.nuit ?? "",
       conditions: charge.meteo.conditions ?? "",
     },
     effectifs,
     equipes,
+    journaliers: versBlocJournaliers(charge.journaliers),
     travaux,
     materiaux,
     livraisons,
@@ -651,6 +741,9 @@ function versRapport(charge: ChargeRapport): RapportJournalier {
       url: piece.fichier ?? null,
     })),
     previsions: charge.previsions.map(versPrevision),
+    passationSortante: charge.passation_sortante ?? "",
+    motifConflitEquipes: charge.motif_conflit_equipes ?? "",
+    arbitrageConflit: versArbitrageConflit(charge.arbitrage_conflit),
   };
 }
 
@@ -773,18 +866,29 @@ export async function lireRapport(id: string, signal?: AbortSignal): Promise<Rap
   return versRapport(await api.lire<ChargeRapport>(`/chantier/rapports/${id}/`, undefined, signal));
 }
 
-export async function validerRapport(id: string, commentaire: string): Promise<RapportJournalier> {
+export async function validerRapport(
+  id: string,
+  commentaire: string,
+  arbitrageConflit = "",
+): Promise<RapportJournalier> {
   return versRapport(
-    await api.creer<ChargeRapport>(`/chantier/rapports/${id}/valider/`, { commentaire }),
+    await api.creer<ChargeRapport>(`/chantier/rapports/${id}/valider/`, {
+      commentaire,
+      ...(arbitrageConflit.trim() ? { arbitrage_conflit: arbitrageConflit.trim() } : {}),
+    }),
   );
 }
 
 export async function approuverRapport(
   id: string,
   commentaire: string,
+  arbitrageConflit = "",
 ): Promise<RapportJournalier> {
   return versRapport(
-    await api.creer<ChargeRapport>(`/chantier/rapports/${id}/approuver/`, { commentaire }),
+    await api.creer<ChargeRapport>(`/chantier/rapports/${id}/approuver/`, {
+      commentaire,
+      ...(arbitrageConflit.trim() ? { arbitrage_conflit: arbitrageConflit.trim() } : {}),
+    }),
   );
 }
 
@@ -904,26 +1008,38 @@ export async function lireSuiviSyntheses(signal?: AbortSignal): Promise<SuiviSyn
 interface ChargeSaisie {
   projet_id: string;
   date: string;
+  poste?: PosteJournal;
   heure_debut: string;
   heure_fin: string;
   arret: { motif: MotifArret; precision: string } | null;
   meteo: {
     matin: Meteo | "";
     apres_midi: Meteo | "";
+    nuit?: Meteo | "";
     conditions: ConditionsTravail | "";
   };
   equipes: {
     equipe_id: string;
     presents: string[];
     retards: string[];
+    manawas_presents?: boolean;
+    nombre_manawas?: number | null;
     heures: number | null;
     qualite: QualiteExecution | "";
     observation: string;
   }[];
+  journaliers?: {
+    actifs: boolean;
+    nombre: number | null;
+    heures: number | null;
+    corps_etat: string;
+    observation: string;
+  };
   lots_travailles: { lot_id: string; observation: string }[];
   activites: {
     activite_id: string;
     equipe_ids: string[];
+    journaliers_affectes?: boolean;
     quantite_jour: number | null;
     pourcentage_jour: number | null;
     jalon_atteint: boolean;
@@ -1006,20 +1122,25 @@ interface ChargeSaisie {
     prerequis: string;
   }[];
   note_redacteur: string;
+  passation_sortante?: string;
+  motif_conflit_equipes?: string;
 }
 
 interface ChargeRapportExistant {
   id: string;
+  poste?: PosteJournal;
   statut: StatutBrut;
   saisie: ChargeSaisie;
   enregistre_le: string;
   commentaire_rejet: string | null;
   alertes_envoyees: string[];
+  arbitrage_conflit?: ChargeArbitrageConflit | null;
 }
 
 interface ChargePreparation {
   aujourdhui: string;
   est_jour_ouvre: boolean;
+  poste?: PosteJournal;
   horaires_defaut?: {
     heure_debut?: string;
     heure_fin?: string;
@@ -1034,6 +1155,14 @@ interface ChargePreparation {
     source_auto: boolean;
   } | null;
   previsions_veille: ChargePrevision[];
+  passation_entrante?: {
+    texte: string;
+    poste: PosteJournal;
+    date: string;
+    auteur: string;
+  } | null;
+  conflits_equipes?: ChargeConflitEquipe[];
+  peut_arbitrer_conflits?: boolean;
   blocages_ouverts: {
     id: string;
     titre: string;
@@ -1105,22 +1234,33 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
   return {
     projet_id: saisie.projetId,
     date: saisie.date,
+    poste: saisie.poste,
     heure_debut: saisie.heureDebut,
     heure_fin: saisie.heureFin,
     arret: saisie.arret,
     meteo: {
       matin: saisie.meteo.matin,
       apres_midi: saisie.meteo.apresMidi,
+      nuit: saisie.meteo.nuit,
       conditions: saisie.meteo.conditions,
     },
     equipes: saisie.equipes.map((ligne) => ({
       equipe_id: ligne.equipeId,
       presents: ligne.presents,
       retards: ligne.retards,
+      manawas_presents: ligne.manawasPresents,
+      nombre_manawas: ligne.nombreManawas,
       heures: ligne.heures,
       qualite: ligne.qualite,
       observation: ligne.observation,
     })),
+    journaliers: {
+      actifs: saisie.journaliers.actifs,
+      nombre: saisie.journaliers.nombre,
+      heures: saisie.journaliers.heures,
+      corps_etat: saisie.journaliers.corpsEtat,
+      observation: saisie.journaliers.observation,
+    },
     lots_travailles: saisie.lotsTravailles.map((point) => ({
       lot_id: point.lotId,
       observation: point.observation,
@@ -1128,6 +1268,7 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
     activites: saisie.activites.map((ligne) => ({
       activite_id: ligne.activiteId,
       equipe_ids: ligne.equipeIds,
+      journaliers_affectes: ligne.journaliersAffectes,
       quantite_jour: ligne.quantiteJour,
       pourcentage_jour: ligne.pourcentageJour,
       jalon_atteint: ligne.jalonAtteint,
@@ -1214,6 +1355,8 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
       prerequis: prevision.prerequis,
     })),
     note_redacteur: saisie.noteRedacteur,
+    passation_sortante: saisie.passationSortante,
+    motif_conflit_equipes: saisie.motifConflitEquipes,
   };
 }
 
@@ -1221,22 +1364,27 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
   return {
     projetId: charge.projet_id,
     date: charge.date,
+    poste: charge.poste ?? "JOURNEE",
     heureDebut: charge.heure_debut ?? "",
     heureFin: charge.heure_fin ?? "",
     arret: charge.arret ?? null,
     meteo: {
       matin: charge.meteo?.matin ?? "",
       apresMidi: charge.meteo?.apres_midi ?? "",
+      nuit: charge.meteo?.nuit ?? "",
       conditions: charge.meteo?.conditions ?? "",
     },
     equipes: (charge.equipes ?? []).map((ligne) => ({
       equipeId: ligne.equipe_id,
       presents: ligne.presents ?? [],
       retards: ligne.retards ?? [],
+      manawasPresents: Boolean(ligne.manawas_presents),
+      nombreManawas: ligne.nombre_manawas ?? null,
       heures: ligne.heures ?? null,
       qualite: ligne.qualite ?? "",
       observation: ligne.observation ?? "",
     })),
+    journaliers: versBlocJournaliers(charge.journaliers),
     lotsTravailles: (charge.lots_travailles ?? []).map((point) => ({
       lotId: point.lot_id,
       observation: point.observation ?? "",
@@ -1244,6 +1392,7 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
     activites: (charge.activites ?? []).map((ligne) => ({
       activiteId: ligne.activite_id,
       equipeIds: ligne.equipe_ids ?? [],
+      journaliersAffectes: Boolean(ligne.journaliers_affectes),
       quantiteJour: ligne.quantite_jour ?? null,
       pourcentageJour: ligne.pourcentage_jour ?? null,
       jalonAtteint: ligne.jalon_atteint ?? false,
@@ -1323,17 +1472,21 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
     })),
     previsions: (charge.previsions ?? []).map(versPrevision),
     noteRedacteur: charge.note_redacteur ?? "",
+    passationSortante: charge.passation_sortante ?? "",
+    motifConflitEquipes: charge.motif_conflit_equipes ?? "",
   };
 }
 
 function versRapportExistant(charge: ChargeRapportExistant): RapportExistant {
   return {
     id: charge.id,
+    poste: charge.poste ?? charge.saisie.poste ?? "JOURNEE",
     statut: normaliserStatut(charge.statut),
     saisie: versSaisieDomaine(charge.saisie),
     enregistreLe: charge.enregistre_le,
     commentaireRejet: charge.commentaire_rejet,
     alertesEnvoyees: charge.alertes_envoyees ?? [],
+    arbitrageConflit: versArbitrageConflit(charge.arbitrage_conflit),
   };
 }
 
@@ -1360,6 +1513,7 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
   return {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,
+    poste: charge.poste ?? "JOURNEE",
     horairesDefaut:
       charge.horaires_defaut?.heure_debut && charge.horaires_defaut?.heure_fin
         ? {
@@ -1371,6 +1525,16 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
     premierJour: charge.premier_jour ?? null,
     meteoSuggeree,
     previsionsVeille: (charge.previsions_veille ?? []).map(versPrevision),
+    passationEntrante: charge.passation_entrante
+      ? {
+          texte: charge.passation_entrante.texte,
+          poste: charge.passation_entrante.poste ?? "JOURNEE",
+          date: charge.passation_entrante.date,
+          auteur: charge.passation_entrante.auteur,
+        }
+      : null,
+    conflitsEquipes: (charge.conflits_equipes ?? []).map(versConflitEquipe),
+    peutArbitrerConflits: Boolean(charge.peut_arbitrer_conflits),
     blocagesOuverts,
     projet: {
       id: charge.projet.id,
@@ -1443,7 +1607,13 @@ interface ChargeRapportsProjet {
   aujourdhui: string;
   est_jour_ouvre?: boolean;
   jours_saisissables?: string[];
-  resultats: { id: string; date: string; statut: StatutBrut; enregistre_le: string }[];
+  resultats: {
+    id: string;
+    date: string;
+    poste?: PosteJournal;
+    statut: StatutBrut;
+    enregistre_le: string;
+  }[];
 }
 
 export async function lireRapportsProjet(
@@ -1462,6 +1632,7 @@ export async function lireRapportsProjet(
     rapports: charge.resultats.map((rapport) => ({
       id: rapport.id,
       date: rapport.date,
+      poste: rapport.poste ?? "JOURNEE",
       statut: normaliserStatut(rapport.statut),
       enregistreLe: rapport.enregistre_le,
     })),
@@ -1471,15 +1642,84 @@ export async function lireRapportsProjet(
 export async function preparerSaisie(
   projetId: string,
   date: string,
+  poste: PosteJournal = "JOURNEE",
   signal?: AbortSignal,
 ): Promise<PreparationSaisie> {
   return versPreparation(
     await api.lire<ChargePreparation>(
       "/chantier/rapports/preparation/",
-      { projet: projetId, date },
+      { projet: projetId, date, poste },
       signal,
     ),
   );
+}
+
+export async function verifierConflitsEquipes(donnees: {
+  projetId: string;
+  date: string;
+  poste: PosteJournal;
+  rapportId?: string | null;
+  equipes: PresenceEquipeRapport[];
+}): Promise<ConflitEquipeDetecte[]> {
+  const charge = await api.creer<{ conflits: ChargeConflitEquipe[] }>(
+    "/chantier/rapports/verifier-conflits/",
+    {
+      projet_id: donnees.projetId,
+      date: donnees.date,
+      poste: donnees.poste,
+      ...(donnees.rapportId ? { rapport_id: donnees.rapportId } : {}),
+      equipes: donnees.equipes.map((eq) => ({
+        equipe_id: eq.equipeId,
+        presents: eq.presents,
+      })),
+    },
+  );
+  return (charge.conflits ?? []).map(versConflitEquipe);
+}
+
+export async function preparerHorsLigne(
+  projetId: string,
+  date: string,
+  poste: PosteJournal = "JOURNEE",
+  signal?: AbortSignal,
+): Promise<{ date: string; poste: PosteJournal; preparation: PreparationSaisie }[]> {
+  const charge = await api.lire<{
+    jours: (ChargePreparation & { date: string; poste?: PosteJournal })[];
+  }>("/chantier/rapports/hors-ligne/", { projet: projetId, date, poste }, signal);
+  return (charge.jours ?? []).map((jourPaquet) => ({
+    date: jourPaquet.date,
+    poste: jourPaquet.poste ?? poste,
+    preparation: versPreparation(jourPaquet),
+  }));
+}
+
+export async function synchroniserJournal(
+  saisie: SaisieRapport,
+  soumettre: boolean,
+): Promise<{
+  rapport: RapportExistant | null;
+  soumis: boolean;
+  reference: string | null;
+  lignesRefusees: { section: string; detail: string }[];
+  erreursSoumission: Record<string, string>;
+}> {
+  const charge = await api.creer<{
+    rapport: ChargeRapportExistant | null;
+    soumis: boolean;
+    reference: string | null;
+    lignes_refusees?: { section: string; detail: string }[];
+    erreurs_soumission?: Record<string, string>;
+  }>("/chantier/rapports/synchroniser/", {
+    saisie: versChargeSaisie(saisie),
+    soumettre,
+  });
+  return {
+    rapport: charge.rapport ? versRapportExistant(charge.rapport) : null,
+    soumis: Boolean(charge.soumis),
+    reference: charge.reference ?? null,
+    lignesRefusees: charge.lignes_refusees ?? [],
+    erreursSoumission: charge.erreurs_soumission ?? {},
+  };
 }
 
 export async function enregistrerBrouillon(

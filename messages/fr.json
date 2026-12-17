@@ -244,7 +244,7 @@
       "erreurPlanRequis": "Choisissez un plan.",
       "plan": "Plan",
       "titre": "Changer le plan de {client}",
-    "export": {
+      "export": {
         "titre": "Abonnements",
         "nomFichier": "abonnements",
         "montantMensuel": "Montant mensuel (FCFA)",
@@ -283,7 +283,7 @@
       "titre": "Clients",
       "villePays": "{ville} · {pays}",
       "voir": "Ouvrir la fiche",
-    "export": {
+      "export": {
         "titre": "Clients de la plateforme",
         "nomFichier": "clients",
         "raisonSociale": "Raison sociale"
@@ -625,7 +625,7 @@
         "erreurEmailRequis": "L’adresse professionnelle est requise.",
         "erreurEmailInvalide": "Cette adresse n’est pas valide.",
         "erreurRoleRequis": "Choisissez un rôle.",
-    "export": {
+        "export": {
           "titre": "Comptes administrateurs",
           "nomFichier": "comptes-administrateurs",
           "prenom": "Prénom",
@@ -715,7 +715,7 @@
         "erreurDescriptionLongue": "La description ne doit pas dépasser {max} caractères.",
         "erreurOrdre": "L’ordre est un nombre entier entre 0 et 999.",
         "erreurIcone": "Le nom d’icône s’écrit en minuscules, avec des tirets (ex. folder-kanban).",
-    "export": {
+        "export": {
           "titre": "Modules",
           "nomFichier": "modules"
         }
@@ -848,7 +848,7 @@
         "succesModificationValeur": "Valeur modifiée.",
         "succesSuppressionValeur": "Valeur retirée.",
         "erreur": "L’opération n’a pas abouti. Réessayez.",
-    "export": {
+        "export": {
           "titre": "Listes de valeurs de découpage (Plateforme)",
           "nomFichier": "listes-decoupage-plateforme",
           "colonneLibelle": "Nom de la liste",
@@ -945,7 +945,7 @@
         "succesSuppression": "Modèle retiré de la plateforme.",
         "succesImportExcel": "{lignes, plural, =0 {Niveaux importés depuis le fichier} one {# ligne type importée depuis le fichier} other {# lignes types importées depuis le fichier}}.",
         "erreur": "L’opération n’a pas abouti. Réessayez.",
-    "export": {
+        "export": {
           "titre": "Modèles de découpage (Plateforme)",
           "nomFichier": "modeles-decoupage-plateforme",
           "colonneNom": "Nom du modèle",
@@ -1184,7 +1184,7 @@
         "fermer": "Fermer"
       },
       "tronque": "{total} lignes correspondent : seules les {plafond} plus récentes sont affichées. Resserrez la période pour voir les autres.",
-    "export": {
+      "export": {
         "titre": "Journal de la plateforme",
         "nomFichier": "journal-plateforme",
         "colonneCode": "Code",
@@ -1303,7 +1303,7 @@
       },
       "oui": "Oui",
       "non": "Non",
-    "export": {
+      "export": {
         "titre": "Catalogue des permissions",
         "nomFichier": "permissions"
       }
@@ -2543,7 +2543,7 @@
         "depuis": "Depuis",
         "actions": "Actions"
       },
-    "export": {
+      "export": {
         "titre": "Collaborateurs affectés — {projet}",
         "nomFichier": "affectations",
         "rolePlateforme": "Rôle sur la plateforme",
@@ -3456,7 +3456,7 @@
         "succesModification": "Lot {code} « {nom} » modifié.",
         "erreurModification": "Le lot n'a pas pu être modifié. Réessayez."
       },
-    "export": {
+      "export": {
         "nomFichier": "lots-activites",
         "lot": "Lot",
         "code": "Code",
@@ -3669,7 +3669,7 @@
         "erreurActiviteRequise": "Choisissez l'activité à affecter.",
         "erreurEquipeRequise": "Choisissez l'équipe."
       },
-    "export": {
+      "export": {
         "titre": "Affectations des équipes",
         "nomFichier": "affectations",
         "lot": "Lot",
@@ -3698,7 +3698,7 @@
         "actionAjouter": "Ajouter un membre",
         "actionChangerRole": "Changer le rôle de {nom}",
         "actionRetirer": "Retirer {nom} de l'équipe",
-    "export": {
+        "export": {
           "titre": "Membres de l'équipe {nom}",
           "nomFichier": "membres-equipe",
           "prenom": "Prénom",
@@ -4117,122 +4117,122 @@
       "aide": "Cochez les permissions que ce rôle accorde. Chaque module a les siennes ; ce qui est coché est exactement ce que le rôle permet.",
       "catalogueVide": "Vous ne détenez aucune permission que vous puissiez accorder.",
       "etudes": {
-    "livrablesDecoupage": {
-      "titre": "Tâches d’études du découpage",
-      "description": "Livrables rattachés au découpage du chantier, modifiables et mesurables directement ici.",
-      "ajouter": "Ajouter une tâche d’étude",
-      "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
-      "vide": "Aucune tâche classée en Études pour le moment.",
-      "colonneElement": "Tâche d’étude",
-      "colonneDates": "Dates prévues",
-      "colonnePhysique": "Physique",
-      "colonneEcart": "Écart",
-      "colonneStatut": "Statut",
-      "colonneActions": "Actions",
-      "actionOuvrir": "Ouvrir le panneau"
-    },
-    "foncier": {
-      "titre": "Foncier, autorisations & études préalables",
-      "description": "Données officielles enregistrées sur la fiche du chantier (emprise, permis de construire et études préalables).",
-      "enregistrer": "Enregistrer le dossier",
-      "enregistre": "Foncier, autorisations et études préalables enregistrés.",
-      "erreurEnregistrement": "Impossible d’enregistrer les informations d’études et de foncier.",
-      "ajouterEtude": "Ajouter une étude préalable",
-      "retirerEtude": "Retirer cette étude",
-      "confirmerSuppressionTitre": "Retirer l’étude préalable ?",
-      "confirmerSuppressionDescription": "Cette ligne sera retirée de la liste après validation."
-    },
-    "visas": {
-      "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
-      "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
-      "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
-      "deposer": "Déposer un livrable",
-      "videTitre": "Aucun livrable déposé pour visa",
-      "videAide": "Déposez un plan, une note de calcul ou un dossier technique afin de lancer le circuit BET → Normalisation → MOE.",
-      "filtreRecherchePlaceholder": "Rechercher un livrable (code, titre)…",
-      "colonnes": {
-        "code": "Code",
-        "titre": "Livrable & portée",
-        "indice": "Ind.",
-        "bet": "1. BET",
-        "normalisation": "2. Normalisation",
-        "moe": "3. MOE",
-        "statut": "Statut",
-        "actions": "Actions"
+        "livrablesDecoupage": {
+          "titre": "Tâches d’études du découpage",
+          "description": "Livrables rattachés au découpage du chantier, modifiables et mesurables directement ici.",
+          "ajouter": "Ajouter une tâche d’étude",
+          "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
+          "vide": "Aucune tâche classée en Études pour le moment.",
+          "colonneElement": "Tâche d’étude",
+          "colonneDates": "Dates prévues",
+          "colonnePhysique": "Physique",
+          "colonneEcart": "Écart",
+          "colonneStatut": "Statut",
+          "colonneActions": "Actions",
+          "actionOuvrir": "Ouvrir le panneau"
+        },
+        "foncier": {
+          "titre": "Foncier, autorisations & études préalables",
+          "description": "Données officielles enregistrées sur la fiche du chantier (emprise, permis de construire et études préalables).",
+          "enregistrer": "Enregistrer le dossier",
+          "enregistre": "Foncier, autorisations et études préalables enregistrés.",
+          "erreurEnregistrement": "Impossible d’enregistrer les informations d’études et de foncier.",
+          "ajouterEtude": "Ajouter une étude préalable",
+          "retirerEtude": "Retirer cette étude",
+          "confirmerSuppressionTitre": "Retirer l’étude préalable ?",
+          "confirmerSuppressionDescription": "Cette ligne sera retirée de la liste après validation."
+        },
+        "visas": {
+          "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
+          "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
+          "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
+          "deposer": "Déposer un livrable",
+          "videTitre": "Aucun livrable déposé pour visa",
+          "videAide": "Déposez un plan, une note de calcul ou un dossier technique afin de lancer le circuit BET → Normalisation → MOE.",
+          "filtreRecherchePlaceholder": "Rechercher un livrable (code, titre)…",
+          "colonnes": {
+            "code": "Code",
+            "titre": "Livrable & portée",
+            "indice": "Ind.",
+            "bet": "1. BET",
+            "normalisation": "2. Normalisation",
+            "moe": "3. MOE",
+            "statut": "Statut",
+            "actions": "Actions"
+          },
+          "etapes": {
+            "BET": "BET",
+            "NORMALISATION": "Normalisation",
+            "MOE": "MOE"
+          },
+          "verdicts": {
+            "EN_ATTENTE": "En attente",
+            "VSO": "VSO — Validé sans observation",
+            "VAO": "VAO — Validé avec observations",
+            "REFUSE": "Refusé"
+          },
+          "verdictsCourts": {
+            "EN_ATTENTE": "En attente",
+            "VSO": "VSO",
+            "VAO": "VAO",
+            "REFUSE": "Refusé"
+          },
+          "portees": {
+            "GLOBAL": "Global chantier",
+            "CIBLE": "Ciblé sur une tâche"
+          },
+          "actions": {
+            "examiner": "Examiner / Viser",
+            "nouvelleRevision": "Nouvelle révision",
+            "supprimer": "Supprimer"
+          },
+          "depot": {
+            "titre": "Déposer un livrable pour visa",
+            "description": "Renseignez les informations du document à soumettre au contrôle en trois étapes.",
+            "code": "Code document",
+            "codePlaceholder": "Ex. : NDC-BET-004",
+            "titreChamp": "Intitulé du livrable",
+            "titrePlaceholder": "Ex. : Note de calcul coffrage fondations",
+            "portee": "Portée",
+            "elementLie": "Élément ciblé du découpage",
+            "elementPlaceholder": "Choisir un élément du chantier…",
+            "fichier": "Référence / Nom du fichier",
+            "fichierPlaceholder": "Ex. : Fondations_IndA.pdf",
+            "commentaire": "Note de dépôt",
+            "valider": "Soumettre au visa",
+            "succes": "Livrable « {code} » soumis au circuit BET."
+          },
+          "examen": {
+            "titre": "Circuit de visa — {code}",
+            "description": "Historique des indices et décision de validation par étape.",
+            "historiqueRevisions": "Révisions déposées",
+            "depotRevisionTitre": "Déposer un nouvel indice ({indice})",
+            "fichier": "Nouveau fichier / référence",
+            "commentaire": "Motif de la révision",
+            "validerRevision": "Publier l’indice",
+            "revisionAjoutee": "Indice « {indice} » publié : le circuit redémarre au BET.",
+            "etapeSelectionnee": "Étape visée",
+            "verdict": "Décision du visa",
+            "observation": "Observations techniques",
+            "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
+            "enregistrerVisa": "Enregistrer le visa",
+            "visaEnregistre": "Visa « {etape} » enregistré.",
+            "indiceCourant": "Indice {indice} · {fichier}",
+            "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
+          },
+          "suppression": {
+            "titre": "Supprimer le livrable « {code} » ?",
+            "description": "Le livrable et son historique de visas seront retirés de ce chantier.",
+            "action": "Supprimer",
+            "succes": "Livrable « {code} » supprimé."
+          },
+          "erreurs": {
+            "champsRequis": "Renseignez le code et l’intitulé du livrable.",
+            "elementRequis": "Sélectionnez l’élément ciblé dans le découpage."
+          }
+        }
       },
-      "etapes": {
-        "BET": "BET",
-        "NORMALISATION": "Normalisation",
-        "MOE": "MOE"
-      },
-      "verdicts": {
-        "EN_ATTENTE": "En attente",
-        "VSO": "VSO — Validé sans observation",
-        "VAO": "VAO — Validé avec observations",
-        "REFUSE": "Refusé"
-      },
-      "verdictsCourts": {
-        "EN_ATTENTE": "En attente",
-        "VSO": "VSO",
-        "VAO": "VAO",
-        "REFUSE": "Refusé"
-      },
-      "portees": {
-        "GLOBAL": "Global chantier",
-        "CIBLE": "Ciblé sur une tâche"
-      },
-      "actions": {
-        "examiner": "Examiner / Viser",
-        "nouvelleRevision": "Nouvelle révision",
-        "supprimer": "Supprimer"
-      },
-      "depot": {
-        "titre": "Déposer un livrable pour visa",
-        "description": "Renseignez les informations du document à soumettre au contrôle en trois étapes.",
-        "code": "Code document",
-        "codePlaceholder": "Ex. : NDC-BET-004",
-        "titreChamp": "Intitulé du livrable",
-        "titrePlaceholder": "Ex. : Note de calcul coffrage fondations",
-        "portee": "Portée",
-        "elementLie": "Élément ciblé du découpage",
-        "elementPlaceholder": "Choisir un élément du chantier…",
-        "fichier": "Référence / Nom du fichier",
-        "fichierPlaceholder": "Ex. : Fondations_IndA.pdf",
-        "commentaire": "Note de dépôt",
-        "valider": "Soumettre au visa",
-        "succes": "Livrable « {code} » soumis au circuit BET."
-      },
-      "examen": {
-        "titre": "Circuit de visa — {code}",
-        "description": "Historique des indices et décision de validation par étape.",
-        "historiqueRevisions": "Révisions déposées",
-        "depotRevisionTitre": "Déposer un nouvel indice ({indice})",
-        "fichier": "Nouveau fichier / référence",
-        "commentaire": "Motif de la révision",
-        "validerRevision": "Publier l’indice",
-        "revisionAjoutee": "Indice « {indice} » publié : le circuit redémarre au BET.",
-        "etapeSelectionnee": "Étape visée",
-        "verdict": "Décision du visa",
-        "observation": "Observations techniques",
-        "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
-        "enregistrerVisa": "Enregistrer le visa",
-        "visaEnregistre": "Visa « {etape} » enregistré.",
-        "indiceCourant": "Indice {indice} · {fichier}",
-        "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
-      },
-      "suppression": {
-        "titre": "Supprimer le livrable « {code} » ?",
-        "description": "Le livrable et son historique de visas seront retirés de ce chantier.",
-        "action": "Supprimer",
-        "succes": "Livrable « {code} » supprimé."
-      },
-      "erreurs": {
-        "champsRequis": "Renseignez le code et l’intitulé du livrable.",
-        "elementRequis": "Sélectionnez l’élément ciblé dans le découpage."
-      }
-    }
-  },
-  "ged": {
+      "ged": {
         "colonneCategorie": "Catégorie documentaire",
         "badgeSuppression": "AD / CP",
         "indisponible": "—",
@@ -4571,7 +4571,7 @@
         "description": "Enregistrez une reprise de stock initial, une réception ou un achat direct pour alimenter vos chantiers.",
         "filtre": "Aucun article ne correspond à votre recherche."
       },
-    "export": {
+      "export": {
         "nomFichier": "stock-chantiers"
       }
     },
@@ -4791,7 +4791,7 @@
         "titre": "Aucun mouvement enregistré",
         "description": "Chaque entrée en stock, sortie ou transfert apparaît ici de manière immuable."
       },
-    "export": {
+      "export": {
         "nomFichier": "mouvements-stock"
       }
     },
@@ -4832,7 +4832,7 @@
         "description": "Ajoutez vos matériaux, consommables et équipements de référence.",
         "filtre": "Aucun article trouvé."
       },
-    "export": {
+      "export": {
         "nomFichier": "catalogue-articles"
       },
       "tiroir": {
@@ -5781,7 +5781,7 @@
         "circuit": "Circuit",
         "actions": "Actions"
       },
-    "export": {
+      "export": {
         "titre": "Rapports journaliers du jour",
         "nomFichier": "rapports-du-jour"
       },
@@ -5795,6 +5795,12 @@
         "restants": "{n, plural, one {# chantier attend encore son rapport du jour} other {# chantiers attendent encore leur rapport du jour}} — à déposer avant {heure}.",
         "sousTitre": "{chantier}{reference, select, aucune {} other { · {reference}}}{quand, select, aucun {} other { · soumis à {quand}}}",
         "circuit": "Circuit de validation"
+      },
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
       }
     },
     "validations": {
@@ -5822,7 +5828,7 @@
         "circuit": "Circuit",
         "actions": "Actions"
       },
-    "export": {
+      "export": {
         "titre": "Circuit de validation des rapports",
         "nomFichier": "circuit-validation-rapports",
         "etatDelai": "Délai",
@@ -5836,7 +5842,13 @@
       "details": "{date} · {redacteur} · effectifs {presents}/{prevus} ({taux} %) · avancement {avancement} % · {incidents, plural, =0 {aucun événement} one {# événement} other {# événements}} · {blocages, plural, =0 {aucun blocage} one {# blocage} other {# blocages}}",
       "relancer": "Relancer ({role})",
       "voir": "Voir le rapport",
-      "motif": "Rejeté par {nom} : {motif}"
+      "motif": "Rejeté par {nom} : {motif}",
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
+      }
     },
     "historique": {
       "recherche": "Rechercher un rapport",
@@ -5867,7 +5879,7 @@
         "statut": "Statut",
         "actions": "Actions"
       },
-    "export": {
+      "export": {
         "titre": "Historique des rapports journaliers",
         "nomFichier": "journal-chantier",
         "date": "Date",
@@ -5883,6 +5895,12 @@
         "blocages": "Blocages",
         "statut": "Statut",
         "soumisLe": "Soumis le"
+      },
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
       }
     },
     "syntheses": {
@@ -5943,7 +5961,10 @@
         "NUAGEUX": "Nuageux",
         "PLUVIEUX": "Pluvieux",
         "ORAGEUX": "Orageux",
-        "BRUMEUX": "Brumeux"
+        "BRUMEUX": "Brumeux",
+        "DEGAGE": "Ciel dégagé",
+        "PLUIE": "Pluie",
+        "ORAGE": "Orage"
       },
       "conditions": {
         "FAVORABLES": "Favorables",
@@ -6103,7 +6124,8 @@
       "meteo": {
         "matin": "Matin",
         "apresMidi": "Après-midi",
-        "conditions": "Conditions de travail"
+        "conditions": "Conditions de travail",
+        "nuit": "Nuit"
       },
       "equipes": {
         "nom": "Équipe",
@@ -6113,7 +6135,9 @@
         "retards": "Retards",
         "heures": "Heures / pers.",
         "qualite": "Qualité",
-        "observation": "Motif / observations"
+        "observation": "Motif / observations",
+        "manawas": "Manawas présents",
+        "manawasNombre": "{n} Manawas"
       },
       "effectifs": {
         "categorie": "Catégorie",
@@ -6216,7 +6240,8 @@
         "titre": "Photo {rang}/{total}",
         "meta": "{heure} · {latitude}° N, {longitude}° O",
         "metaSansPosition": "{heure} · position non relevée",
-        "gps": "GPS confirmé"
+        "gps": "GPS confirmé",
+        "agrandir": "Agrandir la photo {rang}"
       },
       "documents": {
         "nom": "Document",
@@ -6234,7 +6259,8 @@
       },
       "note": {
         "auteur": "{nom} · {quand}",
-        "vide": "Aucune note."
+        "vide": "Aucune note.",
+        "passationSortante": "Note de passation au poste suivant"
       },
       "pdf": {
         "nomFichier": "rapport-journalier-{reference}.pdf",
@@ -6250,6 +6276,22 @@
         "signeLeVide": "Signé le :",
         "page": "Page {page}/{total}",
         "chiffre": "{valeur} — {detail}"
+      },
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
+      },
+      "journaliers": {
+        "titre": "Journaliers / Manawas (hors équipes nominatives)",
+        "nombre": "{n} journalier(s)"
+      },
+      "arbitrage": {
+        "titre": "Conflit de pointage d’équipes",
+        "motifRedacteur": "Justification du rédacteur : {motif}",
+        "acquitte": "Arbitré par {nom} : {motif}",
+        "enAttente": "En attente d’arbitrage lors du contrôle."
       }
     },
     "saisie": {
@@ -6295,7 +6337,8 @@
         "enCours": "Enregistrement…",
         "echec": "Échec de l'enregistrement — nouvel essai dans 30 s",
         "ajour": "Brouillon enregistré à {heure}",
-        "jamais": "Brouillon pas encore enregistré"
+        "jamais": "Brouillon pas encore enregistré",
+        "copieHorsLigne": "Mode hors ligne (copie locale)"
       },
       "choix": {
         "titre": "Mes rapports journaliers",
@@ -6321,8 +6364,10 @@
         "brouillons": {
           "titre": "{n, plural, =0 {Mes brouillons} other {Mes brouillons (#)}}",
           "aucun": "Aucun brouillon en cours, tous chantiers confondus.",
-          "incomplet": "Certains chantiers n'ont pas pu être consultés : la liste peut être incomplète."
-        }
+          "incomplet": "Certains chantiers n'ont pas pu être consultés : la liste peut être incomplète.",
+          "localEnAttente": "Brouillon local (non encore envoyé)"
+        },
+        "ajouterAutrePoste": "Ajouter un autre poste :"
       },
       "jourNonOuvre": {
         "titre": "Jour non ouvré pour l'entreprise",
@@ -6350,7 +6395,8 @@
       "dejaSoumis": {
         "titre": "Ce rapport est déjà soumis",
         "description": "Un rapport soumis ne se modifie plus. Seul un rejet lors de la validation ou de l'approbation vous le rendrait pour correction.",
-        "action": "Consulter le rapport"
+        "action": "Consulter le rapport",
+        "autrePoste": "Rédiger pour le poste {poste}"
       },
       "rejet": {
         "titre": "Rapport rejeté — corrigez les éléments demandés puis soumettez à nouveau :"
@@ -6385,7 +6431,11 @@
         "reappliquerMeteo": "Réappliquer la météo du jour",
         "matin": "Matin",
         "apresMidi": "Après-midi",
-        "conditions": "Conditions de travail"
+        "conditions": "Conditions de travail",
+        "posteLabel": "Poste de travail",
+        "posteVerrouille": "Poste fixé sur ce rapport",
+        "posteAide": "Choisissez Nuit pour les horaires chevauchant minuit et la météo de nuit.",
+        "nuit": "Nuit"
       },
       "motifsArret": {
         "INTEMPERIES": "Intempéries",
@@ -6439,7 +6489,8 @@
         "observation": "Observations",
         "depassement": "Le cumul dépasse la quantité prévue : vérifiez le métré, ou signalez un avenant.",
         "localisation": "Localisation / zone / bâtiment",
-        "localisationExemple": "Ex. : bâtiment B, R+1"
+        "localisationExemple": "Ex. : bâtiment B, R+1",
+        "journaliersDuChantier": "Journaliers / Manawas"
       },
       "materiaux": {
         "description": "Ce que le chantier a consommé aujourd'hui. Les matériaux du stock et les unités courantes sont proposés.",
@@ -6548,7 +6599,14 @@
         "blocageEnvoye": "Blocage bloquant signalé aux validateurs et approbateurs.",
         "panneEnvoyee": "Panne d'engin signalée aux validateurs et approbateurs.",
         "incidentEnvoye": "Incident grave signalé aux validateurs et approbateurs.",
-        "echecEnvoi": "L'alerte n'a pas pu partir. Elle sera renvoyée au retour du réseau."
+        "echecEnvoi": "L'alerte n'a pas pu partir. Elle sera renvoyée au retour du réseau.",
+        "bouton": "Alerter maintenant",
+        "envoiEnCours": "Envoi en cours…",
+        "reessayer": "Réessayer l’alerte",
+        "dejaEnvoyee": "Alerte immédiate déjà transmise.",
+        "horsLigneImpossible": "Hors connexion : l’alerte partira automatiquement à la soumission en ligne.",
+        "descriptionCourte": "Ajoutez encore {manque} caractère(s) (minimum {min}) pour envoyer l’alerte.",
+        "pretPourEnvoi": "Situation critique prête à être signalée aux responsables."
       },
       "photos": {
         "prendre": "Prendre une photo",
@@ -6563,7 +6621,8 @@
         "legendeExemple": "Légende obligatoire (ouvrage, zone…)",
         "elementRattache": "Tâche du jour rattachée",
         "sansElement": "Vue générale du chantier",
-        "traitement": "Photo en cours de préparation"
+        "traitement": "Photo en cours de préparation",
+        "agrandir": "Agrandir la photo {rang}"
       },
       "previsions": {
         "description": "Les actions à engager au prochain jour ouvré — rappelées automatiquement à l'ouverture du rapport suivant.",
@@ -6585,7 +6644,11 @@
       "note": {
         "libelle": "Points d'attention",
         "exemple": "Synthèse de la journée, points de vigilance, arbitrages attendus…",
-        "compteur": "{n} caractères — {min} au minimum"
+        "compteur": "{n} caractères — {min} au minimum",
+        "passationSortante": "Note de passation pour le poste suivant (facultatif)",
+        "passationSortanteExemple": "Consignes, points restants, sécurités à vérifier au poste suivant…",
+        "passationSortanteAide": "Sera affichée en tête du rapport du prochain poste sur ce chantier.",
+        "passationEntranteTitre": "Passation du poste {poste} ({date})"
       },
       "soumission": {
         "titre": "Soumettre le rapport ?",
@@ -6606,7 +6669,11 @@
         "immuable": "Une fois soumis, le rapport entre dans le circuit de validation et ne se modifie plus.",
         "relire": "Relire",
         "confirmer": "Soumettre",
-        "succes": "Rapport {reference} soumis pour validation."
+        "succes": "Rapport {reference} soumis pour validation.",
+        "descriptionAvecPoste": "{chantier} — {jour} ({poste}). Relisez ce que vous certifiez :",
+        "confirmerHorsLigne": "Mettre en file d’attente",
+        "horsLigneInfo": "Vous êtes hors ligne : le rapport et ses photos seront conservés sur cet appareil et envoyés dès le retour d’Internet.",
+        "miseEnFileHorsLigne": "Rapport mis en file d’attente hors ligne."
       },
       "erreurs": {
         "requis": "Ce champ est requis.",
@@ -6631,12 +6698,16 @@
         "actionRequise": "Indiquez l'action engagée.",
         "tropDePhotos": "{max} photos au plus par rapport.",
         "legendePhotoRequise": "Chaque photo doit comporter une légende explicite.",
-        "tropDePieces": "{max} pièces jointes au plus par rapport."
+        "tropDePieces": "{max} pièces jointes au plus par rapport.",
+        "heuresNuitIdentiques": "L’heure de fin doit être différente de l’heure de début.",
+        "doublonPersonneEquipe": "Une personne ne peut figurer que dans une seule équipe par rapport.",
+        "effectifJournaliers": "Renseignez au moins une équipe présente ou des journaliers.",
+        "motifConflitCourt": "Expliquez le conflit d’équipes en {min} caractères minimum."
       },
       "rubriques": {
-        "journee": "Journée",
+        "journee": "Journée et poste",
         "travaux": "Travaux réalisés",
-        "rh": "Ressources humaines",
+        "rh": "Équipes et journaliers",
         "materiels": "Matériels et engins",
         "materiaux": "Matériaux / approvisionnement",
         "evenements": "Événements et blocages",
@@ -6701,14 +6772,57 @@
         "compte": "{presents} / {total} présents",
         "tousPresents": "Tous présents",
         "aucunPresent": "Aucun présent",
-        "sansMembre": "Aucun membre dans l’équipe ce jour : complétez-la dans l’onglet Équipes du projet.",
+        "sansMembre": "Aucun membre nominatif dans l’équipe : cochez les Manawas ci-dessous si présents.",
         "chef": "Chef d’équipe",
         "present": "Présent",
         "retard": "En retard",
         "heures": "Heures de l’équipe",
         "uniteHeures": "h",
         "qualite": "Qualité du travail",
-        "observation": "Motif d’une absence ou d’un retard, observation"
+        "observation": "Motif d’une absence ou d’un retard, observation",
+        "alerteDoublonIntra": "Une même personne ne peut pas être pointée dans deux équipes sur le même rapport.",
+        "dejaPointeeDans": "Déjà pointée dans {equipe}",
+        "manawasPresents": "Manawas présents dans cette équipe",
+        "nombreManawas": "Nombre de Manawas (facultatif)",
+        "journaliers": {
+          "activer": "Journaliers présents sur le chantier (hors équipes nominatives)",
+          "description": "Renfort journalier affectable aux travaux même sans fiche nominative.",
+          "nombre": "Nombre de journaliers (facultatif)",
+          "heures": "Heures travaillées",
+          "uniteHeures": "h",
+          "corpsEtat": "Corps d’état / spécialité (facultatif)",
+          "corpsEtatExemple": "Ex. : manœuvres, ferraillage, déblai…",
+          "observation": "Observations"
+        },
+        "conflits": {
+          "titre": "{n, plural, one {1 conflit de pointage détecté} other {# conflits de pointage détectés}}",
+          "verificationHorsLigne": "Hors ligne : la détection des conflits entre chantiers s’effectuera à la synchronisation.",
+          "ligneConfidentielle": "{personne} est déjà pointée sur un autre chantier ({poste}).",
+          "ligneDetail": "{personne} est déjà pointée sur {projet} — {equipe} ({poste}).",
+          "memeChantier": "ce chantier",
+          "motifLabel": "Justification du double pointage",
+          "motifExemple": "Ex. : équipe transférée sur ce poste après 13 h avec accord du chef de projet",
+          "motifCompteur": "{n} / {min} caractères minimum",
+          "postes": {
+            "JOURNEE": "Journée",
+            "MATIN": "Matin",
+            "SOIR": "Soir",
+            "NUIT": "Nuit"
+          }
+        }
+      },
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
+      },
+      "etapes": {
+        "aria": "Étapes de la saisie",
+        "precedente": "Étape précédente",
+        "suivante": "Étape suivante",
+        "toutDeplier": "Tout déplier",
+        "modeEtapes": "Étape par étape"
       }
     },
     "signature": {
@@ -6758,7 +6872,19 @@
         "rappel": "Ce rapport doit être corrigé et soumis de nouveau afin d'être revalidé et réapprouvé par l'ensemble des signataires attendus.",
         "corriger": "Corriger et re-soumettre"
       },
-      "erreur": "La signature n'a pas pu être enregistrée. Réessayez."
+      "erreur": "La signature n'a pas pu être enregistrée. Réessayez.",
+      "signerEtSuivant": {
+        "VALIDATION": "Valider et suivant ({restants})",
+        "APPROBATION": "Approuver et suivant ({restants})"
+      },
+      "arbitrage": {
+        "requisBandeau": "Arbitrage obligatoire : ce rapport déclare un conflit d’équipes.",
+        "droitManquant": "Votre rôle ne dispose pas de la permission d’arbitrer ce conflit d’équipes.",
+        "titreModale": "Arbitrage du conflit d’équipes requis",
+        "motifRedacteur": "Justification du rédacteur : « {motif} »",
+        "labelChamp": "Décision d’arbitrage",
+        "aide": "{n} / {min} caractères minimum pour acquitter ce conflit."
+      }
     },
     "syntheseCircuit": {
       "erreur": "L'opération n'a pas abouti. Réessayez.",
@@ -6805,6 +6931,32 @@
         "succesApprobation": "Synthèse approuvée.",
         "succesRejet": "Synthèse renvoyée en rédaction."
       }
+    },
+    "synchronisation": {
+      "aria": "Synchronisation des rapports hors ligne",
+      "succes": "{n, plural, one {1 rapport hors ligne synchronisé.} other {# rapports hors ligne synchronisés.}}",
+      "erreurConflit": "Un rapport en attente nécessite votre correction.",
+      "envoiEnCours": "Envoi de {n, plural, one {1 rapport} other {# rapports}} en cours…",
+      "enAttenteEnLigne": "{n, plural, one {1 rapport en attente d’envoi} other {# rapports en attente d’envoi}}",
+      "enAttenteHorsLigne": "{n, plural, one {1 rapport conservé hors ligne} other {# rapports conservés hors ligne}} — envoi auto au retour du réseau",
+      "synchroniser": "Synchroniser maintenant",
+      "conflitTitre": "{projet} — {date} ({poste}) à corriger",
+      "corriger": "Corriger",
+      "ignorer": "Retirer de la file",
+      "postes": {
+        "JOURNEE": "Journée",
+        "MATIN": "Matin",
+        "SOIR": "Soir",
+        "NUIT": "Nuit"
+      }
+    },
+    "visionneuse": {
+      "titre": "Photo {courant} sur {total}",
+      "compteur": "{courant} / {total}",
+      "precedente": "Photo précédente",
+      "suivante": "Photo suivante",
+      "altDefaut": "Photo de chantier {n}",
+      "gps": "{lat}, {lon}"
     }
   },
   "profil": {

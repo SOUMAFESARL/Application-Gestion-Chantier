@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, MapPin } from "lucide-react";
+import { AlertTriangle, CheckCircle2, MapPin, Maximize2, MessageSquareText, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import {
@@ -55,6 +56,7 @@ import {
 import type { ElementChiffreDocument } from "../document";
 import { usePdfRapportServeur } from "../GenerationDocumentPdf";
 import { SignatureRapport } from "./SignatureRapport";
+import { VisionneusePhotos } from "../VisionneusePhotos";
 
 /**
  * Le rapport journalier officiel du chantier : pointage nominatif par équipe,
@@ -90,6 +92,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
   const tMode = useTranslations("projets.tiroirCreation.modeExecution");
   const tEnum = useTranslations("journal.enumerations");
   const format = useFormatter();
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
 
   const jour = format.dateTime(new Date(`${rapport.date}T00:00:00Z`), {
     weekday: "long",
@@ -125,7 +128,11 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
   const sections = [
     "identification",
     "meteo",
-    rapport.equipes.length > 0 ? "equipes" : rapport.effectifs ? "effectifs" : null,
+    rapport.equipes.length > 0 || rapport.journaliers.actifs
+      ? "equipes"
+      : rapport.effectifs
+        ? "effectifs"
+        : null,
     "avancement",
     "materiaux",
     "livraisons",
@@ -265,13 +272,14 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
         pdf={pdf}
         badges={
           <>
+            {rapport.poste !== "JOURNEE" && (
+              <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
+            )}
             <Badge variante="neutre">{t("lotsValeur", { n: rapport.lots.length })}</Badge>
             <BadgeSituation situation={rapport.situation} />
           </>
         }
       />
-
-      <SignatureRapport rapport={rapport} />
 
       <article className={PAPIER}>
         <EnTeteDocument
@@ -283,6 +291,9 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           sousTitre={t("sousTitre")}
           badges={
             <>
+              {rapport.poste !== "JOURNEE" && (
+                <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
+              )}
               <BadgeSituation situation={rapport.situation} />
               {reference && <Badge variante="neutre">{reference}</Badge>}
             </>
@@ -348,21 +359,36 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           </SectionDocument>
 
           <SectionDocument numero={numero("meteo")} titre={t("sections.meteo")}>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div
+              className={cn(
+                "grid gap-3",
+                rapport.poste === "NUIT" ? "sm:grid-cols-2" : "sm:grid-cols-3",
+              )}
+            >
               {(
                 [
-                  [
-                    t("meteo.matin"),
-                    rapport.meteo.matin ? tEnum(`meteo.${rapport.meteo.matin}`) : t("neant"),
-                    TEINTE_METEO.ciel,
-                  ],
-                  [
-                    t("meteo.apresMidi"),
-                    rapport.meteo.apresMidi
-                      ? tEnum(`meteo.${rapport.meteo.apresMidi}`)
-                      : t("neant"),
-                    TEINTE_METEO.ciel,
-                  ],
+                  ...(rapport.poste === "NUIT"
+                    ? [
+                        [
+                          t("meteo.nuit"),
+                          rapport.meteo.nuit ? tEnum(`meteo.${rapport.meteo.nuit}`) : t("neant"),
+                          TEINTE_METEO.ciel,
+                        ] satisfies [string, string, FondIndicateur],
+                      ]
+                    : [
+                        [
+                          t("meteo.matin"),
+                          rapport.meteo.matin ? tEnum(`meteo.${rapport.meteo.matin}`) : t("neant"),
+                          TEINTE_METEO.ciel,
+                        ] satisfies [string, string, FondIndicateur],
+                        [
+                          t("meteo.apresMidi"),
+                          rapport.meteo.apresMidi
+                            ? tEnum(`meteo.${rapport.meteo.apresMidi}`)
+                            : t("neant"),
+                          TEINTE_METEO.ciel,
+                        ] satisfies [string, string, FondIndicateur],
+                      ]),
                   [
                     t("meteo.conditions"),
                     rapport.meteo.conditions
@@ -371,8 +397,8 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
                     rapport.meteo.conditions
                       ? TEINTE_CONDITIONS[rapport.meteo.conditions]
                       : "neutre",
-                  ],
-                ] satisfies [string, string, FondIndicateur][]
+                  ] satisfies [string, string, FondIndicateur],
+                ]
               ).map(([libelle, valeur, teinte]) => (
                 <div
                   key={libelle}
@@ -388,68 +414,131 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
             </div>
           </SectionDocument>
 
-          {rapport.equipes.length > 0 && totaux && (
+          {(rapport.equipes.length > 0 || rapport.journaliers.actifs) && (
             <SectionDocument numero={numero("equipes")} titre={t("sections.equipes")}>
-              <TableauDocument
-                colonnes={[
-                  { entete: t("equipes.nom") },
-                  { entete: t("equipes.entreprise") },
-                  { entete: t("equipes.presents"), nombre: true },
-                  { entete: t("equipes.absents") },
-                  { entete: t("equipes.retards") },
-                  { entete: t("equipes.heures"), nombre: true },
-                  { entete: t("equipes.qualite") },
-                  { entete: t("equipes.observation") },
-                ]}
-                lignes={rapport.equipes.map((equipe) => ({
-                  cle: equipe.equipeId || equipe.nom,
-                  cellules: [
-                    <span key="n" className="font-medium">
-                      {equipe.nom}
-                    </span>,
-                    equipe.entreprise || t("neant"),
-                    <div key="p" className="flex flex-col items-end gap-0.5">
-                      <span className="font-semibold tabular-nums">
-                        {t("fraction", { a: equipe.presents.length, b: equipe.membres })}
-                      </span>
-                      {equipe.presents.length > 0 && (
-                        <span className="text-right text-xs text-neutral-500">
-                          {equipe.presents.join(separateurNoms)}
+              {rapport.equipes.length > 0 && totaux && (
+                <TableauDocument
+                  colonnes={[
+                    { entete: t("equipes.nom") },
+                    { entete: t("equipes.entreprise") },
+                    { entete: t("equipes.presents"), nombre: true },
+                    { entete: t("equipes.absents") },
+                    { entete: t("equipes.retards") },
+                    { entete: t("equipes.heures"), nombre: true },
+                    { entete: t("equipes.qualite") },
+                    { entete: t("equipes.observation") },
+                  ]}
+                  lignes={rapport.equipes.map((equipe) => ({
+                    cle: equipe.equipeId || equipe.nom,
+                    cellules: [
+                      <span key="n" className="font-medium">
+                        {equipe.nom}
+                      </span>,
+                      equipe.entreprise || t("neant"),
+                      <div key="p" className="flex flex-col items-end gap-0.5">
+                        <span className="font-semibold tabular-nums">
+                          {t("fraction", { a: equipe.presents.length, b: equipe.membres })}
                         </span>
-                      )}
-                    </div>,
-                    equipe.absents.length > 0 ? (
-                      <span key="ab" className="text-erreur">
-                        {equipe.absents.join(separateurNoms)}
-                      </span>
-                    ) : (
-                      t("neant")
-                    ),
-                    equipe.retards.length > 0 ? (
-                      <span key="rt" className="text-avertissement">
-                        {equipe.retards.join(separateurNoms)}
-                      </span>
-                    ) : (
-                      t("neant")
-                    ),
-                    equipe.heures !== null
-                      ? t("heures", { valeur: formaterQuantite(equipe.heures) })
-                      : t("neant"),
-                    equipe.qualite ? tEnum(`qualiteExecution.${equipe.qualite}`) : t("neant"),
-                    equipe.observation || t("neant"),
-                  ],
-                }))}
-                pied={[
-                  t("total"),
-                  "",
-                  t("fraction", { a: totaux.presents, b: totaux.prevus }),
-                  totaux.absents,
-                  "",
-                  t("heures", { valeur: formaterQuantite(totaux.heures) }),
-                  t("pourcent", { valeur: totaux.taux ?? 0 }),
-                  t(`effectifs.appreciation.${presenceSuffisante(totaux.taux) ?? "BONNE"}`),
-                ]}
-              />
+                        {equipe.presents.length > 0 && (
+                          <span className="text-right text-xs text-neutral-500">
+                            {equipe.presents.join(separateurNoms)}
+                          </span>
+                        )}
+                        {equipe.manawasPresents && (
+                          <Badge variante="information">
+                            {equipe.nombreManawas !== null
+                              ? t("equipes.manawasNombre", { n: equipe.nombreManawas })
+                              : t("equipes.manawas")}
+                          </Badge>
+                        )}
+                      </div>,
+                      equipe.absents.length > 0 ? (
+                        <span key="ab" className="text-erreur">
+                          {equipe.absents.join(separateurNoms)}
+                        </span>
+                      ) : (
+                        t("neant")
+                      ),
+                      equipe.retards.length > 0 ? (
+                        <span key="rt" className="text-avertissement">
+                          {equipe.retards.join(separateurNoms)}
+                        </span>
+                      ) : (
+                        t("neant")
+                      ),
+                      equipe.heures !== null
+                        ? t("heures", { valeur: formaterQuantite(equipe.heures) })
+                        : t("neant"),
+                      equipe.qualite ? tEnum(`qualiteExecution.${equipe.qualite}`) : t("neant"),
+                      equipe.observation || t("neant"),
+                    ],
+                  }))}
+                  pied={[
+                    t("total"),
+                    "",
+                    t("fraction", { a: totaux.presents, b: totaux.prevus }),
+                    totaux.absents,
+                    "",
+                    t("heures", { valeur: formaterQuantite(totaux.heures) }),
+                    t("pourcent", { valeur: totaux.taux ?? 0 }),
+                    t(`effectifs.appreciation.${presenceSuffisante(totaux.taux) ?? "BONNE"}`),
+                  ]}
+                />
+              )}
+
+              {rapport.journaliers.actifs && (
+                <div className="mt-3 flex flex-col gap-1.5 rounded-cadre border border-neutral-200 bg-neutral-50 p-3 text-sm break-inside-avoid">
+                  <div className="flex flex-wrap items-center gap-2 font-semibold text-neutral-900">
+                    <Users className="size-4 text-primary-600" aria-hidden="true" />
+                    <span>{t("journaliers.titre")}</span>
+                    {rapport.journaliers.nombre !== null && (
+                      <Badge variante="neutre">
+                        {t("journaliers.nombre", { n: rapport.journaliers.nombre })}
+                      </Badge>
+                    )}
+                    {rapport.journaliers.heures !== null && (
+                      <Badge variante="neutre">
+                        {t("heures", { valeur: formaterQuantite(rapport.journaliers.heures) })}
+                      </Badge>
+                    )}
+                    {rapport.journaliers.corpsEtat && (
+                      <Badge variante="information">{rapport.journaliers.corpsEtat}</Badge>
+                    )}
+                  </div>
+                  {rapport.journaliers.observation && (
+                    <p className="m-0 text-xs text-neutral-700">{rapport.journaliers.observation}</p>
+                  )}
+                </div>
+              )}
+
+              {(rapport.arbitrageConflit?.requis || rapport.motifConflitEquipes) && (
+                <div className="mt-3 flex flex-col gap-1.5 rounded-cadre border border-avertissement/40 bg-avertissement-fond p-3 text-sm break-inside-avoid">
+                  <div className="flex items-center gap-2 font-semibold text-avertissement">
+                    <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t("arbitrage.titre")}</span>
+                  </div>
+                  {(rapport.arbitrageConflit?.motifRedacteur || rapport.motifConflitEquipes) && (
+                    <p className="m-0 text-xs text-neutral-800">
+                      {t("arbitrage.motifRedacteur", {
+                        motif:
+                          rapport.arbitrageConflit?.motifRedacteur || rapport.motifConflitEquipes,
+                      })}
+                    </p>
+                  )}
+                  {rapport.arbitrageConflit?.acquitte ? (
+                    <p className="m-0 text-xs font-medium text-succes">
+                      {t("arbitrage.acquitte", {
+                        nom: rapport.arbitrageConflit.parNom ?? "",
+                        motif: rapport.arbitrageConflit.motif ?? "",
+                      })}
+                    </p>
+                  ) : (
+                    <p className="m-0 text-xs font-medium text-avertissement">
+                      {t("arbitrage.enAttente")}
+                    </p>
+                  )}
+                </div>
+              )}
             </SectionDocument>
           )}
 
@@ -874,13 +963,23 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
                   className="overflow-hidden rounded-cadre border border-neutral-200 break-inside-avoid"
                 >
                   {photo.url ? (
-                    // L'image servie par le stockage du rapport : `next/image` ne connaît pas son domaine.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photo.url}
-                      alt={photo.legende}
-                      className="aspect-[4/3] w-full object-cover"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setZoomIndex(rang)}
+                      aria-label={t("photos.agrandir", { rang: rang + 1 })}
+                      className="group relative block w-full cursor-pointer border-0 bg-transparent p-0 text-left print:pointer-events-none"
+                    >
+                      {/* L'image servie par le stockage du rapport : `next/image` ne connaît pas son domaine. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photo.url}
+                        alt={photo.legende}
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                      <span className="absolute right-2 bottom-2 inline-flex size-8 items-center justify-center rounded-full bg-neutral-950/70 text-white opacity-90 transition-opacity group-hover:opacity-100 print:hidden">
+                        <Maximize2 className="size-4" aria-hidden="true" />
+                      </span>
+                    </button>
                   ) : (
                     <div className="flex aspect-[4/3] items-center justify-center bg-neutral-100 text-neutral-400">
                       <MapPin className="size-6" aria-hidden="true" />
@@ -968,7 +1067,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           </SectionDocument>
 
           <SectionDocument numero={numero("note")} titre={t("sections.note")}>
-            <blockquote className="m-0 rounded-cadre border-l-4 border-primary-500 bg-primary-50 px-4 py-3">
+            <blockquote className="m-0 rounded-cadre border border-primary-200 bg-primary-50 px-4 py-3">
               <p className="m-0 text-xs font-medium text-neutral-600">
                 {t("note.auteur", {
                   nom: rapport.intervenants.redacteur,
@@ -981,6 +1080,17 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
                 {rapport.noteRedacteur ?? t("note.vide")}
               </p>
             </blockquote>
+            {rapport.passationSortante && (
+              <div className="mt-3 flex flex-col gap-1 rounded-cadre border border-information/30 bg-information-fond px-4 py-3 break-inside-avoid">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-information">
+                  <MessageSquareText className="size-3.5 shrink-0" aria-hidden="true" />
+                  {t("note.passationSortante")}
+                </span>
+                <p className="m-0 whitespace-pre-line text-sm text-neutral-800">
+                  {rapport.passationSortante}
+                </p>
+              </div>
+            )}
           </SectionDocument>
 
           <SectionDocument numero={numero("circuit")} titre={t("sections.circuit")}>
@@ -990,6 +1100,24 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
 
         <PiedDocument />
       </article>
+
+      <SignatureRapport rapport={rapport} />
+
+      <VisionneusePhotos
+        photos={rapport.listePhotos
+          .filter((p): p is typeof p & { url: string } => Boolean(p.url))
+          .map((p) => ({
+            url: p.url,
+            legende: p.legende,
+            elementLibelle: p.elementLibelle,
+            heure: p.heure,
+            latitude: p.latitude,
+            longitude: p.longitude,
+          }))}
+        indexInitial={zoomIndex ?? 0}
+        ouverte={zoomIndex !== null}
+        onFermer={() => setZoomIndex(null)}
+      />
       {indicateur}
     </div>
   );

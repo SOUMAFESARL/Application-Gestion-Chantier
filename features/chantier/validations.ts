@@ -18,14 +18,18 @@ import type messages from "@/messages/fr.json";
 
 import {
   categorieEvenement,
+  conflitsIntraJournal,
   HEURES_MAX_JOUR,
+  horairesValides,
   jourSaisissable,
   LONGUEUR_MIN_DESCRIPTION_INCIDENT,
+  LONGUEUR_MIN_MOTIF_CONFLIT,
   LONGUEUR_MIN_NOTE,
   lotsSuivisAvancement,
   lotsTravaillesDe,
   PHOTOS_MAX,
   PIECES_JOINTES_MAX,
+  POSTES_JOURNAL,
   sectionsActives,
 } from "./regles";
 import type {
@@ -39,6 +43,7 @@ import type {
   NatureBlocage,
   NatureEvenement,
   NiveauBlocage,
+  PosteJournal,
   PreparationSaisie,
   ProprieteEquipement,
   QualiteExecution,
@@ -51,6 +56,7 @@ import type {
  * ------------------------------------------------------------------ */
 
 export const METEOS: readonly Meteo[] = ["ENSOLEILLE", "NUAGEUX", "PLUVIEUX", "ORAGEUX", "BRUMEUX"];
+export const METEOS_NUIT: readonly Meteo[] = ["DEGAGE", "NUAGEUX", "PLUVIEUX", "ORAGEUX", "BRUMEUX"];
 export const CONDITIONS_TRAVAIL: readonly ConditionsTravail[] = ["FAVORABLES", "DIFFICILES", "ARRET"];
 export const MOTIFS_ARRET: readonly MotifArret[] = [
   "INTEMPERIES",
@@ -102,7 +108,10 @@ export const NATURES_BLOCAGE: readonly NatureBlocage[] = [
 
 const HEURE_DEBUT_DEFAUT = "07:30";
 const HEURE_FIN_DEFAUT = "17:00";
+export const HEURE_DEBUT_NUIT = "20:00";
+export const HEURE_FIN_NUIT = "05:00";
 export const HEURES_PAR_DEFAUT = "8";
+export { POSTES_JOURNAL };
 
 /* ------------------------------------------------------------------ *
  * La forme du formulaire.
@@ -120,6 +129,7 @@ const photo = z.object({
 
 const forme = z.object({
   date: z.string(),
+  poste: z.string(),
   heureDebut: z.string(),
   heureFin: z.string(),
   arret: z.boolean(),
@@ -128,6 +138,7 @@ const forme = z.object({
   meteo: z.object({
     matin: z.string(),
     apresMidi: z.string(),
+    nuit: z.string(),
     conditions: z.string(),
   }),
   equipes: z.array(
@@ -138,13 +149,24 @@ const forme = z.object({
       heures: z.string(),
       qualite: z.string(),
       observation: z.string(),
+      manawasPresents: z.boolean(),
+      nombreManawas: z.string(),
     }),
   ),
+  journaliers: z.object({
+    actifs: z.boolean(),
+    nombre: z.string(),
+    heures: z.string(),
+    corpsEtat: z.string(),
+    observation: z.string(),
+  }),
+  motifConflitEquipes: z.string(),
   lotsTravailles: z.array(z.object({ lotId: z.string(), observation: z.string() })),
   activites: z.array(
     z.object({
       activiteId: z.string(),
       equipeIds: z.array(z.string()),
+      journaliersAffectes: z.boolean(),
       quantiteJour: z.string(),
       pourcentageJour: z.string(),
       jalonAtteint: z.boolean(),
@@ -233,6 +255,7 @@ const forme = z.object({
       prerequis: z.string(),
     }),
   ),
+  passationSortante: z.string(),
   noteRedacteur: z.string(),
 });
 
@@ -274,6 +297,7 @@ const erreur = (cle: CleErreur, valeurs?: Record<string, string | number>) =>
 export function schemaRapport(
   preparation: Pick<PreparationSaisie, "sections" | "aujourdhui" | "activites"> &
     Partial<Pick<PreparationSaisie, "equipes" | "joursSaisissables" | "estJourOuvre" | "rapport">>,
+  options?: { conflitsInterJournaux?: number },
 ) {
   const feuilles = preparation.activites;
   const equipes = preparation.equipes ?? [];
@@ -284,6 +308,7 @@ export function schemaRapport(
       ctx.addIssue({ code: "custom", path, message });
     const sections = sectionsActives(preparation.sections, valeurs.arret);
     const requis = erreur("requis");
+    const poste = (valeurs.poste || "JOURNEE") as PosteJournal;
 
     // 1. Fenêtre de saisie sur jours ouvrés.
     if (!estCorrectionRejet) {
@@ -296,12 +321,24 @@ export function schemaRapport(
       }
     }
 
-    // 2. Météo obligatoire (pré-remplie automatiquement, modifiable).
-    if (!valeurs.meteo.matin) signaler(["meteo", "matin"], requis);
-    if (!valeurs.meteo.apresMidi) signaler(["meteo", "apresMidi"], requis);
+    // 2. Météo obligatoire adaptée au poste.
     if (!valeurs.meteo.conditions) signaler(["meteo", "conditions"], requis);
+    if (poste === "NUIT") {
+      if (!valeurs.meteo.nuit) signaler(["meteo", "nuit"], requis);
+    } else if (poste === "MATIN") {
+      if (!valeurs.meteo.matin && !valeurs.meteo.apresMidi) {
+        signaler(["meteo", "matin"], requis);
+      }
+    } else if (poste === "SOIR") {
+      if (!valeurs.meteo.apresMidi && !valeurs.meteo.nuit && !valeurs.meteo.matin) {
+        signaler(["meteo", "apresMidi"], requis);
+      }
+    } else {
+      if (!valeurs.meteo.matin) signaler(["meteo", "matin"], requis);
+      if (!valeurs.meteo.apresMidi) signaler(["meteo", "apresMidi"], requis);
+    }
 
-    // 3. Journée d'arrêt ou journée travaillée.
+    // 3. Journée d'arrêt ou poste travaillé.
     if (valeurs.arret) {
       if (!valeurs.motifArret) signaler(["motifArret"], requis);
       if (valeurs.motifArret === "AUTRE" && !valeurs.precisionArret.trim()) {
@@ -310,39 +347,101 @@ export function schemaRapport(
       if (valeurs.heureDebut || valeurs.heureFin) {
         if (!valeurs.heureDebut) signaler(["heureDebut"], requis);
         if (!valeurs.heureFin) signaler(["heureFin"], requis);
-        if (valeurs.heureDebut && valeurs.heureFin && valeurs.heureFin <= valeurs.heureDebut) {
+        if (
+          valeurs.heureDebut &&
+          valeurs.heureFin &&
+          !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste)
+        ) {
           signaler(["heureFin"], erreur("heuresIncoherentes"));
         }
       }
     } else {
       if (!valeurs.heureDebut) signaler(["heureDebut"], requis);
       if (!valeurs.heureFin) signaler(["heureFin"], requis);
-      if (valeurs.heureDebut && valeurs.heureFin && valeurs.heureFin <= valeurs.heureDebut) {
-        signaler(["heureFin"], erreur("heuresIncoherentes"));
+      if (
+        valeurs.heureDebut &&
+        valeurs.heureFin &&
+        !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste)
+      ) {
+        signaler(
+          ["heureFin"],
+          poste === "NUIT" ? erreur("heuresNuitIdentiques") : erreur("heuresIncoherentes"),
+        );
       }
 
-      // Pointage nominatif par équipe (section `EQUIPES`).
+      // Pointage par équipe + renfort manawas + bloc Journaliers (section `EQUIPES`).
       const pointagesActifs = new Set<string>();
+      let journaliersActifsValides = false;
       if (sections.includes("EQUIPES")) {
+        const doublons = conflitsIntraJournal(valeurs.equipes);
         valeurs.equipes.forEach((ligne, rang) => {
           const equipe = equipes.find((item) => item.equipeId === ligne.equipeId);
           if (!equipe) return;
-          if (ligne.presents.length > 0) {
+          if (ligne.presents.some((pid) => doublons.has(pid))) {
+            signaler(["equipes", rang, "presents"], erreur("doublonPersonneEquipe"));
+          }
+          const nbManawas = estRenseigne(ligne.nombreManawas)
+            ? versNombre(ligne.nombreManawas)
+            : null;
+          if (
+            estRenseigne(ligne.nombreManawas) &&
+            (nbManawas === null || nbManawas < 1 || !Number.isInteger(nbManawas))
+          ) {
+            signaler(["equipes", rang, "nombreManawas"], erreur("effectifJournaliers"));
+          }
+          const active =
+            ligne.presents.length > 0 || ligne.manawasPresents || (nbManawas !== null && nbManawas > 0);
+          if (active) {
             const heures = versNombre(ligne.heures);
             if (heures === null || heures <= 0 || heures > HEURES_MAX_JOUR) {
               signaler(["equipes", rang, "heures"], erreur("heuresTravaillees", { max: HEURES_MAX_JOUR }));
             } else {
               pointagesActifs.add(ligne.equipeId);
             }
-            if (equipe.qualite && !ligne.qualite) {
+            if (equipe.qualite && ligne.presents.length > 0 && !ligne.qualite) {
               signaler(["equipes", rang, "qualite"], requis);
             }
             const manquants = equipe.membres.length - ligne.presents.length;
-            if ((manquants > 0 || ligne.retards.length > 0) && !ligne.observation.trim()) {
+            if (
+              equipe.membres.length > 0 &&
+              ligne.presents.length > 0 &&
+              (manquants > 0 || ligne.retards.length > 0) &&
+              !ligne.observation.trim()
+            ) {
               signaler(["equipes", rang, "observation"], erreur("motifAbsenceEquipe"));
             }
           }
         });
+
+        const nbJournaliers = estRenseigne(valeurs.journaliers.nombre)
+          ? versNombre(valeurs.journaliers.nombre)
+          : null;
+        if (
+          estRenseigne(valeurs.journaliers.nombre) &&
+          (nbJournaliers === null || nbJournaliers < 1 || !Number.isInteger(nbJournaliers))
+        ) {
+          signaler(["journaliers", "nombre"], erreur("effectifJournaliers"));
+        }
+        const blocJActif =
+          valeurs.journaliers.actifs || (nbJournaliers !== null && nbJournaliers > 0);
+        if (blocJActif) {
+          const hJ = versNombre(valeurs.journaliers.heures);
+          if (hJ === null || hJ <= 0 || hJ > HEURES_MAX_JOUR) {
+            signaler(["journaliers", "heures"], erreur("heuresTravaillees", { max: HEURES_MAX_JOUR }));
+          } else {
+            journaliersActifsValides = true;
+          }
+        }
+
+        if (
+          (options?.conflitsInterJournaux ?? 0) > 0 &&
+          valeurs.motifConflitEquipes.trim().length < LONGUEUR_MIN_MOTIF_CONFLIT
+        ) {
+          signaler(
+            ["motifConflitEquipes"],
+            erreur("motifConflitCourt", { min: LONGUEUR_MIN_MOTIF_CONFLIT }),
+          );
+        }
       }
 
       // Travaux réalisés par feuille (3 modes de mesure) et garde-fou A3.
@@ -389,9 +488,11 @@ export function schemaRapport(
 
           if (aAvance) {
             lotsAvances.add(feuille.lotId);
-            if (ligne.equipeIds.length === 0) {
+            const aEquipe = ligne.equipeIds.some((eid) => pointagesActifs.has(eid));
+            const aJournaliers = ligne.journaliersAffectes && journaliersActifsValides;
+            if (ligne.equipeIds.length === 0 && !ligne.journaliersAffectes) {
               signaler(["activites", rang, "equipeIds"], erreur("equipeTravauxRequise"));
-            } else if (!ligne.equipeIds.some((eid) => pointagesActifs.has(eid))) {
+            } else if (!aEquipe && !aJournaliers) {
               signaler(["activites", rang, "equipeIds"], erreur("equipeTravauxSansPresent"));
             }
           }
@@ -486,7 +587,12 @@ export function schemaRapport(
       if (incident.heureDebut || incident.heureFin) {
         if (!incident.heureDebut) signaler(["incidents", rang, "heureDebut"], requis);
         if (!incident.heureFin) signaler(["incidents", rang, "heureFin"], requis);
-        if (incident.heureDebut && incident.heureFin && incident.heureFin < incident.heureDebut) {
+        if (
+          poste !== "NUIT" &&
+          incident.heureDebut &&
+          incident.heureFin &&
+          incident.heureFin < incident.heureDebut
+        ) {
           signaler(["incidents", rang, "heureFin"], erreur("heuresIncoherentes"));
         }
       }
@@ -547,6 +653,7 @@ export function schemaRapport(
 
 export function valeursDepuis(preparation: PreparationSaisie, date: string): ValeursRapport {
   const existant = preparation.rapport?.saisie;
+  const poste = existant?.poste ?? preparation.poste ?? "JOURNEE";
   const lotsAvancement = lotsSuivisAvancement(preparation);
   const lotsAttendusIds = new Set(
     preparation.activites.filter((act) => act.attendueCeJour).map((act) => act.lotId),
@@ -559,21 +666,38 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
 
   return {
     date: existant?.date ?? date,
+    poste,
     heureDebut: existant
       ? existant.heureDebut
-      : (preparation.horairesDefaut?.heureDebut || HEURE_DEBUT_DEFAUT),
+      : poste === "NUIT"
+        ? HEURE_DEBUT_NUIT
+        : (preparation.horairesDefaut?.heureDebut || HEURE_DEBUT_DEFAUT),
     heureFin: existant
       ? existant.heureFin
-      : (preparation.horairesDefaut?.heureFin || HEURE_FIN_DEFAUT),
+      : poste === "NUIT"
+        ? HEURE_FIN_NUIT
+        : (preparation.horairesDefaut?.heureFin || HEURE_FIN_DEFAUT),
     arret: existant?.arret != null,
     motifArret: existant?.arret?.motif ?? "",
     precisionArret: existant?.arret?.precision ?? "",
     meteo: {
       matin: existant?.meteo.matin || meteoSuggeree?.matin || "ENSOLEILLE",
       apresMidi: existant?.meteo.apresMidi || meteoSuggeree?.apresMidi || "ENSOLEILLE",
+      nuit:
+        existant?.meteo.nuit ||
+        (meteoSuggeree?.apresMidi === "ENSOLEILLE" ? "DEGAGE" : meteoSuggeree?.apresMidi) ||
+        "NUAGEUX",
       conditions: existant?.meteo.conditions || meteoSuggeree?.conditions || "FAVORABLES",
     },
     equipes: valeursEquipes(preparation),
+    journaliers: {
+      actifs: existant?.journaliers?.actifs ?? false,
+      nombre: enChaine(existant?.journaliers?.nombre),
+      heures: enChaine(existant?.journaliers?.heures) || HEURES_PAR_DEFAUT,
+      corpsEtat: existant?.journaliers?.corpsEtat ?? "",
+      observation: existant?.journaliers?.observation ?? "",
+    },
+    motifConflitEquipes: existant?.motifConflitEquipes ?? "",
     lotsTravailles: existant
       ? lotsTravaillesDe(existant, preparation.activites)
       : lotsAttendus.length > 0
@@ -589,6 +713,7 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
       return {
         activiteId: activite.activiteId,
         equipeIds: equipesDefaut.filter((id) => activite.equipesAffectees.includes(id)),
+        journaliersAffectes: ligne?.journaliersAffectes ?? false,
         quantiteJour: enChaine(ligne?.quantiteJour),
         pourcentageJour: enChaine(ligne?.pourcentageJour),
         jalonAtteint: ligne?.jalonAtteint ?? false,
@@ -677,15 +802,15 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
       objectif: prevision.objectif,
       prerequis: prevision.prerequis,
     })),
+    passationSortante: existant?.passationSortante ?? "",
     noteRedacteur: existant?.noteRedacteur ?? "",
   };
 }
 
 /**
  * Traduit l'état du formulaire en `SaisieRapport` du domaine.
- * En journée d'arrêt, seuls les travaux (`activites`, `lotsTravailles`) et le
- * pointage (`equipes`) ne partent pas ; les preuves, blocages, événements,
- * livraisons et matériels restent conservés.
+ * En journée d'arrêt, seuls les travaux (`activites`, `lotsTravailles`), les équipes
+ * et les journaliers ne partent pas.
  */
 export function versSaisie(
   valeurs: ValeursRapport,
@@ -696,6 +821,8 @@ export function versSaisie(
   return {
     ...saisie,
     equipes: [],
+    journaliers: { actifs: false, nombre: null, heures: null, corpsEtat: "", observation: "" },
+    motifConflitEquipes: "",
     lotsTravailles: [],
     activites: [],
   };
@@ -707,10 +834,12 @@ function versSaisieComplete(
 ): SaisieRapport {
   const feuilles = preparation.activites;
   const travailles = new Set(valeurs.lotsTravailles.map((point) => point.lotId));
+  const poste = (valeurs.poste || "JOURNEE") as PosteJournal;
 
   return {
     projetId: preparation.projet.id,
     date: valeurs.date,
+    poste,
     heureDebut: valeurs.heureDebut,
     heureFin: valeurs.heureFin,
     arret: valeurs.arret
@@ -722,19 +851,36 @@ function versSaisieComplete(
     meteo: {
       matin: valeurs.meteo.matin as Meteo | "",
       apresMidi: valeurs.meteo.apresMidi as Meteo | "",
+      nuit: (valeurs.meteo.nuit || "") as Meteo | "",
       conditions:
         valeurs.arret && valeurs.motifArret === "INTEMPERIES" && !valeurs.meteo.conditions
           ? "ARRET"
           : (valeurs.meteo.conditions as ConditionsTravail | ""),
     },
-    equipes: valeurs.equipes.map((ligne) => ({
-      equipeId: ligne.equipeId,
-      presents: ligne.presents,
-      retards: ligne.retards.filter((id) => ligne.presents.includes(id)),
-      heures: versNombre(ligne.heures),
-      qualite: ligne.qualite as QualiteExecution | "",
-      observation: ligne.observation.trim(),
-    })),
+    equipes: valeurs.equipes.map((ligne) => {
+      const nbManawas = versNombre(ligne.nombreManawas);
+      return {
+        equipeId: ligne.equipeId,
+        presents: ligne.presents,
+        retards: ligne.retards.filter((id) => ligne.presents.includes(id)),
+        heures: versNombre(ligne.heures),
+        qualite: ligne.qualite as QualiteExecution | "",
+        observation: ligne.observation.trim(),
+        manawasPresents: ligne.manawasPresents || nbManawas !== null,
+        nombreManawas: nbManawas !== null && nbManawas >= 1 ? Math.round(nbManawas) : null,
+      };
+    }),
+    journaliers: {
+      actifs: valeurs.journaliers.actifs || versNombre(valeurs.journaliers.nombre) !== null,
+      nombre: (() => {
+        const nb = versNombre(valeurs.journaliers.nombre);
+        return nb !== null && nb >= 1 ? Math.round(nb) : null;
+      })(),
+      heures: versNombre(valeurs.journaliers.heures),
+      corpsEtat: valeurs.journaliers.corpsEtat.trim(),
+      observation: valeurs.journaliers.observation.trim(),
+    },
+    motifConflitEquipes: valeurs.motifConflitEquipes.trim(),
     lotsTravailles: valeurs.lotsTravailles.map((point) => ({
       lotId: point.lotId,
       observation: point.observation.trim(),
@@ -760,6 +906,7 @@ function versSaisieComplete(
         {
           activiteId: ligne.activiteId,
           equipeIds: ligne.equipeIds.filter((id) => feuille.equipesAffectees.includes(id)),
+          journaliersAffectes: ligne.journaliersAffectes,
           quantiteJour:
             feuille.modeMesure === "QUANTITE" ? (qSaisie ?? (loc || obs ? 0 : null)) : null,
           pourcentageJour:
@@ -846,6 +993,7 @@ function versSaisieComplete(
       objectif: prevision.objectif.trim(),
       prerequis: prevision.prerequis.trim(),
     })),
+    passationSortante: valeurs.passationSortante.trim(),
     noteRedacteur: valeurs.noteRedacteur.trim(),
   };
 }
@@ -954,6 +1102,8 @@ function valeursEquipes(preparation: PreparationSaisie): ValeursRapport["equipes
           heures: enChaine(existante.heures),
           qualite: existante.qualite,
           observation: existante.observation,
+          manawasPresents: existante.manawasPresents,
+          nombreManawas: enChaine(existante.nombreManawas),
         };
       }
       return {
@@ -963,6 +1113,8 @@ function valeursEquipes(preparation: PreparationSaisie): ValeursRapport["equipes
         heures: HEURES_PAR_DEFAUT,
         qualite: "",
         observation: "",
+        manawasPresents: false,
+        nombreManawas: "",
       };
     });
 }

@@ -74,6 +74,7 @@ import {
   routeAccueil,
   routeAutorisee,
 } from "@/features/habilitations";
+import { SynchronisationJournalHorsLigne } from "./rapports/SynchronisationJournalHorsLigne";
 import { useDefile } from "@/hooks/use-defilement";
 import { EVENEMENT_SESSION_EXPIREE, sessionOuverte } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -567,6 +568,7 @@ export default function LayoutApp({ children }: LayoutAppProps) {
           )}
 
           <main className="min-w-0 flex-1 overflow-x-clip px-4 py-4 sm:p-6">
+            <SynchronisationJournalHorsLigne />
             <GardeRoute>{children}</GardeRoute>
           </main>
         </SidebarInset>

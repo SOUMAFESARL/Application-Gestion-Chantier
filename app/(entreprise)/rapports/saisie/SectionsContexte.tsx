@@ -10,10 +10,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { LONGUEUR_MIN_NOTE } from "@/features/chantier";
-import type { ActivitePreparee, EquipeDuJour, MeteoSuggeree, Prevision } from "@/features/chantier";
+import type { ActivitePreparee, EquipeDuJour, Meteo, MeteoSuggeree, Prevision } from "@/features/chantier";
 import {
   CONDITIONS_TRAVAIL,
   METEOS,
+  METEOS_NUIT,
   MOTIFS_ARRET,
   previsionVide,
   type ValeursRapport,
@@ -23,7 +24,6 @@ import { cn } from "@/lib/utils";
 import {
   BoutonAjout,
   CarteLigne,
-  CarteSection,
   ChampPuces,
   ChampTexte,
   PAIRE,
@@ -46,17 +46,18 @@ export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggere
     const options = { shouldDirty: true } as const;
     setValue("meteo.matin", meteoSuggeree.matin, options);
     setValue("meteo.apresMidi", meteoSuggeree.apresMidi, options);
+    setValue(
+      "meteo.nuit",
+      meteoSuggeree.apresMidi === "ENSOLEILLE" ? "DEGAGE" : meteoSuggeree.apresMidi,
+      options,
+    );
     setValue("meteo.conditions", meteoSuggeree.conditions, options);
   };
 
   const optionsCiel = METEOS.map((valeur) => ({ valeur, libelle: tEnum(`meteo.${valeur}`) }));
 
   return (
-    <CarteSection
-      id="section-journee"
-      titre={t("rubriques.journee")}
-      description={t("contenuRubriques.journee")}
-    >
+    <div className="flex flex-col gap-5">
       <div className={PAIRE}>
         <ChampTexte name="heureDebut" libelle={t("contexte.heureDebut")} type="time" requis={!arret} />
         <ChampTexte name="heureFin" libelle={t("contexte.heureFin")} type="time" requis={!arret} />
@@ -127,8 +128,7 @@ export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggere
             </Button>
           )}
         </div>
-        <ChampPuces name="meteo.matin" libelle={t("contexte.matin")} requis options={optionsCiel} />
-        <ChampPuces name="meteo.apresMidi" libelle={t("contexte.apresMidi")} requis options={optionsCiel} />
+        <ChampsMeteoPoste optionsCiel={optionsCiel} />
         <ChampPuces
           name="meteo.conditions"
           libelle={t("contexte.conditions")}
@@ -146,7 +146,34 @@ export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggere
           }))}
         />
       </div>
-    </CarteSection>
+    </div>
+  );
+}
+
+function ChampsMeteoPoste({
+  optionsCiel,
+}: {
+  optionsCiel: readonly { valeur: Meteo; libelle: string }[];
+}) {
+  const t = useTranslations("journal.saisie");
+  const tEnum = useTranslations("journal.enumerations");
+  const { control } = useFormContext<ValeursRapport>();
+  const poste = useWatch({ control, name: "poste" });
+
+  if (poste === "NUIT") {
+    const optionsNuit = METEOS_NUIT.map((valeur) => ({
+      valeur,
+      libelle: tEnum(`meteo.${valeur}`),
+    }));
+    return (
+      <ChampPuces name="meteo.nuit" libelle={t("contexte.nuit")} requis options={optionsNuit} />
+    );
+  }
+  return (
+    <>
+      <ChampPuces name="meteo.matin" libelle={t("contexte.matin")} requis options={optionsCiel} />
+      <ChampPuces name="meteo.apresMidi" libelle={t("contexte.apresMidi")} requis options={optionsCiel} />
+    </>
   );
 }
 
@@ -288,7 +315,7 @@ export function SectionPrevisions({
   );
 }
 
-/** La synthèse de fin de journée du rédacteur. */
+/** La synthèse de fin de poste du rédacteur et la note de passation. */
 export function SectionNote({ arret }: { arret: boolean }) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
@@ -305,6 +332,14 @@ export function SectionNote({ arret }: { arret: boolean }) {
         lignes={4}
         placeholder={t("note.exemple")}
         aide={!arret ? t("note.compteur", { n: longueur, min: LONGUEUR_MIN_NOTE }) : undefined}
+      />
+      <ChampTexte
+        name="passationSortante"
+        libelle={t("note.passationSortante")}
+        multiligne
+        lignes={3}
+        placeholder={t("note.passationSortanteExemple")}
+        aide={t("note.passationSortanteAide")}
       />
     </SousRubrique>
   );

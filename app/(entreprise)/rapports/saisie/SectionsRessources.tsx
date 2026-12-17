@@ -7,7 +7,7 @@ import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
 import { unitesProposees } from "@/features/chantier";
-import type { MateriauDisponible } from "@/features/chantier";
+import type { AlerteImmediate, MateriauDisponible } from "@/features/chantier";
 import {
   besoinVide,
   CONFORMITES,
@@ -20,6 +20,7 @@ import {
   type ValeursRapport,
 } from "@/features/chantier/validations";
 
+import { BoutonAlerteImmediate } from "./BoutonAlerteImmediate";
 import {
   BoutonAjout,
   CarteLigne,
@@ -207,7 +208,15 @@ export function SectionLivraisons({ materiaux }: { materiaux: MateriauDisponible
  * Les engins et équipements — heures d'utilisation, usage et alerte panne.
  * ------------------------------------------------------------------ */
 
-export function SectionEquipements({ alertes }: { alertes: Record<string, EtatAlerte> }) {
+export function SectionEquipements({
+  alertes,
+  enLigne = true,
+  onEnvoyerAlerte,
+}: {
+  alertes: Record<string, EtatAlerte>;
+  enLigne?: boolean;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+}) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
   const { control } = useFormContext<ValeursRapport>();
@@ -304,9 +313,23 @@ export function SectionEquipements({ alertes }: { alertes: Record<string, EtatAl
               requis={Boolean(etat && etat !== "BON")}
             />
             {etat === "PANNE" && (
-              <Signal ton="erreur" icone={<TriangleAlert />}>
-                {t("equipements.panneNotification")}
-              </Signal>
+              <>
+                <Signal ton="erreur" icone={<TriangleAlert />}>
+                  {t("equipements.panneNotification")}
+                </Signal>
+                {courant?.cle && (
+                  <BoutonAlerteImmediate
+                    alerte={{
+                      type: "EQUIPEMENT_PANNE",
+                      cle: `equipement:${courant.cle}`,
+                      description: `${courant.designation || ""} ${courant.observation || ""}`.trim(),
+                    }}
+                    alertes={alertes}
+                    enLigne={enLigne}
+                    onEnvoyerAlerte={onEnvoyerAlerte}
+                  />
+                )}
+              </>
             )}
           </CarteLigne>
         );
