@@ -192,7 +192,7 @@ export function EnTeteDocument({
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 bg-primary-50/60 px-5 py-5 text-neutral-900 sm:px-8">
+      <div className="flex flex-col gap-3 bg-primary-50/60 px-5 py-5 text-neutral-900 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-8">
         <div className="min-w-0 flex-1">
           {etiquetteDocument ? (
             <>

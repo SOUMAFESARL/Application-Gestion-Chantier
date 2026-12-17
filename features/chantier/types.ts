@@ -84,6 +84,7 @@ export interface EntreeJournal {
   id: string;
   reference: string | null;
   date: string;
+  poste: PosteJournal;
   chantier: ChantierJournal;
   lots: LotJournal[];
   situation: SituationRapport;
@@ -115,13 +116,15 @@ export interface Journal {
  * Le rapport journalier dans son détail.
  * ------------------------------------------------------------------ */
 
-export type Meteo = "ENSOLEILLE" | "NUAGEUX" | "PLUVIEUX" | "ORAGEUX" | "BRUMEUX";
+export type PosteJournal = "JOURNEE" | "MATIN" | "SOIR" | "NUIT";
+export type Meteo = "ENSOLEILLE" | "DEGAGE" | "NUAGEUX" | "PLUVIEUX" | "ORAGEUX" | "BRUMEUX";
 export type ConditionsTravail = "FAVORABLES" | "DIFFICILES" | "ARRET";
 export type ModeMesureFeuille = "QUANTITE" | "POURCENTAGE" | "JALON";
 
 export interface ConditionsMeteo {
   matin: Meteo | "";
   apresMidi: Meteo | "";
+  nuit: Meteo | "";
   conditions: ConditionsTravail | "";
 }
 
@@ -156,6 +159,46 @@ export interface PresenceEquipeRapport {
   heures: number | null;
   qualite: QualiteExecution | null;
   observation: string;
+  manawasPresents: boolean;
+  nombreManawas: number | null;
+}
+
+export interface BlocJournaliers {
+  actifs: boolean;
+  nombre: number | null;
+  heures: number | null;
+  corpsEtat: string;
+  observation: string;
+}
+
+export interface ConflitEquipeDetecte {
+  personneId: string;
+  personneNom: string;
+  type: "DOUBLE_POSTE" | "INTER_JOURNAUX";
+  poste: PosteJournal;
+  rapportId: string | null;
+  projetId: string | null;
+  projetNom: string;
+  equipeAutreNom: string;
+  confidentiel: boolean;
+}
+
+export interface ArbitrageConflitRapport {
+  requis: boolean;
+  acquitte: boolean;
+  conflits: ConflitEquipeDetecte[];
+  motifRedacteur?: string;
+  motif?: string;
+  parId?: string;
+  parNom?: string;
+  arbitreLe?: string;
+}
+
+export interface PassationEntrante {
+  texte: string;
+  poste: PosteJournal;
+  date: string;
+  auteur: string;
 }
 
 export interface LigneActivite {
@@ -171,6 +214,7 @@ export interface LigneActivite {
   jalonAtteint: boolean;
   avancementTheorique: number;
   equipesNoms: string[];
+  journaliersAffectes?: boolean;
   localisation: string;
   observation: string | null;
 }
@@ -339,6 +383,7 @@ export interface RapportJournalier extends EntreeJournal {
   /** Repli de lecture pour les rapports antérieurs à la généralisation des équipes. */
   effectifs: LigneEffectif[] | null;
   equipes: PresenceEquipeRapport[];
+  journaliers: BlocJournaliers;
   travaux: TravauxLot[];
   materiaux: LigneMateriau[];
   livraisons: Livraison[];
@@ -349,6 +394,9 @@ export interface RapportJournalier extends EntreeJournal {
   listePhotos: Photo[];
   documents: DocumentRapport[];
   previsions: Prevision[];
+  passationSortante: string;
+  motifConflitEquipes: string;
+  arbitrageConflit: ArbitrageConflitRapport | null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -568,6 +616,8 @@ export interface PresenceEquipe {
   heures: number | null;
   qualite: QualiteExecution | "";
   observation: string;
+  manawasPresents: boolean;
+  nombreManawas: number | null;
 }
 
 export interface PointLot {
@@ -643,6 +693,7 @@ export interface PhotoSaisie {
 export interface ActiviteSaisie {
   activiteId: string;
   equipeIds: string[];
+  journaliersAffectes: boolean;
   quantiteJour: number | null;
   pourcentageJour: number | null;
   jalonAtteint: boolean;
@@ -653,11 +704,14 @@ export interface ActiviteSaisie {
 export interface SaisieRapport {
   projetId: string;
   date: string;
+  poste: PosteJournal;
   heureDebut: string;
   heureFin: string;
   arret: { motif: MotifArret; precision: string } | null;
   meteo: ConditionsMeteo;
   equipes: PresenceEquipe[];
+  journaliers: BlocJournaliers;
+  motifConflitEquipes: string;
   lotsTravailles: PointLot[];
   activites: ActiviteSaisie[];
   materiaux: MateriauConsomme[];
@@ -669,16 +723,19 @@ export interface SaisieRapport {
   photos: PhotoSaisie[];
   piecesJointes: PieceJointe[];
   previsions: Prevision[];
+  passationSortante: string;
   noteRedacteur: string;
 }
 
 export interface RapportExistant {
   id: string;
+  poste: PosteJournal;
   statut: StatutRapport;
   saisie: SaisieRapport;
   enregistreLe: string;
   commentaireRejet: string | null;
   alertesEnvoyees: string[];
+  arbitrageConflit: ArbitrageConflitRapport | null;
 }
 
 export interface ProjetSaisie {
@@ -690,6 +747,7 @@ export interface ProjetSaisie {
 
 export interface PreparationSaisie {
   aujourdhui: string;
+  poste: PosteJournal;
   estJourOuvre: boolean;
   horairesDefaut?: {
     heureDebut: string;
@@ -699,6 +757,7 @@ export interface PreparationSaisie {
   /** Le premier jour qui attend un rapport sur ce chantier (début du chantier ou enregistrement). */
   premierJour: string | null;
   meteoSuggeree: MeteoSuggeree | null;
+  passationEntrante: PassationEntrante | null;
   previsionsVeille: Prevision[];
   blocagesOuverts: BlocageOuvert[];
   projet: ProjetSaisie;
@@ -708,12 +767,15 @@ export interface PreparationSaisie {
   materiaux: MateriauDisponible[];
   equipes: EquipeDuJour[];
   reprises: ReprisesRapport;
+  conflitsEquipes: ConflitEquipeDetecte[];
+  peutArbitrerConflits: boolean;
   rapport: RapportExistant | null;
 }
 
 export interface RapportDuJour {
   id: string;
   date: string;
+  poste: PosteJournal;
   statut: StatutRapport;
   enregistreLe: string;
 }

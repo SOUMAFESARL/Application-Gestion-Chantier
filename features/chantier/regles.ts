@@ -31,6 +31,7 @@ import type {
   NiveauBlocage,
   ObjectifSuivant,
   PointLot,
+  PosteJournal,
   PreparationSaisie,
   PresenceEquipeRapport,
   RapportDuJour,
@@ -783,9 +784,44 @@ export function tailleKo(octets: number): number {
 
 export const LONGUEUR_MIN_NOTE = 10;
 export const LONGUEUR_MIN_DESCRIPTION_INCIDENT = 20;
+export const LONGUEUR_MIN_MOTIF_CONFLIT = 10;
 export const SEUIL_ALERTE_PRESENCE = 60;
 export const INTERVALLE_SAUVEGARDE_MS = 30_000;
 export const HEURES_MAX_JOUR = 24;
+export const POSTES_JOURNAL: readonly PosteJournal[] = ["JOURNEE", "MATIN", "SOIR", "NUIT"];
+
+/** Valide la plage horaire ; un poste de nuit peut franchir minuit (ex. 20:00 → 05:00). */
+export function horairesValides(
+  heureDebut: string,
+  heureFin: string,
+  poste: PosteJournal,
+): boolean {
+  if (!heureDebut || !heureFin) return false;
+  return poste === "NUIT" ? heureFin !== heureDebut : heureFin > heureDebut;
+}
+
+/** Retourne les identifiants de personnes cochées présentes dans ≥ 2 équipes du même rapport. */
+export function conflitsIntraJournal(
+  equipes: { equipeId: string; presents: string[] }[],
+): Map<string, string[]> {
+  const equipesParPersonne = new Map<string, string[]>();
+  for (const ligne of equipes) {
+    for (const personneId of ligne.presents) {
+      const courant = equipesParPersonne.get(personneId) ?? [];
+      if (!courant.includes(ligne.equipeId)) {
+        courant.push(ligne.equipeId);
+        equipesParPersonne.set(personneId, courant);
+      }
+    }
+  }
+  const doublons = new Map<string, string[]>();
+  for (const [personneId, listeEquipes] of equipesParPersonne.entries()) {
+    if (listeEquipes.length > 1) {
+      doublons.set(personneId, listeEquipes);
+    }
+  }
+  return doublons;
+}
 
 /** Le ciel du rapport d'après le relevé météo du chantier — pour préremplir, jamais pour imposer. */
 export function cielDepuisReleve(condition: ConditionMeteo | string | null): Meteo | null {
@@ -1159,6 +1195,7 @@ export function unitesProposees(materiaux: Pick<MateriauDisponible, "unite">[]):
 export interface ResumeSaisie {
   effectifPresent: number;
   effectifPrevu: number;
+  aJournaliersSansNombre: boolean;
   heures: number;
   taux: number | null;
   activitesAvancees: number;
@@ -1188,14 +1225,30 @@ export function resumeSaisie(
       .filter((equipe) => equipesSaisies.some((ligne) => ligne.equipeId === equipe.equipeId))
       .flatMap((equipe) => equipe.membres.map((membre) => membre.personneId)),
   );
-  const effectifPresent = personnesPresentes.size;
+  const manawasEquipes = equipesSaisies.reduce(
+    (somme, ligne) => somme + (ligne.nombreManawas ?? 0),
+    0,
+  );
+  const aManawasSansNombre = equipesSaisies.some(
+    (ligne) => ligne.manawasPresents && ligne.nombreManawas == null,
+  );
+  const journaliers = sections.includes("EQUIPES") ? saisie.journaliers : undefined;
+  const nbJournaliers = journaliers?.nombre ?? 0;
+  const aJournaliersSansNombre =
+    aManawasSansNombre || Boolean(journaliers?.actifs && journaliers.nombre == null);
+
+  const effectifPresent = personnesPresentes.size + manawasEquipes + nbJournaliers;
   const effectifPrevu = personnesPrevues.size;
-  const heures = Math.round(
-    equipesSaisies.reduce(
-      (total, ligne) => total + ligne.presents.length * (ligne.heures ?? 0),
-      0,
-    ) * 10,
-  ) / 10;
+  const heuresEquipes = equipesSaisies.reduce(
+    (total, ligne) =>
+      total + (ligne.presents.length + (ligne.nombreManawas ?? 0)) * (ligne.heures ?? 0),
+    0,
+  );
+  const heuresJournaliers =
+    journaliers?.actifs && journaliers.heures
+      ? (journaliers.nombre ?? 1) * journaliers.heures
+      : 0;
+  const heures = Math.round((heuresEquipes + heuresJournaliers) * 10) / 10;
 
   const mesures = mesuresDuJour(saisie, preparation.sections);
   const activitesAvancees = preparation.activites.filter((activite) =>
@@ -1205,6 +1258,7 @@ export function resumeSaisie(
   return {
     effectifPresent,
     effectifPrevu,
+    aJournaliersSansNombre,
     heures,
     taux: tauxPresence(effectifPresent, effectifPrevu),
     activitesAvancees,

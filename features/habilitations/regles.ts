@@ -263,6 +263,15 @@ export function peutRedigerSurProjet(droits: Droits | null, projetId: string): b
   return peutCode(droits, "chantier.rediger");
 }
 
+/** Arbitrer un conflit de pointage d'équipes au visa ou à l'approbation sur ce projet. */
+export function peutArbitrerConflitsSurProjet(droits: Droits | null, projetId: string): boolean {
+  if (!droits || droits.estDirection) return false;
+  if (droits.permissionsParProjet !== undefined) {
+    return (droits.permissionsParProjet[projetId] ?? []).includes("chantier.arbitrer_conflits_equipes");
+  }
+  return peutCode(droits, "chantier.arbitrer_conflits_equipes");
+}
+
 /** Rédiger le rapport journalier : vrai si le compte détient `chantier.rediger` sur au moins un projet (hors DG). */
 export function peutRedigerJournal(droits: Droits | null): boolean {
   if (!droits || droits.estDirection) return false;

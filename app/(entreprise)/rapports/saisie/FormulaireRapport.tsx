@@ -4,6 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  Check,
+  ChevronsUpDown,
   CircleAlert,
   CloudOff,
   CloudUpload,
@@ -30,16 +32,37 @@ import {
   resumeSaisie,
   sectionsActives,
 } from "@/features/chantier";
-import type { PreparationSaisie, ResumeSaisie } from "@/features/chantier";
-import { enregistrerBrouillon, envoyerAlerte, soumettreRapport } from "@/features/chantier/adaptateur";
+import type {
+  AlerteImmediate,
+  ConflitEquipeDetecte,
+  PosteJournal,
+  PreparationSaisie,
+  ResumeSaisie,
+} from "@/features/chantier";
+import {
+  enregistrerBrouillon,
+  envoyerAlerte,
+  soumettreRapport,
+  verifierConflitsEquipes,
+} from "@/features/chantier/adaptateur";
 import { ecrireCopieLocale, effacerCopieLocale, lireCopieLocale } from "@/features/chantier/brouillonLocal";
-import { CLE_JOURNAL, cleRapport, cleRapportsProjet } from "@/features/chantier/cles";
+import { CLE_JOURNAL, clePreparation, cleRapport, cleRapportsProjet } from "@/features/chantier/cles";
+import {
+  cleStockageJournal,
+  ecrireBrouillonHorsLigne,
+  enfilerSyncJournal,
+  lireBrouillonHorsLigne,
+  retirerDeFileSyncJournal,
+  supprimerBrouillonHorsLigne,
+} from "@/features/chantier/stockageHorsLigne";
 import { schemaRapport, valeursDepuis, versSaisie, type ValeursRapport } from "@/features/chantier/validations";
 import { useDefile, useResteEnBas } from "@/hooks/use-defilement";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { CarteSection, Signal } from "./elementsSaisie";
+import { CartePostePassation } from "./CartePostePassation";
+import { Signal } from "./elementsSaisie";
+import { EtapeGuidee } from "./EtapeGuidee";
 import { ModaleSoumission } from "./ModaleSoumission";
 import { SectionEquipes } from "./SectionEquipes";
 import { SectionContexte, SectionNote, SectionPrevisions } from "./SectionsContexte";
@@ -60,8 +83,8 @@ import { SectionAvancement } from "./SectionsTerrain";
 
 type CleSection =
   | "journee"
-  | "travaux"
   | "rh"
+  | "travaux"
   | "materiels"
   | "materiaux"
   | "evenements"
@@ -70,8 +93,8 @@ type CleSection =
 
 const ORDRE_SECTIONS: CleSection[] = [
   "journee",
-  "travaux",
   "rh",
+  "travaux",
   "materiels",
   "materiaux",
   "evenements",
@@ -92,17 +115,15 @@ const ORDRE_JOURNEE_ARRET: CleSection[] = [
   "synthese",
 ];
 
-const RUBRIQUES: CleSection[] = ["travaux", "rh", "materiels", "materiaux", "evenements", "photos"];
-
 const CHAMPS_DE_SECTION: Record<CleSection, (keyof ValeursRapport)[]> = {
-  journee: ["date", "heureDebut", "heureFin", "arret", "motifArret", "precisionArret", "meteo"],
+  journee: ["date", "poste", "heureDebut", "heureFin", "arret", "motifArret", "precisionArret", "meteo"],
+  rh: ["equipes", "journaliers", "motifConflitEquipes"],
   travaux: ["lotsTravailles", "activites"],
-  rh: ["equipes"],
   materiels: ["equipements"],
   materiaux: ["livraisons", "materiaux", "besoins"],
   evenements: ["incidents", "blocages"],
   photos: ["photos", "piecesJointes"],
-  synthese: ["noteRedacteur", "previsions"],
+  synthese: ["noteRedacteur", "passationSortante", "previsions"],
 };
 
 function sectionsEnErreur(erreurs: FieldErrors<ValeursRapport>): Set<CleSection> {
@@ -142,11 +163,15 @@ type EtatSauvegarde =
 export function FormulaireRapport({
   preparation,
   date,
+  poste,
+  onChangerPoste,
   entete,
   titre,
 }: {
   preparation: PreparationSaisie;
   date: string;
+  poste: PosteJournal;
+  onChangerPoste: (prochain: PosteJournal) => void;
   entete: React.ReactNode;
   titre: React.ReactNode;
 }) {
@@ -159,24 +184,32 @@ export function FormulaireRapport({
   const utilisateurId = lireProfilLocal()?.id ?? null;
 
   const [depart] = useState(() => {
-    const serveur = valeursDepuis(preparation, date);
-    const copie = lireCopieLocale(projet.id, date, utilisateurId);
+    const serveur = { ...valeursDepuis(preparation, date), poste };
+    const copie = poste === "JOURNEE" ? lireCopieLocale(projet.id, date, utilisateurId) : null;
     const plusRecente =
       copie && (!preparation.rapport || copie.modifieLe > preparation.rapport.enregistreLe);
     return {
-      valeurs: plusRecente ? { ...serveur, ...copie.valeurs } : serveur,
+      valeurs: plusRecente ? { ...serveur, ...copie.valeurs, poste } : serveur,
       restauree: !!plusRecente,
+      modifieLe: plusRecente ? copie.modifieLe : null,
     };
   });
 
-  const schema = useMemo(() => schemaRapport(preparation), [preparation]);
+  const [conflitsEquipes, setConflitsEquipes] = useState<ConflitEquipeDetecte[]>(
+    preparation.conflitsEquipes ?? [],
+  );
+
+  const schema = useMemo(
+    () => schemaRapport(preparation, { conflitsInterJournaux: conflitsEquipes.length }),
+    [preparation, conflitsEquipes.length],
+  );
   const formulaire = useForm<ValeursRapport>({
     resolver: zodResolver(schema),
     defaultValues: depart.valeurs,
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
-  const { control, getValues, formState, subscribe } = formulaire;
+  const { control, getValues, reset, formState, subscribe } = formulaire;
 
   const rapportId = useRef<string | null>(preparation.rapport?.id ?? null);
   const modifie = useRef(depart.restauree);
@@ -186,6 +219,24 @@ export function FormulaireRapport({
       : { type: "AJOUR", le: preparation.rapport?.enregistreLe ?? null },
   );
 
+  // Restaure depuis IndexedDB si une saisie locale plus récente (photos comprises) existe.
+  useEffect(() => {
+    let annule = false;
+    void lireBrouillonHorsLigne(utilisateurId, projet.id, date, poste).then((copie) => {
+      if (annule || !copie) return;
+      const repere = depart.modifieLe ?? preparation.rapport?.enregistreLe ?? "";
+      const plusRecente = !repere || copie.modifieLe > repere;
+      if (plusRecente && !modifie.current) {
+        reset({ ...valeursDepuis(preparation, date), ...copie.valeurs, poste });
+        modifie.current = true;
+        setSauvegarde({ type: "MODIFIE" });
+      }
+    });
+    return () => {
+      annule = true;
+    };
+  }, [utilisateurId, projet.id, date, poste, preparation, depart.modifieLe, reset]);
+
   useEffect(() => {
     let minuterie: ReturnType<typeof setTimeout> | undefined;
     const desabonner = subscribe({
@@ -194,17 +245,18 @@ export function FormulaireRapport({
         modifie.current = true;
         setSauvegarde((etat) => (etat.type === "EN_COURS" ? etat : { type: "MODIFIE" }));
         clearTimeout(minuterie);
-        minuterie = setTimeout(
-          () => ecrireCopieLocale(projet.id, date, getValues(), utilisateurId),
-          600,
-        );
+        minuterie = setTimeout(() => {
+          const vals = getValues();
+          void ecrireBrouillonHorsLigne(utilisateurId, projet.id, date, poste, vals);
+          if (poste === "JOURNEE") ecrireCopieLocale(projet.id, date, vals, utilisateurId);
+        }, 500);
       },
     });
     return () => {
       clearTimeout(minuterie);
       desabonner();
     };
-  }, [subscribe, getValues, projet.id, date, utilisateurId]);
+  }, [subscribe, getValues, projet.id, date, poste, utilisateurId]);
 
   const enregistrement = useMutation({
     mutationFn: () => enregistrerBrouillon(rapportId.current, versSaisie(getValues(), preparation)),
@@ -215,6 +267,7 @@ export function FormulaireRapport({
     onSuccess: (rapport) => {
       rapportId.current = rapport.id;
       setSauvegarde(modifie.current ? { type: "MODIFIE" } : { type: "AJOUR", le: rapport.enregistreLe });
+      void supprimerBrouillonHorsLigne(utilisateurId, projet.id, date, poste);
       void cache.invalidateQueries({ queryKey: cleRapportsProjet(projet.id) });
     },
     onError: () => {
@@ -225,8 +278,10 @@ export function FormulaireRapport({
   const { mutateAsync: enregistrerAsync, isPending: enregistrementEnCours } = enregistrement;
 
   const enregistrerManuellement = async () => {
+    const vals = getValues();
+    await ecrireBrouillonHorsLigne(utilisateurId, projet.id, date, poste, vals);
     if (!enLigne) {
-      ecrireCopieLocale(projet.id, date, getValues(), utilisateurId);
+      if (poste === "JOURNEE") ecrireCopieLocale(projet.id, date, vals, utilisateurId);
       toast.info(t("horsLigneConserve"));
       return;
     }
@@ -234,6 +289,10 @@ export function FormulaireRapport({
       await enregistrerAsync();
       toast.success(t("brouillonEnregistre"));
     } catch (err) {
+      if (err instanceof ErreurApi && err.estTemporaire) {
+        toast.info(t("horsLigneConserve"));
+        return;
+      }
       toast.error(err instanceof ErreurApi && err.message ? err.message : t("erreurGenerique"));
     }
   };
@@ -246,6 +305,43 @@ export function FormulaireRapport({
     return () => clearInterval(minuterie);
   }, [enregistrerAsync, enregistrementEnCours]);
 
+  // Détection à chaud des conflits inter-journaux ou double poste lors du pointage d'équipes.
+  const equipesWatch = useWatch({ control, name: "equipes" });
+  const clePresents = JSON.stringify(
+    (equipesWatch ?? []).map((eq) => [eq.equipeId, eq.presents ?? []]),
+  );
+  const clePresentsInitiale = useRef(clePresents);
+  useEffect(() => {
+    if (!enLigne || clePresents === clePresentsInitiale.current) return;
+    const minuterie = setTimeout(() => {
+      const courant = (getValues("equipes") ?? []).map((eq) => ({
+        equipeId: eq.equipeId,
+        nom: "",
+        entreprise: "",
+        presence: "PRESENT" as const,
+        membres: 0,
+        presents: eq.presents ?? [],
+        absents: [],
+        retards: [],
+        manawasPresents: Boolean(eq.manawasPresents),
+        nombreManawas: null,
+        heures: null,
+        qualite: null,
+        observation: "",
+      }));
+      void verifierConflitsEquipes({
+        projetId: projet.id,
+        date,
+        poste,
+        rapportId: rapportId.current,
+        equipes: courant,
+      })
+        .then(setConflitsEquipes)
+        .catch(() => undefined);
+    }, 450);
+    return () => clearTimeout(minuterie);
+  }, [clePresents, enLigne, getValues, projet.id, date, poste]);
+
   const [alertes, setAlertes] = useState<Record<string, EtatAlerte>>(() =>
     Object.fromEntries(
       (preparation.rapport?.alertesEnvoyees ?? []).map((cle) => [cle, "ENVOYEE" as const]),
@@ -257,23 +353,19 @@ export function FormulaireRapport({
     setAlertes(etatsAlertes.current);
   }, []);
 
-  const declencherAlertes = useCallback(async () => {
-    if (!navigator.onLine) return;
-    const aEnvoyer = alertesImmediates(versSaisie(getValues(), preparation)).filter((alerte) => {
-      const etat = etatsAlertes.current[cleAlerte(alerte)];
-      return etat !== "ENVOYEE" && etat !== "EN_COURS";
-    });
-    if (aEnvoyer.length === 0) return;
-    noterAlertes(
-      Object.fromEntries(aEnvoyer.map((alerte) => [cleAlerte(alerte), "EN_COURS" as const])),
-    );
-    for (const alerte of aEnvoyer) {
+  const envoyerUneAlerte = useCallback(
+    async (alerte: AlerteImmediate) => {
+      if (!navigator.onLine) return;
+      const cle = cleAlerte(alerte);
+      const etatActuel = etatsAlertes.current[cle];
+      if (etatActuel === "ENVOYEE" || etatActuel === "EN_COURS") return;
+      noterAlertes({ [cle]: "EN_COURS" });
       try {
         if (!rapportId.current) await enregistrerAsync();
         const id = rapportId.current;
         if (!id) throw new Error("rapport_absent");
         await envoyerAlerte(id, alerte);
-        noterAlertes({ [cleAlerte(alerte)]: "ENVOYEE" });
+        noterAlertes({ [cle]: "ENVOYEE" });
         toast.warning(
           alerte.type === "BLOCAGE_BLOQUANT"
             ? t("alertes.blocageEnvoye")
@@ -282,43 +374,81 @@ export function FormulaireRapport({
               : t("alertes.incidentEnvoye"),
         );
       } catch {
-        noterAlertes({ [cleAlerte(alerte)]: "ECHEC" });
+        noterAlertes({ [cle]: "ECHEC" });
         toast.error(t("alertes.echecEnvoi"));
       }
-    }
-  }, [enregistrerAsync, getValues, preparation, noterAlertes, t]);
+    },
+    [enregistrerAsync, noterAlertes, t],
+  );
 
-  const declencheur = useRef(declencherAlertes);
-  useEffect(() => {
-    declencheur.current = declencherAlertes;
-  }, [declencherAlertes]);
-
-  useEffect(() => {
-    const desabonner = subscribe({
-      name: ["blocages", "incidents", "equipements"],
-      formState: { values: true },
-      callback: () => void declencheur.current(),
+  const envoyerAlertesManquantes = useCallback(async () => {
+    if (!navigator.onLine) return;
+    const aEnvoyer = alertesImmediates(versSaisie(getValues(), preparation)).filter((alerte) => {
+      const etat = etatsAlertes.current[cleAlerte(alerte)];
+      return etat !== "ENVOYEE" && etat !== "EN_COURS";
     });
-    const auRetourDuReseau = () => void declencheur.current();
-    window.addEventListener("online", auRetourDuReseau);
-    return () => {
-      desabonner();
-      window.removeEventListener("online", auRetourDuReseau);
-    };
-  }, [subscribe]);
+    for (const alerte of aEnvoyer) {
+      await envoyerUneAlerte(alerte);
+    }
+  }, [envoyerUneAlerte, getValues, preparation]);
 
   const [resume, setResume] = useState<ResumeSaisie | null>(null);
   const soumission = useMutation({
-    mutationFn: () => soumettreRapport(rapportId.current, versSaisie(getValues(), preparation)),
-    onSuccess: ({ id, reference }) => {
-      effacerCopieLocale(projet.id, date, utilisateurId);
+    mutationFn: async () => {
+      const vals = getValues();
+      const saisie = versSaisie(vals, preparation);
+      if (!navigator.onLine) {
+        await enfilerSyncJournal({
+          utilisateurId,
+          projetId: projet.id,
+          projetNom: projet.nom,
+          date,
+          poste,
+          saisie,
+          valeurs: vals,
+          soumettre: true,
+        });
+        return { mode: "HORS_LIGNE" as const, id: "", reference: "" };
+      }
+      try {
+        await envoyerAlertesManquantes();
+        const res = await soumettreRapport(rapportId.current, saisie);
+        return { mode: "EN_LIGNE" as const, ...res };
+      } catch (err) {
+        if (err instanceof ErreurApi && err.estTemporaire) {
+          await enfilerSyncJournal({
+            utilisateurId,
+            projetId: projet.id,
+            projetNom: projet.nom,
+            date,
+            poste,
+            saisie,
+            valeurs: vals,
+            soumettre: true,
+          });
+          return { mode: "HORS_LIGNE" as const, id: "", reference: "" };
+        }
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
       modifie.current = false;
+      if (res.mode === "HORS_LIGNE") {
+        setResume(null);
+        toast.info(t("soumission.miseEnFileHorsLigne"));
+        router.push(`/rapports/saisie?date=${date}&projet=${projet.id}`);
+        return;
+      }
+      effacerCopieLocale(projet.id, date, utilisateurId);
+      void supprimerBrouillonHorsLigne(utilisateurId, projet.id, date, poste);
+      void retirerDeFileSyncJournal(cleStockageJournal(utilisateurId, projet.id, date, poste));
       void cache.invalidateQueries({ queryKey: CLE_JOURNAL });
       void cache.invalidateQueries({ queryKey: cleRapportsProjet(projet.id) });
-      void cache.invalidateQueries({ queryKey: cleRapport(id) });
+      void cache.invalidateQueries({ queryKey: clePreparation(projet.id, date, poste) });
+      void cache.invalidateQueries({ queryKey: cleRapport(res.id) });
       void cache.invalidateQueries({ queryKey: ["projets", projet.id] });
-      toast.success(t("soumission.succes", { reference }));
-      router.push(`/rapports/${id}`);
+      toast.success(t("soumission.succes", { reference: res.reference }));
+      router.push(`/rapports/${res.id}`);
     },
     onError: (err) => {
       setResume(null);
@@ -326,24 +456,34 @@ export function FormulaireRapport({
     },
   });
 
+  const arret = useWatch({ control, name: "arret" });
+  const sections = sectionsActives(preparation.sections, arret);
+  const ordre = arret ? ORDRE_JOURNEE_ARRET : ORDRE_SECTIONS;
+
+  const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
+  const [toutDeplie, setToutDeplie] = useState(false);
+
   const demanderSoumission = formulaire.handleSubmit(
     (valeurs) => setResume(resumeSaisie(versSaisie(valeurs, preparation), preparation)),
     (erreurs) => {
-      const premiere = ORDRE_SECTIONS.find((section) => sectionsEnErreur(erreurs).has(section));
-      toast.error(t("aCorriger", { n: sectionsEnErreur(erreurs).size }));
+      const enErr = sectionsEnErreur(erreurs);
+      const premiere = ordre.find((section) => enErr.has(section));
+      toast.error(t("aCorriger", { n: enErr.size }));
       if (premiere) {
-        document
-          .getElementById(`section-${premiere}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        setEtapeActive(premiere);
+        requestAnimationFrame(() => {
+          document
+            .getElementById(`section-${premiere}`)
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
       }
     },
   );
 
-  const arret = useWatch({ control, name: "arret" });
-  const sections = sectionsActives(preparation.sections, arret);
-  const ordre = arret ? ORDRE_JOURNEE_ARRET : ORDRE_SECTIONS;
-  const numero = (cle: CleSection) =>
-    RUBRIQUES.includes(cle) ? RUBRIQUES.indexOf(cle) + 1 : undefined;
+  const numero = (cle: CleSection) => {
+    const idx = ordre.indexOf(cle);
+    return idx >= 0 ? idx + 1 : undefined;
+  };
   const rubrique = (cle: Exclude<CleSection, "journee">) => ({
     id: `section-${cle}`,
     numero: numero(cle),
@@ -352,13 +492,55 @@ export function FormulaireRapport({
   });
   const enErreur = sectionsEnErreur(formState.errors);
 
-  const active = useSectionVisible(ordre);
+  const activeScroll = useSectionVisible(ordre);
+  const etapeSurlignee = toutDeplie ? activeScroll : etapeActive;
   const defile = useDefile();
   const resteEnBas = useResteEnBas();
 
   const allerA = useCallback((cle: CleSection) => {
-    document.getElementById(`section-${cle}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setEtapeActive(cle);
+    requestAnimationFrame(() => {
+      document.getElementById(`section-${cle}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }, []);
+
+  const naviguerRelative = useCallback(
+    (courante: CleSection, delta: -1 | 1) => {
+      const idx = ordre.indexOf(courante);
+      const cible = ordre[idx + delta];
+      if (cible) allerA(cible);
+    },
+    [ordre, allerA],
+  );
+
+  const rangActive = ordre.indexOf(etapeActive);
+  const estEtapeOuverte = (cle: CleSection) =>
+    toutDeplie || etapeActive === cle || enErreur.has(cle);
+  const estEtapeComplete = (cle: CleSection) => {
+    const idx = ordre.indexOf(cle);
+    return !enErreur.has(cle) && idx >= 0 && idx < rangActive;
+  };
+  const propsEtape = (cle: CleSection) => {
+    const idx = ordre.indexOf(cle);
+    return {
+      id: `section-${cle}`,
+      numero: idx + 1,
+      ouverte: estEtapeOuverte(cle),
+      complete: estEtapeComplete(cle),
+      enErreur: enErreur.has(cle),
+      aPrecedente: idx > 0,
+      aSuivante: idx >= 0 && idx < ordre.length - 1,
+      onBasculer: (prochaine: boolean) => {
+        if (prochaine) {
+          setEtapeActive(cle);
+        } else if (toutDeplie) {
+          setToutDeplie(false);
+        }
+      },
+      onPrecedente: () => naviguerRelative(cle, -1),
+      onSuivante: () => naviguerRelative(cle, 1),
+    };
+  };
 
   return (
     <Form {...formulaire} preRempli={!depart.restauree}>
@@ -379,9 +561,21 @@ export function FormulaireRapport({
             defile && "lg:shadow-collant",
           )}
         >
-          {titre}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">{titre}</div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setToutDeplie((v) => !v)}
+              className="hidden shrink-0 lg:inline-flex"
+            >
+              <ChevronsUpDown aria-hidden="true" />
+              {toutDeplie ? t("etapes.modeEtapes") : t("etapes.toutDeplier")}
+            </Button>
+          </div>
           <nav
-            aria-label={t("navigation")}
+            aria-label={t("etapes.aria")}
             className={cn(
               "sticky top-16 z-30 -mx-2 overflow-x-auto border-b border-neutral-200 bg-background/95 px-2 py-1.5 backdrop-blur transition-shadow [scrollbar-color:var(--color-neutral-200)_transparent] [scrollbar-width:thin] sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:shadow-none lg:backdrop-blur-none",
               defile && "shadow-collant",
@@ -389,7 +583,8 @@ export function FormulaireRapport({
           >
             <ol className="m-0 flex w-max list-none gap-1.5 p-0">
               {ordre.map((cle) => {
-                const courante = cle === active;
+                const courante = cle === etapeSurlignee;
+                const done = estEtapeComplete(cle);
                 return (
                   <li key={cle} data-etape={cle}>
                     <button
@@ -397,12 +592,14 @@ export function FormulaireRapport({
                       onClick={() => allerA(cle)}
                       aria-current={courante ? "step" : undefined}
                       className={cn(
-                        "flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1 text-xs font-normal whitespace-nowrap transition-colors",
+                        "flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1 text-xs font-normal whitespace-nowrap transition-colors",
                         enErreur.has(cle)
                           ? "border-erreur bg-erreur-fond text-erreur"
                           : courante
-                            ? "border-primary-300 bg-primary-50 text-primary-800"
-                            : "border-neutral-200 bg-card text-neutral-600 hover:border-primary-300",
+                            ? "border-primary-300 bg-primary-50 font-medium text-primary-800"
+                            : done
+                              ? "border-succes/30 bg-succes-fond text-succes"
+                              : "border-neutral-200 bg-card text-neutral-600 hover:border-primary-300",
                       )}
                     >
                       <span
@@ -410,15 +607,22 @@ export function FormulaireRapport({
                           "flex size-5 items-center justify-center rounded-full text-xs tabular-nums transition-colors",
                           courante
                             ? "bg-primary-600 font-semibold text-white"
-                            : "bg-neutral-100 text-neutral-500",
+                            : done
+                              ? "bg-succes text-white"
+                              : "bg-neutral-100 text-neutral-500",
                         )}
                       >
-                        {numero(cle) ??
-                          (cle === "journee" ? (
-                            <CalendarDays className="size-3" aria-hidden="true" />
-                          ) : (
-                            <NotebookPen className="size-3" aria-hidden="true" />
-                          ))}
+                        {done && !courante ? (
+                          <Check className="size-3" aria-hidden="true" />
+                        ) : (
+                          numero(cle) ?? (
+                            cle === "journee" ? (
+                              <CalendarDays className="size-3" aria-hidden="true" />
+                            ) : (
+                              <NotebookPen className="size-3" aria-hidden="true" />
+                            )
+                          )
+                        )}
                       </span>
                       {t(`navigationRubriques.${cle}`)}
                       {enErreur.has(cle) && (
@@ -445,11 +649,35 @@ export function FormulaireRapport({
           </div>
         )}
 
-        <SectionContexte meteoSuggeree={preparation.meteoSuggeree} />
+        <EtapeGuidee
+          {...propsEtape("journee")}
+          titre={t("rubriques.journee")}
+          description={t("contenuRubriques.journee")}
+        >
+          <CartePostePassation
+            poste={poste}
+            peutChangerPoste={!preparation.rapport}
+            passationEntrante={preparation.passationEntrante}
+            onChangerPoste={onChangerPoste}
+          />
+          <SectionContexte meteoSuggeree={preparation.meteoSuggeree} />
+        </EtapeGuidee>
 
         {!arret && (
           <>
-            <CarteSection {...rubrique("travaux")}>
+            <EtapeGuidee {...rubrique("rh")} {...propsEtape("rh")}>
+              {sections.includes("EQUIPES") ? (
+                <SectionEquipes
+                  equipes={preparation.equipes}
+                  conflits={conflitsEquipes}
+                  enLigne={enLigne}
+                />
+              ) : (
+                <Signal ton="information">{t("sansObjet.rh")}</Signal>
+              )}
+            </EtapeGuidee>
+
+            <EtapeGuidee {...rubrique("travaux")} {...propsEtape("travaux")}>
               {sections.includes("AVANCEMENT") ? (
                 <SectionAvancement
                   activites={preparation.activites}
@@ -459,55 +687,57 @@ export function FormulaireRapport({
               ) : (
                 <Signal ton="information">{t("avancement.aucuneActivite")}</Signal>
               )}
-            </CarteSection>
-
-            <CarteSection {...rubrique("rh")}>
-              {sections.includes("EQUIPES") ? (
-                <SectionEquipes equipes={preparation.equipes} />
-              ) : (
-                <Signal ton="information">{t("sansObjet.rh")}</Signal>
-              )}
-            </CarteSection>
+            </EtapeGuidee>
           </>
         )}
 
-        <CarteSection {...rubrique("materiels")}>
+        <EtapeGuidee {...rubrique("materiels")} {...propsEtape("materiels")}>
           {sections.includes("EQUIPEMENTS") ? (
-            <SectionEquipements alertes={alertes} />
+            <SectionEquipements
+              alertes={alertes}
+              enLigne={enLigne}
+              onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
+            />
           ) : (
             <Signal ton="information">{t("sansObjet.materiels")}</Signal>
           )}
-        </CarteSection>
+        </EtapeGuidee>
 
-        <CarteSection {...rubrique("materiaux")}>
+        <EtapeGuidee {...rubrique("materiaux")} {...propsEtape("materiaux")}>
           {sections.includes("LIVRAISONS") && <SectionLivraisons materiaux={preparation.materiaux} />}
           {sections.includes("MATERIAUX") && <SectionMateriaux materiaux={preparation.materiaux} />}
           <SectionBesoins materiaux={preparation.materiaux} />
-        </CarteSection>
+        </EtapeGuidee>
 
-        <CarteSection {...rubrique("evenements")}>
-          <SectionEvenements alertes={alertes} />
+        <EtapeGuidee {...rubrique("evenements")} {...propsEtape("evenements")}>
+          <SectionEvenements
+            alertes={alertes}
+            enLigne={enLigne}
+            onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
+          />
           <SectionBlocages
             blocagesOuverts={preparation.blocagesOuverts}
             activites={preparation.activites}
             lots={preparation.lots}
             alertes={alertes}
+            enLigne={enLigne}
+            onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
           />
-        </CarteSection>
+        </EtapeGuidee>
 
-        <CarteSection {...rubrique("photos")}>
+        <EtapeGuidee {...rubrique("photos")} {...propsEtape("photos")}>
           <SectionPhotos activites={preparation.activites} lots={preparation.lots} />
           <SectionPiecesJointes />
-        </CarteSection>
+        </EtapeGuidee>
 
-        <CarteSection {...rubrique("synthese")}>
+        <EtapeGuidee {...rubrique("synthese")} {...propsEtape("synthese")}>
           <SectionNote arret={arret} />
           <SectionPrevisions
             previsionsVeille={preparation.previsionsVeille}
             activites={preparation.activites}
             equipes={preparation.equipes}
           />
-        </CarteSection>
+        </EtapeGuidee>
 
         <div
           className={cn(
@@ -532,7 +762,7 @@ export function FormulaireRapport({
                 )}
                 {t("enregistrer")}
               </Button>
-              <Button type="submit" size="lg" disabled={soumission.isPending || !enLigne}>
+              <Button type="submit" size="lg" disabled={soumission.isPending}>
                 <Send aria-hidden="true" />
                 {t("soumettre")}
               </Button>
@@ -544,6 +774,8 @@ export function FormulaireRapport({
       <ModaleSoumission
         resume={resume}
         chantier={projet.nom}
+        poste={t(`postes.${poste}`)}
+        enLigne={enLigne}
         jour={format.dateTime(new Date(`${date}T00:00:00Z`), {
           weekday: "long",
           day: "numeric",

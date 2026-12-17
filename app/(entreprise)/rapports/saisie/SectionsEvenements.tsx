@@ -8,6 +8,7 @@ import {
   ImagePlus,
   LoaderCircle,
   MapPin,
+  Maximize2,
   Paperclip,
   Plus,
   Trash2,
@@ -33,6 +34,7 @@ import {
 } from "@/features/chantier";
 import type {
   ActivitePreparee,
+  AlerteImmediate,
   BlocageOuvert,
   LotJournal,
   NatureEvenement,
@@ -50,6 +52,9 @@ import {
   type ValeursRapport,
 } from "@/features/chantier/validations";
 import { formaterHeure, formaterQuantite } from "@/lib/format";
+
+import { BoutonAlerteImmediate } from "./BoutonAlerteImmediate";
+import { VisionneusePhotos } from "../VisionneusePhotos";
 
 import {
   BoutonAjout,
@@ -95,7 +100,15 @@ export function BadgeAlerte({ etat }: { etat: EtatAlerte | undefined }) {
  * Les événements du chantier — 6 natures distinctes, sans gravité forcée sur les visites.
  * ------------------------------------------------------------------ */
 
-export function SectionEvenements({ alertes }: { alertes: Record<string, EtatAlerte> }) {
+export function SectionEvenements({
+  alertes,
+  enLigne = true,
+  onEnvoyerAlerte,
+}: {
+  alertes: Record<string, EtatAlerte>;
+  enLigne?: boolean;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+}) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
   const { control } = useFormContext<ValeursRapport>();
@@ -178,6 +191,18 @@ export function SectionEvenements({ alertes }: { alertes: Record<string, EtatAle
               requis
               options={DECIDEURS.map((valeur) => ({ valeur, libelle: tEnum(`decideur.${valeur}`) }))}
             />
+            {!estVisite && incident?.cle && incident.gravite === "GRAVE" && (
+              <BoutonAlerteImmediate
+                alerte={{
+                  type: "INCIDENT_GRAVE",
+                  cle: `incident:${incident.cle}`,
+                  description: incident.description ?? "",
+                }}
+                alertes={alertes}
+                enLigne={enLigne}
+                onEnvoyerAlerte={onEnvoyerAlerte}
+              />
+            )}
           </CarteLigne>
         );
       })}
@@ -195,11 +220,15 @@ export function SectionBlocages({
   activites,
   lots,
   alertes,
+  enLigne = true,
+  onEnvoyerAlerte,
 }: {
   blocagesOuverts: BlocageOuvert[];
   activites: ActivitePreparee[];
   lots: LotJournal[];
   alertes: Record<string, EtatAlerte>;
+  enLigne?: boolean;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
 }) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
@@ -362,6 +391,18 @@ export function SectionBlocages({
                   : t("blocages.escalade", { role: tRole(escalade) })}
               </Signal>
             )}
+            {courant?.cle && niveau === "BLOQUANT" && (
+              <BoutonAlerteImmediate
+                alerte={{
+                  type: "BLOCAGE_BLOQUANT",
+                  cle: `blocage:${courant.cle}`,
+                  description: `${courant.titre || ""} ${courant.description || ""}`.trim(),
+                }}
+                alertes={alertes}
+                enLigne={enLigne}
+                onEnvoyerAlerte={onEnvoyerAlerte}
+              />
+            )}
           </CarteLigne>
         );
       })}
@@ -388,6 +429,7 @@ export function SectionPhotos({
   const { control, setValue } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "photos", keyName: "idChamp" });
   const photos = useWatch({ control, name: "photos" });
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
   const erreur = useErreurSection("photos");
   const appareil = useRef<HTMLInputElement>(null);
   const galerie = useRef<HTMLInputElement>(null);
@@ -473,12 +515,22 @@ export function SectionPhotos({
               <li key={ligne.idChamp} className="overflow-hidden rounded-cadre border border-neutral-200 bg-card">
                 <div className="relative aspect-[4/3] bg-neutral-100">
                   {photo.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photo.url}
-                      alt={photo.legende || t("photos.alt", { rang: rang + 1 })}
-                      className="size-full object-cover"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setZoomIndex(rang)}
+                      aria-label={t("photos.agrandir", { rang: rang + 1 })}
+                      className="group relative size-full cursor-pointer border-0 bg-transparent p-0"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photo.url}
+                        alt={photo.legende || t("photos.alt", { rang: rang + 1 })}
+                        className="size-full object-cover"
+                      />
+                      <span className="absolute bottom-2 left-2 inline-flex size-8 items-center justify-center rounded-full bg-neutral-950/70 text-white opacity-90 transition-opacity group-hover:opacity-100">
+                        <Maximize2 className="size-4" aria-hidden="true" />
+                      </span>
+                    </button>
                   ) : (
                     <div className="flex size-full items-center justify-center text-neutral-400">
                       <Camera className="size-6" aria-hidden="true" />
@@ -569,6 +621,27 @@ export function SectionPhotos({
           ))}
         </ul>
       )}
+      <VisionneusePhotos
+        photos={photos
+          .filter((p): p is typeof p & { url: string } => Boolean(p?.url))
+          .map((p) => {
+            const elem =
+              lots.find((l) => l.id === p.elementId)?.nom ??
+              activites.find((a) => a.activiteId === p.elementId)?.libelle ??
+              null;
+            return {
+              url: p.url,
+              legende: p.legende ?? "",
+              elementLibelle: elem,
+              heure: p.priseLe ? formaterHeure(p.priseLe) : "",
+              latitude: p.latitude ?? null,
+              longitude: p.longitude ?? null,
+            };
+          })}
+        indexInitial={zoomIndex ?? 0}
+        ouverte={zoomIndex !== null}
+        onFermer={() => setZoomIndex(null)}
+      />
     </SousRubrique>
   );
 }
