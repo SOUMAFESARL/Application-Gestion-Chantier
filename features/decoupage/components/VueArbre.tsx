@@ -48,6 +48,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
+import { BandeauRupturesStock } from "@/features/stocks/components/BandeauRupturesStock";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterMontant, formaterPourcentage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -323,6 +324,8 @@ export function VueArbre({ projet }: { projet: Projet }) {
         )}
 
       {reglages && <ReglagesNiveaux projet={projet} niveaux={arbre.niveaux} />}
+
+      <BandeauRupturesStock projet={projet} />
 
       {casesTravaux.length > 0 && (
         <RechercheRapideElements

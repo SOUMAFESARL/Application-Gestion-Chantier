@@ -8,8 +8,8 @@ import {
   ExternalLink,
   FileCode2,
   GitBranch,
+  GitCompareArrows,
   Link2,
-  Lock,
   Upload,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TiroirElement } from "@/features/decoupage/components/TiroirElement";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
+import { BandeauRupturesStock } from "@/features/stocks/components/BandeauRupturesStock";
 import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 import { HistoriqueDatesProjet } from "@/features/projets/components/HistoriqueDatesProjet";
@@ -104,7 +105,6 @@ export function EspacePlanningProjet({
   }
 
   const importAutorise = planning.importMsProject.autorise;
-  const motifBlocage = planning.importMsProject.motifBlocage;
 
   const boutonImportMsProject = peutImporter ? (
     importAutorise ? (
@@ -126,14 +126,14 @@ export function EspacePlanningProjet({
             variant="outline"
             size="sm"
             onClick={() => setModaleImportOuverte(true)}
-            className="gap-1.5 border-neutral-300 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700"
+            className="gap-1.5"
           >
-            <Lock className="size-3.5" aria-hidden="true" />
-            <span>{t("actions.importerMsProjectVerrouille")}</span>
+            <GitCompareArrows className="size-4 text-primary-600" aria-hidden="true" />
+            <span>{t("actions.comparerMsProject")}</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="max-w-xs">
-          {motifBlocage ?? t("importMsProject.verrouille.descriptionDefaut")}
+          {t("importMsProject.verrouille.infoBouton")}
         </TooltipContent>
       </Tooltip>
     )
@@ -165,9 +165,13 @@ export function EspacePlanningProjet({
                   {importAutorise ? (
                     <FileCode2 className="size-4" aria-hidden="true" />
                   ) : (
-                    <Lock className="size-4" aria-hidden="true" />
+                    <GitCompareArrows className="size-4" aria-hidden="true" />
                   )}
-                  <span>{t("actions.importerMsProject")}</span>
+                  <span>
+                    {importAutorise
+                      ? t("actions.importerMsProject")
+                      : t("actions.comparerMsProject")}
+                  </span>
                 </Button>
               )}
             </div>
@@ -178,6 +182,7 @@ export function EspacePlanningProjet({
           projetId={projet.id}
           nomProjet={projet.nom}
           etatImport={planning.importMsProject}
+          planningActuel={planning}
           ouverte={modaleImportOuverte}
           onFermer={() => setModaleImportOuverte(false)}
         />
@@ -251,8 +256,11 @@ export function EspacePlanningProjet({
               : ABSENT}
           </Badge>
           {!importAutorise && (
-            <Badge variante="avertissement" icone={<Lock className="size-3" aria-hidden="true" />}>
-              {t("bandeau.importVerrouilleBadge")}
+            <Badge
+              variante="information"
+              icone={<GitCompareArrows className="size-3" aria-hidden="true" />}
+            >
+              {t("bandeau.comparaisonDisponibleBadge")}
             </Badge>
           )}
         </div>
@@ -269,6 +277,9 @@ export function EspacePlanningProjet({
           {boutonImportMsProject}
         </div>
       </div>
+
+      {/* Alertes de rupture prévisionnelle avec DA en 1 clic */}
+      <BandeauRupturesStock projet={projet} />
 
       {/* Diagramme de Gantt interactif */}
       <DiagrammeGantt
@@ -295,6 +306,7 @@ export function EspacePlanningProjet({
         projetId={projet.id}
         nomProjet={projet.nom}
         etatImport={planning.importMsProject}
+        planningActuel={planning}
         ouverte={modaleImportOuverte}
         onFermer={() => setModaleImportOuverte(false)}
       />

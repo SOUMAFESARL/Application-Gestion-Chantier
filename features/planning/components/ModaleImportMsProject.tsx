@@ -10,14 +10,19 @@ import {
   CheckCircle2,
   CircleAlert,
   Diamond,
+  EyeOff,
   FileCode2,
+  GitCompareArrows,
+  Info,
+  Link2,
+  ListChecks,
   ListTree,
-  Lock,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { Badge, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -47,14 +52,21 @@ import {
   tauxConversionInitialMsProject,
   validerFichierMsProject,
 } from "../regles";
+import {
+  comparerPlanningXmlAvecActuel,
+  type ModeCalendrierImport,
+  type SortTacheAbsente,
+} from "../comparaisonMsProject";
 import type {
   AnalyseMsProject,
   EtatImportMsProject,
+  PlanningGantt,
   ResultatImportMsProject,
 } from "../types";
 import { DiagrammeGantt } from "./DiagrammeGantt";
+import { PanneauComparaisonMsProject } from "./PanneauComparaisonMsProject";
 
-type OngletApercu = "LISTE" | "GANTT";
+type OngletApercu = "COMPARAISON" | "LISTE" | "GANTT";
 
 const FORMAT_XML_ACCEPTE = ".xml,application/xml,text/xml";
 
@@ -62,6 +74,7 @@ export interface PropsModaleImportMsProject {
   projetId: string;
   nomProjet: string;
   etatImport: EtatImportMsProject;
+  planningActuel?: PlanningGantt;
   ouverte: boolean;
   onFermer: () => void;
   onSuccesImport?: (resultat: ResultatImportMsProject) => void;
@@ -86,6 +99,7 @@ export function ModaleImportMsProject({
   projetId,
   nomProjet,
   etatImport,
+  planningActuel,
   ouverte,
   onFermer,
   onSuccesImport,
@@ -97,6 +111,7 @@ export function ModaleImportMsProject({
       projetId={projetId}
       nomProjet={nomProjet}
       etatImport={etatImport}
+      planningActuel={planningActuel}
       onFermer={onFermer}
       onSuccesImport={onSuccesImport}
     />
@@ -107,6 +122,7 @@ function ContenuModaleImportMsProject({
   projetId,
   nomProjet,
   etatImport,
+  planningActuel,
   onFermer,
   onSuccesImport,
 }: Omit<PropsModaleImportMsProject, "ouverte">) {
@@ -115,7 +131,13 @@ function ContenuModaleImportMsProject({
 
   const [fichiers, setFichiers] = useState<File[]>([]);
   const [analyse, setAnalyse] = useState<AnalyseMsProject | null>(null);
-  const [onglet, setOnglet] = useState<OngletApercu>("LISTE");
+  const aComparaisonDisponible = (planningActuel?.cases.length ?? 0) > 0;
+  const [onglet, setOnglet] = useState<OngletApercu>(
+    aComparaisonDisponible ? "COMPARAISON" : "LISTE",
+  );
+  const [associationsManuelles, setAssociationsManuelles] = useState<Record<string, string>>({});
+  const [sortsAbsentes, setSortsAbsentes] = useState<Record<string, SortTacheAbsente>>({});
+  const [modeCalendrier, setModeCalendrier] = useState<ModeCalendrierImport>("FUSIONNER");
   const [confirmerRemplacement, setConfirmerRemplacement] = useState(false);
   const [importerMontants, setImporterMontants] = useState(false);
   const [tauxConversionSaisi, setTauxConversionSaisi] = useState("1");
@@ -154,7 +176,10 @@ function ContenuModaleImportMsProject({
     onSuccess: (resultat) => {
       setAnalyse(resultat);
       setConfirmerRemplacement(false);
-      setOnglet("LISTE");
+      setAssociationsManuelles({});
+      setSortsAbsentes({});
+      setModeCalendrier("FUSIONNER");
+      setOnglet(aComparaisonDisponible ? "COMPARAISON" : "LISTE");
       setErreur(null);
       const tauxDefaut = tauxConversionInitialMsProject(resultat.projetXml);
       setTauxConversionSaisi(String(tauxDefaut));
@@ -214,6 +239,19 @@ function ContenuModaleImportMsProject({
     [analyse],
   );
 
+  const comparaison = useMemo(
+    () =>
+      analyse && planningActuel && planningActuel.cases.length > 0
+        ? comparerPlanningXmlAvecActuel(
+            analyse,
+            planningActuel.cases,
+            planningActuel.dependances,
+            associationsManuelles,
+          )
+        : null,
+    [analyse, planningActuel, associationsManuelles],
+  );
+
   const refuserFichier = (fichier: File): string | null => {
     const code = validerFichierMsProject(fichier);
     if (code === "extension") return t("erreurs.extensionInvalide");
@@ -250,10 +288,17 @@ function ContenuModaleImportMsProject({
       }
       enCours={enCours}
       libelleAnnuler={t("actions.annuler")}
-      libelleValider={!etapeApercu ? t("actions.analyser") : t("actions.importer")}
+      afficherValidation={!etapeApercu || etatEffectif.autorise}
+      libelleValider={
+        !etapeApercu
+          ? t("actions.analyser")
+          : !etatEffectif.autorise
+            ? t("actions.enregistrementBientotDisponible")
+            : t("actions.importer")
+      }
       desactiverValidation={
         !etapeApercu
-          ? !etatEffectif.autorise || !fichierSelectionne || mutationAnalyser.isPending
+          ? !fichierSelectionne || mutationAnalyser.isPending
           : !peutValiderImport
       }
       onValider={() => {
@@ -284,13 +329,13 @@ function ContenuModaleImportMsProject({
         ) : undefined
       }
     >
-        {/* État verrouillé si le projet a déjà démarré */}
+        {/* Chantier déjà démarré : comparaison autorisée, application serveur ultérieure */}
         {!etatEffectif.autorise && (
-          <Alert variant="erreur">
-            <Lock className="size-4" aria-hidden="true" />
-            <AlertTitle>{t("verrouille.titre")}</AlertTitle>
+          <Alert variant="information">
+            <Info className="size-4" aria-hidden="true" />
+            <AlertTitle>{t("verrouille.titreComparaison")}</AlertTitle>
             <AlertDescription>
-              {etatEffectif.motifBlocage ?? t("verrouille.descriptionDefaut")}
+              {t("verrouille.descriptionComparaison")}
             </AlertDescription>
           </Alert>
         )}
@@ -316,7 +361,7 @@ function ContenuModaleImportMsProject({
               multiple={false}
               refuser={refuserFichier}
               consigne={t("consigneDepot")}
-              disabled={!etatEffectif.autorise || enCours}
+              disabled={enCours}
             />
 
             <div className="rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600">
@@ -385,40 +430,49 @@ function ContenuModaleImportMsProject({
             </div>
 
             {/* Statistiques clés */}
-            <div
-              className={cn(
-                "grid grid-cols-2 gap-3",
-                analyse.statistiques.inactives > 0
-                  ? "sm:grid-cols-3 lg:grid-cols-6"
-                  : "sm:grid-cols-5",
-              )}
-            >
-              <CarteStatistique
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <TuileIndicateur
+                densite="compacte"
                 libelle={t("statistiques.totalTaches")}
                 valeur={analyse.statistiques.totalTaches}
+                icone={ListTree}
+                ton="primaire"
               />
-              <CarteStatistique
+              <TuileIndicateur
+                densite="compacte"
                 libelle={t("statistiques.feuilles")}
                 valeur={analyse.statistiques.feuilles}
+                icone={ListChecks}
+                ton="neutre"
               />
-              <CarteStatistique
+              <TuileIndicateur
+                densite="compacte"
                 libelle={t("statistiques.jalons")}
                 valeur={analyse.statistiques.jalons}
+                icone={Diamond}
+                ton="neutre"
               />
               {analyse.statistiques.inactives > 0 && (
-                <CarteStatistique
+                <TuileIndicateur
+                  densite="compacte"
                   libelle={t("statistiques.inactives")}
                   valeur={analyse.statistiques.inactives}
+                  icone={EyeOff}
+                  ton="neutre"
                 />
               )}
-              <CarteStatistique
+              <TuileIndicateur
+                densite="compacte"
                 libelle={t("statistiques.dependancesRetenues")}
                 valeur={analyse.statistiques.dependancesRetenues}
+                icone={Link2}
                 ton="succes"
               />
-              <CarteStatistique
+              <TuileIndicateur
+                densite="compacte"
                 libelle={t("statistiques.dependancesIgnorees")}
                 valeur={analyse.statistiques.dependancesIgnorees}
+                icone={AlertTriangle}
                 ton={analyse.statistiques.dependancesIgnorees > 0 ? "avertissement" : "neutre"}
               />
             </div>
@@ -533,12 +587,29 @@ function ContenuModaleImportMsProject({
               </Alert>
             )}
 
-            {/* Bascule Liste structurée / Graphe Gantt */}
+            {/* Bascule Comparaison / Liste structurée / Graphe Gantt */}
             <div
               role="tablist"
               aria-label={t("onglets.aria")}
-              className="flex gap-1 border-0 border-b border-solid border-neutral-200"
+              className="flex flex-wrap gap-1 border-0 border-b border-solid border-neutral-200"
             >
+              {comparaison && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={onglet === "COMPARAISON"}
+                  onClick={() => setOnglet("COMPARAISON")}
+                  className={cn(
+                    "-mb-px inline-flex cursor-pointer items-center gap-1.5 border-0 border-b-2 border-solid bg-transparent px-4 py-2 text-sm font-medium transition-colors",
+                    onglet === "COMPARAISON"
+                      ? "border-primary text-neutral-900"
+                      : "border-transparent text-neutral-500 hover:text-neutral-800",
+                  )}
+                >
+                  <GitCompareArrows className="size-4" aria-hidden="true" />
+                  <span>{t("onglets.comparaison")}</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
@@ -570,6 +641,28 @@ function ContenuModaleImportMsProject({
                 <span>{t("onglets.gantt")}</span>
               </button>
             </div>
+
+            {/* Panneau Comparaison & Arbitrage */}
+            {onglet === "COMPARAISON" && comparaison && (
+              <PanneauComparaisonMsProject
+                comparaison={comparaison}
+                sortsAbsentes={sortsAbsentes}
+                onChangerSortAbsente={(actId, sort) =>
+                  setSortsAbsentes((prev) => ({ ...prev, [actId]: sort }))
+                }
+                associationsManuelles={associationsManuelles}
+                onAssocierManuellement={(actId, xmlUid) =>
+                  setAssociationsManuelles((prev) => {
+                    const suivant = { ...prev };
+                    if (!xmlUid) delete suivant[actId];
+                    else suivant[actId] = xmlUid;
+                    return suivant;
+                  })
+                }
+                modeCalendrier={modeCalendrier}
+                onChangerModeCalendrier={setModeCalendrier}
+              />
+            )}
 
             {/* Panneau Liste structurée */}
             {onglet === "LISTE" && (
@@ -809,31 +902,5 @@ function ContenuModaleImportMsProject({
           </Alert>
         )}
     </TiroirFormulaire>
-  );
-}
-
-function CarteStatistique({
-  libelle,
-  valeur,
-  ton = "neutre",
-}: {
-  libelle: string;
-  valeur: number;
-  ton?: "neutre" | "succes" | "avertissement";
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-0.5 rounded-cadre border border-solid px-3 py-2",
-        ton === "succes"
-          ? "border-succes/20 bg-succes-fond"
-          : ton === "avertissement"
-            ? "border-avertissement/20 bg-avertissement-fond"
-            : "border-neutral-200 bg-neutral-50",
-      )}
-    >
-      <span className="text-[11px] font-medium text-neutral-600">{libelle}</span>
-      <span className="text-lg font-bold text-neutral-900 tabular-nums">{valeur}</span>
-    </div>
   );
 }

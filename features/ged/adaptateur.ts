@@ -491,6 +491,32 @@ export async function listerDocumentsGed(
   return { documents, total, page, nombrePages };
 }
 
+const PLAFOND_EXPORT_GED = 2000;
+
+/**
+ * Récupère toutes les pages correspondant aux filtres actifs pour l'export
+ * complet (sans se limiter aux 25 documents de la page affichée).
+ */
+export async function listerTousDocumentsGed(
+  parametres?: Omit<ParametresListeDocumentsGed, "page" | "taillePage">,
+  signal?: AbortSignal,
+): Promise<DocumentGed[]> {
+  const tous: DocumentGed[] = [];
+  let pageCourante = 1;
+  let nombrePages = 1;
+  while (pageCourante <= nombrePages && tous.length < PLAFOND_EXPORT_GED) {
+    const res = await listerDocumentsGed(
+      { ...parametres, page: pageCourante, taillePage: 100 },
+      signal,
+    );
+    tous.push(...res.documents);
+    nombrePages = res.nombrePages;
+    if (res.documents.length === 0) break;
+    pageCourante += 1;
+  }
+  return tous.slice(0, PLAFOND_EXPORT_GED);
+}
+
 /** Compteurs par catégorie et état consolidé du stockage de l'entreprise. */
 export async function lireStatistiquesGed(
   parametres?: Pick<

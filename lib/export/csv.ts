@@ -7,12 +7,15 @@
  * « RÃ©fÃ©rence ». Les deux choix sont donc des exigences, pas des goûts.
  */
 
-const SEPARATEUR = ";";
-const BOM = "﻿";
+import { neutraliserFormuleTableur } from "./securite";
 
-/** Une cellule, protégée dès qu'elle contient un séparateur, un guillemet ou un saut de ligne. */
+const SEPARATEUR = ";";
+const BOM = "\uFEFF";
+
+/** Une cellule, protégée contre l'injection de formules et les séparateurs/guillemets. */
 function cellule(valeur: string | number): string {
-  const texte = String(valeur);
+  const saine = neutraliserFormuleTableur(valeur);
+  const texte = String(saine);
   return /[";\n\r]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
 }
 
@@ -25,7 +28,7 @@ export function telechargerCsv(contenu: string, nomFichier: string): void {
   const url = URL.createObjectURL(new Blob([contenu], { type: "text/csv;charset=utf-8" }));
   const lien = document.createElement("a");
   lien.href = url;
-  lien.download = nomFichier;
+  lien.download = nomFichier.endsWith(".csv") ? nomFichier : `${nomFichier}.csv`;
   lien.click();
   URL.revokeObjectURL(url);
 }

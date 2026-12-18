@@ -12,6 +12,7 @@ import { useRef, useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { MenuExport } from "@/components/ui/export-tableau";
 import {
   correspondRechercheStock,
   etapeAttendueReception,
@@ -123,6 +124,40 @@ export function OngletReceptions({ recherche = "" }: { recherche?: string }) {
       />
 
       {indicateur}
+
+      {receptions.length > 0 && (
+        <div className="flex justify-end">
+          <MenuExport
+            exporter={{
+              titre: t("export.titre"),
+              nomFichier: t("export.nomFichier"),
+              colonnes: [
+                { entete: t("export.reference"), valeur: (r) => r.reference },
+                { entete: t("export.brv"), valeur: (r) => r.numeroBrv ?? "" },
+                { entete: t("export.bonCommande"), valeur: (r) => r.bonCommandeReference },
+                { entete: t("export.chantier"), valeur: (r) => r.projetNom },
+                { entete: t("export.fournisseur"), valeur: (r) => r.fournisseurNom },
+                {
+                  entete: t("export.nature"),
+                  valeur: (r) =>
+                    r.estEquipement ? t("nature.equipement") : t("nature.materiau"),
+                },
+                { entete: t("export.recueLe"), valeur: (r) => r.recueLe },
+                { entete: t("export.statut"), valeur: (r) => t(`statut.${r.statut}`) },
+                {
+                  entete: t("export.articles"),
+                  valeur: (r) =>
+                    r.lignes
+                      .map((l) => `${libelleArticle(l.articleId)} (${formaterQuantite(l.quantiteRecue)})`)
+                      .join(", "),
+                },
+              ],
+            }}
+            lignes={receptions}
+            compact
+          />
+        </div>
+      )}
 
       {receptions.length === 0 ? (
         <EtatVide

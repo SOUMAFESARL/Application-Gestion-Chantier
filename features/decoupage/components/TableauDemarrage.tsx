@@ -23,6 +23,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
+import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import {
   Dialog,
   DialogContent,
@@ -36,7 +37,6 @@ import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { telechargerCsv, versCsv } from "@/lib/export/csv";
 import { formaterMontant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -350,17 +350,30 @@ function EditeurTableau({
     onChangerModele({ origine: origine as ModeleApplique["origine"], id });
   }
 
-  function exporter() {
-    const colonnes = COLONNES_FICHIER.filter((colonne) => voitMontants || colonne !== "montant");
+  const exporterTableau = useMemo<ExportTableau<(string | number)[]>>(() => {
+    const colonnesFiltrees = COLONNES_FICHIER.filter(
+      (col) => voitMontants || col !== "montant",
+    );
     const entetes = [
       ...niveaux.map((niveau, rang) => niveau.libelle || t("niveauSansNom", { rang: rang + 1 })),
-      ...colonnes.map((colonne) => t(`colonnesFichier.${colonne}`)),
+      ...colonnesFiltrees.map((col) => t(`colonnesFichier.${col}`)),
     ];
-    telechargerCsv(
-      versCsv([entetes, ...lignesFichier(tableauCourant, colonnes, (unite) => tUnite(unite))]),
-      `decoupage-${projet.reference || projet.id}`,
+    return {
+      titre: t("exportTitre", { projet: projet.nom }),
+      nomFichier: `decoupage-${projet.reference || projet.id}`,
+      colonnes: entetes.map((entete, idx) => ({
+        entete,
+        valeur: (ligne) => ligne[idx] ?? "",
+      })),
+    };
+  }, [niveaux, projet.id, projet.nom, projet.reference, t, voitMontants]);
+
+  const lignesExportTableau = useMemo(() => {
+    const colonnesFiltrees = COLONNES_FICHIER.filter(
+      (col) => voitMontants || col !== "montant",
     );
-  }
+    return lignesFichier(tableauCourant, colonnesFiltrees, (unite) => tUnite(unite));
+  }, [tableauCourant, voitMontants, tUnite]);
 
   function ajouterRacine(): string {
     const { racines: suivantes, cleCreee } = ajouterRacineArbre(racines);
@@ -633,10 +646,7 @@ function EditeurTableau({
               {importation.isPending ? <LoaderCircle className="animate-spin" /> : <FileUp />}
               {t("importer")}
             </Button>
-            <Button variant="outline" size="sm" onClick={exporter} disabled={enCours || vide}>
-              <Download />
-              {t("exporter")}
-            </Button>
+            <MenuExport exporter={exporterTableau} lignes={lignesExportTableau} />
           </div>
         </div>
         <p className="m-0 text-xs text-neutral-500">{t("aideImport")}</p>

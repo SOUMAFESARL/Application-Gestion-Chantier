@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { MenuExport } from "@/components/ui/export-tableau";
 import {
   correspondRechercheStock,
   demandeACommander,
@@ -55,14 +56,38 @@ export function OngletDemandes({ recherche = "" }: { recherche?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {gestes.emettreDemande && (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <MenuExport
+          exporter={{
+            titre: t("export.titre"),
+            nomFichier: t("export.nomFichier"),
+            colonnes: [
+              { entete: t("export.reference"), valeur: (d) => d.reference },
+              { entete: t("export.chantier"), valeur: (d) => d.projetNom },
+              { entete: t("export.emetteur"), valeur: (d) => d.emetteur?.nom ?? "" },
+              { entete: t("export.emiseLe"), valeur: (d) => d.emiseLe },
+              { entete: t("export.dateSouhaitee"), valeur: (d) => d.dateSouhaitee },
+              { entete: t("export.statut"), valeur: (d) => t(`statut.${d.statut}`) },
+              {
+                entete: t("export.articles"),
+                valeur: (d) =>
+                  d.lignes
+                    .map((l) => `${libelleArticle(l.articleId)} (${formaterQuantite(l.quantiteDemandee)})`)
+                    .join(", "),
+              },
+              { entete: t("export.observation"), valeur: (d) => d.observation },
+            ],
+          }}
+          lignes={demandes}
+          compact
+        />
+        {gestes.emettreDemande && (
           <Button type="button" size="sm" onClick={() => setTiroirNouveau(true)}>
             <Plus aria-hidden="true" />
             <span>{t("nouvelle")}</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       {demandes.length === 0 ? (
         <EtatVide

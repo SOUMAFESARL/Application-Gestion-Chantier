@@ -1,16 +1,18 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { ChevronDown, CircleX, Download, FileSpreadsheet, LoaderCircle, Printer } from "lucide-react";
+import { ChevronDown, CircleX, Download, FileSpreadsheet, FileText, LoaderCircle, Printer } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { lireEntreprise } from "@/features/configuration/api";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { telechargerCsv, versCsv } from "@/lib/export/csv";
 import { chargerImagePdf } from "@/lib/export/documentPdf";
 import { genererPdfTableau } from "@/lib/export/pdf";
+import { genererXlsxTableau, telechargerXlsx } from "@/lib/export/xlsx";
 import { ABSENT, formaterDate } from "@/lib/format";
 
 import { Alert, AlertDescription } from "./alert";
@@ -45,11 +47,16 @@ export interface ColonneExport<T> {
 }
 
 export interface ExportTableau<T> {
-  /** Le titre du PDF : « Liste des projets ». */
+  /** Le titre du PDF et le nom de la feuille Excel : « Liste des projets ». */
   titre: string;
   /** La base du nom de fichier, sans date ni extension : `projets`. */
   nomFichier: string;
   colonnes: ColonneExport<T>[];
+  /**
+   * Chargeur optionnel pour les listes paginées côté serveur : récupère toutes
+   * les pages correspondant aux filtres actifs au moment du clic sur un export.
+   */
+  chargerToutesLignes?: () => Promise<T[]>;
 }
 
 /**
@@ -82,11 +89,16 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
   const pathname = usePathname();
   const estAdministration = pathname?.startsWith("/admin") ?? false;
 
-  function preparer() {
+  async function preparer() {
     const aujourdhui = new Date();
+    const source = exporter.chargerToutesLignes
+      ? await exporter.chargerToutesLignes()
+      : lignes;
     return {
       entetes: exporter.colonnes.map((colonne) => colonne.entete),
-      valeurs: lignes.map((ligne) => exporter.colonnes.map((colonne) => cellule(colonne.valeur(ligne)))),
+      valeurs: source.map((ligne) =>
+        exporter.colonnes.map((colonne) => cellule(colonne.valeur(ligne))),
+      ),
       nomFichier: t("nomFichier", {
         base: exporter.nomFichier,
         date: aujourdhui.toISOString().slice(0, 10),
@@ -95,15 +107,29 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
     };
   }
 
-  function exporterCsv() {
-    const { entetes, valeurs, nomFichier } = preparer();
-    telechargerCsv(versCsv([entetes, ...valeurs]), `${nomFichier}.csv`);
-  }
+  const exportFichier = useMutation({
+    mutationFn: async (format: "xlsx" | "csv") => {
+      const { entetes, valeurs, nomFichier } = await preparer();
+      if (format === "xlsx") {
+        const blob = await genererXlsxTableau({
+          nomFeuille: exporter.titre,
+          entetes,
+          lignes: valeurs,
+        });
+        telechargerXlsx(blob, nomFichier);
+      } else {
+        telechargerCsv(versCsv([entetes, ...valeurs]), `${nomFichier}.csv`);
+      }
+    },
+    onError: () => {
+      toast.error(t("erreurExport"));
+    },
+  });
 
   // Les lignes sont figées au clic : l'aperçu montre le tableau tel qu'il était filtré à ce moment-là.
   const generation = useMutation({
     mutationFn: async () => {
-      const { entetes, valeurs, nomFichier, date } = preparer();
+      const { entetes, valeurs, nomFichier, date } = await preparer();
       let entetePdf:
         | { emetteur?: string; logo?: Awaited<ReturnType<typeof chargerImagePdf>>; lignes?: string[] }
         | undefined;
@@ -191,17 +217,25 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
             size="sm"
             aria-label={t("action")}
             title={compact ? t("action") : undefined}
-            disabled={lignes.length === 0}
+            disabled={lignes.length === 0 || exportFichier.isPending}
             className={compact ? "gap-0 px-3" : "max-sm:gap-0 max-sm:px-3"}
           >
-            <Download className="size-4" aria-hidden="true" />
+            {exportFichier.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="size-4" aria-hidden="true" />
+            )}
             {!compact && <span className="max-sm:hidden">{t("action")}</span>}
             {!compact && <ChevronDown className="size-4 max-sm:hidden" aria-hidden="true" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={exporterCsv}>
+          <DropdownMenuItem onSelect={() => exportFichier.mutate("xlsx")}>
             <FileSpreadsheet className="size-4" aria-hidden="true" />
+            {t("excel")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => exportFichier.mutate("csv")}>
+            <FileText className="size-4" aria-hidden="true" />
             {t("csv")}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => generation.mutate()}>

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ChampFormulaire } from "@/components/ui/champ-formulaire";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
+import { MenuExport } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -349,29 +350,50 @@ export function GestionListesValeurs() {
                           : t("aideListeEntreprise"))}
                     </p>
                   </div>
-                  {peutGerer && listeActive.modifiable && (
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => ouvrirModificationListe(listeActive)}
-                      >
-                        <Pencil size={15} aria-hidden="true" />
-                        {t("modifierListe")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-erreur"
-                        onClick={() => setListeASupprimer(listeActive)}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                        {t("supprimerListe")}
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    <MenuExport
+                      exporter={{
+                        titre: listeActive.libelle,
+                        nomFichier: `liste-${listeActive.id}`,
+                        colonnes: [
+                          { entete: t("export.libelle"), valeur: (v) => v.libelle },
+                          { entete: t("export.groupe"), valeur: (v) => v.groupe || "" },
+                          {
+                            entete: t("export.origine"),
+                            valeur: (v) =>
+                              v.origine === "PLATEFORME"
+                                ? t("originePlateforme")
+                                : t("origineEntreprise"),
+                          },
+                        ],
+                      }}
+                      lignes={valeursFiltrees}
+                      compact
+                    />
+                    {peutGerer && listeActive.modifiable && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => ouvrirModificationListe(listeActive)}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                          {t("modifierListe")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-erreur"
+                          onClick={() => setListeASupprimer(listeActive)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                          {t("supprimerListe")}
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {peutGerer && (

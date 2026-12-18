@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MenuExport } from "@/components/ui/export-tableau";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
@@ -77,9 +78,37 @@ export function EditeurPermissions({
     );
   }
 
+  const lignesExport = catalogue.flatMap((mod) =>
+    mod.permissions.map((perm) => ({
+      module: mod.libelle,
+      code: perm.code,
+      libelle: perm.libelle,
+      accordee: codesEnsemble.has(perm.code.toLowerCase()),
+    })),
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-xs text-neutral-500">{t("aide")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 flex-1 text-xs text-neutral-500">{t("aide")}</p>
+        <MenuExport
+          exporter={{
+            titre: t("export.titre"),
+            nomFichier: t("export.nomFichier"),
+            colonnes: [
+              { entete: t("export.module"), valeur: (l) => l.module },
+              { entete: t("export.libelle"), valeur: (l) => l.libelle },
+              { entete: t("export.code"), valeur: (l) => l.code },
+              {
+                entete: t("export.accordee"),
+                valeur: (l) => (l.accordee ? t("export.oui") : t("export.non")),
+              },
+            ],
+          }}
+          lignes={lignesExport}
+          compact
+        />
+      </div>
 
       {catalogue.map((module) => {
         const estGed = module.code.toLowerCase() === "ged";

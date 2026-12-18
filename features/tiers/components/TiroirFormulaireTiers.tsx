@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Building2, UserRound } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,6 +13,7 @@ import { ComboboxVille } from "@/components/metier/ComboboxVille";
 import { classesChamp, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ComboboxMultiple } from "@/components/ui/combobox-multiple";
 import {
   Form,
   FormControl,
@@ -22,13 +23,20 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { creerTiers, modifierTiers } from "../adaptateur";
 import { CLES_TIERS } from "../cles";
-import { ROLES_TIERS, TYPES_TIERS, type RoleTiers, type Tiers } from "../types";
+import { ROLES_TIERS, TYPES_TIERS, type Tiers } from "../types";
 import {
   LONGUEUR_MAX_ADRESSE,
   LONGUEUR_MAX_NIF,
@@ -176,29 +184,24 @@ export function TiroirFormulaireTiers({
                     <FormLabel>
                       {t("typeTiers")} <Requis />
                     </FormLabel>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {TYPES_TIERS.map((typeOption) => {
-                        const actif = field.value === typeOption;
-                        const Icone = typeOption === "ENTREPRISE" ? Building2 : UserRound;
-                        return (
-                          <button
-                            key={typeOption}
-                            type="button"
-                            disabled={enCours}
-                            onClick={() => field.onChange(typeOption)}
-                            className={cn(
-                              "flex cursor-pointer items-center gap-2.5 rounded-cadre border px-3 py-2.5 text-left text-sm font-medium transition-colors",
-                              actif
-                                ? "border-primary-600 bg-primary-50/70 text-primary-800"
-                                : "border-neutral-200 bg-neutral-0 text-neutral-700 hover:bg-neutral-50",
-                            )}
-                          >
-                            <Icone className="size-4 shrink-0" aria-hidden="true" />
-                            <span>{tTypes(typeOption)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={enCours}
+                    >
+                      <FormControl>
+                        <SelectTrigger size="champ" largeur="pleine">
+                          <SelectValue placeholder={t("typePlaceholder")} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {TYPES_TIERS.map((typeOption) => (
+                          <SelectItem key={typeOption} value={typeOption}>
+                            {tTypes(typeOption)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -230,49 +233,28 @@ export function TiroirFormulaireTiers({
               <FormField
                 control={form.control}
                 name="roles"
-                render={({ field }) => {
-                  const selection: RoleTiers[] = field.value ?? [];
-                  const basculerRole = (role: RoleTiers, coche: boolean) => {
-                    if (coche) {
-                      if (!selection.includes(role)) {
-                        field.onChange([...selection, role]);
-                      }
-                    } else {
-                      field.onChange(selection.filter((r) => r !== role));
-                    }
-                  };
-                  return (
-                    <FormItem>
-                      <FormLabel>
-                        {t("roles")} <Requis />
-                      </FormLabel>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
-                        {ROLES_TIERS.map((role) => {
-                          const coche = selection.includes(role);
-                          return (
-                            <label
-                              key={role}
-                              className={cn(
-                                "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors",
-                                coche
-                                  ? "border-primary-500 bg-primary-50/60 text-primary-900"
-                                  : "border-input bg-card text-neutral-700 hover:bg-neutral-50",
-                              )}
-                            >
-                              <Checkbox
-                                checked={coche}
-                                disabled={enCours}
-                                onCheckedChange={(v) => basculerRole(role, v === true)}
-                              />
-                              <span>{tRoles(role)}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t("roles")} <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <ComboboxMultiple
+                        options={ROLES_TIERS.map((role) => ({
+                          valeur: role,
+                          libelle: tRoles(role),
+                        }))}
+                        valeurs={field.value ?? []}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        placeholder={t("rolesPlaceholder")}
+                        placeholderRecherche={t("rolesRecherche")}
+                        disabled={enCours}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
 
               {/* Téléphone & Email */}

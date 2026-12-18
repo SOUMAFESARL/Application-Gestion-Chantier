@@ -7,8 +7,9 @@ import { useState } from "react";
 import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MenuExport } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
-import type { SessionInventaire } from "@/features/stocks";
+import type { LigneInventaire, SessionInventaire } from "@/features/stocks";
 import {
   enregistrerComptage,
   ouvrirInventaire,
@@ -55,34 +56,74 @@ export function OngletInventaires() {
     );
   }
 
+  type LigneExportInventaire = { inv: SessionInventaire; lig: LigneInventaire | null };
+  const lignesExport: LigneExportInventaire[] =
+    donnees.inventaires.flatMap<LigneExportInventaire>((inv) =>
+      inv.lignes.length > 0
+        ? inv.lignes.map((lig) => ({ inv, lig }))
+        : [{ inv, lig: null }],
+    );
+
   return (
     <div className="flex flex-col gap-5">
-      {projetsInventaire.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Combobox
-              options={projetsInventaire.map((p) => ({ valeur: p.id, libelle: p.nom }))}
-              valeur={projetOuverture}
-              onChange={setProjetOuverture}
-              placeholder={t("choisirChantier")}
-              className="w-64"
-            />
-            <Button
-              type="button"
-              disabled={!projetOuverture}
-              onClick={() =>
-                void ecrire(
-                  () => ouvrirInventaire(projetOuverture),
-                  t("succesOuverture"),
-                )
-              }
-            >
-              <Plus aria-hidden="true" />
-              <span>{t("ouvrir")}</span>
-            </Button>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {projetsInventaire.length > 0 && (
+            <>
+              <Combobox
+                options={projetsInventaire.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+                valeur={projetOuverture}
+                onChange={setProjetOuverture}
+                placeholder={t("choisirChantier")}
+                className="w-64"
+              />
+              <Button
+                type="button"
+                disabled={!projetOuverture}
+                onClick={() =>
+                  void ecrire(
+                    () => ouvrirInventaire(projetOuverture),
+                    t("succesOuverture"),
+                  )
+                }
+              >
+                <Plus aria-hidden="true" />
+                <span>{t("ouvrir")}</span>
+              </Button>
+            </>
+          )}
         </div>
-      )}
+        <MenuExport
+          exporter={{
+            titre: t("export.titre"),
+            nomFichier: t("export.nomFichier"),
+            colonnes: [
+              { entete: t("export.reference"), valeur: (row) => row.inv.reference },
+              { entete: t("export.chantier"), valeur: (row) => row.inv.projetNom },
+              { entete: t("export.ouverteLe"), valeur: (row) => row.inv.ouverteLe },
+              { entete: t("export.statut"), valeur: (row) => t(`statut.${row.inv.statut}`) },
+              {
+                entete: t("colonnes.article"),
+                valeur: (row) => (row.lig ? libelleArticle(row.lig.articleId) : ""),
+              },
+              {
+                entete: t("colonnes.theorique"),
+                valeur: (row) => (row.lig ? row.lig.stockTheorique : ""),
+              },
+              {
+                entete: t("colonnes.compte"),
+                valeur: (row) => (row.lig ? (row.lig.stockCompte ?? "") : ""),
+              },
+              {
+                entete: t("colonnes.ecart"),
+                valeur: (row) => (row.lig ? (row.lig.ecart ?? "") : ""),
+              },
+            ],
+          }}
+          lignes={lignesExport}
+          compact
+        />
+      </div>
 
       {donnees.inventaires.length === 0 ? (
         <EtatVide
