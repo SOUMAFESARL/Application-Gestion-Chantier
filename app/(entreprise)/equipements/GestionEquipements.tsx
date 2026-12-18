@@ -44,10 +44,12 @@ import {
   PERMISSIONS_GESTION_PARC,
   STATUTS_EQUIPEMENT_PARC,
   TYPES_DETENTION_EQUIPEMENT,
+  TYPES_EQUIPEMENT_PARC,
   type CriteresEquipements,
   type EquipementParc,
   type StatutEquipementParc,
   type TypeDetentionEquipement,
+  type TypeEquipementParc,
 } from "@/features/equipements";
 import { listerEquipements } from "@/features/equipements/adaptateur";
 import { PERMISSIONS, peutCode, useDroits } from "@/features/habilitations";
@@ -84,6 +86,7 @@ function badgeStatutVariante(statut: StatutEquipementParc) {
 
 export function GestionEquipements() {
   const t = useTranslations("equipements");
+  const tDt = useTranslations("dataTable");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -111,6 +114,7 @@ export function GestionEquipements() {
   const criteres: CriteresEquipements = useMemo(
     () => ({
       recherche: params.get("q") ?? "",
+      typeEquipement: (params.get("type") as TypeEquipementParc | "") ?? "",
       statut: (params.get("statut") as StatutEquipementParc | "") ?? "",
       detention: (params.get("detention") as TypeDetentionEquipement | "") ?? "",
       projetId: params.get("projet") ?? "",
@@ -124,6 +128,8 @@ export function GestionEquipements() {
       const nextParams = new URLSearchParams(params.toString());
       if (next.recherche) nextParams.set("q", next.recherche);
       else nextParams.delete("q");
+      if (next.typeEquipement) nextParams.set("type", next.typeEquipement);
+      else nextParams.delete("type");
       if (next.statut) nextParams.set("statut", next.statut);
       else nextParams.delete("statut");
       if (next.detention) nextParams.set("detention", next.detention);
@@ -165,7 +171,7 @@ export function GestionEquipements() {
         colonne.accessor("code", {
           id: "engin",
           header: t("colonnes.engin"),
-          meta: { largeur: "principale" },
+          meta: { largeur: "principaleCompacte" },
           cell: ({ row }) => {
             const item = row.original;
             return (
@@ -192,10 +198,22 @@ export function GestionEquipements() {
             );
           },
         }),
+        colonne.accessor("typeEquipement", {
+          id: "type",
+          header: t("colonnes.type"),
+          meta: { largeur: "indicateur" },
+          cell: ({ row }) => (
+            <Badge
+              variante={row.original.typeEquipement === "ENGIN" ? "information" : "neutre"}
+            >
+              {t(`typesEquipement.${row.original.typeEquipement}`)}
+            </Badge>
+          ),
+        }),
         colonne.accessor("typeDetention", {
           id: "detention",
           header: t("colonnes.detention"),
-          meta: { largeur: "secondaire" },
+          meta: { largeur: "moyenne" },
           cell: ({ row }) => {
             const item = row.original;
             return (
@@ -231,7 +249,7 @@ export function GestionEquipements() {
         colonne.accessor("projetActuelNom", {
           id: "chantier",
           header: t("colonnes.chantier"),
-          meta: { largeur: "secondaire" },
+          meta: { largeur: "moyenne" },
           cell: ({ row }) =>
             row.original.projetActuelNom ? (
               <TexteTronque texte={row.original.projetActuelNom} variante="colonne" />
@@ -292,6 +310,7 @@ export function GestionEquipements() {
       titre: t("titre"),
       colonnes: [
         { entete: t("export.code"), valeur: (e) => e.code },
+        { entete: t("export.type"), valeur: (e) => t(`typesEquipement.${e.typeEquipement}`) },
         { entete: t("export.designation"), valeur: (e) => e.designation },
         { entete: t("export.categorie"), valeur: (e) => e.categorie },
         { entete: t("export.detention"), valeur: (e) => t(`detention.${e.typeDetention}`) },
@@ -321,6 +340,16 @@ export function GestionEquipements() {
         onChangement={(recherche) => majCriteres({ recherche })}
         libelle={t("filtres.rechercheLabel")}
         placeholder={t("filtres.recherchePlaceholder")}
+      />
+      <FiltreTableau<TypeEquipementParc>
+        valeur={criteres.typeEquipement}
+        onChangement={(typeEquipement) => majCriteres({ typeEquipement })}
+        libelle={t("filtres.typeLabel")}
+        libelleTous={t("filtres.typeTous")}
+        options={TYPES_EQUIPEMENT_PARC.map((tp) => ({
+          valeur: tp,
+          libelle: t(`typesEquipement.${tp}`),
+        }))}
       />
       <FiltreTableau<StatutEquipementParc>
         valeur={criteres.statut}
@@ -420,9 +449,15 @@ export function GestionEquipements() {
               exporter={exporter}
               filtresActifs={filtresActifs}
               onReinitialiser={() =>
-                majCriteres({ recherche: "", statut: "", detention: "", projetId: "" })
+                majCriteres({
+                  recherche: "",
+                  typeEquipement: "",
+                  statut: "",
+                  detention: "",
+                  projetId: "",
+                })
               }
-              cleCriteres={`${criteres.recherche}|${criteres.statut}|${criteres.detention}|${criteres.projetId}`}
+              cleCriteres={`${criteres.recherche}|${criteres.typeEquipement}|${criteres.statut}|${criteres.detention}|${criteres.projetId}`}
               outils={outilsFiltres}
               actions={
                 peutGerer && (
@@ -442,6 +477,24 @@ export function GestionEquipements() {
           <div className="flex flex-col gap-3 md:hidden">
             <div className="flex flex-wrap items-center gap-2">
               {outilsFiltres}
+              {filtresActifs && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    majCriteres({
+                      recherche: "",
+                      typeEquipement: "",
+                      statut: "",
+                      detention: "",
+                      projetId: "",
+                    })
+                  }
+                >
+                  {tDt("reinitialiserFiltres")}
+                </Button>
+              )}
               {peutGerer && (
                 <Button
                   type="button"
@@ -476,7 +529,12 @@ export function GestionEquipements() {
                           {item.designation}
                         </p>
                         <p className="text-xs text-neutral-500 tabular-nums">
-                          {[item.code, t(`detention.${item.typeDetention}`), item.loueurNom]
+                          {[
+                            item.code,
+                            t(`typesEquipement.${item.typeEquipement}`),
+                            t(`detention.${item.typeDetention}`),
+                            item.loueurNom,
+                          ]
                             .filter(Boolean)
                             .join(SEP)}
                         </p>

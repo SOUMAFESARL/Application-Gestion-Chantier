@@ -40,6 +40,8 @@ export const CODES_METIER = [
   "quantites_non_validees",
   "signature_niveau_insuffisant",
   "quota_plan_atteint",
+  "quota_stockage_atteint",
+  "projet_clos_lecture_seule",
   "abonnement_suspendu",
   "photos_max_atteint",
   "justification_requise",

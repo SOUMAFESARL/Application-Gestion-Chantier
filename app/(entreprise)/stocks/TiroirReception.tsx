@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCheck } from "lucide-react";
+import { CheckCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -49,10 +49,12 @@ export function TiroirReception({
   onFermer: () => void;
 }) {
   const t = useTranslations("stocks.reception");
+  const tUi = useTranslations("uiGenerique");
   const { donnees, article, libelleArticle } = useStock();
   const ecrire = useEcriture();
   const [photos, setPhotos] = useState<File[]>([]);
   const [justificatif, setJustificatif] = useState<File[]>([]);
+  const [regleMasquee, setRegleMasquee] = useState(false);
 
   const restesMap = resteALivrerCommande(commande, donnees.receptions);
   const reste = [...restesMap.entries()]
@@ -155,19 +157,35 @@ export function TiroirReception({
         libelleAnnuler={t("annuler")}
         libelleValider={t("soumettre")}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-information-fond px-3 py-2 text-xs text-neutral-700">
-          <span>{equipement ? t("regleEquipement") : t("regleMateriau")}</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={enCours}
-            onClick={toutRecuConforme}
-          >
-            <CheckCheck aria-hidden="true" />
-            <span>{t("toutRecuConforme")}</span>
-          </Button>
-        </div>
+        {!regleMasquee && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-information-fond px-3 py-2 text-xs text-neutral-700">
+            <span className="min-w-0 flex-1">
+              {equipement ? t("regleEquipement") : t("regleMateriau")}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={enCours}
+                onClick={toutRecuConforme}
+              >
+                <CheckCheck aria-hidden="true" />
+                <span>{t("toutRecuConforme")}</span>
+              </Button>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={tUi("fermer")}
+                onClick={() => setRegleMasquee(true)}
+                className="text-neutral-600 hover:bg-black/5 hover:text-neutral-900"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        )}
 
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="mb-1 text-sm font-medium text-neutral-900">

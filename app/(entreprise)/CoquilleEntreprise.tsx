@@ -78,7 +78,7 @@ import { SynchronisationJournalHorsLigne } from "./rapports/SynchronisationJourn
 import { useDefile } from "@/hooks/use-defilement";
 import { EVENEMENT_SESSION_EXPIREE, sessionOuverte } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { appliquerCouleurPrimaire } from "@/styles/couleurs";
+import { appliquerCouleurPrimaire, lireCouleurPrimaireCache } from "@/styles/couleurs";
 
 interface LayoutAppProps {
   children: React.ReactNode;
@@ -296,16 +296,19 @@ export default function LayoutApp({ children }: LayoutAppProps) {
     return () => window.removeEventListener(EVENEMENT_ENTREPRISE_MODIFIEE, chargerEntreprise);
   }, [chargerEntreprise]);
 
-  // Couleur primaire de marque blanche : appliquée dès qu'elle est définie, avec ou sans logo.
+  // Couleur primaire de marque blanche : appliquée dès qu'elle est définie, sans effacement transitoire.
+  const couleurEnCache = hydrate ? lireCouleurPrimaireCache() : null;
   const couleurPrimaire =
-    entreprise?.couleur_primaire || profil?.entreprise?.couleur_primaire || null;
+    entreprise !== null
+      ? entreprise.couleur_primaire || null
+      : profil?.entreprise?.couleur_primaire || couleurEnCache || null;
 
   useEffect(() => {
+    if (entreprise === null && !profil?.entreprise && !couleurEnCache) {
+      return;
+    }
     appliquerCouleurPrimaire(couleurPrimaire);
-    return () => {
-      appliquerCouleurPrimaire(null);
-    };
-  }, [couleurPrimaire]);
+  }, [couleurPrimaire, couleurEnCache, entreprise, profil]);
 
   const nomEntreprise =
     entreprise?.nom_commercial ||
@@ -508,7 +511,7 @@ export default function LayoutApp({ children }: LayoutAppProps) {
               <FilAriane />
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-3">
+            <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
               <IncarnationBarreHaut profil={profil} incarnation={incarnation} />
 
               {peutVoirAbonnement && estEnEssaiOuCritique && abonnement && (
@@ -529,13 +532,15 @@ export default function LayoutApp({ children }: LayoutAppProps) {
                 <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
               )}
 
-              <BandeauMarqueEntreprise
-                nom={nomEntreprise}
-                logoUrl={logoUrl}
-                logoUrlRetina={logoUrlRetina}
-                href={accueil}
-                enChargement={marqueEnChargement}
-              />
+              <span className={incarnation ? "hidden sm:inline-flex" : "inline-flex min-w-0"}>
+                <BandeauMarqueEntreprise
+                  nom={nomEntreprise}
+                  logoUrl={logoUrl}
+                  logoUrlRetina={logoUrlRetina}
+                  href={accueil}
+                  enChargement={marqueEnChargement}
+                />
+              </span>
             </div>
           </header>
 

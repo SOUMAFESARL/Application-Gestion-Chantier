@@ -19,6 +19,7 @@ import {
   codesLots,
   criteresActifs,
   CRITERES_JOURNAL_INITIAUX,
+  CRITERES_JOURNAL_TOUT_AFFICHER,
   filtrerEntrees,
   tauxPresence,
 } from "@/features/chantier";
@@ -220,7 +221,7 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
       cleLigne={(entree) => entree.id}
       messageVide={actifs ? t("aucunResultat") : t("aucuneLigne")}
       filtresActifs={actifs}
-      onReinitialiser={() => setCriteres(CRITERES_JOURNAL_INITIAUX)}
+      onReinitialiser={() => setCriteres(CRITERES_JOURNAL_TOUT_AFFICHER)}
       cleCriteres={`${criteres.recherche}|${criteres.projetId}|${criteres.situation}|${criteres.fenetre}`}
       exporter={exporter}
       outils={

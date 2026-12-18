@@ -778,15 +778,19 @@ export function filtresJournalVides(maintenant?: Date): FiltresJournalPlateforme
   };
 }
 
-/** Un filtre du journal est-il actif par rapport aux valeurs par défaut. */
-export function filtresJournalActifs(
-  filtres: FiltresJournalPlateforme,
-  defaut?: FiltresJournalPlateforme,
-): boolean {
-  const reference = defaut ?? filtresJournalVides();
+export const CRITERES_JOURNAL_TOUT_AFFICHER: FiltresJournalPlateforme = {
+  du: "",
+  au: "",
+  agentId: "",
+  entrepriseId: "",
+  action: "",
+};
+
+/** Un filtre du journal est-il actif (y compris la fenêtre par défaut). */
+export function filtresJournalActifs(filtres: FiltresJournalPlateforme): boolean {
   return (
-    filtres.du !== reference.du ||
-    filtres.au !== reference.au ||
+    filtres.du !== "" ||
+    filtres.au !== "" ||
     filtres.agentId !== "" ||
     filtres.entrepriseId !== "" ||
     filtres.action !== ""

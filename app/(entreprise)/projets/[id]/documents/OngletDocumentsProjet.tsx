@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { EspaceDocumentsGed } from "@/features/ged/components/EspaceDocumentsGed";
@@ -67,7 +67,9 @@ export function OngletDocumentsProjet({ projetId }: { projetId: string }) {
         </div>
       )}
 
-      <EspaceDocumentsGed projetIdFixe={projetId} />
+      <Suspense>
+        <EspaceDocumentsGed projetIdFixe={projetId} />
+      </Suspense>
 
       {projet && (
         <TiroirFicheClientMoa

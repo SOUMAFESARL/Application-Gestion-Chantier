@@ -468,6 +468,127 @@ export async function appelerBlob(chemin: string, options: Options = {}): Promis
   return await reponse.blob();
 }
 
+export interface ProgressionTeleversement {
+  octetsEnvoyes: number;
+  octetsTotaux: number;
+  pourcentage: number;
+}
+
+interface OptionsTeleversement {
+  signal?: AbortSignal;
+  onProgression?: (progression: ProgressionTeleversement) => void;
+  espace?: EspaceSession;
+  base?: string;
+}
+
+function executerXhr<T>(
+  url: string,
+  corps: FormData,
+  espace: EspaceSession,
+  signal?: AbortSignal,
+  onProgression?: (progression: ProgressionTeleversement) => void,
+): Promise<{ status: number; bodyText: string; data: T | null }> {
+  return new Promise((resoudre, rejeter) => {
+    if (signal?.aborted) {
+      rejeter(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Accept", "application/json");
+    const jeton = lireJetonAcces(espace);
+    if (jeton) xhr.setRequestHeader("Authorization", `Bearer ${jeton}`);
+
+    const surAbort = () => xhr.abort();
+    signal?.addEventListener("abort", surAbort, { once: true });
+
+    xhr.upload.onprogress = (evenement) => {
+      if (!onProgression) return;
+      const total = evenement.lengthComputable && evenement.total > 0 ? evenement.total : 0;
+      const pourcentage = total > 0 ? Math.min(100, Math.round((evenement.loaded / total) * 100)) : 0;
+      onProgression({
+        octetsEnvoyes: evenement.loaded,
+        octetsTotaux: total,
+        pourcentage,
+      });
+    };
+
+    xhr.onerror = () => {
+      signal?.removeEventListener("abort", surAbort);
+      rejeter(new ErreurApi("reseau_indisponible", texte("erreurs.reseauIndisponible"), 0));
+    };
+
+    xhr.onabort = () => {
+      signal?.removeEventListener("abort", surAbort);
+      rejeter(new DOMException("Aborted", "AbortError"));
+    };
+
+    xhr.onload = () => {
+      signal?.removeEventListener("abort", surAbort);
+      let data: T | null = null;
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+        try {
+          data = JSON.parse(xhr.responseText) as T;
+        } catch {
+          data = null;
+        }
+      }
+      resoudre({
+        status: xhr.status,
+        bodyText: xhr.responseText || "",
+        data,
+      });
+    };
+
+    xhr.send(corps);
+  });
+}
+
+/**
+ * Envoie un `FormData` via `XMLHttpRequest` pour exposer la progression réelle d'upload
+ * (`onProgression`) et permettre l'annulation propre (`AbortSignal`), avec renouvellement JWT sur 401.
+ */
+export async function televerserFormData<T>(
+  chemin: string,
+  corps: FormData,
+  options: OptionsTeleversement = {},
+): Promise<T> {
+  const { signal, onProgression, espace = "entreprise", base } = options;
+  const url = construireUrl(chemin, undefined, base);
+  const debut = performance.now();
+
+  let resultat = await executerXhr<T>(url, corps, espace, signal, onProgression);
+  journaliser("POST", url, resultat.status, debut);
+
+  if (resultat.status === 401 && chemin !== CHEMIN_CONNEXION_ADMIN) {
+    const renouvele = await renouvellementPartage(espace);
+    if (renouvele) {
+      resultat = await executerXhr<T>(url, corps, espace, signal, onProgression);
+      journaliser("POST", url, resultat.status, debut);
+    }
+  }
+
+  if (resultat.status < 200 || resultat.status >= 300) {
+    if (resultat.status === 0) {
+      throw new ErreurApi("reseau_indisponible", texte("erreurs.reseauIndisponible"), 0);
+    }
+    const erreur = await depuisReponse(new Response(resultat.bodyText, { status: resultat.status }));
+    if (
+      erreur.statut === 401 &&
+      !chemin.startsWith("/auth/") &&
+      chemin !== CHEMIN_CONNEXION_ADMIN &&
+      !lireJetonRenouvellement(espace)
+    ) {
+      effacerJetons(espace);
+      signalerSessionExpiree(espace);
+    }
+    throw erreur;
+  }
+
+  return resultat.data as T;
+}
+
 /**
  * L'adresse des appels **de la plateforme** : l'inscription, la facturation et
  * l'administration de l'éditeur.
@@ -512,6 +633,9 @@ export const api = {
 
   telecharger: (chemin: string, parametres?: Options["parametres"], signal?: AbortSignal) =>
     appelerBlob(chemin, { methode: "GET", parametres, signal }),
+
+  televerser: <T>(chemin: string, corps: FormData, options?: OptionsTeleversement) =>
+    televerserFormData<T>(chemin, corps, options),
 };
 
 /**
@@ -536,6 +660,16 @@ export const apiPlateforme = {
     appeler<T>(chemin, {
       methode: "POST",
       corps,
+      base: basePlateforme(),
+      sansJeton: true,
+      sansRenouvellement: true,
+    }),
+
+  telecharger: (chemin: string, parametres?: Options["parametres"], signal?: AbortSignal) =>
+    appelerBlob(chemin, {
+      methode: "GET",
+      parametres,
+      signal,
       base: basePlateforme(),
       sansJeton: true,
       sansRenouvellement: true,

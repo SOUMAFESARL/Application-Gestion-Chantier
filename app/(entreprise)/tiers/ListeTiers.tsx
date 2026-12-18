@@ -81,6 +81,7 @@ const colonne = aideColonnes<Tiers>();
  */
 export function ListeTiers() {
   const t = useTranslations("tiers");
+  const tDt = useTranslations("dataTable");
   const cache = useQueryClient();
   const { droits } = useDroits();
   const peutEcrire = peutCode(droits, PERMISSION_TIERS_ECRIRE);
@@ -456,6 +457,16 @@ export function ListeTiers() {
           <div className="flex flex-col gap-3 md:hidden">
             <div className="flex flex-wrap items-center gap-2">
               {outilsFiltres}
+              {filtresActifs && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCriteres(CRITERES_TIERS_VIDES)}
+                >
+                  {tDt("reinitialiserFiltres")}
+                </Button>
+              )}
               {peutEcrire && (
                 <Button
                   type="button"

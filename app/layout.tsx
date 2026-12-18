@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { FournisseurEspace } from "@/i18n/FournisseurEspace";
-import { COULEUR_PRIMAIRE_DEFAUT } from "@/styles/couleurs";
+import { COULEUR_PRIMAIRE_DEFAUT, SCRIPT_PRE_RENDU_THEME } from "@/styles/couleurs";
 
 import { Providers } from "./providers";
 
@@ -45,7 +45,10 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} className={inter.variable}>
+    <html lang={locale} className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_PRE_RENDU_THEME }} />
+      </head>
       <body>
         {/* La racine n'envoie que ses propres sections : connexion, activation,
             invitations. Les espaces entreprise, back-office et public ont chacun

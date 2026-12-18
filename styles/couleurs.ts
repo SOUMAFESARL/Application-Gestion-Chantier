@@ -201,6 +201,70 @@ export function genererNuancesPrimaire(hexBase: string): Record<(typeof PALIERS_
   };
 }
 
+const CLE_COULEUR_THEME_LOCAL = "ccd.entreprise_couleur_primaire";
+const CLE_PALETTE_THEME_LOCAL = "ccd.theme_palette_cache";
+const MOTIF_HEX_VALIDE = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
+
+/**
+ * Calcule la carte complète des variables CSS `:root` associées à une couleur primaire.
+ */
+export function calculerVariablesPrimaire(hexBase: string): Record<string, string> {
+  const nuances = genererNuancesPrimaire(hexBase);
+  const variables: Record<string, string> = {};
+  for (const palier of PALIERS_PRIMAIRE) {
+    variables[`--color-primary-${palier}`] = nuances[palier];
+  }
+  variables["--color-primary-accessible"] = nuances["500"];
+  const rgb500 = hexVersRgb(nuances["500"]);
+  if (rgb500) {
+    variables["--shadow-focus"] =
+      `0 0 0 3px rgb(${rgb500.r} ${rgb500.g} ${rgb500.b} / 0.25)`;
+  }
+  return variables;
+}
+
+/**
+ * Mémorise localement la couleur de l'entreprise et sa palette calculée pour un
+ * rendu immédiat avant même le premier pixel lors des rechargements de page.
+ */
+export function memoriserCouleurPrimaire(hex?: string | null): void {
+  if (typeof window === "undefined") return;
+  const propre = hex?.trim() ?? "";
+  try {
+    if (!MOTIF_HEX_VALIDE.test(propre)) {
+      window.localStorage.removeItem(CLE_COULEUR_THEME_LOCAL);
+      window.localStorage.removeItem(CLE_PALETTE_THEME_LOCAL);
+      return;
+    }
+    const normalisee = propre.toUpperCase();
+    const vars = calculerVariablesPrimaire(normalisee);
+    window.localStorage.setItem(CLE_COULEUR_THEME_LOCAL, normalisee);
+    window.localStorage.setItem(
+      CLE_PALETTE_THEME_LOCAL,
+      JSON.stringify({ couleur: normalisee, vars }),
+    );
+  } catch {
+    // Stockage local indisponible (navigation privée stricte).
+  }
+}
+
+/** Relit la dernière couleur primaire mémorisée de l'entreprise. */
+export function lireCouleurPrimaireCache(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const val = window.localStorage.getItem(CLE_COULEUR_THEME_LOCAL);
+    return val && MOTIF_HEX_VALIDE.test(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Script synchrone de pré-rendu injecté dans `<head>` pour éviter tout clignotement
+ * de couleur primaire entre la couleur par défaut et celle de l'entreprise.
+ */
+export const SCRIPT_PRE_RENDU_THEME = `(function(){try{var p=window.location.pathname||"";if(/^\\/(admin|connexion|inscription|activation|invitation|mot-de-passe|partage)(\\/|$)/.test(p))return;if(!window.localStorage.getItem("ccd.profil_utilisateur"))return;var brut=window.localStorage.getItem("${CLE_PALETTE_THEME_LOCAL}");if(!brut)return;var cache=JSON.parse(brut);if(!cache||!cache.vars)return;var r=document.documentElement;if(cache.couleur)r.dataset.couleurPrimaire=cache.couleur;var cles=Object.keys(cache.vars);for(var i=0;i<cles.length;i++){r.style.setProperty(cles[i],cache.vars[cles[i]]);}}catch(e){}})();`;
+
 /**
  * Injecte l'échelle `--color-primary-50` → `--color-primary-900` et `--color-primary-accessible`
  * sur `:root` à partir de la couleur de marque de l'entreprise, ou rétablit les valeurs par défaut.
@@ -210,27 +274,30 @@ export function appliquerCouleurPrimaire(hex?: string | null): void {
   const racine = document.documentElement;
   const propre = hex?.trim() ?? "";
 
-  if (!/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(propre)) {
+  if (!MOTIF_HEX_VALIDE.test(propre)) {
+    if (!racine.dataset.couleurPrimaire) return;
     for (const palier of PALIERS_PRIMAIRE) {
       racine.style.removeProperty(`--color-primary-${palier}`);
     }
     racine.style.removeProperty("--color-primary-accessible");
     racine.style.removeProperty("--shadow-focus");
+    delete racine.dataset.couleurPrimaire;
     return;
   }
 
-  const nuances = genererNuancesPrimaire(propre);
-  for (const palier of PALIERS_PRIMAIRE) {
-    racine.style.setProperty(`--color-primary-${palier}`, nuances[palier]);
+  const normalisee = propre.toUpperCase();
+  if (
+    racine.dataset.couleurPrimaire === normalisee &&
+    racine.style.getPropertyValue("--color-primary-500")
+  ) {
+    return;
   }
-  racine.style.setProperty("--color-primary-accessible", nuances["500"]);
-  const rgb500 = hexVersRgb(nuances["500"]);
-  if (rgb500) {
-    racine.style.setProperty(
-      "--shadow-focus",
-      `0 0 0 3px rgb(${rgb500.r} ${rgb500.g} ${rgb500.b} / 0.25)`,
-    );
+
+  const vars = calculerVariablesPrimaire(normalisee);
+  for (const [propriete, valeur] of Object.entries(vars)) {
+    racine.style.setProperty(propriete, valeur);
   }
+  racine.dataset.couleurPrimaire = normalisee;
 }
 
 /**

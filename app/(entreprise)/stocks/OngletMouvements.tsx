@@ -19,7 +19,13 @@ import { useStock } from "./contexte";
 
 const colonne = aideColonnes<MouvementStock>();
 
-export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
+export function OngletMouvements({
+  recherche = "",
+  onReinitialiserRecherche,
+}: {
+  recherche?: string;
+  onReinitialiserRecherche?: () => void;
+}) {
   const t = useTranslations("stocks.mouvements");
   const tStock = useTranslations("stocks");
   const { donnees, voirMontants, libelleArticle, projets, droits } = useStock();
@@ -155,8 +161,8 @@ export function OngletMouvements({ recherche = "" }: { recherche?: string }) {
           cleLigne={(m) => m.id}
           messageVide={t("vide.titre")}
           exporter={exporter}
-          filtresActifs={false}
-          onReinitialiser={() => undefined}
+          filtresActifs={recherche.trim() !== ""}
+          onReinitialiser={onReinitialiserRecherche ?? (() => undefined)}
           cleCriteres={recherche}
         />
       </div>

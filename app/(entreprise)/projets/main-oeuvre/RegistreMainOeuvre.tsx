@@ -175,7 +175,7 @@ export function RegistreMainOeuvre() {
           cleLigne={(p) => p.id}
           messageVide={t("vide")}
           exporter={exporter}
-          filtresActifs={recherche !== "" || origine !== ""}
+          filtresActifs={recherche.trim() !== "" || origine !== ""}
           onReinitialiser={() => {
             setRecherche("");
             setOrigine("");

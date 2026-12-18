@@ -14,20 +14,54 @@ import type {
   CategorieDocumentGed,
   CriteresDocumentsGed,
   DocumentGed,
+  DureePartageHeuresGed,
   LienPartageGed,
   OrigineDocumentGed,
   StatutLienPartageGed,
+  TriDocumentsGed,
 } from "./types";
 
-/** Les 7 catégories documentaires dans l'ordre du registre backend. */
+/** Les 9 catégories documentaires dans l'ordre du registre backend. */
 export const CATEGORIES_GED: readonly CategorieDocumentGed[] = [
   "PLANS",
+  "ETUDES_VISAS",
   "CONTRATS",
   "RAPPORTS",
   "PV",
+  "QUALITE_HSE",
   "ADMINISTRATIF",
   "PHOTOS",
   "DIVERS",
+] as const;
+
+/** Critères de tri serveur de la liste documentaire. */
+export const TRIS_GED: readonly TriDocumentsGed[] = [
+  "recent",
+  "ancien",
+  "nom_asc",
+  "nom_desc",
+  "versions_desc",
+  "categorie",
+] as const;
+
+/** Durées proposées à la création d'un lien de partage externe. */
+export const DUREES_PARTAGE_HEURES_GED: readonly DureePartageHeuresGed[] = [24, 72, 168] as const;
+
+/** Plafond d'un envoi par lot de photos chantier (conforme F6). */
+export const MAX_PHOTOS_LOT_GED = 20;
+
+/** Clés i18n des catégories photo BTP suggérées dans le sélecteur dédié. */
+export const CLES_CATEGORIES_PHOTOS_SUGGEREES = [
+  "avancement",
+  "ferraillage",
+  "coffrageBeton",
+  "terrassement",
+  "maconnerie",
+  "reseaux",
+  "finitions",
+  "securiteHse",
+  "controle",
+  "anomalie",
 ] as const;
 
 /** Les origines possibles d'un document GED. */
@@ -56,17 +90,19 @@ export const EXTENSIONS_AUTORISEES_PLANS_GED = [
   ".dwg",
 ] as const;
 
-/** Retourne les extensions autorisées selon la catégorie GED ciblée. */
+/** Retourne les extensions autorisées selon la catégorie GED ciblée (`.dwg` sur Plans & Études). */
 export function extensionsAutoriseesPourCategorie(
   categorie?: CategorieDocumentGed | "",
 ): readonly string[] {
-  return categorie === "PLANS" ? EXTENSIONS_AUTORISEES_PLANS_GED : EXTENSIONS_AUTORISEES_GED;
+  return categorie === "PLANS" || categorie === "ETUDES_VISAS"
+    ? EXTENSIONS_AUTORISEES_PLANS_GED
+    : EXTENSIONS_AUTORISEES_GED;
 }
 
 /** Valeur prête pour l'attribut HTML `accept` de `<input type="file">`. */
 export const ACCEPT_FICHIERS_GED = EXTENSIONS_AUTORISEES_GED.join(",");
 
-/** Valeur `accept` adaptée à la catégorie sélectionnée (inclut `.dwg` sur `PLANS`). */
+/** Valeur `accept` adaptée à la catégorie sélectionnée (inclut `.dwg` sur Plans et Études & Visas). */
 export function acceptFichiersPourCategorie(categorie?: CategorieDocumentGed | ""): string {
   return extensionsAutoriseesPourCategorie(categorie).join(",");
 }
@@ -74,7 +110,7 @@ export function acceptFichiersPourCategorie(categorie?: CategorieDocumentGed | "
 /** Taille maximale par fichier : 200 Mo. */
 export const TAILLE_MAX_DOCUMENT_GED = 200 * 1024 * 1024;
 
-/** Durée de validité d'un lien de partage externe : 72 heures. */
+/** Durée de validité d'un lien de partage externe par défaut : 72 heures. */
 export const DUREE_PARTAGE_HEURES = 72;
 
 /** Critères vierges de la liste GED. */
@@ -82,10 +118,13 @@ export const CRITERES_DOCUMENTS_GED_VIDES: CriteresDocumentsGed = {
   recherche: "",
   projetId: "",
   categorie: "",
+  categoriePhoto: "",
+  elementId: "",
   origine: "",
   referencesUniquement: false,
   dateDebut: "",
   dateFin: "",
+  tri: "recent",
 };
 
 /** Code d'erreur retourné lors de la validation d'un fichier GED. */
@@ -108,7 +147,7 @@ export function validerFichierGed(
   const dernierPoint = nom.lastIndexOf(".");
   const extension = dernierPoint >= 0 ? nom.slice(dernierPoint) : "";
   if (extension === ".dwg") {
-    if (categorie !== "PLANS") {
+    if (categorie !== "PLANS" && categorie !== "ETUDES_VISAS") {
       return "extensionDwgHorsPlans";
     }
   } else if (!(EXTENSIONS_AUTORISEES_GED as readonly string[]).includes(extension)) {
@@ -219,12 +258,30 @@ export function peutEpinglerDocument(
   return peutDeposerCategorie(droits, document.categorie);
 }
 
-/** Ajouter une nouvelle version est interdit sur les pièces archivées automatiquement. */
+/** Ajouter une nouvelle version est interdit sur les pièces archivées automatiquement ou projet clos. */
 export function peutAjouterVersionDocument(
   droits: Droits | null,
-  document: Pick<DocumentGed, "estAutomatique" | "categorie">,
+  document: Pick<DocumentGed, "estAutomatique" | "categorie" | "projetModifiable" | "peutVersionner">,
 ): boolean {
+  if (document.peutVersionner !== undefined) return Boolean(document.peutVersionner);
+  if (document.projetModifiable === false) return false;
   if (document.estAutomatique) return false;
+  return peutDeposerCategorie(droits, document.categorie);
+}
+
+/** Modifier les métadonnées (titre/description, et tag tâche/catégorie photo pour les photos terrain). */
+export function peutModifierMetadonneesDocument(
+  droits: Droits | null,
+  document: Pick<
+    DocumentGed,
+    "estAutomatique" | "categorie" | "projetModifiable" | "peutModifierMetadonnees"
+  >,
+): boolean {
+  if (document.peutModifierMetadonnees !== undefined) {
+    return Boolean(document.peutModifierMetadonnees);
+  }
+  if (document.projetModifiable === false) return false;
+  if (document.estAutomatique && document.categorie !== "PHOTOS") return false;
   return peutDeposerCategorie(droits, document.categorie);
 }
 
@@ -342,6 +399,8 @@ export function criteresGedActifs(
     criteres.recherche.trim() ||
       (!projetIdFixe && criteres.projetId) ||
       criteres.origine ||
+      criteres.categoriePhoto.trim() ||
+      criteres.elementId ||
       criteres.referencesUniquement ||
       criteres.dateDebut ||
       criteres.dateFin,
@@ -354,9 +413,11 @@ export function compterParCategorieGed(
 ): Record<CategorieDocumentGed, number> {
   const compteurs: Record<CategorieDocumentGed, number> = {
     PLANS: 0,
+    ETUDES_VISAS: 0,
     CONTRATS: 0,
     RAPPORTS: 0,
     PV: 0,
+    QUALITE_HSE: 0,
     ADMINISTRATIF: 0,
     PHOTOS: 0,
     DIVERS: 0,
@@ -365,6 +426,23 @@ export function compterParCategorieGed(
     compteurs[doc.categorie] += 1;
   }
   return compteurs;
+}
+
+/** Indique si le fichier actif peut s'afficher dans l'aperçu intégré (PDF ou image). */
+export function typeApercuDocument(
+  mimeType: string | null | undefined,
+  nomFichier: string | null | undefined,
+): "pdf" | "image" | null {
+  const mime = (mimeType ?? "").toLowerCase();
+  const nom = (nomFichier ?? "").toLowerCase();
+  if (mime === "application/pdf" || nom.endsWith(".pdf")) return "pdf";
+  if (
+    mime.startsWith("image/") ||
+    [".png", ".jpg", ".jpeg", ".webp"].some((ext) => nom.endsWith(ext))
+  ) {
+    return "image";
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -433,6 +511,46 @@ export function urlCompletePartage(urlPublique: string, origineNavigateur?: stri
   const chemin = urlPublique.startsWith("/") ? urlPublique : `/${urlPublique}`;
   if (!origineNavigateur) return chemin;
   return `${origineNavigateur.replace(/\/$/, "")}${chemin}`;
+}
+
+/** Calcule un temps restant estimé en secondes lors d'un envoi XHR, ou `null` si indisponible. */
+export function estimerSecondesRestantes(
+  debutMs: number,
+  octetsEnvoyes: number,
+  octetsTotaux: number,
+  maintenantMs: number = Date.now(),
+): number | null {
+  if (octetsEnvoyes <= 0 || octetsTotaux <= 0 || octetsEnvoyes >= octetsTotaux) {
+    return null;
+  }
+  const ecouleSec = (maintenantMs - debutMs) / 1000;
+  if (ecouleSec < 0.8) return null;
+  const debit = octetsEnvoyes / ecouleSec;
+  if (debit <= 0) return null;
+  const restantSec = Math.ceil((octetsTotaux - octetsEnvoyes) / debit);
+  return Number.isFinite(restantSec) && restantSec > 0 ? restantSec : null;
+}
+
+/** Formate une durée courte en secondes (« 45 s », « 2 min 10 s ») avec unités techniques sobres. */
+export function formaterDureeCourte(secondes: number): string {
+  const s = Math.max(1, Math.round(secondes));
+  if (s < 60) return `${s} s`;
+  const min = Math.floor(s / 60);
+  const reste = s % 60;
+  return reste > 0 ? `${min} min ${reste} s` : `${min} min`;
+}
+
+/** Joint des fragments textuels d'une ligne de détail avec « · », hors JSX. */
+export function joindreInfosGed(...parties: Array<string | null | undefined>): string {
+  return parties.filter((p): p is string => Boolean(p && p.trim())).join(" · ");
+}
+
+/** Joint référence et nom de chantier avec « — », hors JSX. */
+export function joindreTitreProjetGed(
+  reference: string | null | undefined,
+  nom: string | null | undefined,
+): string {
+  return [reference, nom].filter((p): p is string => Boolean(p && p.trim())).join(" — ");
 }
 
 /**

@@ -746,7 +746,6 @@ function ChampsFeuille({
           placeholder={libelles.choisirDate ?? ""}
           aria-label={libelles.dateDebut}
           disabled={desactive}
-          className="h-8 bg-neutral-0 px-2.5 text-xs"
         />
       </div>
 
@@ -759,7 +758,6 @@ function ChampsFeuille({
           placeholder={libelles.choisirDate ?? ""}
           aria-label={libelles.dateFin}
           disabled={desactive}
-          className="h-8 bg-neutral-0 px-2.5 text-xs"
         />
       </div>
     </div>

@@ -25,6 +25,7 @@
 
 import { api, apiPlateforme, appeler, basePlateforme } from "@/lib/api";
 import { appelerBlob } from "@/lib/api/client";
+import type { ProgressionTeleversement } from "@/lib/api";
 
 import { CATEGORIES_GED } from "./regles";
 import type {
@@ -34,11 +35,19 @@ import type {
   DocumentPartagePublic,
   EvenementAuditGed,
   LienPartageGed,
+  NiveauAlerteStockageGed,
   OrigineDocumentGed,
+  PartageGlobalGed,
+  ReponseDocumentsGed,
+  ReponsePartagesGlobauxGed,
   SaisieDepotDocumentGed,
+  SaisieMetadonneesDocumentGed,
   SaisieNouvelleVersionGed,
   SaisiePartageExterneGed,
   SourceLiaisonGed,
+  StatistiquesGed,
+  StatutFiltrePartagesGed,
+  TriDocumentsGed,
   VersionDocumentGed,
 } from "./types";
 
@@ -86,15 +95,23 @@ interface ChargeDocumentGed {
   projet?: string | { id: string; nom?: string; reference?: string } | null;
   projet_nom?: string | null;
   projet_reference?: string | null;
+  projet_statut?: string | null;
+  projet_modifiable?: boolean;
   categorie?: string | null;
+  categorie_photo?: string | null;
+  element_id?: string | null;
+  element_libelle?: string | null;
+  element_code?: string | null;
   nom?: string | null;
   description?: string | null;
   est_reference?: boolean;
   est_automatique?: boolean;
+  est_valide_bpe?: boolean;
   origine?: string | null;
   source_liaison?: ChargeSourceLiaison | null;
   version_active?: ChargeVersionDocument | null;
   nombre_versions?: number | null;
+  nb_partages_actifs?: number | null;
   versions?: ChargeVersionDocument[] | null;
   createur?: ChargeAuteur | null;
   cree_le?: string | null;
@@ -102,6 +119,8 @@ interface ChargeDocumentGed {
   peut_partager?: boolean;
   peut_voir_historique?: boolean;
   peut_supprimer?: boolean;
+  peut_modifier_metadonnees?: boolean;
+  peut_versionner?: boolean;
 }
 
 interface ChargeEvenementAudit {
@@ -125,7 +144,34 @@ interface ChargeLienPartage {
   cree_le?: string | null;
   expire_le: string;
   revoque?: boolean;
+  est_actif?: boolean;
   consultations?: number | null;
+}
+
+interface ChargePartageGlobal extends ChargeLienPartage {
+  document_id?: string | null;
+  document_nom?: string | null;
+  document_categorie?: string | null;
+  projet_id?: string | null;
+  projet_nom?: string | null;
+  projet_reference?: string | null;
+}
+
+interface ChargeStatistiquesGed {
+  total?: number | null;
+  par_categorie?: Partial<Record<string, number>> | null;
+  nb_references?: number | null;
+  nb_automatiques?: number | null;
+  nb_partages_actifs?: number | null;
+  stockage?: {
+    stockage_utilise_octets?: number | null;
+    stockage_utilise_mo?: number | null;
+    limite_stockage_mo?: number | null;
+    limite_stockage_octets?: number | null;
+    pourcentage_stockage?: number | null;
+    est_illimite?: boolean;
+    niveau_alerte_stockage?: string | null;
+  } | null;
 }
 
 interface ChargeDocumentPartagePublic {
@@ -248,15 +294,24 @@ function versDocumentGed(charge: ChargeDocumentGed): DocumentGed {
     projetId,
     projetNom: charge.projet_nom ?? objetProjet?.nom ?? "",
     projetReference: charge.projet_reference ?? objetProjet?.reference ?? "",
+    projetStatut: charge.projet_statut ?? undefined,
+    projetModifiable: charge.projet_modifiable,
     categorie: versCategorie(charge.categorie),
+    categoriePhoto: charge.categorie_photo ?? "",
+    elementId: charge.element_id ?? null,
+    elementLibelle: charge.element_libelle ?? "",
+    elementCode: charge.element_code ?? "",
     nom: charge.nom ?? "",
     description: charge.description ?? "",
     estReference: Boolean(charge.est_reference),
     estAutomatique,
+    estValideBpe: charge.est_valide_bpe,
     origine: versOrigine(charge.origine, estAutomatique, sourceLiaison?.typeSource),
     sourceLiaison,
     versionActive,
     nombreVersions: charge.nombre_versions ?? versions?.length ?? (versionActive ? 1 : 0),
+    nbPartagesActifs:
+      typeof charge.nb_partages_actifs === "number" ? charge.nb_partages_actifs : undefined,
     versions,
     createur: versAuteur(charge.createur),
     creeLe: charge.cree_le ?? versionActive?.creeLe ?? "",
@@ -264,6 +319,8 @@ function versDocumentGed(charge: ChargeDocumentGed): DocumentGed {
     peutPartager: charge.peut_partager,
     peutVoirHistorique: charge.peut_voir_historique,
     peutSupprimer: charge.peut_supprimer,
+    peutModifierMetadonnees: charge.peut_modifier_metadonnees,
+    peutVersionner: charge.peut_versionner,
   };
 }
 
@@ -291,7 +348,65 @@ function versLienPartage(charge: ChargeLienPartage): LienPartageGed {
     creeLe: charge.cree_le ?? "",
     expireLe: charge.expire_le,
     revoque: Boolean(charge.revoque),
+    estActif: charge.est_actif,
     consultations: versEntier(charge.consultations),
+  };
+}
+
+function versPartageGlobal(charge: ChargePartageGlobal): PartageGlobalGed {
+  const base = versLienPartage(charge);
+  return {
+    ...base,
+    estActif: Boolean(charge.est_actif),
+    documentId: charge.document_id ?? "",
+    documentNom: charge.document_nom ?? "",
+    documentCategorie: versCategorie(charge.document_categorie),
+    projetId: charge.projet_id ?? "",
+    projetNom: charge.projet_nom ?? "",
+    projetReference: charge.projet_reference ?? "",
+  };
+}
+
+function versNiveauStockage(valeur: string | null | undefined): NiveauAlerteStockageGed {
+  const brut = (valeur ?? "").toUpperCase();
+  if (brut === "AVERTISSEMENT" || brut === "DANGER" || brut === "CRITIQUE") return brut;
+  return "OK";
+}
+
+function versStatistiquesGed(charge: ChargeStatistiquesGed): StatistiquesGed {
+  const parCategorie: Record<CategorieDocumentGed, number> = {
+    PLANS: 0,
+    ETUDES_VISAS: 0,
+    CONTRATS: 0,
+    RAPPORTS: 0,
+    PV: 0,
+    QUALITE_HSE: 0,
+    ADMINISTRATIF: 0,
+    PHOTOS: 0,
+    DIVERS: 0,
+  };
+  for (const cat of CATEGORIES_GED) {
+    parCategorie[cat] = versEntier(charge.par_categorie?.[cat]);
+  }
+  const stk = charge.stockage;
+  return {
+    total: versEntier(charge.total),
+    parCategorie,
+    nbReferences: versEntier(charge.nb_references),
+    nbAutomatiques: versEntier(charge.nb_automatiques),
+    nbPartagesActifs: versEntier(charge.nb_partages_actifs),
+    stockage: {
+      stockageUtiliseOctets: versEntier(stk?.stockage_utilise_octets),
+      stockageUtiliseMo: Number(stk?.stockage_utilise_mo ?? 0),
+      limiteStockageMo:
+        typeof stk?.limite_stockage_mo === "number" ? stk.limite_stockage_mo : null,
+      limiteStockageOctets:
+        typeof stk?.limite_stockage_octets === "number" ? stk.limite_stockage_octets : null,
+      pourcentageStockage:
+        typeof stk?.pourcentage_stockage === "number" ? stk.pourcentage_stockage : null,
+      estIllimite: Boolean(stk?.est_illimite ?? stk?.limite_stockage_mo === null),
+      niveauAlerteStockage: versNiveauStockage(stk?.niveau_alerte_stockage),
+    },
   };
 }
 
@@ -328,27 +443,70 @@ function versDocumentPartagePublic(charge: ChargeDocumentPartagePublic): Documen
 
 export interface ParametresListeDocumentsGed {
   projetId?: string;
+  elementId?: string;
   categorie?: CategorieDocumentGed | "";
+  categoriePhoto?: string;
   origine?: OrigineDocumentGed | "";
   estReference?: boolean;
   q?: string;
   dateDebut?: string;
   dateFin?: string;
+  tri?: TriDocumentsGed;
+  page?: number;
+  taillePage?: number;
 }
 
-/** Liste les documents GED accessibles à l'utilisateur, avec filtres facultatifs. */
+/** Liste paginée des documents GED accessibles à l'utilisateur, avec filtres et tri serveur. */
 export async function listerDocumentsGed(
   parametres?: ParametresListeDocumentsGed,
   signal?: AbortSignal,
-): Promise<DocumentGed[]> {
+): Promise<ReponseDocumentsGed> {
+  const taillePage = parametres?.taillePage ?? 25;
+  const page = Math.max(1, parametres?.page ?? 1);
   const charge = await api.lire<ChargeDocumentGed[] | ChargeListe<ChargeDocumentGed>>(
     "/ged/documents/",
     parametres
       ? {
           projet: parametres.projetId || undefined,
+          element: parametres.elementId || undefined,
           categorie: parametres.categorie || undefined,
+          categorie_photo: parametres.categoriePhoto?.trim() || undefined,
           origine: parametres.origine || undefined,
           est_reference: parametres.estReference ? "true" : undefined,
+          q: parametres.q?.trim() || undefined,
+          date_debut: parametres.dateDebut || undefined,
+          date_fin: parametres.dateFin || undefined,
+          tri: parametres.tri || undefined,
+          page,
+          taille_page: taillePage,
+        }
+      : { page, taille_page: taillePage },
+    signal,
+  );
+  const documents = aPlat(charge).map(versDocumentGed);
+  const total = Array.isArray(charge)
+    ? documents.length
+    : (charge.count ?? documents.length);
+  const nombrePages = Math.max(1, Math.ceil(total / Math.max(1, taillePage)));
+  return { documents, total, page, nombrePages };
+}
+
+/** Compteurs par catégorie et état consolidé du stockage de l'entreprise. */
+export async function lireStatistiquesGed(
+  parametres?: Pick<
+    ParametresListeDocumentsGed,
+    "projetId" | "elementId" | "categoriePhoto" | "origine" | "q" | "dateDebut" | "dateFin"
+  >,
+  signal?: AbortSignal,
+): Promise<StatistiquesGed> {
+  const charge = await api.lire<ChargeStatistiquesGed>(
+    "/ged/statistiques/",
+    parametres
+      ? {
+          projet: parametres.projetId || undefined,
+          element: parametres.elementId || undefined,
+          categorie_photo: parametres.categoriePhoto?.trim() || undefined,
+          origine: parametres.origine || undefined,
           q: parametres.q?.trim() || undefined,
           date_debut: parametres.dateDebut || undefined,
           date_fin: parametres.dateFin || undefined,
@@ -356,7 +514,37 @@ export async function listerDocumentsGed(
       : undefined,
     signal,
   );
-  return aPlat(charge).map(versDocumentGed);
+  return versStatistiquesGed(charge);
+}
+
+/** Liste consolidée des liens de partage externe de l'entreprise (supervision direction). */
+export async function listerPartagesGlobauxGed(
+  parametres?: {
+    projetId?: string;
+    statut?: StatutFiltrePartagesGed;
+    page?: number;
+    taillePage?: number;
+  },
+  signal?: AbortSignal,
+): Promise<ReponsePartagesGlobauxGed> {
+  const taillePage = parametres?.taillePage ?? 25;
+  const page = Math.max(1, parametres?.page ?? 1);
+  const charge = await api.lire<ChargePartageGlobal[] | ChargeListe<ChargePartageGlobal>>(
+    "/ged/partages/",
+    {
+      projet: parametres?.projetId || undefined,
+      statut: parametres?.statut || undefined,
+      page,
+      taille_page: taillePage,
+    },
+    signal,
+  );
+  const partages = aPlat(charge).map(versPartageGlobal);
+  const total = Array.isArray(charge)
+    ? partages.length
+    : (charge.count ?? partages.length);
+  const nombrePages = Math.max(1, Math.ceil(total / Math.max(1, taillePage)));
+  return { partages, total, page, nombrePages };
 }
 
 /** Lit le détail complet d'un document GED (enrichi de ses versions) et journalise la consultation. */
@@ -372,9 +560,13 @@ export async function lireDocumentGed(
   return versDocumentGed(charge);
 }
 
-/** Dépose un nouveau document GED (version initiale v1) en `multipart/form-data`. */
+/** Dépose un nouveau document GED (version initiale v1) avec suivi d'avancement XHR et annulation. */
 export async function deposerDocumentGed(
   saisie: SaisieDepotDocumentGed,
+  options?: {
+    signal?: AbortSignal;
+    onProgression?: (progression: ProgressionTeleversement) => void;
+  },
 ): Promise<DocumentGed> {
   const corps = new FormData();
   corps.append("projet", saisie.projetId);
@@ -386,17 +578,23 @@ export async function deposerDocumentGed(
   if (saisie.commentaire.trim()) {
     corps.append("commentaire", saisie.commentaire.trim());
   }
+  if (saisie.categoriePhoto?.trim()) {
+    corps.append("categorie_photo", saisie.categoriePhoto.trim());
+  }
+  if (saisie.elementId) {
+    corps.append("element", saisie.elementId);
+  }
   corps.append("est_reference", saisie.estReference ? "true" : "false");
   corps.append("fichier", saisie.fichier, saisie.fichier.name);
 
-  const charge = await api.creer<ChargeDocumentGed>("/ged/documents/", corps);
+  const charge = await api.televerser<ChargeDocumentGed>("/ged/documents/", corps, options);
   return versDocumentGed(charge);
 }
 
-/** Met à jour un document GED (épinglage référence, ou nom/description sur document manuel). */
+/** Met à jour un document GED (épinglage référence, titre/description, ou étiquettes photo/tâche). */
 export async function modifierDocumentGed(
   documentId: string,
-  modification: { estReference?: boolean; nom?: string; description?: string },
+  modification: SaisieMetadonneesDocumentGed,
 ): Promise<DocumentGed> {
   const corps: Record<string, unknown> = {};
   if (modification.estReference !== undefined) {
@@ -407,6 +605,12 @@ export async function modifierDocumentGed(
   }
   if (modification.description !== undefined) {
     corps.description = modification.description.trim();
+  }
+  if (modification.categoriePhoto !== undefined) {
+    corps.categorie_photo = modification.categoriePhoto.trim();
+  }
+  if (modification.elementId !== undefined) {
+    corps.element = modification.elementId || null;
   }
   const charge = await api.modifier<ChargeDocumentGed>(`/ged/documents/${documentId}/`, corps);
   return versDocumentGed(charge);
@@ -443,10 +647,14 @@ export async function listerVersionsDocumentGed(
     .sort((a, b) => b.numeroVersion - a.numeroVersion);
 }
 
-/** Ajoute une nouvelle version (`vN+1`) sans perte à un document manuel existant. */
+/** Ajoute une nouvelle version (`vN+1`) avec suivi XHR et annulation possible. */
 export async function ajouterVersionDocumentGed(
   documentId: string,
   saisie: SaisieNouvelleVersionGed,
+  options?: {
+    signal?: AbortSignal;
+    onProgression?: (progression: ProgressionTeleversement) => void;
+  },
 ): Promise<VersionDocumentGed> {
   const corps = new FormData();
   corps.append("fichier", saisie.fichier, saisie.fichier.name);
@@ -454,30 +662,37 @@ export async function ajouterVersionDocumentGed(
   if (saisie.estReference !== undefined) {
     corps.append("est_reference", saisie.estReference ? "true" : "false");
   }
-  const charge = await api.creer<ChargeVersionDocument>(
+  const charge = await api.televerser<ChargeVersionDocument>(
     `/ged/documents/${documentId}/versions/`,
     corps,
+    options,
   );
   return versVersionDocument(charge);
 }
 
-/** Télécharge la version active d'un document GED (binaire) et trace la consultation. */
+/** Télécharge ou charge l'aperçu intégré (`?inline=1`) de la version active. */
 export async function telechargerDocumentGed(
   documentId: string,
   signal?: AbortSignal,
+  inline = false,
 ): Promise<Blob> {
-  return api.telecharger(`/ged/documents/${documentId}/telecharger/`, undefined, signal);
+  return api.telecharger(
+    `/ged/documents/${documentId}/telecharger/`,
+    inline ? { inline: 1 } : undefined,
+    signal,
+  );
 }
 
-/** Télécharge une version précise d'un document GED (binaire) et trace la consultation. */
+/** Télécharge ou charge l'aperçu intégré (`?inline=1`) d'une version précise. */
 export async function telechargerVersionDocumentGed(
   documentId: string,
   versionId: string,
   signal?: AbortSignal,
+  inline = false,
 ): Promise<Blob> {
   return api.telecharger(
     `/ged/documents/${documentId}/versions/${versionId}/telecharger/`,
-    undefined,
+    inline ? { inline: 1 } : undefined,
     signal,
   );
 }
@@ -508,14 +723,15 @@ export async function listerPartagesDocumentGed(
   return aPlat(charge).map(versLienPartage);
 }
 
-/** Génère un lien de partage externe expirant exactement à +72 h. */
+/** Génère un lien de partage externe (24 h, 72 h par défaut ou 7 j). */
 export async function creerPartageDocumentGed(
   documentId: string,
   saisie: SaisiePartageExterneGed,
 ): Promise<LienPartageGed> {
-  const corps: Record<string, string> = {};
+  const corps: Record<string, unknown> = {};
   if (saisie.destinataire.trim()) corps.destinataire = saisie.destinataire.trim();
   if (saisie.note.trim()) corps.note = saisie.note.trim();
+  if (saisie.dureeHeures !== undefined) corps.duree_heures = saisie.dureeHeures;
 
   const charge = await api.creer<ChargeLienPartage>(
     `/ged/documents/${documentId}/partages/`,

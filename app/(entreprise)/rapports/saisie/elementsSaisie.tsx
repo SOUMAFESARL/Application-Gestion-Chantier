@@ -268,7 +268,16 @@ export function ChampTexte({
   masquerLibelle?: boolean;
 } & Pick<
   ComponentProps<"input">,
-  "type" | "inputMode" | "placeholder" | "autoComplete" | "enterKeyHint" | "min" | "max" | "list"
+  | "type"
+  | "inputMode"
+  | "placeholder"
+  | "autoComplete"
+  | "enterKeyHint"
+  | "min"
+  | "max"
+  | "list"
+  | "readOnly"
+  | "disabled"
 >) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();

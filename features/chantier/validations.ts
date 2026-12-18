@@ -174,7 +174,14 @@ const forme = z.object({
       observation: z.string(),
     }),
   ),
-  materiaux: z.array(z.object({ designation: z.string(), quantite: z.string(), unite: z.string() })),
+  materiaux: z.array(
+    z.object({
+      articleId: z.string(),
+      designation: z.string(),
+      quantite: z.string(),
+      unite: z.string(),
+    }),
+  ),
   livraisons: z.array(
     z.object({
       fournisseur: z.string(),
@@ -190,6 +197,7 @@ const forme = z.object({
   besoins: z.array(
     z.object({
       nature: z.string(),
+      articleId: z.string(),
       designation: z.string(),
       quantite: z.string(),
       unite: z.string(),
@@ -199,6 +207,8 @@ const forme = z.object({
   equipements: z.array(
     z.object({
       cle: z.string(),
+      equipementId: z.string(),
+      horsParc: z.boolean(),
       designation: z.string(),
       reference: z.string(),
       propriete: z.string(),
@@ -296,7 +306,12 @@ const erreur = (cle: CleErreur, valeurs?: Record<string, string | number>) =>
  */
 export function schemaRapport(
   preparation: Pick<PreparationSaisie, "sections" | "aujourdhui" | "activites"> &
-    Partial<Pick<PreparationSaisie, "equipes" | "joursSaisissables" | "estJourOuvre" | "rapport">>,
+    Partial<
+      Pick<
+        PreparationSaisie,
+        "equipes" | "joursSaisissables" | "estJourOuvre" | "rapport" | "materiaux"
+      >
+    >,
   options?: { conflitsInterJournaux?: number },
 ) {
   const feuilles = preparation.activites;
@@ -520,9 +535,38 @@ export function schemaRapport(
 
     // 4. Rubriques communes (saisissables aussi lors d'une journée d'arrêt).
     if (sections.includes("MATERIAUX")) {
+      const stocksMap = new Map(
+        (preparation.materiaux ?? []).map((m) => [m.materiauId, m]),
+      );
+      const cumulParArticle = new Map<string, number>();
+      valeurs.materiaux.forEach((ligne) => {
+        const q = versNombre(ligne.quantite);
+        if (ligne.articleId && q !== null && q > 0) {
+          cumulParArticle.set(ligne.articleId, (cumulParArticle.get(ligne.articleId) ?? 0) + q);
+        }
+      });
+
       valeurs.materiaux.forEach((ligne, rang) => {
-        if (!ligne.designation.trim()) signaler(["materiaux", rang, "designation"], requis);
-        if (!ligne.unite.trim()) signaler(["materiaux", rang, "unite"], requis);
+        const artId = ligne.articleId.trim();
+        if (!artId) {
+          signaler(["materiaux", rang, "articleId"], erreur("materiauRequis"));
+        } else {
+          const articleStock = stocksMap.get(artId);
+          if (!articleStock || articleStock.stockDebut <= 0) {
+            signaler(["materiaux", rang, "articleId"], erreur("materiauHorsStock"));
+          } else {
+            const cumul = cumulParArticle.get(artId) ?? 0;
+            if (cumul > articleStock.stockDebut) {
+              signaler(
+                ["materiaux", rang, "quantite"],
+                erreur("stockDepasse", {
+                  disponible: articleStock.stockDebut,
+                  unite: articleStock.unite,
+                }),
+              );
+            }
+          }
+        }
         const quantite = versNombre(ligne.quantite);
         if (quantite === null || quantite <= 0) {
           signaler(["materiaux", rang, "quantite"], erreur("quantiteConsommee"));
@@ -548,6 +592,9 @@ export function schemaRapport(
 
     if (sections.includes("EQUIPEMENTS")) {
       valeurs.equipements.forEach((ligne, rang) => {
+        if (!ligne.horsParc && !ligne.equipementId.trim()) {
+          signaler(["equipements", rang, "equipementId"], erreur("equipementParcRequis"));
+        }
         if (!ligne.designation.trim()) signaler(["equipements", rang, "designation"], requis);
         if (!ligne.propriete) signaler(["equipements", rang, "propriete"], requis);
         if (!ligne.etat) signaler(["equipements", rang, "etat"], requis);
@@ -572,14 +619,13 @@ export function schemaRapport(
     }
 
     valeurs.besoins.forEach((besoin, rang) => {
+      if (!besoin.articleId.trim()) {
+        signaler(["besoins", rang, "articleId"], erreur("besoinArticleRequis"));
+      }
       if (!besoin.designation.trim()) signaler(["besoins", rang, "designation"], requis);
-      if (estRenseigne(besoin.quantite)) {
-        const quantite = versNombre(besoin.quantite);
-        if (quantite === null || quantite <= 0) {
-          signaler(["besoins", rang, "quantite"], erreur("quantiteConsommee"));
-        }
-      } else if (besoin.nature === "URGENT") {
-        signaler(["besoins", rang, "quantite"], requis);
+      const quantite = versNombre(besoin.quantite);
+      if (quantite === null || quantite <= 0) {
+        signaler(["besoins", rang, "quantite"], erreur("quantiteConsommee"));
       }
     });
 
@@ -722,6 +768,7 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
       };
     }),
     materiaux: (existant?.materiaux ?? []).map((ligne) => ({
+      articleId: ligne.articleId ?? "",
       designation: ligne.designation,
       quantite: enChaine(ligne.quantite),
       unite: ligne.unite,
@@ -738,6 +785,7 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
     })),
     besoins: (existant?.besoins ?? []).map((besoin) => ({
       nature: besoin.nature,
+      articleId: besoin.articleId ?? "",
       designation: besoin.designation,
       quantite: enChaine(besoin.quantite),
       unite: besoin.unite,
@@ -746,6 +794,8 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
     equipements: existant
       ? existant.equipements.map((equipement) => ({
           cle: equipement.cle || nouvelleCle(),
+          equipementId: equipement.equipementId ?? "",
+          horsParc: Boolean(equipement.horsParc),
           designation: equipement.designation,
           reference: equipement.reference,
           propriete: equipement.propriete,
@@ -758,6 +808,8 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
         }))
       : reprises.equipements.map((equipement) => ({
           cle: nouvelleCle(),
+          equipementId: equipement.equipementId ?? "",
+          horsParc: Boolean(equipement.horsParc),
           designation: equipement.designation,
           reference: equipement.reference,
           propriete: equipement.propriete || "ENTREPRISE",
@@ -920,6 +972,7 @@ function versSaisieComplete(
       ];
     }),
     materiaux: valeurs.materiaux.map((ligne) => ({
+      articleId: ligne.articleId.trim() || null,
       designation: ligne.designation.trim(),
       quantite: versNombre(ligne.quantite),
       unite: ligne.unite.trim(),
@@ -936,6 +989,7 @@ function versSaisieComplete(
     })),
     besoins: valeurs.besoins.map((besoin) => ({
       nature: besoin.nature === "URGENT" ? "URGENT" : "RUPTURE",
+      articleId: besoin.articleId.trim() || null,
       designation: besoin.designation.trim(),
       quantite: versNombre(besoin.quantite),
       unite: besoin.unite.trim(),
@@ -943,6 +997,8 @@ function versSaisieComplete(
     })),
     equipements: valeurs.equipements.map((ligne) => ({
       cle: ligne.cle || nouvelleCle(),
+      equipementId: ligne.horsParc ? null : (ligne.equipementId.trim() || null),
+      horsParc: ligne.horsParc,
       designation: ligne.designation.trim(),
       reference: ligne.reference.trim(),
       propriete: ligne.propriete as ProprieteEquipement | "",
@@ -1009,6 +1065,7 @@ export function nouvelleCle(): string {
 }
 
 export const ligneMateriauVide = (): ValeursRapport["materiaux"][number] => ({
+  articleId: "",
   designation: "",
   quantite: "",
   unite: "",
@@ -1027,6 +1084,8 @@ export const ligneLivraisonVide = (heure: string): ValeursRapport["livraisons"][
 
 export const ligneEquipementVide = (): ValeursRapport["equipements"][number] => ({
   cle: nouvelleCle(),
+  equipementId: "",
+  horsParc: false,
   designation: "",
   reference: "",
   propriete: "ENTREPRISE",
@@ -1042,6 +1101,7 @@ export const besoinVide = (
   nature: (typeof NATURES_BESOIN)[number],
 ): ValeursRapport["besoins"][number] => ({
   nature,
+  articleId: "",
   designation: "",
   quantite: "",
   unite: "",

@@ -13,6 +13,11 @@
  */
 
 import { api } from "@/lib/api";
+import {
+  ecrireProfilLocal,
+  lireProfilLocal,
+} from "@/features/auth/api";
+import { memoriserCouleurPrimaire } from "@/styles/couleurs";
 
 /**
  * Émis quand le profil de l'entreprise change — logo, nom.
@@ -116,8 +121,23 @@ export interface ReponseEntreprise extends DonneesEntreprise {
   fond_retire?: boolean;
 }
 
+function synchroniserCouleurLocale(couleur?: string | null): void {
+  const propre = couleur?.trim() || null;
+  memoriserCouleurPrimaire(propre);
+  const profil = lireProfilLocal();
+  if (profil?.entreprise && profil.entreprise.couleur_primaire !== propre) {
+    ecrireProfilLocal({
+      ...profil,
+      entreprise: { ...profil.entreprise, couleur_primaire: propre },
+    });
+  }
+}
+
 export function lireEntreprise(): Promise<DonneesEntreprise> {
-  return api.lire<DonneesEntreprise>("/parametres/configuration/");
+  return api.lire<DonneesEntreprise>("/parametres/configuration/").then((r) => {
+    synchroniserCouleurLocale(r.couleur_primaire);
+    return r;
+  });
 }
 
 /**
@@ -183,12 +203,14 @@ export function enregistrerEntreprise(
       }
     }
     return api.modifier<ReponseEntreprise>("/parametres/configuration/", formData).then((r) => {
+      synchroniserCouleurLocale(r.couleur_primaire);
       signalerEntrepriseModifiee();
       return r;
     });
   }
 
   return api.modifier<ReponseEntreprise>("/parametres/configuration/", charge).then((r) => {
+    synchroniserCouleurLocale(r.couleur_primaire);
     signalerEntrepriseModifiee();
     return r;
   });

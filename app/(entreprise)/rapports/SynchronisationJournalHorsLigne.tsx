@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CloudOff, CloudUpload, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, CloudOff, CloudUpload, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -39,6 +39,7 @@ function abonnerReseau(rappel: () => void): () => void {
  */
 export function SynchronisationJournalHorsLigne() {
   const t = useTranslations("journal.synchronisation");
+  const tUi = useTranslations("uiGenerique");
   const cache = useQueryClient();
   const enLigne = useSyncExternalStore(
     abonnerReseau,
@@ -49,6 +50,8 @@ export function SynchronisationJournalHorsLigne() {
 
   const [taches, setTaches] = useState<TacheSyncJournal[]>([]);
   const [enCours, setEnCours] = useState(false);
+  const [attenteMasqueePour, setAttenteMasqueePour] = useState<number | null>(null);
+  const [conflitsMasques, setConflitsMasques] = useState<Record<string, boolean>>({});
 
   const rafraichirListe = useCallback(async () => {
     const liste = await listerFileSyncJournal(utilisateurId);
@@ -108,14 +111,17 @@ export function SynchronisationJournalHorsLigne() {
     };
   }, [enLigne, lancerSync, rafraichirListe, utilisateurId]);
 
-  if (taches.length === 0) return null;
-
   const enAttente = taches.filter((item) => item.statut !== "CONFLIT_A_RESOUDRE");
-  const conflits = taches.filter((item) => item.statut === "CONFLIT_A_RESOUDRE");
+  const conflits = taches.filter(
+    (item) => item.statut === "CONFLIT_A_RESOUDRE" && !conflitsMasques[item.cle],
+  );
+  const afficherAttente = enAttente.length > 0 && attenteMasqueePour !== enAttente.length;
+
+  if (!afficherAttente && conflits.length === 0) return null;
 
   return (
     <section aria-label={t("aria")} className="mb-4 flex flex-col gap-2">
-      {enAttente.length > 0 && (
+      {afficherAttente && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-cadre border border-avertissement/35 bg-avertissement-fond px-4 py-2.5 text-sm">
           <div className="flex min-w-0 items-center gap-2.5">
             {enCours ? (
@@ -133,12 +139,24 @@ export function SynchronisationJournalHorsLigne() {
                   : t("enAttenteHorsLigne", { n: enAttente.length })}
             </span>
           </div>
-          {enLigne && !enCours && (
-            <Button type="button" size="sm" variant="outline" onClick={() => void lancerSync()}>
-              <RefreshCw aria-hidden="true" />
-              {t("synchroniser")}
+          <div className="flex items-center gap-1.5">
+            {enLigne && !enCours && (
+              <Button type="button" size="sm" variant="outline" onClick={() => void lancerSync()}>
+                <RefreshCw aria-hidden="true" />
+                {t("synchroniser")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={tUi("fermer")}
+              onClick={() => setAttenteMasqueePour(enAttente.length)}
+              className="text-avertissement/80 hover:bg-black/5 hover:text-avertissement"
+            >
+              <X className="size-4" aria-hidden="true" />
             </Button>
-          )}
+          </div>
         </div>
       )}
 
@@ -177,6 +195,16 @@ export function SynchronisationJournalHorsLigne() {
               className="text-neutral-600 hover:text-erreur"
             >
               <Trash2 aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={tUi("fermer")}
+              onClick={() => setConflitsMasques((prev) => ({ ...prev, [tache.cle]: true }))}
+              className="text-erreur/80 hover:bg-black/5 hover:text-erreur"
+            >
+              <X className="size-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

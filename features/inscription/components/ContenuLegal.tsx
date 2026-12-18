@@ -1,6 +1,9 @@
 "use client";
 
+import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export type DocumentLegal = "cgu" | "confidentialite";
 
@@ -18,9 +21,10 @@ export function ContenuLegal({ document }: { document: DocumentLegal }) {
 
   return (
     <div className="flex flex-col gap-5 text-sm leading-relaxed text-neutral-700">
-      <div className="rounded-cadre border border-avertissement-bord bg-avertissement-fond px-4 py-3 text-xs leading-relaxed text-avertissement-texte">
-        {t(`${document}.bandeauProvisoire`)}
-      </div>
+      <Alert variant="avertissement" className="text-xs leading-relaxed">
+        <AlertTriangle aria-hidden="true" />
+        <AlertDescription>{t(`${document}.bandeauProvisoire`)}</AlertDescription>
+      </Alert>
 
       <p className="text-neutral-600">{t(`${document}.introduction`)}</p>
 

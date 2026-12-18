@@ -35,6 +35,7 @@ export function OngletReceptionsJournal({
   sousVueInitiale?: "brv" | "flux" | "mouvements";
 }) {
   const t = useTranslations("stocks.receptionsJournal");
+  const tDt = useTranslations("dataTable");
   const { donnees, gestes, gestesDe, voirMontants, libelleArticle } = useStock();
   const ecrire = useEcriture();
 
@@ -98,6 +99,11 @@ export function OngletReceptionsJournal({
             libelle={t("rechercheLabel")}
             placeholder={t("recherchePlaceholder")}
           />
+          {recherche.trim() !== "" && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+              {tDt("reinitialiserFiltres")}
+            </Button>
+          )}
           {gestes.saisirAchatDirect && (
             <Button type="button" size="sm" onClick={() => setTiroirAchat(true)}>
               <ShoppingBag aria-hidden="true" />
@@ -119,7 +125,12 @@ export function OngletReceptionsJournal({
       </div>
 
       {sousVue === "brv" && <OngletReceptions recherche={recherche} />}
-      {sousVue === "mouvements" && <OngletMouvements recherche={recherche} />}
+      {sousVue === "mouvements" && (
+        <OngletMouvements
+          recherche={recherche}
+          onReinitialiserRecherche={() => setRecherche("")}
+        />
+      )}
 
       {sousVue === "flux" && (
         <div className="flex flex-col gap-6">

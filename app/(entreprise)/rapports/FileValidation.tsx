@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/tableau-liste";
 import {
   CRITERES_VALIDATION_INITIAUX,
+  CRITERES_VALIDATION_TOUT_AFFICHER,
   codesLots,
   criteresValidationActifs,
   filtrerCircuitValidation,
@@ -224,7 +225,7 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
         cleLigne={(ligne) => ligne.entree.id}
         messageVide={actifs ? t("aucunResultat") : t("aucuneLigne")}
         filtresActifs={actifs}
-        onReinitialiser={() => setCriteres(CRITERES_VALIDATION_INITIAUX)}
+        onReinitialiser={() => setCriteres(CRITERES_VALIDATION_TOUT_AFFICHER)}
         cleCriteres={`${criteres.recherche}|${criteres.projetId}|${criteres.filtre}`}
         exporter={exporter}
         outils={

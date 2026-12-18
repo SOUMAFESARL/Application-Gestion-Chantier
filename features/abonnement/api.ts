@@ -49,6 +49,7 @@ export interface Abonnement {
   cycle?: CycleFacturation | string | null;
   projets_utilises?: number | null;
   sieges_occupes?: number | null;
+  stockage_utilise_octets?: number | null;
   stockage_utilise_mo?: number | null;
 }
 

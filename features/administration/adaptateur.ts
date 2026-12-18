@@ -1114,8 +1114,8 @@ export async function listerJournalPlateforme(
   signal?: AbortSignal,
 ): Promise<PageJournalPlateforme> {
   const parametres: Record<string, string | number> = {
-    du: filtres.du,
-    au: filtres.au,
+    ...(filtres.du ? { du: filtres.du } : {}),
+    ...(filtres.au ? { au: filtres.au } : {}),
     ...(filtres.agentId ? { utilisateur_id: filtres.agentId } : {}),
     ...(filtres.entrepriseId ? { entreprise_id: filtres.entrepriseId } : {}),
     ...(filtres.action ? { action: filtres.action } : {}),

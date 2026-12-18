@@ -22,6 +22,7 @@ import { useForm, useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { lireProfilLocal } from "@/features/auth/api";
@@ -637,16 +638,13 @@ export function FormulaireRapport({
         </div>
 
         {preparation.rapport?.statut === "REJETE" && preparation.rapport.commentaireRejet && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-cadre border border-erreur bg-erreur-fond p-4 text-sm text-erreur"
-          >
-            <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div className="flex flex-col gap-1">
-              <span className="font-semibold">{t("rejet.titre")}</span>
-              <span className="text-neutral-800">{preparation.rapport.commentaireRejet}</span>
-            </div>
-          </div>
+          <Alert variant="erreur">
+            <Undo2 aria-hidden="true" />
+            <AlertTitle>{t("rejet.titre")}</AlertTitle>
+            <AlertDescription className="text-neutral-800">
+              {preparation.rapport.commentaireRejet}
+            </AlertDescription>
+          </Alert>
         )}
 
         <EtapeGuidee
@@ -694,6 +692,7 @@ export function FormulaireRapport({
         <EtapeGuidee {...rubrique("materiels")} {...propsEtape("materiels")}>
           {sections.includes("EQUIPEMENTS") ? (
             <SectionEquipements
+              equipementsParc={preparation.equipementsParc}
               alertes={alertes}
               enLigne={enLigne}
               onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
@@ -704,9 +703,23 @@ export function FormulaireRapport({
         </EtapeGuidee>
 
         <EtapeGuidee {...rubrique("materiaux")} {...propsEtape("materiaux")}>
-          {sections.includes("LIVRAISONS") && <SectionLivraisons materiaux={preparation.materiaux} />}
+          {sections.includes("LIVRAISONS") && (
+            <SectionLivraisons
+              materiaux={
+                preparation.catalogueArticles?.length > 0
+                  ? preparation.catalogueArticles
+                  : preparation.materiaux
+              }
+            />
+          )}
           {sections.includes("MATERIAUX") && <SectionMateriaux materiaux={preparation.materiaux} />}
-          <SectionBesoins materiaux={preparation.materiaux} />
+          <SectionBesoins
+            materiaux={
+              preparation.catalogueArticles?.length > 0
+                ? preparation.catalogueArticles
+                : preparation.materiaux
+            }
+          />
         </EtapeGuidee>
 
         <EtapeGuidee {...rubrique("evenements")} {...propsEtape("evenements")}>
