@@ -177,9 +177,11 @@ export const PERMISSIONS_GENERALES_GED = ["ged.lire", "ged.telecharger"] as cons
 
 export const CATEGORIES_GED = [
   "plans",
+  "etudes_visas",
   "contrats",
   "rapports",
   "pv",
+  "qualite_hse",
   "administratif",
   "photos",
   "divers",
@@ -216,7 +218,7 @@ export function grouperPermissionsGed(permissions: PermissionCatalogue[]): {
 
   for (const perm of permissions) {
     const code = perm.code.toLowerCase();
-    const correspondance = /^ged\.(voir|deposer|supprimer)_([a-z]+)$/.exec(code);
+    const correspondance = /^ged\.(voir|deposer|supprimer)_([a-z_]+)$/.exec(code);
     if (!correspondance) {
       generales.push(perm);
       continue;

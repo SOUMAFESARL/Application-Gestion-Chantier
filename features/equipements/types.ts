@@ -1,3 +1,6 @@
+export const TYPES_EQUIPEMENT_PARC = ["ENGIN", "MATERIEL"] as const;
+export type TypeEquipementParc = (typeof TYPES_EQUIPEMENT_PARC)[number];
+
 export const TYPES_DETENTION_EQUIPEMENT = ["PROPRE", "LOCATION"] as const;
 export type TypeDetentionEquipement = (typeof TYPES_DETENTION_EQUIPEMENT)[number];
 
@@ -39,6 +42,7 @@ export interface InterventionEquipement {
 export interface EquipementParc {
   id: string;
   code: string;
+  typeEquipement: TypeEquipementParc;
   designation: string;
   categorie: string;
   immatriculationSerie: string;
@@ -65,6 +69,7 @@ export interface EtatParcEquipements {
 
 export interface DemandeEquipement {
   code: string;
+  typeEquipement?: TypeEquipementParc;
   designation: string;
   categorie?: string;
   immatriculationSerie?: string;
@@ -99,6 +104,7 @@ export interface DemandeIntervention {
 
 export interface CriteresEquipements {
   recherche: string;
+  typeEquipement: TypeEquipementParc | "";
   statut: StatutEquipementParc | "";
   detention: TypeDetentionEquipement | "";
   projetId: string;

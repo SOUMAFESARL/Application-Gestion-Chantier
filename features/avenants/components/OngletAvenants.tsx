@@ -835,7 +835,6 @@ function TiroirAvenant({
                 </span>
               </span>
               <SelecteurDate
-                largeur="pleine"
                 valeur={date}
                 onChange={setDate}
                 placeholder={tCreationProjet("champDateChoisir")}

@@ -1046,7 +1046,12 @@ interface ChargeSaisie {
     localisation: string;
     observation: string;
   }[];
-  materiaux: { designation: string; quantite_consommee: number | null; unite: string }[];
+  materiaux: {
+    article_id?: string | null;
+    designation: string;
+    quantite_consommee: number | null;
+    unite: string;
+  }[];
   livraisons: {
     fournisseur: string;
     designation: string;
@@ -1059,6 +1064,7 @@ interface ChargeSaisie {
   }[];
   besoins: {
     nature: "RUPTURE" | "URGENT";
+    article_id?: string | null;
     designation: string;
     quantite: number | null;
     unite: string;
@@ -1066,6 +1072,8 @@ interface ChargeSaisie {
   }[];
   equipements: {
     cle: string;
+    equipement_id?: string | null;
+    hors_parc?: boolean;
     designation: string;
     reference: string;
     propriete: ProprieteEquipement | "";
@@ -1200,13 +1208,38 @@ interface ChargePreparation {
   }[];
   materiaux: {
     materiau_id: string;
+    code?: string;
     designation: string;
+    categorie?: string;
     unite: string;
     stock_debut: number;
     seuil_alerte: number;
   }[];
+  catalogue_articles?: {
+    materiau_id: string;
+    code?: string;
+    designation: string;
+    categorie?: string;
+    unite: string;
+    stock_debut: number;
+    seuil_alerte: number;
+  }[];
+  equipements_parc?: {
+    equipement_id: string;
+    code: string;
+    designation: string;
+    type_equipement: string;
+    categorie?: string;
+    propriete: ProprieteEquipement;
+    statut: string;
+    projet_actuel_id?: string | null;
+    projet_actuel_nom?: string;
+    est_affecte_ici: boolean;
+  }[];
   reprises: {
     equipements: {
+      equipement_id?: string | null;
+      hors_parc?: boolean;
       designation: string;
       reference: string;
       propriete: ProprieteEquipement | "";
@@ -1276,6 +1309,7 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
       observation: ligne.observation,
     })),
     materiaux: saisie.materiaux.map((ligne) => ({
+      article_id: ligne.articleId || null,
       designation: ligne.designation,
       quantite_consommee: ligne.quantite,
       unite: ligne.unite,
@@ -1292,6 +1326,7 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
     })),
     besoins: saisie.besoins.map((besoin) => ({
       nature: besoin.nature,
+      article_id: besoin.articleId || null,
       designation: besoin.designation,
       quantite: besoin.quantite,
       unite: besoin.unite,
@@ -1299,6 +1334,8 @@ function versChargeSaisie(saisie: SaisieRapport): ChargeSaisie {
     })),
     equipements: saisie.equipements.map((ligne) => ({
       cle: ligne.cle,
+      equipement_id: ligne.horsParc ? null : (ligne.equipementId || null),
+      hors_parc: Boolean(ligne.horsParc),
       designation: ligne.designation,
       reference: ligne.reference,
       propriete: ligne.propriete,
@@ -1400,6 +1437,7 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
       observation: ligne.observation ?? "",
     })),
     materiaux: (charge.materiaux ?? []).map((ligne) => ({
+      articleId: ligne.article_id ?? null,
       designation: ligne.designation ?? "",
       quantite: ligne.quantite_consommee ?? null,
       unite: ligne.unite ?? "",
@@ -1416,6 +1454,7 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
     })),
     besoins: (charge.besoins ?? []).map((besoin) => ({
       nature: besoin.nature,
+      articleId: besoin.article_id ?? null,
       designation: besoin.designation ?? "",
       quantite: besoin.quantite ?? null,
       unite: besoin.unite ?? "",
@@ -1423,6 +1462,8 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
     })),
     equipements: (charge.equipements ?? []).map((ligne, index) => ({
       cle: ligne.cle || `eq-${index}`,
+      equipementId: ligne.equipement_id ?? null,
+      horsParc: Boolean(ligne.hors_parc),
       designation: ligne.designation ?? "",
       reference: ligne.reference ?? "",
       propriete: ligne.propriete ?? "",
@@ -1563,13 +1604,38 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
     })),
     materiaux: charge.materiaux.map((materiau) => ({
       materiauId: materiau.materiau_id,
+      code: materiau.code ?? "",
       designation: materiau.designation,
+      categorie: materiau.categorie ?? "",
       unite: materiau.unite,
       stockDebut: materiau.stock_debut,
       seuilAlerte: materiau.seuil_alerte,
     })),
+    catalogueArticles: (charge.catalogue_articles ?? charge.materiaux).map((materiau) => ({
+      materiauId: materiau.materiau_id,
+      code: materiau.code ?? "",
+      designation: materiau.designation,
+      categorie: materiau.categorie ?? "",
+      unite: materiau.unite,
+      stockDebut: materiau.stock_debut,
+      seuilAlerte: materiau.seuil_alerte,
+    })),
+    equipementsParc: (charge.equipements_parc ?? []).map((eq) => ({
+      equipementId: eq.equipement_id,
+      code: eq.code,
+      designation: eq.designation,
+      typeEquipement: eq.type_equipement === "MATERIEL" ? "MATERIEL" : "ENGIN",
+      categorie: eq.categorie ?? "",
+      propriete: eq.propriete,
+      statut: eq.statut,
+      projetActuelId: eq.projet_actuel_id ?? null,
+      projetActuelNom: eq.projet_actuel_nom ?? "",
+      estAffecteIci: Boolean(eq.est_affecte_ici),
+    })),
     reprises: {
       equipements: (charge.reprises.equipements ?? []).map((equipement) => ({
+        equipementId: equipement.equipement_id ?? null,
+        horsParc: Boolean(equipement.hors_parc),
         designation: equipement.designation,
         reference: equipement.reference,
         propriete: equipement.propriete,

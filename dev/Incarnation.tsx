@@ -193,7 +193,7 @@ export function IncarnationBarreHaut({
 
   return (
     <>
-      <span className="inline-flex items-center gap-1 rounded-full border border-avertissement/30 bg-avertissement-fond py-1 pr-1 pl-1 text-xs font-medium text-neutral-900">
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-avertissement/30 bg-avertissement-fond py-1 pr-1 pl-1 text-xs font-medium text-neutral-900">
         <button
           type="button"
           onClick={() => setOuverte(true)}
@@ -201,7 +201,7 @@ export function IncarnationBarreHaut({
           className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent py-0.5 pr-1 pl-2 text-xs font-medium text-neutral-900 hover:text-primary-600"
         >
           <FlaskConical size={14} aria-hidden="true" className="shrink-0 text-avertissement" />
-          <span className="max-w-56 truncate">
+          <span className="max-w-28 truncate sm:max-w-56">
             Test : {incarnation.roleLibelle}
             {incarnation.personne ? ` · ${incarnation.personne}` : ""}
           </span>
@@ -212,7 +212,8 @@ export function IncarnationBarreHaut({
           className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-0 bg-neutral-0 px-2 py-0.5 text-xs font-medium text-neutral-700 hover:text-primary-600"
         >
           <Undo2 size={12} aria-hidden="true" />
-          Revenir au DG
+          <span className="hidden sm:inline">Revenir au DG</span>
+          <span className="sm:hidden">DG</span>
         </button>
       </span>
       {modale}

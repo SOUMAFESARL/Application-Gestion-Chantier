@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { RechercheTableau } from "@/components/ui/tableau-liste";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ export function OngletAppros({
   sousVueInitiale?: "demandes" | "commandes";
 }) {
   const t = useTranslations("stocks.appros");
+  const tDt = useTranslations("dataTable");
   const { gestes } = useStock();
   const [sousVue, setSousVue] = useState<"demandes" | "commandes">(
     gestes.voirDemandes ? sousVueInitiale : "commandes",
@@ -53,12 +55,19 @@ export function OngletAppros({
           ))}
         </div>
 
-        <RechercheTableau
-          valeur={recherche}
-          onChangement={setRecherche}
-          libelle={t("rechercheLabel")}
-          placeholder={t("recherchePlaceholder")}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <RechercheTableau
+            valeur={recherche}
+            onChangement={setRecherche}
+            libelle={t("rechercheLabel")}
+            placeholder={t("recherchePlaceholder")}
+          />
+          {recherche.trim() !== "" && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+              {tDt("reinitialiserFiltres")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {sousVue === "demandes" && gestes.voirDemandes ? (

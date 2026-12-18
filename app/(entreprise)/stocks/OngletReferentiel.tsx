@@ -86,6 +86,7 @@ const FORM_ARTICLE = "form-article-catalogue";
 
 export function OngletReferentiel() {
   const t = useTranslations("stocks.referentiel");
+  const tDt = useTranslations("dataTable");
   const libelles = useLibellesArticle();
   const { donnees, gestes, voirMontants } = useStock();
   const ecrire = useEcriture();
@@ -293,6 +294,11 @@ export function OngletReferentiel() {
                 libelle={t("rechercheLabel")}
                 placeholder={t("recherchePlaceholder")}
               />
+              {recherche.trim() !== "" && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+                  {tDt("reinitialiserFiltres")}
+                </Button>
+              )}
               {gestes.gererReferentiel && (
                 <Button
                   type="button"

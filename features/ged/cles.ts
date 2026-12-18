@@ -42,3 +42,19 @@ export function clePartagesDocumentGed(documentId: string) {
 export function clePartagePublicGed(jeton: string) {
   return ["ged", "public", "partages", jeton] as const;
 }
+
+/** Préfixe pour invalider toutes les statistiques et jauges de stockage GED. */
+export const CLE_TOUTES_STATISTIQUES_GED = ["ged", "statistiques"] as const;
+
+/** Compteurs par catégorie et usage de stockage pour un périmètre filtré. */
+export function cleStatistiquesGed(parametres?: Record<string, unknown>) {
+  return ["ged", "statistiques", parametres ?? {}] as const;
+}
+
+/** Préfixe pour invalider la liste consolidée des liens de partage actifs. */
+export const CLE_TOUS_PARTAGES_GLOBAUX_GED = ["ged", "partages-globaux"] as const;
+
+/** Liste consolidée des liens de partage externe de l'entreprise. */
+export function clePartagesGlobauxGed(parametres?: Record<string, unknown>) {
+  return ["ged", "partages-globaux", parametres ?? {}] as const;
+}

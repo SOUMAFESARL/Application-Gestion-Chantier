@@ -2,8 +2,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Star } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge, TiroirFormulaire } from "@/components/ui";
@@ -17,6 +18,7 @@ import { ErreurApi } from "@/lib/api";
 import { ajouterVersionDocumentGed } from "../adaptateur";
 import {
   CLE_TOUTES_LISTES_DOCUMENTS_GED,
+  CLE_TOUTES_STATISTIQUES_GED,
   cleDetailDocumentGed,
   cleHistoriqueDocumentGed,
   cleVersionsDocumentGed,
@@ -24,6 +26,7 @@ import {
 import { acceptFichiersPourCategorie, validerFichierGed } from "../regles";
 import type { DocumentGed, VersionDocumentGed } from "../types";
 import { LONGUEUR_MAX_COMMENTAIRE_VERSION, schemaNouvelleVersion } from "../validations";
+import { BarreProgressionEnvoi } from "./BarreProgressionEnvoi";
 
 interface Props {
   ouverte: boolean;
@@ -47,15 +50,45 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
   const [estReference, setEstReference] = useState(() => document?.estReference ?? false);
   const [erreursChamps, setErreursChamps] = useState<Record<string, string>>({});
   const [erreurGlobale, setErreurGlobale] = useState<string | null>(null);
+  const [quotaAtteint, setQuotaAtteint] = useState(false);
+  const [progression, setProgression] = useState<{
+    octetsEnvoyes: number;
+    octetsTotaux: number;
+    pourcentage: number;
+    debutMs: number;
+  } | null>(null);
+  const controleurRef = useRef<AbortController | null>(null);
 
   const mutation = useMutation({
     mutationFn: async (saisie: { fichier: File; commentaire: string; estReference: boolean }) => {
       if (!document) throw new Error("document");
-      return ajouterVersionDocumentGed(document.id, saisie);
+      const controleur = new AbortController();
+      controleurRef.current = controleur;
+      const debutMs = Date.now();
+      setQuotaAtteint(false);
+      setProgression({
+        octetsEnvoyes: 0,
+        octetsTotaux: saisie.fichier.size,
+        pourcentage: 0,
+        debutMs,
+      });
+      return ajouterVersionDocumentGed(document.id, saisie, {
+        signal: controleur.signal,
+        onProgression: (p) =>
+          setProgression({
+            octetsEnvoyes: p.octetsEnvoyes,
+            octetsTotaux: p.octetsTotaux || saisie.fichier.size,
+            pourcentage: p.pourcentage,
+            debutMs,
+          }),
+      });
     },
     onSuccess: (versionCreee) => {
+      controleurRef.current = null;
+      setProgression(null);
       if (document) {
         void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_STATISTIQUES_GED });
         void clientRequetes.invalidateQueries({ queryKey: cleDetailDocumentGed(document.id) });
         void clientRequetes.invalidateQueries({ queryKey: cleVersionsDocumentGed(document.id) });
         void clientRequetes.invalidateQueries({ queryKey: cleHistoriqueDocumentGed(document.id) });
@@ -70,7 +103,22 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
       onFermer();
     },
     onError: (erreur) => {
+      controleurRef.current = null;
+      setProgression(null);
+      if (erreur instanceof DOMException && erreur.name === "AbortError") {
+        toast.info(t("nouvelleVersion.envoiAnnule"));
+        return;
+      }
       if (erreur instanceof ErreurApi) {
+        if (erreur.code === "quota_stockage_atteint") {
+          setQuotaAtteint(true);
+          setErreurGlobale(t("erreurs.quotaStockageAtteint"));
+          return;
+        }
+        if (erreur.code === "projet_clos_lecture_seule") {
+          setErreurGlobale(t("erreurs.projetClosLectureSeule"));
+          return;
+        }
         if (Object.keys(erreur.erreursParChamp).length > 0) {
           setErreursChamps(erreur.erreursParChamp);
         }
@@ -172,10 +220,31 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
           </div>
 
           {erreurGlobale && (
-            <Alert variant="erreur">
+            <Alert variant="erreur" fermable={false}>
               <AlertCircle aria-hidden="true" />
-              <AlertDescription>{erreurGlobale}</AlertDescription>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{erreurGlobale}</span>
+                {quotaAtteint && (
+                  <Link
+                    href="/abonnement?onglet=changer"
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    {t("stockage.augmenterOffre")}
+                  </Link>
+                )}
+              </AlertDescription>
             </Alert>
+          )}
+
+          {progression && (
+            <BarreProgressionEnvoi
+              octetsEnvoyes={progression.octetsEnvoyes}
+              octetsTotaux={progression.octetsTotaux}
+              pourcentage={progression.pourcentage}
+              debutMs={progression.debutMs}
+              libelleAnnuler={t("nouvelleVersion.annulerEnvoi")}
+              onAnnuler={() => controleurRef.current?.abort()}
+            />
           )}
 
         <div className="flex flex-col gap-1.5">
@@ -198,7 +267,11 @@ export function ModaleNouvelleVersion({ ouverte, document, onFermer, onSucces }:
             accept={acceptFichiersPourCategorie(categorieDoc)}
             refuser={refuserFichier}
             consigne={
-              categorieDoc === "PLANS" ? t("depot.consigneFichierPlans") : t("depot.consigneFichier")
+              categorieDoc === "PLANS"
+                ? t("depot.consigneFichierPlans")
+                : categorieDoc === "ETUDES_VISAS"
+                  ? t("depot.consigneFichierEtudes")
+                  : t("depot.consigneFichier")
             }
             disabled={mutation.isPending}
             aria-invalid={Boolean(erreursChamps.fichier)}

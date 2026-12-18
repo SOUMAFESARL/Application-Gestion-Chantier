@@ -706,7 +706,6 @@ export function TiroirCreationProjet({
                     <FormLabel>{t("champDateDebut")}</FormLabel>
                     <FormControl>
                       <SelecteurDate
-                        largeur="pleine"
                         valeur={field.value}
                         onChange={(valeur) => {
                           field.onChange(valeur);
@@ -733,7 +732,6 @@ export function TiroirCreationProjet({
                     <FormLabel>{t("champDateFin")}</FormLabel>
                     <FormControl>
                       <SelecteurDate
-                        largeur="pleine"
                         valeur={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
@@ -1156,7 +1154,6 @@ export function TiroirCreationProjet({
                       valeur={field.value}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      largeur="demi"
                       placeholder={t("champDateChoisir")}
                       disabled={enCours}
                     />

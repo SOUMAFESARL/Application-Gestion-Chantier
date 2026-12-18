@@ -1,17 +1,42 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Check, CheckCircle2, Clock, Copy, ExternalLink, Info, Link2, Share2, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  Link2Off,
+  LoaderCircle,
+  MessageSquareShare,
+  Share2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatVide, TiroirFormulaire } from "@/components/ui";
+import { Badge, EtatChargement, EtatVide } from "@/components/ui";
 import type { VarianteBadge } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ChampFormulaire } from "@/components/ui/champ-formulaire";
+import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { ErreurApi } from "@/lib/api";
 import { formaterDateHeure } from "@/lib/format";
@@ -21,25 +46,32 @@ import {
   listerPartagesDocumentGed,
   revoquerPartageDocumentGed,
 } from "../adaptateur";
-import { cleHistoriqueDocumentGed, clePartagesDocumentGed } from "../cles";
+import {
+  CLE_TOUS_PARTAGES_GLOBAUX_GED,
+  CLE_TOUTES_LISTES_DOCUMENTS_GED,
+  CLE_TOUTES_STATISTIQUES_GED,
+  cleDetailDocumentGed,
+  cleHistoriqueDocumentGed,
+  clePartagesDocumentGed,
+} from "../cles";
 import {
   DUREE_PARTAGE_HEURES,
+  DUREES_PARTAGE_HEURES_GED,
   estApiGedIndisponible,
   statutLienPartage,
   urlCompletePartage,
 } from "../regles";
-import type { DocumentGed, LienPartageGed, StatutLienPartageGed } from "../types";
+import type {
+  DocumentGed,
+  DureePartageHeuresGed,
+  LienPartageGed,
+  StatutLienPartageGed,
+} from "../types";
 import {
   LONGUEUR_MAX_DESTINATAIRE_PARTAGE,
   LONGUEUR_MAX_NOTE_PARTAGE,
   schemaPartageExterne,
 } from "../validations";
-
-const VARIANTE_STATUT: Record<StatutLienPartageGed, VarianteBadge> = {
-  actif: "succes",
-  expire: "neutre",
-  revoque: "erreur",
-};
 
 interface Props {
   ouverte: boolean;
@@ -47,12 +79,15 @@ interface Props {
   onFermer: () => void;
 }
 
+const BADGE_STATUT_PARTAGE: Record<StatutLienPartageGed, VarianteBadge> = {
+  actif: "succes",
+  expire: "neutre",
+  revoque: "erreur",
+};
+
 /**
- * Modale de partage externe temporaire (72 h) d'un document GED.
- *
- * Permet de générer un lien public sans compte, de le copier en un clic, de
- * consulter les liens existants (statut, expiration, consultations) et de les
- * révoquer immédiatement.
+ * Tiroir de partage externe temporaire (24 h, 72 h ou 7 j) avec copie de lien/message
+ * et confirmation explicite (AlertDialog) avant révocation d'un accès actif.
  */
 export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
   const t = useTranslations("ged");
@@ -60,11 +95,12 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
 
   const [destinataire, setDestinataire] = useState("");
   const [note, setNote] = useState("");
+  const [dureeHeures, setDureeHeures] = useState<DureePartageHeuresGed>(DUREE_PARTAGE_HEURES);
+  const [lienGenere, setLienGenere] = useState<LienPartageGed | null>(null);
+  const [idCopie, setIdCopie] = useState<string | null>(null);
+  const [partageARevoquer, setPartageARevoquer] = useState<LienPartageGed | null>(null);
   const [erreursChamps, setErreursChamps] = useState<Record<string, string>>({});
-  const [erreurCreation, setErreurCreation] = useState<string | null>(null);
-  const [dernierLienCree, setDernierLienCree] = useState<LienPartageGed | null>(null);
-  const [copieId, setCopieId] = useState<string | null>(null);
-  const [revocationEnCoursId, setRevocationEnCoursId] = useState<string | null>(null);
+  const [erreurGlobale, setErreurGlobale] = useState<string | null>(null);
 
   const documentId = document?.id ?? "";
 
@@ -72,323 +108,426 @@ export function ModalePartageExterne({ ouverte, document, onFermer }: Props) {
     queryKey: clePartagesDocumentGed(documentId),
     queryFn: ({ signal }) => listerPartagesDocumentGed(documentId, signal),
     enabled: ouverte && Boolean(documentId),
+    retry: false,
   });
 
   const mutationCreation = useMutation({
-    mutationFn: (saisie: { destinataire: string; note: string }) =>
-      creerPartageDocumentGed(documentId, saisie),
-    onSuccess: (lienCree) => {
-      setDernierLienCree(lienCree);
+    mutationFn: async (donnees: {
+      destinataire: string;
+      note: string;
+      dureeHeures: DureePartageHeuresGed;
+    }) => {
+      if (!document) throw new Error("document");
+      return creerPartageDocumentGed(document.id, donnees);
+    },
+    onSuccess: (cree) => {
+      setLienGenere(cree);
       setDestinataire("");
       setNote("");
-      setErreurCreation(null);
-      void clientRequetes.invalidateQueries({ queryKey: clePartagesDocumentGed(documentId) });
-      void clientRequetes.invalidateQueries({ queryKey: cleHistoriqueDocumentGed(documentId) });
+      setErreursChamps({});
+      setErreurGlobale(null);
+      if (document) {
+        void clientRequetes.invalidateQueries({ queryKey: clePartagesDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: cleHistoriqueDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: cleDetailDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_STATISTIQUES_GED });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUS_PARTAGES_GLOBAUX_GED });
+      }
       toast.success(t("partage.succesCreation"));
     },
     onError: (erreur) => {
       if (erreur instanceof ErreurApi) {
-        setErreurCreation(erreur.message);
+        if (erreur.code === "projet_clos_lecture_seule") {
+          setErreurGlobale(t("erreurs.projetClosLectureSeule"));
+          return;
+        }
+        setErreurGlobale(erreur.message);
         return;
       }
-      setErreurCreation(t("erreurs.partageEchoue"));
+      setErreurGlobale(t("erreurs.partageEchoue"));
     },
   });
 
   const mutationRevocation = useMutation({
     mutationFn: (partageId: string) => revoquerPartageDocumentGed(partageId),
-    onMutate: (partageId) => {
-      setRevocationEnCoursId(partageId);
-    },
-    onSuccess: (_data, partageId) => {
-      if (dernierLienCree?.id === partageId) {
-        setDernierLienCree(null);
+    onSuccess: () => {
+      setPartageARevoquer(null);
+      if (document) {
+        void clientRequetes.invalidateQueries({ queryKey: clePartagesDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: cleHistoriqueDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: cleDetailDocumentGed(document.id) });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUTES_STATISTIQUES_GED });
+        void clientRequetes.invalidateQueries({ queryKey: CLE_TOUS_PARTAGES_GLOBAUX_GED });
       }
-      void clientRequetes.invalidateQueries({ queryKey: clePartagesDocumentGed(documentId) });
-      void clientRequetes.invalidateQueries({ queryKey: cleHistoriqueDocumentGed(documentId) });
       toast.success(t("partage.succesRevocation"));
     },
     onError: (erreur) => {
-      toast.error(erreur instanceof ErreurApi ? erreur.message : t("erreurs.revocationEchouee"));
-    },
-    onSettled: () => {
-      setRevocationEnCoursId(null);
+      setErreurGlobale(
+        erreur instanceof ErreurApi ? erreur.message : t("erreurs.revocationEchouee"),
+      );
     },
   });
 
   if (!document) return null;
 
-  const origineNavigateur = typeof window !== "undefined" ? window.location.origin : "";
+  const origine = typeof window !== "undefined" ? window.location.origin : "";
+  const partages = requetePartages.data ?? [];
+  const projetClos = document.projetModifiable === false;
 
-  async function copierUrl(partage: LienPartageGed) {
-    const url = urlCompletePartage(partage.urlPublique, origineNavigateur);
+  async function copierTexte(texte: string, idMarqueur: string, messageToast: string) {
     try {
-      await navigator.clipboard.writeText(url);
-      setCopieId(partage.id);
-      toast.success(t("partage.lienCopie"));
-      window.setTimeout(() => {
-        setCopieId((courant) => (courant === partage.id ? null : courant));
-      }, 2500);
+      await navigator.clipboard.writeText(texte);
+      setIdCopie(idMarqueur);
+      toast.success(messageToast);
+      window.setTimeout(() => setIdCopie((actuel) => (actuel === idMarqueur ? null : actuel)), 2000);
     } catch {
       toast.error(t("partage.erreurCopie"));
     }
   }
 
+  function copierLien(partage: LienPartageGed) {
+    const url = urlCompletePartage(partage.urlPublique, origine);
+    void copierTexte(url, partage.id, t("partage.lienCopie"));
+  }
+
+  function copierMessage(partage: LienPartageGed) {
+    if (!document) return;
+    const url = urlCompletePartage(partage.urlPublique, origine);
+    const dest = partage.destinataire ? ` ${partage.destinataire}` : "";
+    const message = t("partage.modeleMessage", {
+      destinataire: dest,
+      nom: document.nom,
+      projet: document.projetNom || document.projetReference,
+      expiration: formaterDateHeure(partage.expireLe),
+      lien: url,
+    });
+    void copierTexte(message, `${partage.id}-msg`, t("partage.messageCopie"));
+  }
+
   function soumettre(evenement: React.FormEvent<HTMLFormElement>) {
     evenement.preventDefault();
-    setErreurCreation(null);
+    setErreurGlobale(null);
 
     const schema = schemaPartageExterne({
       destinataireTropLong: t("validation.champTropLong", {
         max: LONGUEUR_MAX_DESTINATAIRE_PARTAGE,
       }),
-      noteTropLongue: t("validation.champTropLong", { max: LONGUEUR_MAX_NOTE_PARTAGE }),
+      noteTropLongue: t("validation.champTropLong", {
+        max: LONGUEUR_MAX_NOTE_PARTAGE,
+      }),
     });
 
     const analyse = schema.safeParse({ destinataire, note });
     if (!analyse.success) {
-      const erreurs: Record<string, string> = {};
+      const parChamp: Record<string, string> = {};
       for (const issue of analyse.error.issues) {
         const cle = String(issue.path[0] ?? "");
-        if (cle && !erreurs[cle]) erreurs[cle] = issue.message;
+        if (cle && !parChamp[cle]) parChamp[cle] = issue.message;
       }
-      setErreursChamps(erreurs);
+      setErreursChamps(parChamp);
       return;
     }
 
     setErreursChamps({});
-    mutationCreation.mutate(analyse.data);
+    mutationCreation.mutate({
+      destinataire: analyse.data.destinataire,
+      note: analyse.data.note,
+      dureeHeures,
+    });
   }
 
-  const partages = requetePartages.data ?? [];
+  function fermerProprement() {
+    setLienGenere(null);
+    setPartageARevoquer(null);
+    setErreurGlobale(null);
+    setErreursChamps({});
+    onFermer();
+  }
 
   return (
-    <TiroirFormulaire
-      ouverte={ouverte}
-      onFermer={onFermer}
-      taille="lg"
-      titre={t("partage.titre")}
-      afficherValidation={false}
-      libelleAnnuler={t("actions.fermer")}
-      classeCorps="gap-5"
-    >
-          <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3.5 py-2.5">
-            <p className="m-0 truncate text-sm font-semibold text-neutral-900">{document.nom}</p>
-            <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-neutral-600">
-              <Clock className="size-3.5 shrink-0 text-information" aria-hidden="true" />
-              <span>{t("partage.infoDuree", { heures: DUREE_PARTAGE_HEURES })}</span>
-            </p>
-          </div>
+    <>
+      <Sheet open={ouverte} onOpenChange={(etat) => !etat && fermerProprement()}>
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        >
+          <SheetHeader className="border-b border-neutral-200 px-5 py-4 text-left">
+            <SheetTitle className="flex items-center gap-2 text-base">
+              <Share2 className="size-4.5 shrink-0 text-primary-600" aria-hidden="true" />
+              <span>{t("partage.titre")}</span>
+            </SheetTitle>
+            <SheetDescription className="truncate">{document.nom}</SheetDescription>
+          </SheetHeader>
 
-          {dernierLienCree && (
-            <Alert variant="succes">
-              <CheckCircle2 aria-hidden="true" />
-              <AlertTitle>{t("partage.lienGenereTitre")}</AlertTitle>
-              <AlertDescription className="w-full">
-                <div className="mt-2 flex w-full flex-col gap-2">
-                  <div className="flex items-center gap-2 rounded border border-succes/30 bg-card px-2.5 py-1.5">
-                    <code className="min-w-0 flex-1 truncate font-mono text-xs text-neutral-800">
-                      {urlCompletePartage(dernierLienCree.urlPublique, origineNavigateur)}
-                    </code>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => void copierUrl(dernierLienCree)}
-                    >
-                      {copieId === dernierLienCree.id ? (
-                        <>
-                          <Check className="size-3.5 text-succes" aria-hidden="true" />
-                          {t("partage.copie")}
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-3.5" aria-hidden="true" />
-                          {t("partage.copier")}
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                  <p className="m-0 text-xs text-neutral-600">
-                    {t("partage.expireLe", { date: formaterDateHeure(dernierLienCree.expireLe) })}
-                  </p>
-                </div>
-              </AlertDescription>
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
+            <Alert variant="information">
+              <Clock aria-hidden="true" />
+              <AlertDescription>{t("partage.infoDuree")}</AlertDescription>
             </Alert>
-          )}
 
-          <form
-            onSubmit={soumettre}
-            noValidate
-            className="flex flex-col gap-3 rounded-cadre border border-neutral-200 p-4"
-          >
-            <h3 className="m-0 text-sm font-semibold text-neutral-900">
-              {t("partage.sectionNouveau")}
-            </h3>
-
-            {erreurCreation && (
-              <Alert variant="erreur">
-                <AlertCircle aria-hidden="true" />
-                <AlertDescription>{erreurCreation}</AlertDescription>
+            {projetClos && (
+              <Alert variant="avertissement" fermable={false}>
+                <AlertDescription>{t("erreurs.projetClosLectureSeule")}</AlertDescription>
               </Alert>
             )}
 
-            <ChampFormulaire
-              libelle={t("partage.champDestinataire")}
-              taille="md"
-              value={destinataire}
-              onChange={(e) => setDestinataire(e.target.value)}
-              placeholder={t("partage.placeholderDestinataire")}
-              erreur={erreursChamps.destinataire}
-              disabled={mutationCreation.isPending}
-              className="mb-0"
-            />
+            {erreurGlobale && (
+              <Alert variant="erreur" fermable={false}>
+                <AlertCircle aria-hidden="true" />
+                <AlertDescription>{erreurGlobale}</AlertDescription>
+              </Alert>
+            )}
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ged-partage-note">{t("partage.champNote")}</Label>
-              <Textarea
-                id="ged-partage-note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t("partage.placeholderNote")}
-                disabled={mutationCreation.isPending}
-                aria-invalid={Boolean(erreursChamps.note)}
-              />
-              {erreursChamps.note && (
-                <p className="m-0 text-xs font-medium text-erreur">{erreursChamps.note}</p>
-              )}
-            </div>
-
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                size="sm"
-                enCours={mutationCreation.isPending}
-              >
-                <Share2 size={16} aria-hidden="true" />
-                {t("partage.generer", { heures: DUREE_PARTAGE_HEURES })}
-              </Button>
-            </div>
-          </form>
-
-          <section className="flex flex-col gap-3">
-            <h3 className="m-0 text-sm font-semibold text-neutral-900">
-              {t("partage.sectionExistants", { count: partages.length })}
-            </h3>
-
-            {requetePartages.isPending ? (
-              <EtatChargement />
-            ) : requetePartages.isError ? (
-              <Alert variant="information">
-                <Info aria-hidden="true" />
-                <AlertDescription>
-                  {estApiGedIndisponible(requetePartages.error)
-                    ? t("partage.indisponible")
-                    : t("erreurs.chargementPartages")}
+            {lienGenere && (
+              <Alert variant="succes">
+                <AlertTitle>{t("partage.lienGenereTitre")}</AlertTitle>
+                <AlertDescription className="mt-2 flex flex-col gap-2.5">
+                  <Input
+                    readOnly
+                    value={urlCompletePartage(lienGenere.urlPublique, origine)}
+                    onClick={(e) => e.currentTarget.select()}
+                    aria-label={t("partage.lienGenereTitre")}
+                    className="h-9 bg-white font-mono text-xs"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => copierLien(lienGenere)}
+                    >
+                      {idCopie === lienGenere.id ? (
+                        <Check aria-hidden="true" />
+                      ) : (
+                        <Copy aria-hidden="true" />
+                      )}
+                      {idCopie === lienGenere.id ? t("partage.copie") : t("partage.copier")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copierMessage(lienGenere)}
+                    >
+                      {idCopie === `${lienGenere.id}-msg` ? (
+                        <Check aria-hidden="true" />
+                      ) : (
+                        <MessageSquareShare aria-hidden="true" />
+                      )}
+                      {t("partage.copierMessagePret")}
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" asChild>
+                      <a
+                        href={urlCompletePartage(lienGenere.urlPublique, origine)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink aria-hidden="true" />
+                        {t("partage.ouvrirLien")}
+                      </a>
+                    </Button>
+                  </div>
                 </AlertDescription>
               </Alert>
-            ) : partages.length === 0 ? (
-            <EtatVide
-              icone={<Link2 size={28} strokeWidth={1.5} />}
-              titre={t("partage.aucunLienTitre")}
-              description={t("partage.aucunLienDescription")}
-            />
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {partages.map((lien) => {
-                const statut = statutLienPartage(lien);
-                const estActif = statut === "actif";
-                const urlAbsolue = urlCompletePartage(lien.urlPublique, origineNavigateur);
+            )}
 
-                return (
-                  <li
-                    key={lien.id}
-                    className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-card p-3"
+            {!projetClos && (
+              <form
+                onSubmit={soumettre}
+                className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50/70 p-4"
+              >
+                <h3 className="m-0 text-sm font-semibold text-neutral-900">
+                  {t("partage.sectionNouveau")}
+                </h3>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="ged-partage-duree">{t("partage.champDuree")}</Label>
+                  <Select
+                    value={String(dureeHeures)}
+                    onValueChange={(v) =>
+                      setDureeHeures(Number(v) as DureePartageHeuresGed)
+                    }
+                    disabled={mutationCreation.isPending}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variante={VARIANTE_STATUT[statut]}>
-                            {t(`partage.statuts.${statut}`)}
-                          </Badge>
-                          {lien.destinataire && (
-                            <span className="text-sm font-semibold text-neutral-900">
-                              {lien.destinataire}
+                    <SelectTrigger id="ged-partage-duree" className="max-w-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DUREES_PARTAGE_HEURES_GED.map((h) => (
+                        <SelectItem key={h} value={String(h)}>
+                          {t(`partage.durees.${h}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="ged-partage-destinataire">
+                    {t("partage.champDestinataire")}
+                  </Label>
+                  <Input
+                    id="ged-partage-destinataire"
+                    value={destinataire}
+                    onChange={(e) => {
+                      setDestinataire(e.target.value);
+                      if (erreursChamps.destinataire) {
+                        setErreursChamps((p) => ({ ...p, destinataire: "" }));
+                      }
+                    }}
+                    placeholder={t("partage.placeholderDestinataire")}
+                    disabled={mutationCreation.isPending}
+                    aria-invalid={Boolean(erreursChamps.destinataire)}
+                  />
+                  {erreursChamps.destinataire && (
+                    <p className="m-0 text-xs font-medium text-erreur">
+                      {erreursChamps.destinataire}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="ged-partage-note">{t("partage.champNote")}</Label>
+                  <Textarea
+                    id="ged-partage-note"
+                    value={note}
+                    onChange={(e) => {
+                      setNote(e.target.value);
+                      if (erreursChamps.note) {
+                        setErreursChamps((p) => ({ ...p, note: "" }));
+                      }
+                    }}
+                    placeholder={t("partage.placeholderNote")}
+                    disabled={mutationCreation.isPending}
+                    aria-invalid={Boolean(erreursChamps.note)}
+                  />
+                  {erreursChamps.note && (
+                    <p className="m-0 text-xs font-medium text-erreur">{erreursChamps.note}</p>
+                  )}
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <Button type="submit" disabled={mutationCreation.isPending}>
+                    {mutationCreation.isPending ? (
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Share2 aria-hidden="true" />
+                    )}
+                    {t("partage.generer")}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            <div className="flex flex-col gap-2.5">
+              <h3 className="m-0 text-sm font-semibold text-neutral-900">
+                {t("partage.sectionExistants", { count: partages.length })}
+              </h3>
+
+              {requetePartages.isPending ? (
+                <EtatChargement />
+              ) : requetePartages.isError ? (
+                <Alert variant="information" fermable={false}>
+                  <AlertDescription>
+                    {estApiGedIndisponible(requetePartages.error)
+                      ? t("partage.indisponible")
+                      : t("erreurs.chargementPartages")}
+                  </AlertDescription>
+                </Alert>
+              ) : partages.length === 0 ? (
+                <EtatVide
+                  titre={t("partage.aucunLienTitre")}
+                  description={t("partage.aucunLienDescription")}
+                />
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {partages.map((partage) => {
+                    const statut = statutLienPartage(partage);
+                    const estActif = statut === "actif";
+                    return (
+                      <div
+                        key={partage.id}
+                        className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Badge variante={BADGE_STATUT_PARTAGE[statut]}>
+                              {t(`partage.statuts.${statut}`)}
+                            </Badge>
+                            <span className="truncate text-sm font-medium text-neutral-900">
+                              {partage.destinataire || t("partagesGlobaux.aucunDestinataire")}
                             </span>
-                          )}
+                          </div>
+                          <span className="text-xs text-neutral-500 tabular-nums">
+                            {t("partage.consultations", { count: partage.consultations })}
+                          </span>
                         </div>
-                        {lien.note && (
-                          <p className="m-0 mt-1 text-xs text-neutral-600">{lien.note}</p>
+
+                        <p className="m-0 text-xs text-neutral-500 tabular-nums">
+                          {t("partage.expireLe", { date: formaterDateHeure(partage.expireLe) })}
+                          {partage.creePar?.nomComplet
+                            ? ` · ${t("partage.creePar", { auteur: partage.creePar.nomComplet })}`
+                            : ""}
+                        </p>
+
+                        {estActif && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => copierLien(partage)}
+                            >
+                              <Copy aria-hidden="true" />
+                              {t("partage.copier")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => copierMessage(partage)}
+                            >
+                              <MessageSquareShare aria-hidden="true" />
+                              {t("partage.copierMessagePret")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setPartageARevoquer(partage)}
+                              className="text-erreur hover:bg-erreur/10 hover:text-erreur"
+                            >
+                              <Link2Off aria-hidden="true" />
+                              {t("partage.revoquer")}
+                            </Button>
+                          </div>
                         )}
                       </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
-                      {estActif && (
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            onClick={() => void copierUrl(lien)}
-                          >
-                            {copieId === lien.id ? (
-                              <>
-                                <Check className="size-3.5 text-succes" aria-hidden="true" />
-                                {t("partage.copie")}
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="size-3.5" aria-hidden="true" />
-                                {t("partage.copier")}
-                              </>
-                            )}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            asChild
-                          >
-                            <a
-                              href={urlAbsolue}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={t("partage.ouvrirLien")}
-                            >
-                              <ExternalLink className="size-3.5" aria-hidden="true" />
-                            </a>
-                          </Button>
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost"
-                            className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-                            disabled={revocationEnCoursId === lien.id}
-                            onClick={() => mutationRevocation.mutate(lien.id)}
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                            {t("partage.revoquer")}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
-                      <span>
-                        {t("partage.expireLe", { date: formaterDateHeure(lien.expireLe) })}
-                      </span>
-                      <span>
-                        {t("partage.consultations", { count: lien.consultations })}
-                      </span>
-                      {lien.creePar?.nomComplet && (
-                        <span>{t("partage.creePar", { auteur: lien.creePar.nomComplet })}</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          </section>
-    </TiroirFormulaire>
+      <DialogueConfirmation
+        ouvert={Boolean(partageARevoquer)}
+        onFermer={() => setPartageARevoquer(null)}
+        titre={t("partage.confirmationRevocationTitre")}
+        description={t("partage.confirmationRevocationDescription")}
+        libelleConfirmer={t("partage.confirmerRevocation")}
+        libelleAnnuler={t("actions.annuler")}
+        variante="destructive"
+        enCours={mutationRevocation.isPending}
+        onConfirmer={() => {
+          if (partageARevoquer) {
+            mutationRevocation.mutate(partageARevoquer.id);
+          }
+        }}
+      />
+    </>
   );
 }

@@ -88,6 +88,7 @@ export function TiroirDetailEquipement({
   onFermer: () => void;
 }) {
   const t = useTranslations("equipements.detail");
+  const tTypes = useTranslations("equipements.typesEquipement");
   const tStatuts = useTranslations("equipements.statuts");
   const tDetention = useTranslations("equipements.detention");
   const tInterventions = useTranslations("equipements.interventions");
@@ -212,6 +213,7 @@ export function TiroirDetailEquipement({
         description={
           <span className="flex flex-wrap items-center gap-2">
             <span className="tabular-nums">{equipement.code}</span>
+            <Badge variante="neutre">{tTypes(equipement.typeEquipement)}</Badge>
             <Badge variante="information">{tStatuts(equipement.statut)}</Badge>
           </span>
         }
@@ -281,6 +283,12 @@ export function TiroirDetailEquipement({
 
             {onglet === "fiche" && (
               <dl className="grid gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/50 p-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-neutral-500">{t("typeEquipement")}</dt>
+                  <dd className="font-medium text-neutral-900">
+                    {tTypes(equipement.typeEquipement)}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-xs text-neutral-500">{t("detention")}</dt>
                   <dd className="font-medium text-neutral-900">

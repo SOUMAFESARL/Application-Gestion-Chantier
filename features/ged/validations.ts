@@ -9,14 +9,16 @@ import { z } from "zod";
 
 import { chaineNonVide } from "@/lib/validations/champs";
 
-import { CATEGORIES_GED } from "./regles";
+import { CATEGORIES_GED, MAX_PHOTOS_LOT_GED } from "./regles";
 
 export const LONGUEUR_MAX_NOM_DOCUMENT = 200;
 export const LONGUEUR_MAX_DESCRIPTION_DOCUMENT = 1000;
 export const LONGUEUR_MAX_COMMENTAIRE_VERSION = 500;
+export const LONGUEUR_MAX_CATEGORIE_PHOTO = 150;
 export const LONGUEUR_MAX_DESTINATAIRE_PARTAGE = 150;
 export const LONGUEUR_MAX_NOTE_PARTAGE = 500;
 export const LONGUEUR_MAX_MOTIF_SUPPRESSION = 500;
+export { MAX_PHOTOS_LOT_GED };
 
 export interface MessagesValidationDepot {
   projetRequis: string;
@@ -25,6 +27,7 @@ export interface MessagesValidationDepot {
   nomTropLong: string;
   descriptionTropLongue: string;
   commentaireTropLong: string;
+  categoriePhotoTropLongue?: string;
 }
 
 export function schemaDepotDocument(messages: MessagesValidationDepot) {
@@ -41,6 +44,12 @@ export function schemaDepotDocument(messages: MessagesValidationDepot) {
       .trim()
       .max(LONGUEUR_MAX_COMMENTAIRE_VERSION, messages.commentaireTropLong),
     estReference: z.boolean(),
+    categoriePhoto: z
+      .string()
+      .trim()
+      .max(LONGUEUR_MAX_CATEGORIE_PHOTO, messages.categoriePhotoTropLongue ?? messages.commentaireTropLong)
+      .optional(),
+    elementId: z.string().trim().optional(),
   });
 }
 

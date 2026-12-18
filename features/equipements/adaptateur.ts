@@ -11,6 +11,7 @@ import type {
   MobilisationEquipement,
   StatutEquipementParc,
   TypeDetentionEquipement,
+  TypeEquipementParc,
   TypeInterventionEquipement,
 } from "./types";
 
@@ -41,6 +42,7 @@ interface ChargeIntervention {
 interface ChargeEquipement {
   id: string;
   code: string;
+  type_equipement?: string;
   designation: string;
   categorie?: string;
   immatriculation_serie?: string;
@@ -102,6 +104,9 @@ function versEquipement(c: ChargeEquipement): EquipementParc {
   const eq: EquipementParc = {
     id: c.id,
     code: c.code,
+    typeEquipement: (c.type_equipement === "MATERIEL"
+      ? "MATERIEL"
+      : "ENGIN") as TypeEquipementParc,
     designation: c.designation,
     categorie: c.categorie ?? "",
     immatriculationSerie: c.immatriculation_serie ?? "",
@@ -134,6 +139,7 @@ function versEquipement(c: ChargeEquipement): EquipementParc {
 function versChargeEquipement(d: Partial<DemandeEquipement>): Record<string, unknown> {
   const corps: Record<string, unknown> = {};
   if (d.code !== undefined) corps.code = d.code.trim();
+  if (d.typeEquipement !== undefined) corps.type_equipement = d.typeEquipement;
   if (d.designation !== undefined) corps.designation = d.designation.trim();
   if (d.categorie !== undefined) corps.categorie = d.categorie.trim();
   if (d.immatriculationSerie !== undefined) {

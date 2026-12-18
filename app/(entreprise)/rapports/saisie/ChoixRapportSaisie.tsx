@@ -30,8 +30,6 @@ import {
 import type { Projet } from "@/features/projets/types";
 import { cn } from "@/lib/utils";
 
-import { CHAMP } from "./elementsSaisie";
-
 type EtatRapport = "A_REDIGER" | StatutRapport;
 
 const TON_ETAT: Record<EtatRapport, VarianteBadge> = {
@@ -168,7 +166,7 @@ export function ChoixRapportSaisie({
               auPlusTot={aujourdhui ? joursSaisissables(aujourdhui, fenetreServeur).at(-1) : undefined}
               auPlusTard={aujourdhui ?? undefined}
               disabled={!aujourdhui}
-              className={CHAMP}
+              effacable={false}
             />
           </div>
           <div className="flex flex-col gap-1.5">

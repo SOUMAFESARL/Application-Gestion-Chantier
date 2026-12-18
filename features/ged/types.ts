@@ -5,15 +5,35 @@
  * toute traduction depuis le contrat REST vit dans `adaptateur.ts`.
  */
 
-/** Les 7 catégories documentaires BTP validées (F6). */
+/** Les 9 catégories documentaires BTP validées (F6). */
 export type CategorieDocumentGed =
   | "PLANS"
+  | "ETUDES_VISAS"
   | "CONTRATS"
   | "RAPPORTS"
   | "PV"
+  | "QUALITE_HSE"
   | "ADMINISTRATIF"
   | "PHOTOS"
   | "DIVERS";
+
+/** Options de tri côté serveur de la liste GED. */
+export type TriDocumentsGed =
+  | "recent"
+  | "ancien"
+  | "nom_asc"
+  | "nom_desc"
+  | "versions_desc"
+  | "categorie";
+
+/** Niveaux d'alerte de la jauge de stockage documentaire. */
+export type NiveauAlerteStockageGed = "OK" | "AVERTISSEMENT" | "DANGER" | "CRITIQUE";
+
+/** Durées autorisées pour un lien de partage externe (en heures). */
+export type DureePartageHeuresGed = 24 | 72 | 168;
+
+/** Statut de filtre de l'onglet consolidé des liens de partage. */
+export type StatutFiltrePartagesGed = "ACTIF" | "REVOQUE" | "EXPIRE" | "TOUT";
 
 /** Origine d'un document dans le classeur GED. */
 export type OrigineDocumentGed = "MANUEL" | "F1_CONTRAT" | "F2_RAPPORT" | "F9_BRV";
@@ -55,24 +75,34 @@ export interface DocumentGed {
   projetId: string;
   projetNom: string;
   projetReference: string;
+  projetStatut?: string;
+  projetModifiable?: boolean;
   categorie: CategorieDocumentGed;
+  categoriePhoto?: string;
+  elementId?: string | null;
+  elementLibelle?: string;
+  elementCode?: string;
   nom: string;
   description: string;
   estReference: boolean;
   estAutomatique: boolean;
+  estValideBpe?: boolean;
   origine: OrigineDocumentGed;
   sourceLiaison: SourceLiaisonGed | null;
   versionActive: VersionDocumentGed | null;
   nombreVersions: number;
+  nbPartagesActifs?: number;
   /** Présent sur le détail (`GET /ged/documents/{id}/`), trié par `numeroVersion DESC`. */
   versions?: VersionDocumentGed[];
   createur: AuteurGed | null;
   creeLe: string;
   modifieLe: string;
-  /** Flags SSOT calculés par le serveur (partage & audit réservés AD / DG / DO / CP). */
+  /** Flags SSOT calculés par le serveur (partage, audit, édition métadonnées et versioning). */
   peutPartager?: boolean;
   peutVoirHistorique?: boolean;
   peutSupprimer?: boolean;
+  peutModifierMetadonnees?: boolean;
+  peutVersionner?: boolean;
 }
 
 /** Actions tracées dans le journal d'audit documentaire. */
@@ -113,7 +143,51 @@ export interface LienPartageGed {
   creeLe: string;
   expireLe: string;
   revoque: boolean;
+  estActif?: boolean;
   consultations: number;
+}
+
+export interface PartageGlobalGed extends LienPartageGed {
+  estActif: boolean;
+  documentId: string;
+  documentNom: string;
+  documentCategorie: CategorieDocumentGed;
+  projetId: string;
+  projetNom: string;
+  projetReference: string;
+}
+
+export interface StockageGed {
+  stockageUtiliseOctets: number;
+  stockageUtiliseMo: number;
+  limiteStockageMo: number | null;
+  limiteStockageOctets: number | null;
+  pourcentageStockage: number | null;
+  estIllimite: boolean;
+  niveauAlerteStockage: NiveauAlerteStockageGed;
+}
+
+export interface StatistiquesGed {
+  total: number;
+  parCategorie: Record<CategorieDocumentGed, number>;
+  nbReferences: number;
+  nbAutomatiques: number;
+  nbPartagesActifs: number;
+  stockage: StockageGed;
+}
+
+export interface ReponseDocumentsGed {
+  documents: DocumentGed[];
+  total: number;
+  page: number;
+  nombrePages: number;
+}
+
+export interface ReponsePartagesGlobauxGed {
+  partages: PartageGlobalGed[];
+  total: number;
+  page: number;
+  nombrePages: number;
 }
 
 /** Métadonnées servies publiquement sur `/partage/[jeton]` sans authentification. */
@@ -147,12 +221,15 @@ export interface CriteresDocumentsGed {
   recherche: string;
   projetId: string;
   categorie: CategorieDocumentGed | "";
+  categoriePhoto: string;
+  elementId: string;
   origine: OrigineDocumentGed | "";
   referencesUniquement: boolean;
   /** Date ISO `YYYY-MM-DD` (incluse). */
   dateDebut: string;
   /** Date ISO `YYYY-MM-DD` (incluse). */
   dateFin: string;
+  tri: TriDocumentsGed;
 }
 
 /** Données nécessaires pour déposer un nouveau document (v1). */
@@ -163,7 +240,18 @@ export interface SaisieDepotDocumentGed {
   description: string;
   commentaire: string;
   estReference: boolean;
+  categoriePhoto?: string;
+  elementId?: string | null;
   fichier: File;
+}
+
+/** Données nécessaires pour modifier les métadonnées d'un document. */
+export interface SaisieMetadonneesDocumentGed {
+  nom?: string;
+  description?: string;
+  estReference?: boolean;
+  categoriePhoto?: string;
+  elementId?: string | null;
 }
 
 /** Données nécessaires pour publier une nouvelle version (vN+1). */
@@ -173,8 +261,9 @@ export interface SaisieNouvelleVersionGed {
   estReference?: boolean;
 }
 
-/** Données facultatives pour générer un lien de partage externe 72 h. */
+/** Données facultatives pour générer un lien de partage externe (24 h / 72 h / 7 j). */
 export interface SaisiePartageExterneGed {
   destinataire: string;
   note: string;
+  dureeHeures?: DureePartageHeuresGed;
 }

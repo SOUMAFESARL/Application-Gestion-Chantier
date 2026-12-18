@@ -6,6 +6,7 @@ import { chaineNonVide } from "@/lib/validations/champs";
 import {
   STATUTS_EQUIPEMENT_PARC,
   TYPES_DETENTION_EQUIPEMENT,
+  TYPES_EQUIPEMENT_PARC,
   TYPES_INTERVENTION_EQUIPEMENT,
   type EquipementParc,
 } from "./types";
@@ -13,6 +14,7 @@ import {
 export const schemaEquipement = z
   .object({
     code: chaineNonVide(texte("equipements.validation.codeRequis")).max(50),
+    typeEquipement: z.enum(TYPES_EQUIPEMENT_PARC),
     designation: chaineNonVide(texte("equipements.validation.designationRequise")).max(200),
     categorie: z.string().trim().max(100),
     immatriculationSerie: z.string().trim().max(100),
@@ -50,6 +52,7 @@ export function valeursEquipementInitiales(eq?: EquipementParc | null): ValeursE
   if (!eq) {
     return {
       code: "",
+      typeEquipement: "ENGIN",
       designation: "",
       categorie: "",
       immatriculationSerie: "",
@@ -64,6 +67,7 @@ export function valeursEquipementInitiales(eq?: EquipementParc | null): ValeursE
   }
   return {
     code: eq.code,
+    typeEquipement: eq.typeEquipement,
     designation: eq.designation,
     categorie: eq.categorie,
     immatriculationSerie: eq.immatriculationSerie,

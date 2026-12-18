@@ -8,7 +8,8 @@
     "meta",
     "motDePasse",
     "motDePasseDefinir",
-    "motDePasseOublie"
+    "motDePasseOublie",
+    "uiGenerique"
   ],
   "entreprise": [
     "abonnement",
@@ -68,7 +69,8 @@
     "marque",
     "meta",
     "motDePasse",
-    "motDePasseDefinir"
+    "motDePasseDefinir",
+    "uiGenerique"
   ],
   "public": [
     "etats",

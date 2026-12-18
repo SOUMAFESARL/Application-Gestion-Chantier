@@ -281,10 +281,10 @@
     font-size: inherit;
   }
 
-  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain (cases à cocher, interrupteurs et lignes synchronisées du Gantt exclus). */
+  /* Cibles tactiles de 48 px minimum sur mobile — charte §8, règles terrain (cases à cocher, interrupteurs, calendrier et lignes synchronisées du Gantt exclus). */
   @media (pointer: coarse) {
-    button:not([role="checkbox"]):not([role="switch"]):not([data-gantt-ligne]),
-    [role="button"]:not([data-gantt-ligne]),
+    button:not([role="checkbox"]):not([role="switch"]):not([data-gantt-ligne]):not([data-slot="calendar"] button):not([data-slot="selecteur-date"] button),
+    [role="button"]:not([data-gantt-ligne]):not([data-slot="calendar"] [role="button"]),
     a.bouton {
       min-height: 48px;
     }

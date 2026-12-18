@@ -1864,7 +1864,6 @@ function OngletPlanningEtDependances({
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <Champ libelle={t("tiroir.dateDebut")}>
               <SelecteurDate
-                largeur="pleine"
                 valeur={dateDebut}
                 onChange={(v) => {
                   setDateDebut(v);
@@ -1879,7 +1878,6 @@ function OngletPlanningEtDependances({
             </Champ>
             <Champ libelle={t("tiroir.dateFin")}>
               <SelecteurDate
-                largeur="pleine"
                 valeur={dateFin}
                 onChange={(v) => {
                   setDateFin(v);

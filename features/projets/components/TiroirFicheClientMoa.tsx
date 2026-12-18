@@ -1199,8 +1199,8 @@ function ContenuTiroirMoa({
                     <tr className="border-0 border-b border-solid border-neutral-200 bg-neutral-50 text-left font-semibold text-neutral-700">
                       <th className="min-w-36 p-2">{t("tableaux.bailleurs.org")}</th>
                       <th className="min-w-28 p-2">{t("tableaux.bailleurs.type")}</th>
-                      <th className="w-40 p-2">{t("tableaux.bailleurs.signature")}</th>
-                      <th className="w-40 p-2">{t("tableaux.bailleurs.limite")}</th>
+                      <th className="min-w-48 p-2">{t("tableaux.bailleurs.signature")}</th>
+                      <th className="min-w-48 p-2">{t("tableaux.bailleurs.limite")}</th>
                       {voitMontants && (
                         <>
                           <th className="w-32 p-2">{t("tableaux.bailleurs.effectif")}</th>
@@ -1247,7 +1247,6 @@ function ContenuTiroirMoa({
                               onChange={(val) => majLigne("signature", val)}
                               placeholder={tCreation("champDateChoisir")}
                               disabled={!peutModifier}
-                              className="h-8 w-full px-2 text-xs"
                             />
                           </td>
                           <td className="p-1.5">
@@ -1256,7 +1255,6 @@ function ContenuTiroirMoa({
                               onChange={(val) => majLigne("limite", val)}
                               placeholder={tCreation("champDateChoisir")}
                               disabled={!peutModifier}
-                              className="h-8 w-full px-2 text-xs"
                             />
                           </td>
                           {voitMontants && (
@@ -1356,7 +1354,7 @@ function ContenuTiroirMoa({
                     <tr className="border-0 border-b border-solid border-neutral-200 bg-neutral-50 text-left font-semibold text-neutral-700">
                       <th className="min-w-48 p-2">{t("tableaux.difficultes.desc")}</th>
                       <th className="w-40 p-2">{t("tableaux.difficultes.gravite")}</th>
-                      <th className="w-40 p-2">{t("tableaux.difficultes.date")}</th>
+                      <th className="min-w-48 p-2">{t("tableaux.difficultes.date")}</th>
                       <th className="w-40 p-2">{t("tableaux.difficultes.statut")}</th>
                       {peutModifier && <th className="w-10 p-2" />}
                     </tr>
@@ -1402,7 +1400,6 @@ function ContenuTiroirMoa({
                               onChange={(val) => majLigne("date", val)}
                               placeholder={tCreation("champDateChoisir")}
                               disabled={!peutModifier}
-                              className="h-8 w-full px-2 text-xs"
                             />
                           </td>
                           <td className="p-1.5">
@@ -1479,7 +1476,7 @@ function ContenuTiroirMoa({
                     <tr className="border-0 border-b border-solid border-neutral-200 bg-neutral-50 text-left font-semibold text-neutral-700">
                       <th className="min-w-44 p-2">{t("tableaux.recos.texte")}</th>
                       <th className="w-56 p-2">{t("tableaux.recos.dest")}</th>
-                      <th className="w-40 p-2">{t("tableaux.recos.echeance")}</th>
+                      <th className="min-w-48 p-2">{t("tableaux.recos.echeance")}</th>
                       {peutModifier && <th className="w-10 p-2" />}
                     </tr>
                   </thead>
@@ -1545,7 +1542,6 @@ function ContenuTiroirMoa({
                             }}
                             placeholder={tCreation("champDateChoisir")}
                             disabled={!peutModifier}
-                            className="h-8 w-full px-2 text-xs"
                           />
                         </td>
                         {peutModifier && (
@@ -1581,7 +1577,6 @@ function ContenuTiroirMoa({
                 {t("champs.dateSituation")}
               </Label>
               <SelecteurDate
-                largeur="pleine"
                 valeur={etat.infos.date_situation ?? ""}
                 onChange={(val) => majInfo("date_situation", val)}
                 placeholder={tCreation("champDateChoisir")}
@@ -1866,7 +1861,7 @@ function ContenuTiroirMoa({
                   <thead>
                     <tr className="border-0 border-b border-solid border-neutral-200 bg-neutral-50 text-left font-semibold text-neutral-700">
                       <th className="min-w-44 p-2">{t("tableaux.etapes.etape")}</th>
-                      <th className="w-40 p-2">{t("tableaux.etapes.echeance")}</th>
+                      <th className="min-w-48 p-2">{t("tableaux.etapes.echeance")}</th>
                       <th className="w-56 p-2">{t("tableaux.etapes.resp")}</th>
                       {peutModifier && <th className="w-10 p-2" />}
                     </tr>
@@ -1905,7 +1900,6 @@ function ContenuTiroirMoa({
                             }}
                             placeholder={tCreation("champDateChoisir")}
                             disabled={!peutModifier}
-                            className="h-8 w-full px-2 text-xs"
                           />
                         </td>
                         <td className="p-1.5">

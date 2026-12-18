@@ -174,7 +174,7 @@ export function HistoriqueDatesProjet({ projet }: { projet: Projet }) {
     [t, projet.reference],
   );
 
-  const filtresActifs = Boolean(recherche || typeFiltre);
+  const filtresActifs = Boolean(recherche.trim() || typeFiltre);
 
   if (requete.isPending) return <EtatChargement />;
   if (requete.isError) {

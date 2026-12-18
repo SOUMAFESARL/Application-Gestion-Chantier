@@ -30,6 +30,8 @@ interface JaugeQuotaProps {
   utilise: number | null | undefined;
   limite: number | null;
   uniteLimite: string;
+  affichageUtilise?: string;
+  affichageLimite?: string;
   illimiteLabel: string;
   nonDisponibleLabel: string;
 }
@@ -40,6 +42,8 @@ function JaugeQuota({
   utilise,
   limite,
   uniteLimite,
+  affichageUtilise,
+  affichageLimite,
   illimiteLabel,
   nonDisponibleLabel,
 }: JaugeQuotaProps) {
@@ -49,6 +53,10 @@ function JaugeQuota({
       ? Math.min(1, Math.max(0, utilise / limite))
       : 0;
   const alerte = aUsage && limite !== null && limite > 0 && ratio >= 0.85;
+  const texteUtilise = affichageUtilise ?? (aUsage ? String(utilise) : "");
+  const texteLimite =
+    affichageLimite ??
+    (limite === null ? illimiteLabel : `${limite}${uniteLimite ? ` ${uniteLimite}` : ""}`);
 
   return (
     <div className="flex flex-col gap-2.5 rounded-cadre border border-border bg-neutral-50/70 p-4">
@@ -60,17 +68,7 @@ function JaugeQuota({
           {libelle}
         </span>
         <span className="text-sm font-semibold text-neutral-900 tabular-nums">
-          {aUsage ? (
-            limite === null ? (
-              `${utilise} / ${illimiteLabel}`
-            ) : (
-              `${utilise} / ${limite}${uniteLimite ? ` ${uniteLimite}` : ""}`
-            )
-          ) : limite === null ? (
-            illimiteLabel
-          ) : (
-            `${limite}${uniteLimite ? ` ${uniteLimite}` : ""}`
-          )}
+          {aUsage ? `${texteUtilise} / ${texteLimite}` : texteLimite}
         </span>
       </div>
 
@@ -131,14 +129,25 @@ export function MonForfaitQuotas({
 
   const abo = requete.data;
   const duree = dureeRestanteDepuisDate(abo.date_fin);
+  const limiteStockageMo = abo.plan.limite_stockage_mo;
   const stockageGo =
-    abo.plan.limite_stockage_mo !== null
-      ? Math.max(1, Math.round(abo.plan.limite_stockage_mo / 1024))
+    limiteStockageMo !== null
+      ? Math.max(1, Math.round(limiteStockageMo / 1024))
       : null;
-  const stockageUtiliseGo =
-    typeof abo.stockage_utilise_mo === "number"
-      ? Number((abo.stockage_utilise_mo / 1024).toFixed(1))
-      : null;
+  const stockageUtiliseMo =
+    typeof abo.stockage_utilise_mo === "number" ? abo.stockage_utilise_mo : null;
+  const affichageStockageUtilise =
+    stockageUtiliseMo === null
+      ? undefined
+      : stockageUtiliseMo >= 1024
+        ? `${(stockageUtiliseMo / 1024).toFixed(1)} ${t("uniteGo")}`
+        : `${Math.round(stockageUtiliseMo)} ${t("uniteMo")}`;
+  const affichageStockageLimite =
+    limiteStockageMo === null
+      ? t("illimite")
+      : limiteStockageMo >= 1024
+        ? `${stockageGo} ${t("uniteGo")}`
+        : `${limiteStockageMo} ${t("uniteMo")}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -207,9 +216,11 @@ export function MonForfaitQuotas({
             <JaugeQuota
               icone={<HardDrive className="size-4" />}
               libelle={t("quotas.stockage")}
-              utilise={stockageUtiliseGo}
-              limite={stockageGo}
+              utilise={stockageUtiliseMo}
+              limite={limiteStockageMo}
               uniteLimite={t("uniteGo")}
+              affichageUtilise={affichageStockageUtilise}
+              affichageLimite={affichageStockageLimite}
               illimiteLabel={t("illimite")}
               nonDisponibleLabel={t("plafondInclus")}
             />

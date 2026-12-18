@@ -262,6 +262,8 @@ export type ProprieteEquipement = "ENTREPRISE" | "LOCATION";
 
 export interface LigneEquipement {
   cle: string;
+  equipementId?: string | null;
+  horsParc?: boolean;
   designation: string;
   reference: string;
   propriete: ProprieteEquipement | "";
@@ -571,14 +573,31 @@ export interface ActivitePreparee {
 
 export interface MateriauDisponible {
   materiauId: string;
+  code?: string;
   designation: string;
+  categorie?: string;
   unite: string;
   stockDebut: number;
   seuilAlerte: number;
 }
 
+export interface EquipementParcJournal {
+  equipementId: string;
+  code: string;
+  designation: string;
+  typeEquipement: "ENGIN" | "MATERIEL";
+  categorie: string;
+  propriete: ProprieteEquipement;
+  statut: string;
+  projetActuelId: string | null;
+  projetActuelNom: string;
+  estAffecteIci: boolean;
+}
+
 export interface ReprisesRapport {
   equipements: {
+    equipementId?: string | null;
+    horsParc?: boolean;
     designation: string;
     reference: string;
     propriete: ProprieteEquipement | "";
@@ -659,6 +678,7 @@ export interface BlocageOuvert {
 }
 
 export interface MateriauConsomme {
+  articleId?: string | null;
   designation: string;
   quantite: number | null;
   unite: string;
@@ -666,6 +686,7 @@ export interface MateriauConsomme {
 
 export interface BesoinMateriau {
   nature: "RUPTURE" | "URGENT";
+  articleId?: string | null;
   designation: string;
   quantite: number | null;
   unite: string;
@@ -765,6 +786,8 @@ export interface PreparationSaisie {
   sections: SectionSaisie[];
   activites: ActivitePreparee[];
   materiaux: MateriauDisponible[];
+  catalogueArticles: MateriauDisponible[];
+  equipementsParc: EquipementParcJournal[];
   equipes: EquipeDuJour[];
   reprises: ReprisesRapport;
   conflitsEquipes: ConflitEquipeDetecte[];

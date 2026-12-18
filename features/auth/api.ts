@@ -13,7 +13,7 @@ import {
   lireJetonRenouvellement,
 } from "@/lib/api";
 import type { Jetons } from "@/lib/api";
-import { appliquerCouleurPrimaire } from "@/styles/couleurs";
+import { appliquerCouleurPrimaire, memoriserCouleurPrimaire } from "@/styles/couleurs";
 
 export type OrigineConnexion = "WEB" | "MOBILE";
 
@@ -120,8 +120,12 @@ export function ecrireProfilLocal(profil: ProfilUtilisateur | null): void {
   if (typeof window === "undefined") return;
   if (profil) {
     window.localStorage.setItem(CLE_PROFIL, JSON.stringify(profil));
+    if (profil.entreprise && "couleur_primaire" in profil.entreprise) {
+      memoriserCouleurPrimaire(profil.entreprise.couleur_primaire || null);
+    }
   } else {
     window.localStorage.removeItem(CLE_PROFIL);
+    memoriserCouleurPrimaire(null);
   }
 }
 
@@ -250,6 +254,7 @@ export async function seDeconnecter(): Promise<void> {
   }
   effacerJetons();
   ecrireProfilLocal(null);
+  memoriserCouleurPrimaire(null);
   appliquerCouleurPrimaire(null);
 }
 

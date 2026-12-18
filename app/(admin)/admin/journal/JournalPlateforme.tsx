@@ -26,6 +26,7 @@ import {
   TableauListe,
 } from "@/components/ui/tableau-liste";
 import {
+  CRITERES_JOURNAL_TOUT_AFFICHER,
   filtrerJournal,
   filtresJournalActifs,
   filtresJournalVides,
@@ -48,9 +49,6 @@ import { CLES_ADMINISTRATION } from "../cles";
 import { LIGNE_DEFINITION, LIGNE_LIBELLE, LIGNE_VALEUR } from "../tons";
 
 const colonne = aideColonnes<EntreeJournalPlateforme>();
-
-/** Le sélecteur de date à la taille des filtres de la barre d'outils. */
-const CHAMP_DATE = "h-[var(--button-height-sm)] min-w-0 text-sm sm:w-40";
 
 export function JournalPlateforme() {
   const t = useTranslations("administration");
@@ -277,9 +275,9 @@ export function JournalPlateforme() {
           donnees={entrees}
           cleLigne={(entree) => String(entree.id)}
           messageVide={t("journal.vide")}
-          filtresActifs={filtresJournalActifs(filtres) || recherche !== ""}
+          filtresActifs={filtresJournalActifs(filtres) || recherche.trim() !== ""}
           onReinitialiser={() => {
-            setFiltres(filtresJournalVides());
+            setFiltres(CRITERES_JOURNAL_TOUT_AFFICHER);
             setRecherche("");
           }}
           cleCriteres={JSON.stringify({ filtres, recherche })}
@@ -305,7 +303,6 @@ export function JournalPlateforme() {
                     placeholder={t("journal.filtres.du")}
                     auPlusTard={filtres.au || undefined}
                     aria-label={t("journal.filtres.du")}
-                    className={CHAMP_DATE}
                   />
                 </div>
                 <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
@@ -318,7 +315,6 @@ export function JournalPlateforme() {
                     placeholder={t("journal.filtres.au")}
                     auPlusTot={filtres.du || undefined}
                     aria-label={t("journal.filtres.au")}
-                    className={CHAMP_DATE}
                   />
                 </div>
               </div>

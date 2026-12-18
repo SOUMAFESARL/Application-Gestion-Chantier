@@ -816,6 +816,7 @@ function SectionCircuitVisas({
 }) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
+  const tDt = useTranslations("dataTable");
 
   const [livrables, setLivrables] = useState<LivrableEtude[]>(() =>
     lireLivrablesEtudesSimules(projet.id),
@@ -865,17 +866,24 @@ function SectionCircuitVisas({
       </Alert>
 
       {livrables.length > 0 && (
-        <div className="relative max-w-sm">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
-            aria-hidden="true"
-          />
-          <Input
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder={t("filtreRecherchePlaceholder")}
-            className="pl-9"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-60 flex-1 max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
+              aria-hidden="true"
+            />
+            <Input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder={t("filtreRecherchePlaceholder")}
+              className="pl-9"
+            />
+          </div>
+          {recherche.trim() !== "" && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+              {tDt("reinitialiserFiltres")}
+            </Button>
+          )}
         </div>
       )}
 

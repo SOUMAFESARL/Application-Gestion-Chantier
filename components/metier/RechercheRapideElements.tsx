@@ -449,48 +449,28 @@ export function RechercheRapideElements({
             {/* Période */}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-neutral-700">{t("periodeLabel")}</span>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="relative flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="shrink-0 text-xs font-medium text-neutral-600">
+                    {t("dateDebutPlaceholder")}
+                  </span>
                   <SelecteurDate
                     valeur={criteres.dateDebut}
                     onChange={(valeur) => mettreAJour({ dateDebut: valeur })}
                     placeholder={t("dateDebutPlaceholder")}
                     auPlusTard={criteres.dateFin || undefined}
-                    className="h-[var(--button-height-sm)] px-2.5 text-xs"
                   />
-                  {criteres.dateDebut && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t("effacerDate")}
-                      onClick={() => mettreAJour({ dateDebut: "" })}
-                      className="shrink-0 text-neutral-400 hover:text-neutral-700"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </Button>
-                  )}
                 </div>
-                <div className="relative flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="shrink-0 text-xs font-medium text-neutral-600">
+                    {t("dateFinPlaceholder")}
+                  </span>
                   <SelecteurDate
                     valeur={criteres.dateFin}
                     onChange={(valeur) => mettreAJour({ dateFin: valeur })}
                     placeholder={t("dateFinPlaceholder")}
                     auPlusTot={criteres.dateDebut || undefined}
-                    className="h-[var(--button-height-sm)] px-2.5 text-xs"
                   />
-                  {criteres.dateFin && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t("effacerDate")}
-                      onClick={() => mettreAJour({ dateFin: "" })}
-                      className="shrink-0 text-neutral-400 hover:text-neutral-700"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </Button>
-                  )}
                 </div>
               </div>
             </div>

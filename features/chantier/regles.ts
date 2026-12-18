@@ -403,12 +403,19 @@ export function filtrerEntrees(
     );
 }
 
+export const CRITERES_JOURNAL_TOUT_AFFICHER: CriteresJournal = {
+  recherche: "",
+  projetId: "",
+  situation: "",
+  fenetre: "TOUT",
+};
+
 export function criteresActifs(criteres: CriteresJournal): boolean {
   return (
     criteres.recherche.trim() !== "" ||
     criteres.projetId !== "" ||
     criteres.situation !== "" ||
-    criteres.fenetre !== CRITERES_JOURNAL_INITIAUX.fenetre
+    criteres.fenetre !== "TOUT"
   );
 }
 
@@ -527,11 +534,17 @@ export function filtrerCircuitValidation(
     );
 }
 
+export const CRITERES_VALIDATION_TOUT_AFFICHER: CriteresValidation = {
+  recherche: "",
+  projetId: "",
+  filtre: "TOUS",
+};
+
 export function criteresValidationActifs(criteres: CriteresValidation): boolean {
   return (
-    criteres.recherche.trim() !== CRITERES_VALIDATION_INITIAUX.recherche ||
-    criteres.projetId !== CRITERES_VALIDATION_INITIAUX.projetId ||
-    criteres.filtre !== CRITERES_VALIDATION_INITIAUX.filtre
+    criteres.recherche.trim() !== "" ||
+    criteres.projetId !== "" ||
+    criteres.filtre !== "TOUS"
   );
 }
 

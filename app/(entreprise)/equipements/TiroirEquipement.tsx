@@ -33,6 +33,7 @@ import {
   schemaEquipement,
   STATUTS_EQUIPEMENT_PARC,
   TYPES_DETENTION_EQUIPEMENT,
+  TYPES_EQUIPEMENT_PARC,
   valeursEquipementInitiales,
   type EquipementParc,
   type ValeursEquipement,
@@ -55,6 +56,7 @@ export function TiroirEquipement({
   onFermer: () => void;
 }) {
   const t = useTranslations("equipements.formulaire");
+  const tTypes = useTranslations("equipements.typesEquipement");
   const tStatuts = useTranslations("equipements.statuts");
   const tDetention = useTranslations("equipements.detention");
   const cache = useQueryClient();
@@ -67,12 +69,14 @@ export function TiroirEquipement({
   });
 
   const detention = useWatch({ control: form.control, name: "typeDetention" });
+  const typeEquipement = useWatch({ control: form.control, name: "typeEquipement" });
 
   const mutation = useMutation({
     mutationFn: async (valeurs: ValeursEquipement) => {
       const tarifNombre = Number(valeurs.tarifJournalierFcfa.replace(/\s+/g, ""));
       const payload = {
         code: valeurs.code,
+        typeEquipement: valeurs.typeEquipement,
         designation: valeurs.designation,
         categorie: valeurs.categorie,
         immatriculationSerie: valeurs.immatriculationSerie,
@@ -130,6 +134,35 @@ export function TiroirEquipement({
           </Alert>
         )}
 
+        <FormField
+          control={form.control}
+          name="typeEquipement"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("typeEquipement")}</FormLabel>
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={mutation.isPending}
+              >
+                <FormControl>
+                  <SelectTrigger size="champ" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {TYPES_EQUIPEMENT_PARC.map((tp) => (
+                    <SelectItem key={tp} value={tp}>
+                      {tTypes(tp)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField
             control={form.control}
@@ -151,7 +184,16 @@ export function TiroirEquipement({
               <FormItem>
                 <FormLabel>{t("categorie")}</FormLabel>
                 <FormControl>
-                  <Input {...field} maxLength={100} disabled={mutation.isPending} />
+                  <Input
+                    {...field}
+                    maxLength={100}
+                    placeholder={
+                      typeEquipement === "MATERIEL"
+                        ? t("categoriePlaceholderMateriel")
+                        : t("categoriePlaceholderEngin")
+                    }
+                    disabled={mutation.isPending}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -262,7 +304,11 @@ export function TiroirEquipement({
             name="immatriculationSerie"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("immatriculation")}</FormLabel>
+                <FormLabel>
+                  {typeEquipement === "MATERIEL"
+                    ? t("immatriculationOptionnelle")
+                    : t("immatriculation")}
+                </FormLabel>
                 <FormControl>
                   <Input {...field} maxLength={100} disabled={mutation.isPending} />
                 </FormControl>

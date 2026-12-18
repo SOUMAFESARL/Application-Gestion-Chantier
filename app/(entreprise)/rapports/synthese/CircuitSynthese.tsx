@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -124,13 +125,10 @@ function RedactionValidation({ synthese, demande }: { synthese: SynthesePeriodiq
       </div>
 
       {rejet && (
-        <p
-          role="alert"
-          className="m-0 flex items-start gap-2 rounded-cadre bg-erreur-fond px-3 py-2 text-sm text-erreur"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {t("rejetee", { motif: rejet.commentaire ?? "" })}
-        </p>
+        <Alert variant="erreur">
+          <AlertTriangle aria-hidden="true" />
+          <AlertDescription>{t("rejetee", { motif: rejet.commentaire ?? "" })}</AlertDescription>
+        </Alert>
       )}
 
       <div className="flex flex-col gap-1.5">

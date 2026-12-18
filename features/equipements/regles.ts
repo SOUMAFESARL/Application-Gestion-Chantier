@@ -9,6 +9,7 @@ export const PERMISSION_LIRE_PARC = "stock.lire";
 
 export const CRITERES_EQUIPEMENTS_VIDES: CriteresEquipements = {
   recherche: "",
+  typeEquipement: "",
   statut: "",
   detention: "",
   projetId: "",
@@ -25,6 +26,7 @@ function normaliser(valeur: string): string {
 export function criteresEquipementsActifs(criteres: CriteresEquipements): boolean {
   return (
     criteres.recherche.trim() !== "" ||
+    criteres.typeEquipement !== "" ||
     criteres.statut !== "" ||
     criteres.detention !== "" ||
     criteres.projetId !== ""
@@ -37,6 +39,7 @@ export function filtrerEquipements(
 ): EquipementParc[] {
   const terme = normaliser(criteres.recherche);
   return liste.filter((eq) => {
+    if (criteres.typeEquipement && eq.typeEquipement !== criteres.typeEquipement) return false;
     if (criteres.statut && eq.statut !== criteres.statut) return false;
     if (criteres.detention && eq.typeDetention !== criteres.detention) return false;
     if (criteres.projetId && eq.projetActuelId !== criteres.projetId) return false;

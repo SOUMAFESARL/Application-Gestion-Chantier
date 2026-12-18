@@ -48,6 +48,7 @@ export function OngletStockChantier({
   sousVueInitiale?: "soldes" | "inventaires";
 }) {
   const t = useTranslations("stocks.stockChantier");
+  const tDt = useTranslations("dataTable");
   const {
     donnees,
     gestes,
@@ -302,12 +303,19 @@ export function OngletStockChantier({
           </div>
 
           <div className="flex flex-col gap-3 md:hidden">
-            <RechercheTableau
-              valeur={recherche}
-              onChangement={setRecherche}
-              libelle={t("rechercheLabel")}
-              placeholder={t("recherchePlaceholder")}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <RechercheTableau
+                valeur={recherche}
+                onChangement={setRecherche}
+                libelle={t("rechercheLabel")}
+                placeholder={t("recherchePlaceholder")}
+              />
+              {recherche.trim() !== "" && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+                  {tDt("reinitialiserFiltres")}
+                </Button>
+              )}
+            </div>
             {soldesFiltres.map((s) => {
               const art = article(s.articleId);
               return (

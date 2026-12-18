@@ -2,28 +2,27 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  Building2,
   Clock,
-  ClockAlert,
   Download,
   Eye,
   EyeOff,
   FileText,
-  FileX2,
-  FolderKanban,
-  Info,
+  Lock,
+  Maximize2,
+  ShieldCheck,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
+import { VisionneusePhotos } from "@/components/metier/VisionneusePhotos";
+import { Badge, EtatChargement } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDateHeure, formaterTailleFichier } from "@/lib/format";
-import { appliquerCouleurPrimaire } from "@/styles/couleurs";
+import { calculerVariablesPrimaire } from "@/styles/couleurs";
 
 import {
   declencherTelechargementBlob,
@@ -31,384 +30,342 @@ import {
   telechargerDocumentPartagePublic,
 } from "../adaptateur";
 import { clePartagePublicGed } from "../cles";
-import { extraireExtensionFichier, partageEstExpire } from "../regles";
+import {
+  extraireExtensionFichier,
+  formaterEmpreinteCourte,
+  joindreInfosGed,
+  joindreTitreProjetGed,
+  typeApercuDocument,
+} from "../regles";
 
 interface Props {
   jeton: string;
 }
 
-interface MarquePartage {
-  nom: string;
-  logo: string | null;
-  couleur: string | null;
-}
-
-function chaineOuNull(valeur: unknown): string | null {
-  return typeof valeur === "string" && valeur.trim().length > 0 ? valeur.trim() : null;
-}
-
-function initialesEntreprise(nom: string): string {
-  const mots = nom.trim().split(/\s+/).filter(Boolean);
-  if (mots.length === 0) return "EN";
-  if (mots.length === 1) return mots[0].slice(0, 2).toUpperCase();
-  return `${mots[0][0]}${mots[1][0]}`.toUpperCase();
-}
-
-function estApercuSupporte(mimeType: string, nomFichier: string): boolean {
-  const mime = mimeType.toLowerCase();
-  if (mime === "application/pdf" || mime.startsWith("image/")) return true;
-  const ext = extraireExtensionFichier(nomFichier).toLowerCase();
-  return ext === "pdf" || ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp";
-}
-
+/**
+ * Page publique de consultation d'un document partagé temporairement (sans compte).
+ * Charge automatiquement l'aperçu PDF/image via `?inline=1` sans compter de téléchargement.
+ */
 export function PageDocumentPartage({ jeton }: Props) {
   const t = useTranslations("ged");
-  const [telechargementEnCours, setTelechargementEnCours] = useState(false);
-  const [apercuEnCours, setApercuEnCours] = useState(false);
-  const [apercuUrl, setApercuUrl] = useState<string | null>(null);
-  const [apercuType, setApercuType] = useState<"pdf" | "image" | null>(null);
+
+  const [telechargement, setTelechargement] = useState(false);
+  const [apercuVisible, setApercuVisible] = useState(true);
+  const [etatApercu, setEtatApercu] = useState<{
+    cle: string;
+    url: string | null;
+    erreur: boolean;
+  } | null>(null);
+  const [visionneuseOuverte, setVisionneuseOuverte] = useState(false);
 
   const requete = useQuery({
     queryKey: clePartagePublicGed(jeton),
     queryFn: ({ signal }) => lireDocumentPartagePublic(jeton, signal),
+    enabled: Boolean(jeton),
     retry: false,
   });
 
-  const erreurApi = requete.error instanceof ErreurApi ? requete.error : null;
-  const estExpireServeur =
-    erreurApi !== null &&
-    (erreurApi.statut === 410 ||
-      erreurApi.code === "partage_expire" ||
-      erreurApi.code === "jeton_expire" ||
-      erreurApi.code === "jeton_revoque");
-  const estIntrouvable =
-    erreurApi !== null && (erreurApi.statut === 404 || erreurApi.code === "introuvable");
-
-  const donnees = requete.data;
-  const estExpireClient = donnees
-    ? partageEstExpire({ expireLe: donnees.expireLe, revoque: false })
-    : false;
-
-  const detailsErreur = (erreurApi?.details ?? {}) as Record<string, unknown>;
-  const marque: MarquePartage = donnees
-    ? {
-        nom: donnees.entrepriseNomCommercial || donnees.entrepriseNom,
-        logo: donnees.entrepriseLogo || donnees.entrepriseLogo1x || null,
-        couleur: donnees.couleurPrimaire,
-      }
-    : {
-        nom:
-          chaineOuNull(detailsErreur.entreprise_nom_commercial) ??
-          chaineOuNull(detailsErreur.entreprise_nom) ??
-          "",
-        logo:
-          chaineOuNull(detailsErreur.entreprise_logo) ??
-          chaineOuNull(detailsErreur.entreprise_logo_1x),
-        couleur: chaineOuNull(detailsErreur.couleur_primaire),
-      };
+  const partage = requete.data;
+  const formatApercu = partage
+    ? typeApercuDocument(partage.document.mimeType, partage.document.nomFichier)
+    : null;
+  const cleApercu = partage ? `${jeton}:${partage.document.version}` : "";
 
   useEffect(() => {
-    appliquerCouleurPrimaire(marque.couleur ?? null);
-    return () => {
-      appliquerCouleurPrimaire(null);
-    };
-  }, [marque.couleur]);
+    if (!partage || !formatApercu || !apercuVisible) return;
 
-  useEffect(() => {
+    const controleur = new AbortController();
+    let urlObjet: string | null = null;
+
+    void telechargerDocumentPartagePublic(jeton, controleur.signal, true)
+      .then((blob) => {
+        if (controleur.signal.aborted) return;
+        urlObjet = URL.createObjectURL(blob);
+        setEtatApercu({ cle: cleApercu, url: urlObjet, erreur: false });
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setEtatApercu({ cle: cleApercu, url: null, erreur: true });
+      });
+
     return () => {
-      if (apercuUrl) URL.revokeObjectURL(apercuUrl);
+      controleur.abort();
+      if (urlObjet) URL.revokeObjectURL(urlObjet);
     };
-  }, [apercuUrl]);
+  }, [apercuVisible, cleApercu, formatApercu, jeton, partage]);
+
+  const apercuUrl =
+    apercuVisible && etatApercu?.cle === cleApercu ? etatApercu.url : null;
+  const apercuErreur =
+    apercuVisible && etatApercu?.cle === cleApercu ? etatApercu.erreur : false;
+  const apercuChargement = Boolean(
+    partage && formatApercu && apercuVisible && etatApercu?.cle !== cleApercu,
+  );
 
   async function telecharger() {
-    if (!donnees) return;
-    setTelechargementEnCours(true);
+    if (!partage) return;
+    setTelechargement(true);
     try {
-      const blob = await telechargerDocumentPartagePublic(jeton);
-      const nomFichier = donnees.document.nomFichier || `${donnees.document.nom}.pdf`;
+      const blob = await telechargerDocumentPartagePublic(jeton, undefined, false);
+      const ext = extraireExtensionFichier(partage.document.nomFichier).toLowerCase();
+      const nomFichier =
+        partage.document.nomFichier || `${partage.document.nom}.${ext || "bin"}`;
       declencherTelechargementBlob(blob, nomFichier);
       toast.success(t("actions.telechargementLance", { nom: nomFichier }));
-    } catch (erreur) {
-      if (erreur instanceof ErreurApi && (erreur.statut === 410 || erreur.code === "partage_expire")) {
-        toast.error(t("partagePublic.expireTitre"));
-        void requete.refetch();
-        return;
-      }
-      toast.error(erreur instanceof ErreurApi ? erreur.message : t("erreurs.telechargementEchoue"));
+    } catch (err) {
+      toast.error(err instanceof ErreurApi ? err.message : t("erreurs.telechargementEchoue"));
     } finally {
-      setTelechargementEnCours(false);
+      setTelechargement(false);
     }
   }
 
-  async function basculerApercu() {
-    if (!donnees) return;
-    if (apercuUrl) {
-      URL.revokeObjectURL(apercuUrl);
-      setApercuUrl(null);
-      setApercuType(null);
-      return;
-    }
-
-    setApercuEnCours(true);
-    try {
-      const blob = await telechargerDocumentPartagePublic(jeton, undefined, true);
-      const url = URL.createObjectURL(blob);
-      const mime = (blob.type || donnees.document.mimeType).toLowerCase();
-      setApercuType(mime.startsWith("image/") ? "image" : "pdf");
-      setApercuUrl(url);
-    } catch (erreur) {
-      if (erreur instanceof ErreurApi && (erreur.statut === 410 || erreur.code === "partage_expire")) {
-        toast.error(t("partagePublic.expireTitre"));
-        void requete.refetch();
-        return;
-      }
-      toast.error(erreur instanceof ErreurApi ? erreur.message : t("partagePublic.apercuErreur"));
-    } finally {
-      setApercuEnCours(false);
-    }
+  if (requete.isPending) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-4xl items-center justify-center p-6">
+        <EtatChargement message={t("partagePublic.chargement")} />
+      </div>
+    );
   }
 
-  const accent = marque.couleur || "var(--primary)";
-  const peutPrevisualiser =
-    donnees !== undefined &&
-    estApercuSupporte(donnees.document.mimeType, donnees.document.nomFichier);
+  if (requete.isError || !partage) {
+    const err = requete.error;
+    const estExpire =
+      err instanceof ErreurApi && (err.statut === 410 || err.statut === 403);
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center p-6">
+        <Alert variant={estExpire ? "avertissement" : "erreur"} fermable={false}>
+          <Lock aria-hidden="true" />
+          <AlertTitle>
+            {estExpire ? t("partagePublic.expireTitre") : t("partagePublic.introuvableTitre")}
+          </AlertTitle>
+          <AlertDescription>
+            {estExpire
+              ? t("partagePublic.expireDescription")
+              : t("partagePublic.introuvableDescription")}
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  const variablesTheme = partage.couleurPrimaire
+    ? (calculerVariablesPrimaire(partage.couleurPrimaire) as CSSProperties)
+    : undefined;
+  const nomEntreprise = partage.entrepriseNomCommercial || partage.entrepriseNom;
+  const logoSrc = partage.entrepriseLogo1x || partage.entrepriseLogo;
+  const extension = extraireExtensionFichier(partage.document.nomFichier);
+  const libelleProjet =
+    joindreTitreProjetGed(partage.projetReference, partage.projetNom) || ABSENT;
+  const metaTailleFormat = joindreInfosGed(
+    extension,
+    formaterTailleFichier(partage.document.taille),
+  );
+  const metaTechnique = joindreInfosGed(
+    partage.document.mimeType || ABSENT,
+    partage.document.hashSha256
+      ? formaterEmpreinteCourte(partage.document.hashSha256)
+      : "",
+  );
 
   return (
-    <div className="flex min-h-screen flex-col bg-neutral-50">
-      <header className="relative border-b border-border bg-card px-4 py-4 sm:px-8">
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-1"
-          style={{ backgroundColor: accent }}
-        />
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {marque.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
+    <div style={variablesTheme} className="min-h-screen bg-neutral-50 px-4 py-8">
+      <div className="mx-auto flex max-w-4xl flex-col gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center gap-3.5">
+            {logoSrc ? (
               <img
-                src={marque.logo}
-                alt={marque.nom || t("partagePublic.champs.entreprise")}
-                className="size-10 shrink-0 rounded-cadre border border-neutral-200 bg-neutral-0 object-contain p-1"
+                src={logoSrc}
+                alt={nomEntreprise}
+                className="h-11 max-w-28 object-contain"
               />
-            ) : marque.nom ? (
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-cadre text-sm font-bold text-neutral-0"
-                style={{ backgroundColor: accent }}
-                aria-hidden="true"
-              >
-                {initialesEntreprise(marque.nom)}
-              </span>
             ) : (
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-cadre bg-neutral-100 text-neutral-600"
-                aria-hidden="true"
-              >
-                <Building2 className="size-5" />
+              <span className="flex size-11 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+                <FileText className="size-5" aria-hidden="true" />
               </span>
             )}
-            <div className="min-w-0">
-              <p className="m-0 truncate text-base font-bold text-neutral-900">
-                {marque.nom || t("partagePublic.espacePartage")}
+            <div>
+              <p className="m-0 text-xs font-semibold uppercase tracking-wide text-primary-700">
+                {t("partagePublic.espacePartage")}
               </p>
-              <p className="m-0 text-xs text-neutral-500">
-                {t("partagePublic.sousTitreMarque")}
-              </p>
+              <h1 className="m-0 text-base font-bold text-neutral-900">
+                {nomEntreprise || t("partagePublic.sousTitreMarque")}
+              </h1>
             </div>
           </div>
-        </div>
-      </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 sm:px-8">
-        {requete.isPending ? (
-          <Card>
-            <CardContent>
-              <EtatChargement message={t("partagePublic.chargement")} />
-            </CardContent>
-          </Card>
-        ) : estExpireServeur || estExpireClient ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-avertissement-fond text-avertissement">
-                <ClockAlert className="size-7" aria-hidden="true" />
-              </span>
-              <h1 className="m-0 text-xl font-bold text-neutral-900">
-                {t("partagePublic.expireTitre")}
-              </h1>
-              <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
-                {marque.nom
-                  ? t("partagePublic.expireDescriptionEntreprise", { entreprise: marque.nom })
-                  : t("partagePublic.expireDescription")}
-              </p>
-            </CardContent>
-          </Card>
-        ) : estIntrouvable ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-erreur-fond text-erreur">
-                <FileX2 className="size-7" aria-hidden="true" />
-              </span>
-              <h1 className="m-0 text-xl font-bold text-neutral-900">
-                {t("partagePublic.introuvableTitre")}
-              </h1>
-              <p className="m-0 max-w-[46ch] text-sm text-neutral-600">
-                {t("partagePublic.introuvableDescription")}
-              </p>
-            </CardContent>
-          </Card>
-        ) : requete.isError || !donnees ? (
-          <Card>
-            <CardContent>
-              <EtatErreur
-                message={erreurApi?.message ?? t("partagePublic.erreurGenerique")}
-                reference={erreurApi?.traceId ?? null}
-                onReessayer={() => void requete.refetch()}
-              />
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="flex flex-col gap-5">
-            <Card>
-              <CardContent className="flex flex-col gap-5">
-                <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variante="neutre">
-                        {t(`categories.${donnees.document.categorie}`)}
-                      </Badge>
-                      <Badge variante="secondaire">{donnees.document.version}</Badge>
-                    </div>
-                    <h1 className="m-0 mt-2 text-h3 font-bold text-neutral-900">
-                      {donnees.document.nom}
-                    </h1>
-                    {donnees.projetNom && (
-                      <p className="m-0 mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-600">
-                        <FolderKanban className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
-                        <span>
-                          {donnees.projetReference
-                            ? `${donnees.projetNom} (${donnees.projetReference})`
-                            : donnees.projetNom}
-                        </span>
-                      </p>
-                    )}
-                  </div>
+          <Badge variante="succes" icone={<ShieldCheck aria-hidden="true" />}>
+            {t("partagePublic.accesTemporaire")}
+          </Badge>
+        </header>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {peutPrevisualiser && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        enCours={apercuEnCours}
-                        onClick={() => void basculerApercu()}
-                      >
-                        {apercuUrl ? (
-                          <EyeOff size={17} aria-hidden="true" />
-                        ) : (
-                          <Eye size={17} aria-hidden="true" />
-                        )}
-                        {apercuUrl ? t("partagePublic.masquerApercu") : t("partagePublic.apercevoir")}
-                      </Button>
-                    )}
+        <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variante="neutre">
+                  {t(`categories.${partage.document.categorie}`)}
+                </Badge>
+                <Badge variante="secondaire">{partage.document.version}</Badge>
+              </div>
+              <h2 className="mt-2 mb-0 text-lg font-bold text-neutral-900">
+                {partage.document.nom}
+              </h2>
+              <p className="mt-1 mb-0 text-sm text-neutral-600">{libelleProjet}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {formatApercu && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setApercuVisible((v) => !v)}
+                >
+                  {apercuVisible ? (
+                    <EyeOff aria-hidden="true" />
+                  ) : (
+                    <Eye aria-hidden="true" />
+                  )}
+                  {apercuVisible
+                    ? t("partagePublic.masquerApercu")
+                    : t("partagePublic.apercevoir")}
+                </Button>
+              )}
+              <Button
+                type="button"
+                disabled={telechargement}
+                onClick={() => void telecharger()}
+              >
+                <Download aria-hidden="true" />
+                {t("partagePublic.telecharger")}
+              </Button>
+            </div>
+          </div>
+
+          {(partage.destinataire || partage.note) && (
+            <Alert variant="information" fermable={false}>
+              <AlertDescription className="flex flex-col gap-1">
+                {partage.destinataire && (
+                  <strong className="text-neutral-900">
+                    {t("partagePublic.destinataireTitre", {
+                      destinataire: partage.destinataire,
+                    })}
+                  </strong>
+                )}
+                {partage.note && <span>{partage.note}</span>}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {formatApercu ? (
+            apercuVisible && (
+              <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                    {t("partagePublic.apercuTitre")}
+                  </span>
+                  {formatApercu === "image" && apercuUrl && (
                     <Button
                       type="button"
-                      enCours={telechargementEnCours}
-                      onClick={() => void telecharger()}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setVisionneuseOuverte(true)}
                     >
-                      <Download size={18} aria-hidden="true" />
-                      {t("partagePublic.telecharger")}
+                      <Maximize2 aria-hidden="true" />
+                      {t("detail.ouvrirPleinEcran")}
                     </Button>
-                  </div>
+                  )}
                 </div>
 
-                {(donnees.destinataire || donnees.note) && (
-                  <Alert variant="information">
-                    <Info aria-hidden="true" />
-                    <AlertTitle>
-                      {donnees.destinataire
-                        ? t("partagePublic.destinataireTitre", { destinataire: donnees.destinataire })
-                        : t("partagePublic.noteTitre")}
-                    </AlertTitle>
-                    <AlertDescription>
-                      {donnees.note || t("partagePublic.accesTemporaire")}
-                    </AlertDescription>
-                  </Alert>
+                {apercuChargement ? (
+                  <div className="flex h-64 items-center justify-center rounded-md bg-white text-xs text-neutral-500">
+                    {t("partagePublic.apercuChargement")}
+                  </div>
+                ) : apercuErreur || !apercuUrl ? (
+                  <div className="flex h-40 items-center justify-center rounded-md bg-white text-xs text-erreur">
+                    {t("partagePublic.apercuErreur")}
+                  </div>
+                ) : formatApercu === "image" ? (
+                  <button
+                    type="button"
+                    onClick={() => setVisionneuseOuverte(true)}
+                    aria-label={t("detail.ouvrirPleinEcran")}
+                    className="flex max-h-[540px] cursor-zoom-in items-center justify-center overflow-hidden rounded-md bg-white p-2"
+                  >
+                    <img
+                      src={apercuUrl}
+                      alt={partage.document.nom}
+                      className="max-h-[520px] w-auto rounded object-contain"
+                    />
+                  </button>
+                ) : (
+                  <iframe
+                    src={apercuUrl}
+                    title={partage.document.nom}
+                    className="h-[580px] w-full rounded-md border border-neutral-200 bg-white"
+                  />
                 )}
+              </div>
+            )
+          ) : (
+            <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-700">
+              {t("partagePublic.apercuNonSupporte", { extension: extension || "BIN" })}
+            </div>
+          )}
 
-                {apercuUrl && (
-                  <div className="overflow-hidden rounded-cadre border border-neutral-200 bg-neutral-100">
-                    {apercuType === "image" ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={apercuUrl}
-                        alt={donnees.document.nom}
-                        className="mx-auto max-h-[65vh] w-auto object-contain p-2"
-                      />
-                    ) : (
-                      <iframe
-                        src={apercuUrl}
-                        title={donnees.document.nom}
-                        className="h-[65vh] w-full bg-neutral-0"
-                      />
-                    )}
-                  </div>
-                )}
+          <dl className="m-0 grid grid-cols-1 gap-3 border-t border-neutral-100 pt-4 text-sm sm:grid-cols-2 md:grid-cols-3">
+            <div>
+              <dt className="text-xs text-neutral-500">{t("partagePublic.champs.fichier")}</dt>
+              <dd className="m-0 font-medium break-all text-neutral-900">
+                {partage.document.nomFichier || ABSENT}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-neutral-500">
+                {t("partagePublic.champs.tailleFormat")}
+              </dt>
+              <dd className="m-0 font-medium text-neutral-900 tabular-nums">
+                {metaTailleFormat || ABSENT}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-neutral-500">{t("partagePublic.champs.expireLe")}</dt>
+              <dd className="m-0 inline-flex items-center gap-1 font-medium text-neutral-900 tabular-nums">
+                <Clock className="size-3.5 text-neutral-400" aria-hidden="true" />
+                {formaterDateHeure(partage.expireLe)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-neutral-500">{t("partagePublic.champs.deposeLe")}</dt>
+              <dd className="m-0 text-neutral-800 tabular-nums">
+                {formaterDateHeure(partage.document.deposeLe) || ABSENT}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-neutral-500">{t("partagePublic.detailsTechniques")}</dt>
+              <dd className="m-0 font-mono text-xs text-neutral-600">{metaTechnique}</dd>
+            </div>
+          </dl>
 
-                {donnees.document.description && (
-                  <p className="m-0 text-sm leading-relaxed text-neutral-700">
-                    {donnees.document.description}
-                  </p>
-                )}
+          <p className="m-0 border-t border-neutral-100 pt-3 text-xs text-neutral-500">
+            {t("partagePublic.mentionSecurite")}
+          </p>
+        </section>
+      </div>
 
-                <dl className="m-0 grid grid-cols-1 gap-4 rounded-cadre border border-neutral-200 bg-neutral-50/60 p-4 sm:grid-cols-2">
-                  <div>
-                    <dt className="text-xs font-medium text-neutral-500">
-                      {t("partagePublic.champs.fichier")}
-                    </dt>
-                    <dd className="m-0 mt-1 flex items-center gap-1.5 break-all text-sm font-medium text-neutral-900">
-                      <FileText className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
-                      <span>{donnees.document.nomFichier || ABSENT}</span>
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt className="text-xs font-medium text-neutral-500">
-                      {t("partagePublic.champs.tailleFormat")}
-                    </dt>
-                    <dd className="m-0 mt-1 text-sm text-neutral-800 tabular-nums">
-                      {formaterTailleFichier(donnees.document.taille)}
-                      {extraireExtensionFichier(donnees.document.nomFichier)
-                        ? ` · ${extraireExtensionFichier(donnees.document.nomFichier)}`
-                        : ""}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt className="text-xs font-medium text-neutral-500">
-                      {t("partagePublic.champs.deposeLe")}
-                    </dt>
-                    <dd className="m-0 mt-1 text-sm text-neutral-800 tabular-nums">
-                      {formaterDateHeure(donnees.document.deposeLe)}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt className="flex items-center gap-1 text-xs font-medium text-neutral-500">
-                      <Clock className="size-3.5 text-avertissement" aria-hidden="true" />
-                      <span>{t("partagePublic.champs.expireLe")}</span>
-                    </dt>
-                    <dd className="m-0 mt-1 text-sm font-medium text-neutral-900 tabular-nums">
-                      {formaterDateHeure(donnees.expireLe)}
-                    </dd>
-                  </div>
-                </dl>
-
-                <p className="m-0 border-t border-border pt-3 text-xs text-neutral-500">
-                  {t("partagePublic.mentionSecurite")}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </main>
+      {formatApercu === "image" && apercuUrl && (
+        <VisionneusePhotos
+          photos={[
+            {
+              id: partage.jeton,
+              url: apercuUrl,
+              legende: partage.document.nom,
+            },
+          ]}
+          indexInitial={0}
+          ouverte={visionneuseOuverte}
+          onFermer={() => setVisionneuseOuverte(false)}
+        />
+      )}
     </div>
   );
 }
