@@ -28,6 +28,12 @@ export interface ArticleFournisseurStock {
   prixIndicatifCentimes?: number | null;
 }
 
+export interface TrancheValorisation {
+  quantite: number;
+  coutUnitaireCentimes: number;
+  valorisationCentimes: number;
+}
+
 export interface SoldeChantier {
   projetId: string;
   projetNom: string;
@@ -40,6 +46,7 @@ export interface SoldeChantier {
   enRupture: boolean;
   coutUnitaireCentimes?: number | null;
   valorisationCentimes?: number | null;
+  tranchesValorisation?: TrancheValorisation[];
 }
 
 export interface RupturePrevisionnelle {
@@ -61,6 +68,16 @@ export interface RupturePrevisionnelle {
   fournisseurSuggereId: string | null;
   fournisseurSuggereNom: string;
   prixIndicatifCentimes?: number | null;
+}
+
+export interface DonneesPrerempliesDemande {
+  projetId: string;
+  articleId: string;
+  quantite?: number;
+  dateSouhaitee?: string;
+  observation?: string;
+  fournisseurSuggereNom?: string;
+  articleFallback?: ArticleCatalogue;
 }
 
 export type StatutDemande =

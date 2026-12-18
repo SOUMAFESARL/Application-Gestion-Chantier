@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
 import { DialogueConfirmation } from "@/components/ui/dialogue-confirmation";
+import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { ErreurApi } from "@/lib/api";
 
@@ -98,11 +99,39 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
     },
   });
 
+  const exporter = useMemo<ExportTableau<EntreeReferentiel>>(
+    () => ({
+      titre: t(`titre.${categorie}`),
+      nomFichier: `referentiel-${categorie}`,
+      colonnes: [
+        { entete: t("export.libelle"), valeur: (e) => e.libelle },
+        {
+          entete: t("export.groupe"),
+          valeur: (e) =>
+            e.groupe
+              ? estModeExecutionBase(e.groupe)
+                ? tBase(e.groupe)
+                : e.groupe
+              : "",
+        },
+        {
+          entete: t("export.origine"),
+          valeur: (e) => (e.origine === "PLATEFORME" ? t("plateforme") : t("export.entreprise")),
+        },
+        { entete: t("export.code"), valeur: (e) => e.code },
+      ],
+    }),
+    [categorie, t, tBase],
+  );
+
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
-      <div>
-        <h2 className="text-base font-semibold text-neutral-900">{t(`titre.${categorie}`)}</h2>
-        <p className="text-sm text-neutral-600">{t("aide")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-neutral-900">{t(`titre.${categorie}`)}</h2>
+          <p className="text-sm text-neutral-600">{t("aide")}</p>
+        </div>
+        <MenuExport exporter={exporter} lignes={entrees} compact />
       </div>
 
       {droits.peutAjouter && (

@@ -82,6 +82,7 @@ import {
   lireDocumentGed,
   lireStatistiquesGed,
   listerDocumentsGed,
+  listerTousDocumentsGed,
   modifierDocumentGed,
   telechargerDocumentGed,
 } from "../adaptateur";
@@ -768,8 +769,21 @@ export function EspaceDocumentsGed({ projetIdFixe }: { projetIdFixe?: string }) 
         },
         { entete: t("export.sha256"), valeur: (d) => d.versionActive?.hashSha256 ?? "" },
       ],
+      chargerToutesLignes: () =>
+        listerTousDocumentsGed({
+          projetId: projetIdFixe ?? (criteres.projetId || undefined),
+          elementId: criteres.elementId || undefined,
+          categorie: criteres.categorie || undefined,
+          categoriePhoto: criteres.categoriePhoto || undefined,
+          origine: criteres.origine || undefined,
+          estReference: criteres.referencesUniquement || undefined,
+          q: criteres.recherche.trim() || undefined,
+          dateDebut: criteres.dateDebut || undefined,
+          dateFin: criteres.dateFin || undefined,
+          tri: criteres.tri,
+        }),
     }),
-    [t],
+    [t, criteres, projetIdFixe],
   );
 
   if (!autoriseConsulter || categoriesVisibles.length === 0) {

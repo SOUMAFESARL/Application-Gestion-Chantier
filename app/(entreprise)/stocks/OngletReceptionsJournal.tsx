@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { MenuExport } from "@/components/ui/export-tableau";
 import { RechercheTableau } from "@/components/ui/tableau-liste";
 import {
   correspondRechercheStock,
@@ -135,9 +136,42 @@ export function OngletReceptionsJournal({
       {sousVue === "flux" && (
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold text-neutral-900">
-              {t("achatsTitre", { n: achats.length })}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-neutral-900">
+                {t("achatsTitre", { n: achats.length })}
+              </h2>
+              <MenuExport
+                exporter={{
+                  titre: t("exportAchats.titre"),
+                  nomFichier: t("exportAchats.nomFichier"),
+                  colonnes: [
+                    { entete: t("exportAchats.reference"), valeur: (ad) => ad.reference },
+                    { entete: t("exportAchats.chantier"), valeur: (ad) => ad.projetNom },
+                    { entete: t("exportAchats.article"), valeur: (ad) => libelleArticle(ad.articleId) },
+                    { entete: t("exportAchats.fournisseur"), valeur: (ad) => ad.fournisseurNom },
+                    { entete: t("exportAchats.date"), valeur: (ad) => ad.dateAchat },
+                    { entete: t("exportAchats.quantite"), valeur: (ad) => ad.quantite },
+                    ...(voirMontants
+                      ? [
+                          {
+                            entete: t("exportAchats.montant"),
+                            valeur: (ad: AchatDirectTerrain) =>
+                              ad.montantTotalCentimes != null
+                                ? Math.round(ad.montantTotalCentimes / 100)
+                                : "",
+                          },
+                        ]
+                      : []),
+                    {
+                      entete: t("exportAchats.statut"),
+                      valeur: (ad) => t(`statutControle.${ad.statutControle}`),
+                    },
+                  ],
+                }}
+                lignes={achats}
+                compact
+              />
+            </div>
             {achats.length === 0 ? (
               <EtatVide
                 titre={t("achatsVide")}
@@ -231,9 +265,32 @@ export function OngletReceptionsJournal({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold text-neutral-900">
-              {t("transfertsTitre", { n: transferts.length })}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-neutral-900">
+                {t("transfertsTitre", { n: transferts.length })}
+              </h2>
+              <MenuExport
+                exporter={{
+                  titre: t("exportTransferts.titre"),
+                  nomFichier: t("exportTransferts.nomFichier"),
+                  colonnes: [
+                    { entete: t("exportTransferts.reference"), valeur: (tr) => tr.reference },
+                    { entete: t("exportTransferts.article"), valeur: (tr) => libelleArticle(tr.articleId) },
+                    { entete: t("exportTransferts.source"), valeur: (tr) => tr.projetSourceNom },
+                    { entete: t("exportTransferts.destination"), valeur: (tr) => tr.projetDestinationNom },
+                    { entete: t("exportTransferts.qteExpediee"), valeur: (tr) => tr.quantiteExpediee },
+                    { entete: t("exportTransferts.qteRecue"), valeur: (tr) => tr.quantiteRecue ?? "" },
+                    { entete: t("exportTransferts.expedieLe"), valeur: (tr) => tr.dateExpedition },
+                    {
+                      entete: t("exportTransferts.statut"),
+                      valeur: (tr) => t(`statutTransfert.${tr.statut}`),
+                    },
+                  ],
+                }}
+                lignes={transferts}
+                compact
+              />
+            </div>
             {transferts.length === 0 ? (
               <EtatVide
                 titre={t("transfertsVide")}

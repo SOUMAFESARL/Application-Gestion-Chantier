@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardCheck,
-  PackagePlus,
   ShoppingCart,
   Truck,
 } from "lucide-react";
@@ -14,13 +13,17 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import type {
-  AchatDirectTerrain,
-  TacheStock,
-  TransfertStock,
+import {
+  construireDaPreremplie,
+  LONGUEUR_MAX_OBSERVATION,
+  type AchatDirectTerrain,
+  type DonneesPrerempliesDemande,
+  type TacheStock,
+  type TransfertStock,
 } from "@/features/stocks";
 import { controlerAchatDirect } from "@/features/stocks/adaptateur";
-import { formaterDate, formaterMontant, formaterQuantite } from "@/lib/format";
+import { CarteRuptureStock } from "@/features/stocks/components/BandeauRupturesStock";
+import { formaterMontant, formaterQuantite } from "@/lib/format";
 
 import { FLECHE, ModaleMotif, SEP } from "./composants";
 import { useEcriture, useStock } from "./contexte";
@@ -32,11 +35,7 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
   const { donnees, voirMontants, gestesDe, libelleArticle, ouvrir } = useStock();
   const ecrire = useEcriture();
 
-  const [daPreremplie, setDaPreremplie] = useState<{
-    projetId: string;
-    articleId: string;
-    quantite: number;
-  } | null>(null);
+  const [daPreremplie, setDaPreremplie] = useState<DonneesPrerempliesDemande | null>(null);
   const [achatARejeter, setAchatARejeter] = useState<AchatDirectTerrain | null>(null);
   const [transfertAConfirmer, setTransfertAConfirmer] = useState<TransfertStock | null>(null);
 
@@ -81,55 +80,30 @@ export function OngletAFaire({ taches }: { taches: TacheStock[] }) {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {ruptures.map((r) => (
-              <div
+              <CarteRuptureStock
                 key={r.id}
-                className="flex flex-col justify-between gap-3 rounded-cadre border border-neutral-200 bg-card p-4"
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-semibold text-neutral-900">
-                      {r.articleCode} - {r.articleLibelle}
-                    </span>
-                    <Badge variante={r.critique ? "erreur" : "avertissement"}>
-                      {r.critique ? t("ruptures.critique") : t("ruptures.attention")}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-neutral-600">
-                    {[r.projetNom, r.elementLibelle].join(SEP)}
-                  </p>
-                  <p className="text-xs text-neutral-500 tabular-nums">
-                    {t("ruptures.manque", {
-                      manque: formaterQuantite(r.quantiteManquante),
-                      unite: r.unite,
-                      dispo: formaterQuantite(r.quantiteDisponible),
-                      prevu: formaterQuantite(r.quantitePrevue),
-                    })}
-                  </p>
-                  {r.dateDebutTache && (
-                    <p className="text-xs text-neutral-500 tabular-nums">
-                      {t("ruptures.echeance", { date: formaterDate(r.dateDebutTache) })}
-                    </p>
-                  )}
-                </div>
-                {gestesDe(r.projetId).emettreDemande && (
-                  <div className="flex justify-end border-t border-neutral-100 pt-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() =>
-                        setDaPreremplie({
-                          projetId: r.projetId,
-                          articleId: r.articleId,
-                          quantite: r.quantiteManquante,
-                        })
-                      }
-                    >
-                      <PackagePlus aria-hidden="true" />
-                      <span>{t("ruptures.creerDa")}</span>
-                    </Button>
-                  </div>
-                )}
-              </div>
+                rupture={r}
+                afficherChantier
+                peutCreerDa={gestesDe(r.projetId).emettreDemande}
+                onCreerDa={(item) =>
+                  setDaPreremplie(
+                    construireDaPreremplie(
+                      item,
+                      new Date().toISOString().slice(0, 10),
+                      (cible) =>
+                        cible.fournisseurSuggereNom
+                          ? t("ruptures.observationPreremplieFournisseur", {
+                              tache: cible.elementLibelle,
+                              fournisseur: cible.fournisseurSuggereNom,
+                            })
+                          : t("ruptures.observationPreremplie", {
+                              tache: cible.elementLibelle,
+                            }),
+                      LONGUEUR_MAX_OBSERVATION,
+                    ),
+                  )
+                }
+              />
             ))}
           </div>
         </section>

@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export type TonTuileIndicateur = "neutre" | "primaire" | "succes" | "avertissement" | "erreur";
+export type DensiteTuileIndicateur = "standard" | "compacte";
 
 const ACCENT_TON: Record<TonTuileIndicateur, string> = {
   neutre: "bg-neutral-100 text-neutral-700",
@@ -23,6 +24,8 @@ interface TuileIndicateurProps {
   sousLigne?: ReactNode;
   icone?: LucideIcon;
   ton?: TonTuileIndicateur;
+  /** « compacte » resserre marges et corps pour les tiroirs latéraux. */
+  densite?: DensiteTuileIndicateur;
   href?: string;
   onClick?: () => void;
   actif?: boolean;
@@ -39,22 +42,30 @@ export function TuileIndicateur({
   sousLigne,
   icone: Icone,
   ton = "neutre",
+  densite = "standard",
   href,
   onClick,
   actif = false,
   className,
 }: TuileIndicateurProps) {
   const interactive = Boolean(href || onClick);
+  const compacte = densite === "compacte";
   const contenu = (
     <Card
       className={cn(
-        "h-full gap-0 border-border py-4 shadow-none transition-colors",
+        "h-full gap-0 border-border shadow-none transition-colors",
+        compacte ? "py-3" : "py-4",
         interactive && "hover:border-primary-300 hover:bg-neutral-50/70",
         actif && "border-primary-300 bg-primary-50/30",
         className,
       )}
     >
-      <CardContent className="flex h-full flex-col justify-between gap-3 px-4 sm:px-5">
+      <CardContent
+        className={cn(
+          "flex h-full flex-col justify-between",
+          compacte ? "gap-2 px-3.5" : "gap-3 px-4 sm:px-5",
+        )}
+      >
         <div className="flex items-start justify-between gap-2">
           <span className="text-xs font-semibold tracking-wide text-neutral-600 uppercase">
             {libelle}
@@ -62,18 +73,24 @@ export function TuileIndicateur({
           {Icone && (
             <span
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-cadre-interne",
+                "flex shrink-0 items-center justify-center rounded-cadre-interne",
+                compacte ? "size-7" : "size-8",
                 ACCENT_TON[ton],
               )}
               aria-hidden="true"
             >
-              <Icone className="size-4" />
+              <Icone className={compacte ? "size-3.5" : "size-4"} />
             </span>
           )}
         </div>
 
         <div className="min-w-0">
-          <div className="truncate text-2xl font-bold tracking-tight text-neutral-900 tabular-nums sm:text-3xl">
+          <div
+            className={cn(
+              "truncate font-bold tracking-tight text-neutral-900 tabular-nums",
+              compacte ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl",
+            )}
+          >
             {valeur}
           </div>
           {sousLigne && (

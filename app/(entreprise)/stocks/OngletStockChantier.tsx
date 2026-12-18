@@ -5,6 +5,7 @@ import {
   Boxes,
   CircleAlert,
   CircleCheck,
+  Info,
   PackageMinus,
   PackagePlus,
   SlidersHorizontal,
@@ -28,6 +29,7 @@ import {
   RechercheTableau,
   TableauListe,
 } from "@/components/ui/tableau-liste";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { correspondRechercheStock, type SoldeChantier } from "@/features/stocks";
 import { reglerSeuilChantier } from "@/features/stocks/adaptateur";
 import { formaterMontant, formaterQuantite } from "@/lib/format";
@@ -170,10 +172,58 @@ export function OngletStockChantier({
                 id: "valorisation",
                 header: t("colonnes.valorisation"),
                 meta: { largeur: "montant", classe: "tabular-nums whitespace-nowrap" },
-                cell: ({ row }) =>
-                  row.original.valorisationCentimes != null
-                    ? formaterMontant(row.original.valorisationCentimes)
-                    : "-",
+                cell: ({ row }) => {
+                  const s = row.original;
+                  const tranches = s.tranchesValorisation ?? [];
+                  const contenu = (
+                    <div className="inline-flex flex-col items-end">
+                      <span className="inline-flex items-center gap-1 font-medium text-neutral-900">
+                        {s.valorisationCentimes != null
+                          ? formaterMontant(s.valorisationCentimes)
+                          : "-"}
+                        {tranches.length > 1 && s.quantite > 0 && (
+                          <Info className="size-3.5 text-primary-600" aria-hidden="true" />
+                        )}
+                      </span>
+                      {s.coutUnitaireCentimes != null && s.quantite > 0 && (
+                        <span className="text-[11px] font-normal text-neutral-500">
+                          {t("coutUnitaireMoyen", {
+                            montant: formaterMontant(s.coutUnitaireCentimes),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  );
+
+                  if (tranches.length === 0 || s.quantite <= 0) {
+                    return contenu;
+                  }
+
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="inline-flex cursor-help justify-end">{contenu}</div>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="max-w-xs space-y-1 p-2.5 text-xs">
+                        <p className="m-0 font-semibold">
+                          {tranches.length > 1 ? t("tranchesTitre") : t("trancheUnique")}
+                        </p>
+                        <ul className="m-0 list-none space-y-0.5 p-0 tabular-nums">
+                          {tranches.map((tr, index) => (
+                            <li key={`${tr.coutUnitaireCentimes}-${index}`}>
+                              {t(index === 0 && tranches.length > 1 ? "tranchePremier" : "trancheLigne", {
+                                rang: index + 1,
+                                qte: formaterQuantite(tr.quantite),
+                                pu: formaterMontant(tr.coutUnitaireCentimes),
+                                total: formaterMontant(tr.valorisationCentimes),
+                              })}
+                            </li>
+                          ))}
+                        </ul>
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                },
               }),
             ]
           : []),
@@ -209,7 +259,12 @@ export function OngletStockChantier({
         ...(voirMontants
           ? [
               {
-                entete: t("colonnes.valorisation"),
+                entete: t("colonnes.coutUnitaireExport"),
+                valeur: (s: SoldeChantier) =>
+                  s.coutUnitaireCentimes != null ? Math.round(s.coutUnitaireCentimes / 100) : "",
+              },
+              {
+                entete: t("colonnes.valorisationExport"),
                 valeur: (s: SoldeChantier) =>
                   s.valorisationCentimes != null ? Math.round(s.valorisationCentimes / 100) : "",
               },
@@ -353,11 +408,40 @@ export function OngletStockChantier({
                       })}
                     </span>
                     {voirMontants && s.valorisationCentimes != null && (
-                      <span className="font-semibold text-neutral-900">
-                        {formaterMontant(s.valorisationCentimes)}
-                      </span>
+                      <div className="flex flex-col items-end text-right">
+                        <span className="font-semibold text-neutral-900">
+                          {formaterMontant(s.valorisationCentimes)}
+                        </span>
+                        {s.coutUnitaireCentimes != null && s.quantite > 0 && (
+                          <span className="text-[11px] text-neutral-500">
+                            {t("coutUnitaireMoyen", {
+                              montant: formaterMontant(s.coutUnitaireCentimes),
+                            })}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
+                  {voirMontants &&
+                    s.quantite > 0 &&
+                    s.tranchesValorisation &&
+                    s.tranchesValorisation.length > 1 && (
+                      <div className="rounded-md bg-neutral-50 px-2.5 py-1.5 text-[11px] text-neutral-600 tabular-nums">
+                        <p className="m-0 font-medium text-neutral-700">{t("tranchesTitre")}</p>
+                        <ul className="m-0 mt-0.5 list-none space-y-0.5 p-0">
+                          {s.tranchesValorisation.map((tr, index) => (
+                            <li key={`${tr.coutUnitaireCentimes}-${index}`}>
+                              {t(index === 0 ? "tranchePremier" : "trancheLigne", {
+                                rang: index + 1,
+                                qte: formaterQuantite(tr.quantite),
+                                pu: formaterMontant(tr.coutUnitaireCentimes),
+                                total: formaterMontant(tr.valorisationCentimes),
+                              })}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                 </div>
               );
             })}

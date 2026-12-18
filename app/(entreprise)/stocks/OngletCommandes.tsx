@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { MenuExport } from "@/components/ui/export-tableau";
 import {
   commandeCloturable,
   commandeReceptionnable,
@@ -69,14 +70,49 @@ export function OngletCommandes({ recherche = "" }: { recherche?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {gestes.emettreCommande && (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <MenuExport
+          exporter={{
+            titre: t("export.titre"),
+            nomFichier: t("export.nomFichier"),
+            colonnes: [
+              { entete: t("export.reference"), valeur: (bc) => bc.reference },
+              { entete: t("export.demande"), valeur: (bc) => bc.demandeReference ?? "" },
+              { entete: t("export.chantier"), valeur: (bc) => bc.projetNom },
+              { entete: t("export.fournisseur"), valeur: (bc) => bc.fournisseurNom },
+              { entete: t("export.emisLe"), valeur: (bc) => bc.emisLe },
+              { entete: t("export.livraisonPrevue"), valeur: (bc) => bc.dateLivraisonPrevue },
+              { entete: t("export.statut"), valeur: (bc) => t(`statut.${bc.statut}`) },
+              ...(voirMontants
+                ? [
+                    {
+                      entete: t("export.montant"),
+                      valeur: (bc: BonCommande) =>
+                        bc.montantTotalCentimes != null
+                          ? Math.round(bc.montantTotalCentimes / 100)
+                          : "",
+                    },
+                  ]
+                : []),
+              {
+                entete: t("export.articles"),
+                valeur: (bc) =>
+                  bc.lignes
+                    .map((l) => `${libelleArticle(l.articleId)} (${formaterQuantite(l.quantiteCommandee)})`)
+                    .join(", "),
+              },
+            ],
+          }}
+          lignes={commandes}
+          compact
+        />
+        {gestes.emettreCommande && (
           <Button type="button" size="sm" onClick={() => setTiroirDirect(true)}>
             <Plus aria-hidden="true" />
             <span>{t("nouvelleDirecte")}</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       {commandes.length === 0 ? (
         <EtatVide

@@ -7,9 +7,11 @@ import type {
   ArticleFournisseurStock,
   BonCommande,
   DemandeAppro,
+  DonneesPrerempliesDemande,
   DonneesStock,
   OngletStock,
   ReceptionChantier,
+  RupturePrevisionnelle,
   SoldeChantier,
 } from "./types";
 
@@ -570,4 +572,42 @@ export function estPrixSuggereInchange(
       af.prixIndicatifCentimes != null &&
       propre === centimesEnFcfaSaisie(af.prixIndicatifCentimes),
   );
+}
+
+/**
+ * Construit les données pré-remplies d'une DA en 1 clic à partir d'une alerte
+ * de rupture prévisionnelle, avec date souhaitée bornée à aujourd'hui et
+ * article de repli pour un affichage immédiat hors module Stocks.
+ */
+export function construireDaPreremplie(
+  rupture: RupturePrevisionnelle,
+  aujourdhuiIso: string,
+  construireObservation: (rupture: RupturePrevisionnelle) => string,
+  longueurMaxObservation = 500,
+): DonneesPrerempliesDemande {
+  const dateSouhaitee =
+    rupture.dateDebutTache && rupture.dateDebutTache >= aujourdhuiIso
+      ? rupture.dateDebutTache
+      : aujourdhuiIso;
+  return {
+    projetId: rupture.projetId,
+    articleId: rupture.articleId,
+    quantite: rupture.quantiteManquante,
+    dateSouhaitee,
+    observation: construireObservation(rupture).trim().slice(0, longueurMaxObservation),
+    fournisseurSuggereNom: rupture.fournisseurSuggereNom || undefined,
+    articleFallback: {
+      id: rupture.articleId,
+      code: rupture.articleCode,
+      designation: rupture.articleLibelle,
+      categorie: "",
+      famille: "",
+      unite: rupture.unite,
+      uniteCode: rupture.unite,
+      seuilDefaut: 0,
+      description: "",
+      actif: true,
+      prixUnitaireIndicatifCentimes: rupture.prixIndicatifCentimes ?? null,
+    },
+  };
 }

@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import {
   BoutonPermis,
   PERMISSIONS,
@@ -45,11 +46,38 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
   const equipes = requete.data;
   const equipe = ouverte && ouverte !== "nouvelle" ? (equipes.find((e) => e.id === ouverte) ?? null) : null;
 
+  const exporter: ExportTableau<EquipeProjet> = {
+    titre: t("export.titre", { projet: projet.nom }),
+    nomFichier: t("export.nomFichier"),
+    colonnes: [
+      { entete: t("export.nom"), valeur: (e) => e.nom },
+      { entete: t("export.corpsEtat"), valeur: (e) => e.corpsEtat },
+      {
+        entete: t("export.entreprise"),
+        valeur: (e) => (e.entreprise.interne ? t("notreEntreprise") : e.entreprise.nom),
+      },
+      {
+        entete: t("export.chef"),
+        valeur: (e) => (e.chef ? e.chef.personne.nomComplet : t("sansChef")),
+      },
+      { entete: t("export.effectif"), valeur: (e) => e.effectif },
+      {
+        entete: t("export.taches"),
+        valeur: (e) => e.cases.map((c) => c.libelle).join(", "),
+      },
+      {
+        entete: t("export.statut"),
+        valeur: (e) => (e.estActive ? t("export.active") : t("inactive")),
+      },
+    ],
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         <div className="flex flex-wrap items-center gap-2">
+          <MenuExport exporter={exporter} lignes={equipes} compact />
           {peutOuvrirRegistre && (
             <Button variant="outline" size="sm" asChild>
               <Link href="/projets/main-oeuvre">

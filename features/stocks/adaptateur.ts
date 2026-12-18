@@ -75,6 +75,11 @@ interface ChargeEtatStock {
     en_rupture: boolean;
     cout_unitaire_centimes?: number | null;
     valorisation_centimes?: number | null;
+    tranches_valorisation?: {
+      quantite: number;
+      cout_unitaire_centimes: number;
+      valorisation_centimes: number;
+    }[];
   }[];
   ruptures?: {
     id: string;
@@ -251,8 +256,8 @@ interface ChargeEtatStock {
   }[];
 }
 
-function versEtat(c: ChargeEtatStock): DonneesStock {
-  const articles: ArticleCatalogue[] = (c.articles ?? []).map((a) => {
+function versArticles(bruts: NonNullable<ChargeEtatStock["articles"]>): ArticleCatalogue[] {
+  return bruts.map((a) => {
     const item: ArticleCatalogue = {
       id: a.id,
       code: a.code,
@@ -270,6 +275,38 @@ function versEtat(c: ChargeEtatStock): DonneesStock {
     }
     return item;
   });
+}
+
+function versRuptures(brutes: NonNullable<ChargeEtatStock["ruptures"]>): RupturePrevisionnelle[] {
+  return brutes.map((r) => {
+    const item: RupturePrevisionnelle = {
+      id: r.id,
+      projetId: r.projet_id,
+      projetNom: r.projet_nom,
+      elementId: r.element_id,
+      elementLibelle: r.element_libelle,
+      dateDebutTache: r.date_debut_tache,
+      articleId: r.article_id,
+      articleCode: r.article_code,
+      articleLibelle: r.article_libelle,
+      unite: r.unite,
+      quantitePrevue: r.quantite_prevue,
+      quantiteDisponible: r.quantite_disponible,
+      quantiteManquante: r.quantite_manquante,
+      delaiLivraisonJours: r.delai_livraison_jours,
+      critique: r.critique,
+      fournisseurSuggereId: r.fournisseur_suggere_id,
+      fournisseurSuggereNom: r.fournisseur_suggere_nom,
+    };
+    if ("prix_indicatif_centimes" in r) {
+      item.prixIndicatifCentimes = r.prix_indicatif_centimes ?? null;
+    }
+    return item;
+  });
+}
+
+function versEtat(c: ChargeEtatStock): DonneesStock {
+  const articles = versArticles(c.articles ?? []);
 
   const articlesFournisseurs: ArticleFournisseurStock[] = (
     c.articles_fournisseurs ?? []
@@ -307,34 +344,17 @@ function versEtat(c: ChargeEtatStock): DonneesStock {
     if ("valorisation_centimes" in s) {
       item.valorisationCentimes = s.valorisation_centimes ?? null;
     }
-    return item;
-  });
-
-  const ruptures: RupturePrevisionnelle[] = (c.ruptures ?? []).map((r) => {
-    const item: RupturePrevisionnelle = {
-      id: r.id,
-      projetId: r.projet_id,
-      projetNom: r.projet_nom,
-      elementId: r.element_id,
-      elementLibelle: r.element_libelle,
-      dateDebutTache: r.date_debut_tache,
-      articleId: r.article_id,
-      articleCode: r.article_code,
-      articleLibelle: r.article_libelle,
-      unite: r.unite,
-      quantitePrevue: r.quantite_prevue,
-      quantiteDisponible: r.quantite_disponible,
-      quantiteManquante: r.quantite_manquante,
-      delaiLivraisonJours: r.delai_livraison_jours,
-      critique: r.critique,
-      fournisseurSuggereId: r.fournisseur_suggere_id,
-      fournisseurSuggereNom: r.fournisseur_suggere_nom,
-    };
-    if ("prix_indicatif_centimes" in r) {
-      item.prixIndicatifCentimes = r.prix_indicatif_centimes ?? null;
+    if (Array.isArray(s.tranches_valorisation)) {
+      item.tranchesValorisation = s.tranches_valorisation.map((tr) => ({
+        quantite: tr.quantite,
+        coutUnitaireCentimes: tr.cout_unitaire_centimes,
+        valorisationCentimes: tr.valorisation_centimes,
+      }));
     }
     return item;
   });
+
+  const ruptures = versRuptures(c.ruptures ?? []);
 
   const demandes: DemandeAppro[] = (c.demandes ?? []).map((d) => ({
     id: d.id,
@@ -616,6 +636,25 @@ export async function lireJournalStock(projetId?: string, signal?: AbortSignal) 
     "/stocks/journal/", projetId, signal,
   );
   return versMouvements(mouvements);
+}
+
+export async function listerRupturesProjet(
+  projetId: string,
+  signal?: AbortSignal,
+): Promise<RupturePrevisionnelle[]> {
+  const brutes = await lirePagesStock<LigneStock<"ruptures">>(
+    "/stocks/ruptures/",
+    projetId,
+    signal,
+  );
+  return versRuptures(brutes);
+}
+
+export async function listerArticlesCatalogueStock(
+  signal?: AbortSignal,
+): Promise<ArticleCatalogue[]> {
+  const charge = await api.lire<ChargeEtatStock>("/stocks/etat/", undefined, signal);
+  return versArticles(charge.articles ?? []);
 }
 
 export async function lireStock(

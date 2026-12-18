@@ -817,6 +817,12 @@
         "ajouterValeur": "Ajouter à la liste",
         "importerExcel": "Importer Excel / CSV",
         "rechercherValeur": "Rechercher une valeur ou un groupe…",
+      "export": {
+        "libelle": "Libellé",
+        "groupe": "Groupe",
+        "origine": "Origine",
+        "code": "Code"
+      },
         "aucuneValeurRecherche": "Aucune valeur ne correspond à la recherche.",
         "aucuneValeurDansListe": "Cette liste ne contient pas encore de valeur.",
         "modifierValeur": "Modifier la valeur",
@@ -1688,8 +1694,10 @@
     "selectionnerTout": "Sélectionner toutes les lignes de la page",
     "export": {
       "action": "Exporter",
+      "excel": "Tableur (Excel)",
       "csv": "Tableur (CSV)",
       "imprimer": "Imprimer",
+      "erreurExport": "L'export des données n'a pas pu aboutir. Réessayez.",
       "nomFichier": "{base}-{date}",
       "apercu": {
         "description": "Vérifiez le document avant de le télécharger ou de l'imprimer.",
@@ -3932,7 +3940,14 @@
         "confirmationRetrait": "« {libelle} » ne sera plus proposé. Les projets et les lots qui l’utilisent le gardent.",
         "succesAjout": "Ajouté à la liste.",
         "succesRetrait": "Retiré de la liste.",
-        "erreur": "L’opération a échoué. Réessayez."
+        "erreur": "L’opération a échoué. Réessayez.",
+        "export": {
+          "libelle": "Libellé",
+          "groupe": "Groupe",
+          "origine": "Origine",
+          "code": "Code",
+          "entreprise": "Entreprise"
+        }
       }
     },
     "reprogrammation": {
@@ -4125,6 +4140,16 @@
     "editeur": {
       "aide": "Cochez les permissions que ce rôle accorde. Chaque module a les siennes ; ce qui est coché est exactement ce que le rôle permet.",
       "catalogueVide": "Vous ne détenez aucune permission que vous puissiez accorder.",
+      "export": {
+        "titre": "Permissions du rôle",
+        "nomFichier": "permissions-role",
+        "module": "Module",
+        "libelle": "Permission",
+        "code": "Code",
+        "accordee": "Accordée",
+        "oui": "Oui",
+        "non": "Non"
+      },
       "etudes": {
         "livrablesDecoupage": {
           "titre": "Tâches d’études du découpage",
@@ -4508,10 +4533,18 @@
       },
       "ruptures": {
         "titre": "Ruptures prévisionnelles ({n})",
+        "nbCritiques": "{n, plural, one {# critique} other {# critiques}}",
         "critique": "Critique",
         "attention": "À anticiper",
         "manque": "Manque : {manque} {unite} (dispo {dispo} / prévu {prevu})",
         "echeance": "Début prévu : {date}",
+        "fournisseurSuggere": "Fournisseur conseillé pour cet article : {nom}",
+        "fournisseurSuggereCourt": "Fournisseur : {nom}",
+        "observationPreremplie": "Besoin planifié sur la tâche : {tache}",
+        "observationPreremplieFournisseur": "Besoin planifié sur la tâche : {tache} · Fournisseur conseillé : {fournisseur}",
+        "afficher": "Voir les alertes",
+        "masquer": "Replier",
+        "fermer": "Masquer ces alertes",
         "creerDa": "Créer DA pré-remplie"
       },
       "achatsControler": {
@@ -4565,8 +4598,15 @@
         "seuil": "Seuil alerte",
         "etat": "État",
         "valorisation": "Valorisation",
+        "coutUnitaireExport": "Coût unitaire moyen (FCFA)",
+        "valorisationExport": "Valorisation (FCFA)",
         "actions": "Actions"
       },
+      "coutUnitaireMoyen": "Moy. {montant}",
+      "tranchesTitre": "Lots en stock (ancien → nouveau)",
+      "trancheUnique": "Lot en stock",
+      "tranchePremier": "Lot {rang} (ancien) : {qte} × {pu} = {total}",
+      "trancheLigne": "Lot {rang} : {qte} × {pu} = {total}",
       "etat": {
         "normal": "Normal",
         "alerte": "Sous seuil",
@@ -4609,6 +4649,14 @@
       "vide": {
         "titre": "Aucun inventaire enregistré",
         "description": "Ouvrez une session d’inventaire physique pour contrôler un chantier."
+      },
+      "export": {
+        "titre": "Inventaires physiques",
+        "nomFichier": "inventaires-physiques",
+        "reference": "Référence",
+        "chantier": "Chantier",
+        "ouverteLe": "Date d’ouverture",
+        "statut": "Statut"
       }
     },
     "appros": {
@@ -4638,6 +4686,18 @@
       "vide": {
         "titre": "Aucune demande d’approvisionnement",
         "description": "Créez une demande depuis le terrain ou depuis une alerte de rupture."
+      },
+      "export": {
+        "titre": "Demandes d’approvisionnement",
+        "nomFichier": "demandes-approvisionnement",
+        "reference": "Référence",
+        "chantier": "Chantier",
+        "emetteur": "Émetteur",
+        "emiseLe": "Émise le",
+        "dateSouhaitee": "Date souhaitée",
+        "statut": "Statut",
+        "articles": "Articles",
+        "observation": "Observation"
       }
     },
     "commandes": {
@@ -4665,6 +4725,19 @@
       "vide": {
         "titre": "Aucun bon de commande",
         "description": "Émettez un bon de commande depuis une demande ou directement."
+      },
+      "export": {
+        "titre": "Bons de commande",
+        "nomFichier": "bons-commande",
+        "reference": "Référence",
+        "demande": "Demande liée",
+        "chantier": "Chantier",
+        "fournisseur": "Fournisseur",
+        "emisLe": "Émis le",
+        "livraisonPrevue": "Livraison prévue",
+        "statut": "Statut",
+        "montant": "Montant (FCFA)",
+        "articles": "Articles"
       }
     },
     "receptionsJournal": {
@@ -4702,6 +4775,30 @@
         "EN_TRANSIT": "En transit",
         "RECU": "Reçu",
         "ANNULE": "Annulé"
+      },
+      "exportAchats": {
+        "titre": "Achats directs terrain",
+        "nomFichier": "achats-directs",
+        "reference": "Référence",
+        "chantier": "Chantier",
+        "article": "Article",
+        "fournisseur": "Fournisseur",
+        "date": "Date",
+        "quantite": "Quantité",
+        "montant": "Montant (FCFA)",
+        "statut": "Contrôle"
+      },
+      "exportTransferts": {
+        "titre": "Transferts inter-chantiers",
+        "nomFichier": "transferts-stock",
+        "reference": "Référence",
+        "article": "Article",
+        "source": "Chantier source",
+        "destination": "Chantier destination",
+        "qteExpediee": "Qté expédiée",
+        "qteRecue": "Qté reçue",
+        "expedieLe": "Expédié le",
+        "statut": "Statut"
       }
     },
     "receptions": {
@@ -4731,6 +4828,19 @@
       "vide": {
         "titre": "Aucune réception enregistrée",
         "description": "Saisissez une réception depuis un bon de commande en attente de livraison."
+      },
+      "export": {
+        "titre": "Réceptions chantier & BRV",
+        "nomFichier": "receptions-brv",
+        "reference": "Référence",
+        "brv": "N° BRV",
+        "bonCommande": "Bon de commande",
+        "chantier": "Chantier",
+        "fournisseur": "Fournisseur",
+        "nature": "Nature",
+        "recueLe": "Reçue le",
+        "statut": "Statut",
+        "articles": "Articles reçus"
       },
       "pdf": {
         "titreGeneration": "Génération du Bon de Réception Validé",
@@ -7208,9 +7318,12 @@
       "titreModification": "Modifier {nom}",
       "description": "Renseignez l’identité, les rôles, les coordonnées et les références administratives du partenaire.",
       "typeTiers": "Type de tiers",
+      "typePlaceholder": "Choisir un type…",
       "raisonSociale": "Raison sociale / Nom complet",
       "raisonSocialePlaceholder": "Ex. : SOGEA SATOM Côte d’Ivoire, Koné Moussa…",
       "roles": "Rôles sur les chantiers",
+      "rolesPlaceholder": "Choisir un ou plusieurs rôles…",
+      "rolesRecherche": "Rechercher un rôle…",
       "telephone": "Téléphone",
       "email": "E-mail",
       "emailPlaceholder": "contact@entreprise.ci",
@@ -7327,6 +7440,7 @@
       "telechargerModeleExcel": "Exemple Excel à remplir (.xlsx)",
       "importer": "Importer un fichier",
       "exporter": "Exporter (CSV)",
+      "exportTitre": "Découpage — {projet}",
       "enregistrerCommeModele": "Enregistrer comme modèle",
       "enregistrerCommeModeleTitre": "Enregistrer ce découpage comme modèle",
       "enregistrerCommeModeleDescription": "Les niveaux, leurs listes de valeurs et les lignes saisies deviendront un modèle réutilisable par votre entreprise.",
@@ -7785,6 +7899,12 @@
       "ajouterValeur": "Ajouter à la liste",
       "importerExcel": "Importer Excel / CSV",
       "rechercherValeur": "Rechercher une valeur ou un groupe…",
+      "export": {
+        "libelle": "Libellé",
+        "groupe": "Groupe",
+        "origine": "Origine",
+        "code": "Code"
+      },
       "aucuneValeurRecherche": "Aucune valeur ne correspond à la recherche.",
       "aucuneValeurDansListe": "Cette liste ne contient pas encore de valeur.",
       "retirerValeur": "Retirer la valeur",
@@ -8013,6 +8133,18 @@
     "sansChef": "Sans chef d’équipe",
     "effectif": "{nombre, plural, =0 {Aucun membre} one {# membre} other {# membres}}",
     "cases": "{nombre, plural, =0 {Aucune case} one {# case} other {# cases}}",
+    "export": {
+      "titre": "Équipes — {projet}",
+      "nomFichier": "equipes-chantier",
+      "nom": "Équipe",
+      "corpsEtat": "Corps d’état",
+      "entreprise": "Entreprise",
+      "chef": "Chef d’équipe",
+      "effectif": "Effectif",
+      "taches": "Tâches affectées",
+      "statut": "Statut",
+      "active": "Active"
+    },
     "case": {
       "aucune": "Aucune équipe",
       "heritees": "Héritées d’une case parente : poser une équipe ici remplace l’héritage pour cette branche.",
@@ -8228,11 +8360,13 @@
     },
     "bandeau": {
       "horizon": "Horizon du planning",
-      "importVerrouilleBadge": "Import MS Project verrouillé"
+      "importVerrouilleBadge": "Import MS Project verrouillé",
+      "comparaisonDisponibleBadge": "Comparaison MS Project active"
     },
     "actions": {
       "importerMsProject": "Importer MS Project (.xml)",
       "importerMsProjectVerrouille": "Import MS Project verrouillé",
+      "comparerMsProject": "Comparer un planning (.xml)",
       "voirDecoupage": "Ouvrir le découpage"
     },
     "echelles": {
@@ -8397,7 +8531,10 @@
       },
       "verrouille": {
         "titre": "Import MS Project bloqué",
-        "descriptionDefaut": "Ce chantier a déjà démarré (avancement, mesures, rapports ou affectations enregistrés). L'import d'un nouveau planning est désactivé pour protéger l'historique d'exécution."
+        "descriptionDefaut": "Ce chantier a déjà démarré (avancement, mesures, rapports ou affectations enregistrés). L'import d'un nouveau planning est désactivé pour protéger l'historique d'exécution.",
+        "infoBouton": "Ouvrir un fichier MS Project (.xml) pour comparer les écarts avec le planning en cours sans toucher aux données déjà enregistrées.",
+        "titreComparaison": "Mode comparaison sur chantier démarré",
+        "descriptionComparaison": "Vous pouvez charger et analyser un fichier Microsoft Project pour visualiser tous les écarts et arbitrer les tâches absentes. La sauvegarde différentielle côté serveur sera activée dans la prochaine étape."
       },
       "remplacement": {
         "alerteTitre": "Découpage existant non démarré",
@@ -8422,8 +8559,69 @@
       },
       "onglets": {
         "aria": "Vues d'aperçu du planning MS Project",
+        "comparaison": "Comparaison & arbitrage",
         "liste": "Liste structurée",
         "gantt": "Aperçu Gantt"
+      },
+      "comparaison": {
+        "avancementPreserveTitre": "Avancement réel déjà saisi préservé",
+        "avancementPreserveDesc": "{nombre, plural, one {# tâche possède} other {# tâches possèdent}} déjà un avancement terrain enregistré (jusqu'à {max}). Les avancements ne seront jamais écrasés.",
+        "stats": {
+          "ajoutees": "Tâches ajoutées",
+          "modifiees": "Tâches modifiées",
+          "inchangees": "Tâches inchangées",
+          "absentes": "Absentes du fichier"
+        },
+        "filtres": {
+          "TOUTES": "Toutes les tâches",
+          "ECARTS": "Écarts uniquement",
+          "ABSENTES": "Absentes du XML"
+        },
+        "lignesAffichees": "{n, plural, one {# ligne affichée} other {# lignes affichées}}",
+        "colonnes": {
+          "statut": "Écart",
+          "tache": "Tâche",
+          "datesActuelles": "Dates actuelles",
+          "datesXml": "Dates du fichier",
+          "arbitrage": "Décision"
+        },
+        "statuts": {
+          "AJOUTEE": "Ajoutée",
+          "MODIFIEE": "Modifiée",
+          "INCHANGEE": "Inchangée",
+          "ABSENTE_XML": "Absente du fichier"
+        },
+        "badgeAssociee": "Associée manuellement",
+        "avancementActuel": "Avancement actuel : {valeur}",
+        "intervalle": "{debut} → {fin}",
+        "mobileIntervalle": "{libelle} : {debut} → {fin}",
+        "ecartDates": "Début {debut} · Fin {fin}",
+        "sorts": {
+          "CONSERVER": "Conserver telle quelle",
+          "DESACTIVER": "Désactiver",
+          "ASSOCIER": "Associer à une tâche XML"
+        },
+        "choisirTacheXml": "Choisir la tâche XML…",
+        "dissocier": "Annuler l'association",
+        "calendrier": {
+          "titre": "Arbitrage du calendrier",
+          "comparatif": "Actuel : {actuel} · Fichier : {xml}",
+          "modes": {
+            "APPLIQUER": "Appliquer le calendrier du fichier",
+            "FUSIONNER": "Fusionner en gardant nos exceptions",
+            "CONSERVER": "Conserver notre calendrier actuel"
+          }
+        },
+        "ressources": {
+          "titre": "Liens & ressources",
+          "dependancesResume": "Liens : +{ajoutees} ajoutés · -{supprimees} absents · {inchangees} inchangés",
+          "aucuneNominative": "Aucune ressource nominative (équipe, engin ou matériau) détectée dans cet export XML."
+        },
+        "version": {
+          "titre": "Aperçu de version",
+          "resume": "Avant : {avant} tâches → Après arbitrage : {apres} actives ({desactivees} désactivées)",
+          "noteArchive": "La version actuelle reste consultable dans l'historique avant toute application définitive."
+        }
       },
       "liste": {
         "numero": "N°",
@@ -8446,7 +8644,8 @@
         "annuler": "Annuler",
         "analyser": "Analyser le fichier",
         "changerFichier": "Changer de fichier",
-        "importer": "Importer le planning"
+        "importer": "Importer le planning",
+        "enregistrementBientotDisponible": "Sauvegarde serveur bientôt disponible"
       },
       "succesImport": "Planning importé : {elements} éléments et {dependances} dépendances créés.",
       "erreurs": {
