@@ -9,6 +9,8 @@ interface OptionsXlsx {
   nomFeuille: string;
   entetes: string[];
   lignes: (string | number)[][];
+  /** Nom de l'entreprise cliente affiché dans les métadonnées du classeur (omis si vide). */
+  createur?: string;
 }
 
 const REGEX_DATE_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -78,10 +80,14 @@ export async function genererXlsxTableau({
   nomFeuille,
   entetes,
   lignes,
+  createur,
 }: OptionsXlsx): Promise<Blob> {
   const ExcelJS = await import("exceljs");
   const classeur = new ExcelJS.Workbook();
-  classeur.creator = "CCD Digital";
+  const createurPropre = createur?.trim();
+  if (createurPropre) {
+    classeur.creator = createurPropre;
+  }
   classeur.created = new Date();
 
   const feuille = classeur.addWorksheet(nettoyerNomFeuille(nomFeuille), {

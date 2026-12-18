@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, CircleX, Download, FileSpreadsheet, FileText, LoaderCircle, Printer } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { lireEntreprise } from "@/features/configuration/api";
@@ -18,7 +18,13 @@ import { ABSENT, formaterDate } from "@/lib/format";
 import { Alert, AlertDescription } from "./alert";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./dropdown-menu";
 
 /**
  * L'export d'un tableau en CSV et en PDF — **tout tableau du produit en a
@@ -82,9 +88,16 @@ interface Props<T> {
    * porté par `aria-label` et l'infobulle.
    */
   compact?: boolean;
+  /** Actions supplémentaires placées en tête du menu d'export (ex. PDF A3, MS Project). */
+  actionsMenuHaut?: ReactNode;
 }
 
-export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
+export function MenuExport<T>({
+  exporter,
+  lignes,
+  compact = false,
+  actionsMenuHaut,
+}: Props<T>) {
   const t = useTranslations("dataTable.export");
   const pathname = usePathname();
   const estAdministration = pathname?.startsWith("/admin") ?? false;
@@ -111,10 +124,17 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
     mutationFn: async (format: "xlsx" | "csv") => {
       const { entetes, valeurs, nomFichier } = await preparer();
       if (format === "xlsx") {
+        let createur: string | undefined;
+        if (!estAdministration) {
+          const entreprise = await lireEntreprise().catch(() => null);
+          createur =
+            entreprise?.nom_commercial || entreprise?.raison_sociale || undefined;
+        }
         const blob = await genererXlsxTableau({
           nomFeuille: exporter.titre,
           entetes,
           lignes: valeurs,
+          createur,
         });
         telechargerXlsx(blob, nomFichier);
       } else {
@@ -230,6 +250,12 @@ export function MenuExport<T>({ exporter, lignes, compact = false }: Props<T>) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {actionsMenuHaut && (
+            <>
+              {actionsMenuHaut}
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem onSelect={() => exportFichier.mutate("xlsx")}>
             <FileSpreadsheet className="size-4" aria-hidden="true" />
             {t("excel")}

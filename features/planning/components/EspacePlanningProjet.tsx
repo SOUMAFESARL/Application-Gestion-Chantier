@@ -284,6 +284,7 @@ export function EspacePlanningProjet({
       {/* Diagramme de Gantt interactif */}
       <DiagrammeGantt
         planning={planning}
+        projetId={projet.id}
         nomProjet={projet.nom}
         caseSelectionneeId={caseSelectionneeId}
         onSelectionnerCase={(caseItem) => setCaseSelectionneeId(caseItem.id)}

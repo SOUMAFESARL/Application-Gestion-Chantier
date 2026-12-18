@@ -313,3 +313,9 @@ export interface LigneExportPlanning {
   avancementTemporel: number | null;
   deltaRetard: number | null;
 }
+
+/** Options d'export Microsoft Project (.xml). */
+export interface OptionsExportMsProject {
+  inclureAvancement: boolean;
+  inclureCouts: boolean;
+}
