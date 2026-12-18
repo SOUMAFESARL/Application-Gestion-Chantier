@@ -3,6 +3,8 @@ import type { Droits } from "@/features/habilitations/types";
 import type { Projet } from "@/features/projets/types";
 
 import type {
+  ArticleCatalogue,
+  ArticleFournisseurStock,
   BonCommande,
   DemandeAppro,
   DonneesStock,
@@ -499,4 +501,73 @@ export function consommablesDuChantier(
         quantite: s.quantite,
       };
     });
+}
+
+export type SourcePrixSuggere = "fournisseur" | "catalogue";
+
+export interface PrixSuggereArticle {
+  centimes: number;
+  source: SourcePrixSuggere;
+}
+
+export function centimesEnFcfaSaisie(centimes: number): string {
+  return String(Math.round(centimes / 100));
+}
+
+export function resoudrePrixSuggereArticle(
+  article: ArticleCatalogue | undefined,
+  articlesFournisseurs: readonly ArticleFournisseurStock[],
+  fournisseurId?: string,
+): PrixSuggereArticle | null {
+  if (!article) return null;
+  if (fournisseurId) {
+    const liaison = articlesFournisseurs.find(
+      (af) =>
+        af.articleId === article.id &&
+        af.tiersId === fournisseurId &&
+        af.prixIndicatifCentimes != null,
+    );
+    if (liaison?.prixIndicatifCentimes != null) {
+      return { centimes: liaison.prixIndicatifCentimes, source: "fournisseur" };
+    }
+  }
+  if (article.prixUnitaireIndicatifCentimes != null) {
+    return { centimes: article.prixUnitaireIndicatifCentimes, source: "catalogue" };
+  }
+  return null;
+}
+
+export function construirePrixSuggeresArticles(
+  articles: readonly ArticleCatalogue[],
+  articlesFournisseurs: readonly ArticleFournisseurStock[],
+  fournisseurId?: string,
+): Map<string, PrixSuggereArticle> {
+  const carte = new Map<string, PrixSuggereArticle>();
+  for (const art of articles) {
+    const sugg = resoudrePrixSuggereArticle(art, articlesFournisseurs, fournisseurId);
+    if (sugg) carte.set(art.id, sugg);
+  }
+  return carte;
+}
+
+export function estPrixSuggereInchange(
+  valeurFcfa: string,
+  article: ArticleCatalogue | undefined,
+  articlesFournisseurs: readonly ArticleFournisseurStock[],
+): boolean {
+  const propre = valeurFcfa.trim();
+  if (propre === "") return true;
+  if (!article) return false;
+  if (
+    article.prixUnitaireIndicatifCentimes != null &&
+    propre === centimesEnFcfaSaisie(article.prixUnitaireIndicatifCentimes)
+  ) {
+    return true;
+  }
+  return articlesFournisseurs.some(
+    (af) =>
+      af.articleId === article.id &&
+      af.prixIndicatifCentimes != null &&
+      propre === centimesEnFcfaSaisie(af.prixIndicatifCentimes),
+  );
 }

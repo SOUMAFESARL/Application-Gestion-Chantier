@@ -23,6 +23,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
+import {
+  centimesEnFcfaSaisie,
+  estPrixSuggereInchange,
+  resoudrePrixSuggereArticle,
+} from "@/features/stocks";
 import { creerAchatDirect } from "@/features/stocks/adaptateur";
 import {
   lireQuantite,
@@ -94,6 +99,25 @@ export function TiroirAchatDirect({
     montantTotalCentimes !== null && (seuilCentimes === 0 || montantTotalCentimes > seuilCentimes);
 
   const enCours = form.formState.isSubmitting;
+
+  function actualiserPrixSuggere(articleId: string, fournisseurId: string) {
+    if (!voirMontants) return;
+    const articleCourant = articles.find((a) => a.id === form.getValues("articleId"));
+    const nouvelleCible = articles.find((a) => a.id === articleId);
+    const prixActuel = form.getValues("prixUnitaireFcfa");
+    const changeArticle = articleId !== form.getValues("articleId");
+    if (
+      changeArticle ||
+      estPrixSuggereInchange(prixActuel, articleCourant, donnees.articlesFournisseurs)
+    ) {
+      const sugg = resoudrePrixSuggereArticle(
+        nouvelleCible,
+        donnees.articlesFournisseurs,
+        fournisseurId || undefined,
+      );
+      form.setValue("prixUnitaireFcfa", sugg ? centimesEnFcfaSaisie(sugg.centimes) : "");
+    }
+  }
 
   async function soumettre(v: FormulaireAchatDirect) {
     if (ticket.length === 0) {
@@ -181,7 +205,10 @@ export function TiroirAchatDirect({
                     libelle: `${a.code} - ${a.designation}`,
                   }))}
                   valeur={field.value}
-                  onChange={field.onChange}
+                  onChange={(articleId) => {
+                    actualiserPrixSuggere(articleId, form.getValues("fournisseurId"));
+                    field.onChange(articleId);
+                  }}
                   placeholder={t("articlePlaceholder")}
                   placeholderRecherche={t("articleRecherche")}
                   aucunResultat={t("aucunArticle")}
@@ -272,7 +299,10 @@ export function TiroirAchatDirect({
                   mode="id"
                   role="FOURNISSEUR"
                   valeur={field.value}
-                  onChange={field.onChange}
+                  onChange={(fournisseurId) => {
+                    field.onChange(fournisseurId);
+                    actualiserPrixSuggere(form.getValues("articleId"), fournisseurId);
+                  }}
                   paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
                   disabled={enCours}
                 />

@@ -16,6 +16,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  centimesEnFcfaSaisie,
+  estPrixSuggereInchange,
+  resoudrePrixSuggereArticle,
+} from "@/features/stocks";
 import { enregistrerStockInitial } from "@/features/stocks/adaptateur";
 import {
   lireQuantite,
@@ -132,7 +137,27 @@ export function TiroirStockInitial({
                     libelle: `${a.code} - ${a.designation}`,
                   }))}
                   valeur={field.value}
-                  onChange={field.onChange}
+                  onChange={(articleId) => {
+                    if (voirMontants) {
+                      const courant = articles.find((a) => a.id === field.value);
+                      const prochain = articles.find((a) => a.id === articleId);
+                      const actuel = form.getValues("coutUnitaireFcfa");
+                      if (
+                        articleId !== field.value ||
+                        estPrixSuggereInchange(actuel, courant, donnees.articlesFournisseurs)
+                      ) {
+                        const sugg = resoudrePrixSuggereArticle(
+                          prochain,
+                          donnees.articlesFournisseurs,
+                        );
+                        form.setValue(
+                          "coutUnitaireFcfa",
+                          sugg ? centimesEnFcfaSaisie(sugg.centimes) : "",
+                        );
+                      }
+                    }
+                    field.onChange(articleId);
+                  }}
                   placeholder={t("articlePlaceholder")}
                   placeholderRecherche={t("articleRecherche")}
                   aucunResultat={t("aucunArticle")}

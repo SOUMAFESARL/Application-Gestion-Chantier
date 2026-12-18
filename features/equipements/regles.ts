@@ -40,7 +40,11 @@ export function filtrerEquipements(
   const terme = normaliser(criteres.recherche);
   return liste.filter((eq) => {
     if (criteres.typeEquipement && eq.typeEquipement !== criteres.typeEquipement) return false;
-    if (criteres.statut && eq.statut !== criteres.statut) return false;
+    if (criteres.statut === "EN_PANNE_OU_MAINTENANCE") {
+      if (eq.statut !== "EN_PANNE" && eq.statut !== "MAINTENANCE") return false;
+    } else if (criteres.statut && eq.statut !== criteres.statut) {
+      return false;
+    }
     if (criteres.detention && eq.typeDetention !== criteres.detention) return false;
     if (criteres.projetId && eq.projetActuelId !== criteres.projetId) return false;
     if (!terme) return true;
@@ -57,13 +61,24 @@ export function filtrerEquipements(
 
 export function calculerIndicateursParc(liste: EquipementParc[]) {
   const actifs = liste.filter((e) => e.estActif);
+  const disponibles = actifs.filter((e) => e.statut === "DISPONIBLE");
+  const affectes = actifs.filter((e) => e.statut === "AFFECTE");
+  const enPanne = actifs.filter((e) => e.statut === "EN_PANNE");
+  const enMaintenance = actifs.filter((e) => e.statut === "MAINTENANCE");
+
   return {
     total: actifs.length,
-    disponibles: actifs.filter((e) => e.statut === "DISPONIBLE").length,
-    affectes: actifs.filter((e) => e.statut === "AFFECTE").length,
-    maintenanceOuPanne: actifs.filter(
-      (e) => e.statut === "MAINTENANCE" || e.statut === "EN_PANNE",
-    ).length,
+    totalEngins: actifs.filter((e) => e.typeEquipement === "ENGIN").length,
+    totalMateriels: actifs.filter((e) => e.typeEquipement === "MATERIEL").length,
+    disponibles: disponibles.length,
+    disponiblesEngins: disponibles.filter((e) => e.typeEquipement === "ENGIN").length,
+    disponiblesMateriels: disponibles.filter((e) => e.typeEquipement === "MATERIEL").length,
+    affectes: affectes.length,
+    affectesEngins: affectes.filter((e) => e.typeEquipement === "ENGIN").length,
+    affectesMateriels: affectes.filter((e) => e.typeEquipement === "MATERIEL").length,
+    maintenanceOuPanne: enPanne.length + enMaintenance.length,
+    enPanne: enPanne.length,
+    enMaintenance: enMaintenance.length,
   };
 }
 

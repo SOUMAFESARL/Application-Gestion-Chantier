@@ -47,6 +47,7 @@ import {
   TYPES_EQUIPEMENT_PARC,
   type CriteresEquipements,
   type EquipementParc,
+  type FiltreStatutEquipementParc,
   type StatutEquipementParc,
   type TypeDetentionEquipement,
   type TypeEquipementParc,
@@ -115,7 +116,7 @@ export function GestionEquipements() {
     () => ({
       recherche: params.get("q") ?? "",
       typeEquipement: (params.get("type") as TypeEquipementParc | "") ?? "",
-      statut: (params.get("statut") as StatutEquipementParc | "") ?? "",
+      statut: (params.get("statut") as FiltreStatutEquipementParc | "") ?? "",
       detention: (params.get("detention") as TypeDetentionEquipement | "") ?? "",
       projetId: params.get("projet") ?? "",
     }),
@@ -351,15 +352,21 @@ export function GestionEquipements() {
           libelle: t(`typesEquipement.${tp}`),
         }))}
       />
-      <FiltreTableau<StatutEquipementParc>
+      <FiltreTableau<FiltreStatutEquipementParc>
         valeur={criteres.statut}
         onChangement={(statut) => majCriteres({ statut })}
         libelle={t("filtres.statutLabel")}
         libelleTous={t("filtres.statutTous")}
-        options={STATUTS_EQUIPEMENT_PARC.map((s) => ({
-          valeur: s,
-          libelle: t(`statuts.${s}`),
-        }))}
+        options={[
+          ...STATUTS_EQUIPEMENT_PARC.map((s) => ({
+            valeur: s as FiltreStatutEquipementParc,
+            libelle: t(`statuts.${s}`),
+          })),
+          {
+            valeur: "EN_PANNE_OU_MAINTENANCE",
+            libelle: t("statuts.EN_PANNE_OU_MAINTENANCE"),
+          },
+        ]}
       />
       <FiltreTableau<TypeDetentionEquipement>
         valeur={criteres.detention}
@@ -391,6 +398,10 @@ export function GestionEquipements() {
         <TuileIndicateur
           libelle={t("kpi.total")}
           valeur={kpis.total}
+          sousLigne={t("kpi.detailNature", {
+            engins: kpis.totalEngins,
+            materiels: kpis.totalMateriels,
+          })}
           icone={Truck}
           ton="neutre"
           actif={criteres.statut === ""}
@@ -399,6 +410,10 @@ export function GestionEquipements() {
         <TuileIndicateur
           libelle={t("kpi.disponibles")}
           valeur={kpis.disponibles}
+          sousLigne={t("kpi.detailNature", {
+            engins: kpis.disponiblesEngins,
+            materiels: kpis.disponiblesMateriels,
+          })}
           icone={CheckCircle2}
           ton="succes"
           actif={criteres.statut === "DISPONIBLE"}
@@ -411,6 +426,10 @@ export function GestionEquipements() {
         <TuileIndicateur
           libelle={t("kpi.affectes")}
           valeur={kpis.affectes}
+          sousLigne={t("kpi.detailNature", {
+            engins: kpis.affectesEngins,
+            materiels: kpis.affectesMateriels,
+          })}
           icone={Truck}
           ton="primaire"
           actif={criteres.statut === "AFFECTE"}
@@ -423,12 +442,17 @@ export function GestionEquipements() {
         <TuileIndicateur
           libelle={t("kpi.maintenance")}
           valeur={kpis.maintenanceOuPanne}
+          sousLigne={t("kpi.detailPanne", {
+            pannes: kpis.enPanne,
+            entretiens: kpis.enMaintenance,
+          })}
           icone={Wrench}
           ton={kpis.maintenanceOuPanne > 0 ? "avertissement" : "neutre"}
-          actif={criteres.statut === "MAINTENANCE"}
+          actif={criteres.statut === "EN_PANNE_OU_MAINTENANCE"}
           onClick={() =>
             majCriteres({
-              statut: criteres.statut === "MAINTENANCE" ? "" : "MAINTENANCE",
+              statut:
+                criteres.statut === "EN_PANNE_OU_MAINTENANCE" ? "" : "EN_PANNE_OU_MAINTENANCE",
             })
           }
         />

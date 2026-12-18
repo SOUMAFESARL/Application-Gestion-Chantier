@@ -19,6 +19,8 @@ import { estModeExecutionBase } from "../regles";
 import {
   ajouterAuReferentiel,
   cleReferentiel,
+  REFERENTIEL_CATEGORIES_ENGINS,
+  REFERENTIEL_FAMILLES_ARTICLES,
   REFERENTIEL_MODES_EXECUTION,
   retirerDuReferentiel,
   useDroitsReferentiels,
@@ -43,12 +45,16 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
   const tBase = useTranslations("projets.referentiels.modesBase");
   const cache = useQueryClient();
   const { requete, entrees } = useReferentiel(categorie);
-  const { droits } = useDroitsReferentiels();
+  const { droits } = useDroitsReferentiels(categorie);
   const [saisie, setSaisie] = useState("");
   const [groupe, setGroupe] = useState("");
   const [aRetirer, setARetirer] = useState<EntreeReferentiel | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const groupeObligatoire = categorie === REFERENTIEL_MODES_EXECUTION;
+  const longueurMaxLibelle =
+    categorie === REFERENTIEL_CATEGORIES_ENGINS || categorie === REFERENTIEL_FAMILLES_ARTICLES
+      ? 100
+      : 150;
 
   function message(cause: unknown) {
     return cause instanceof ErreurApi ? cause.message : t("erreur");
@@ -109,7 +115,7 @@ export function GestionReferentiel({ categorie }: { categorie: CategorieReferent
         >
           <Input
             value={saisie}
-            maxLength={150}
+            maxLength={longueurMaxLibelle}
             placeholder={t(`placeholder.${categorie}`)}
             aria-label={t(`placeholder.${categorie}`)}
             disabled={ajout.isPending}
