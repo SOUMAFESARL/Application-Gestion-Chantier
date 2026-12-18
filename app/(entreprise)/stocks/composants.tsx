@@ -27,7 +27,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ArticleCatalogue } from "@/features/stocks";
+import {
+  centimesEnFcfaSaisie,
+  type ArticleCatalogue,
+  type PrixSuggereArticle,
+} from "@/features/stocks";
 import {
   lireQuantite,
   schemaMotif,
@@ -77,7 +81,7 @@ export function LignesArticles({
   articles: ArticleCatalogue[];
   plafonds?: Map<string, number>;
   avecPrix?: boolean;
-  prixSuggeres?: Map<string, number>;
+  prixSuggeres?: Map<string, PrixSuggereArticle>;
   desactive?: boolean;
 }) {
   const t = useTranslations("stocks.lignes");
@@ -121,14 +125,12 @@ export function LignesArticles({
                         valeur={field.value}
                         onChange={(val) => {
                           field.onChange(val);
-                          if (avecPrix && prixSuggeres?.has(val)) {
-                            const sugg = prixSuggeres.get(val);
-                            if (sugg !== undefined) {
-                              setValue(
-                                `lignes.${index}.prixUnitaireFcfa`,
-                                String(Math.round(sugg / 100)),
-                              );
-                            }
+                          if (avecPrix) {
+                            const sugg = prixSuggeres?.get(val);
+                            setValue(
+                              `lignes.${index}.prixUnitaireFcfa`,
+                              sugg ? centimesEnFcfaSaisie(sugg.centimes) : "",
+                            );
                           }
                         }}
                         placeholder={t("articlePlaceholder")}
@@ -203,7 +205,12 @@ export function LignesArticles({
                 )}
                 {avecPrix && prixSuggere !== undefined && (
                   <span>
-                    {t("prixSuggere", { montant: formaterMontant(prixSuggere) })}
+                    {t(
+                      prixSuggere.source === "fournisseur"
+                        ? "prixSuggereFournisseur"
+                        : "prixSuggereCatalogue",
+                      { montant: formaterMontant(prixSuggere.centimes) },
+                    )}
                   </span>
                 )}
               </p>

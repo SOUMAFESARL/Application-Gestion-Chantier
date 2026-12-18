@@ -102,10 +102,12 @@ export interface DemandeIntervention {
   coutCentimes?: number | null;
 }
 
+export type FiltreStatutEquipementParc = StatutEquipementParc | "EN_PANNE_OU_MAINTENANCE";
+
 export interface CriteresEquipements {
   recherche: string;
   typeEquipement: TypeEquipementParc | "";
-  statut: StatutEquipementParc | "";
+  statut: FiltreStatutEquipementParc | "";
   detention: TypeDetentionEquipement | "";
   projetId: string;
 }

@@ -56,6 +56,34 @@ interface Props
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+function normaliserComparaison(texte: string): string {
+  return texte
+    .replace(/œ/g, "oe")
+    .replace(/Œ/g, "OE")
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+}
+
+function sansPlurielFinal(texte: string): string {
+  return texte
+    .split(" ")
+    .map((mot) => (mot.length > 3 && (mot.endsWith("s") || mot.endsWith("x")) ? mot.slice(0, -1) : mot))
+    .join(" ")
+}
+
+function filtrerOptionCombobox(valeurBrute: string, recherche: string): number {
+  const terme = normaliserComparaison(recherche)
+  if (!terme) return 1
+  const libelle = normaliserComparaison(valeurBrute.split(" :: ")[0] ?? valeurBrute)
+  if (libelle.includes(terme)) return 1
+  const termeSingulier = sansPlurielFinal(terme)
+  if (termeSingulier !== terme && libelle.includes(termeSingulier)) return 0.5
+  return 0
+}
+
 /**
  * Le combobox unifié de la plateforme — un `Popover` contenant `Command`.
  *
@@ -104,11 +132,12 @@ function Combobox({
   }, [options])
 
   const saisie = recherche.trim()
+  const cleSaisie = normaliserComparaison(saisie)
   const saisieProposee =
     libelleSaisieLibre !== undefined &&
     saisie !== "" &&
     !options.some(
-      (option) => option.libelle.toLowerCase() === saisie.toLowerCase()
+      (option) => normaliserComparaison(option.libelle) === cleSaisie
     )
 
   function choisir(nouvelleValeur: string) {
@@ -179,7 +208,10 @@ function Combobox({
           )}
           align="start"
         >
-        <Command shouldFilter={rechercheVisible}>
+        <Command
+          shouldFilter={rechercheVisible}
+          filter={rechercheVisible ? filtrerOptionCombobox : undefined}
+        >
           {rechercheVisible && (
             <CommandInput
               placeholder={placeholderRecherche ?? tUi("rechercherListe")}
@@ -201,7 +233,7 @@ function Combobox({
                 {membres.map((option) => (
                   <CommandItem
                     key={option.valeur}
-                    value={`${option.libelle} ${option.valeur}`}
+                    value={`${option.libelle} :: ${option.valeur}`}
                     onSelect={() => choisir(option.valeur)}
                   >
                     {option.libelle}

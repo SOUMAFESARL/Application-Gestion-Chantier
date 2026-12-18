@@ -14,11 +14,19 @@ import { api } from "@/lib/api";
 export const REFERENTIEL_TYPES_PROJET = "types-projet";
 export const REFERENTIEL_MODES_EXECUTION = "modes-execution";
 export const REFERENTIEL_FONCTIONS_EQUIPE = "fonctions-equipe";
+export const REFERENTIEL_CATEGORIES_PHOTOS = "categories-photos";
+export const REFERENTIEL_CATEGORIES_ENGINS = "categories-engins";
+export const REFERENTIEL_FAMILLES_ARTICLES = "familles-articles";
+export const REFERENTIEL_CORPS_ETAT = "corps-etat";
 
 export type CategorieReferentiel =
   | typeof REFERENTIEL_TYPES_PROJET
   | typeof REFERENTIEL_MODES_EXECUTION
-  | typeof REFERENTIEL_FONCTIONS_EQUIPE;
+  | typeof REFERENTIEL_FONCTIONS_EQUIPE
+  | typeof REFERENTIEL_CATEGORIES_PHOTOS
+  | typeof REFERENTIEL_CATEGORIES_ENGINS
+  | typeof REFERENTIEL_FAMILLES_ARTICLES
+  | typeof REFERENTIEL_CORPS_ETAT;
 
 /**
  * Les listes où l'on ajoute sur place, depuis un champ de formulaire : un mode
@@ -95,20 +103,22 @@ export async function retirerDuReferentiel(
 }
 
 /** `GET /referentiels/droits/` — les boutons d'ajout et de retrait à montrer. */
-export async function lireDroitsReferentiels(signal?: AbortSignal): Promise<DroitsReferentiels> {
-  const charge = await api.lire<ChargeDroitsReferentiels>(
-    "/referentiels/droits/",
-    undefined,
-    signal,
-  );
+export async function lireDroitsReferentiels(
+  categorie?: CategorieReferentiel,
+  signal?: AbortSignal,
+): Promise<DroitsReferentiels> {
+  const chemin = categorie
+    ? `/referentiels/droits/?categorie=${encodeURIComponent(categorie)}`
+    : "/referentiels/droits/";
+  const charge = await api.lire<ChargeDroitsReferentiels>(chemin, undefined, signal);
   return { peutAjouter: Boolean(charge?.peut_ajouter), peutRetirer: Boolean(charge?.peut_retirer) };
 }
 
 /** Les droits sur les listes ; tant qu'ils ne sont pas lus, rien ne s'ajoute ni ne se retire. */
-export function useDroitsReferentiels() {
+export function useDroitsReferentiels(categorie?: CategorieReferentiel) {
   const requete = useQuery({
-    queryKey: CLE_DROITS_REFERENTIELS,
-    queryFn: ({ signal }) => lireDroitsReferentiels(signal),
+    queryKey: [...CLE_DROITS_REFERENTIELS, categorie ?? ""] as const,
+    queryFn: ({ signal }) => lireDroitsReferentiels(categorie, signal),
     staleTime: 5 * 60 * 1000,
   });
   const droits: DroitsReferentiels = requete.data ?? { peutAjouter: false, peutRetirer: false };

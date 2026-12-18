@@ -33,7 +33,11 @@ import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPer
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { cleEquipes } from "@/features/projets/cles";
 import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
-import { REFERENTIEL_FONCTIONS_EQUIPE, useReferentiel } from "@/features/projets/referentiels";
+import {
+  REFERENTIEL_CORPS_ETAT,
+  REFERENTIEL_FONCTIONS_EQUIPE,
+  useReferentiel,
+} from "@/features/projets/referentiels";
 import type { Projet } from "@/features/projets/types";
 import { listerTiers } from "@/features/tiers/adaptateur";
 import { ErreurApi } from "@/lib/api";
@@ -289,11 +293,15 @@ export function TiroirEquipeProjet({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="equipe-corps-etat">{t("corpsEtat")}</Label>
-                <Input
+                <ComboboxReferentiel
                   id="equipe-corps-etat"
-                  value={corpsEtat}
-                  maxLength={200}
-                  onChange={(e) => setCorpsEtat(e.target.value)}
+                  categorie={REFERENTIEL_CORPS_ETAT}
+                  valeurPar="libelle"
+                  valeur={corpsEtat}
+                  onChange={setCorpsEtat}
+                  placeholder={t("corpsEtatPlaceholder")}
+                  optionVideLibelle={t("aucunCorpsEtat")}
+                  longueurMax={200}
                   disabled={!permis || ecriture.isPending}
                 />
               </div>

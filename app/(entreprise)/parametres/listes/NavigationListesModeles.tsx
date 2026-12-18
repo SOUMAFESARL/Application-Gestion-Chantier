@@ -1,6 +1,16 @@
 "use client";
 
-import { FolderKanban, HardHat, Layers, ListChecks, Wrench } from "lucide-react";
+import {
+  Camera,
+  FolderKanban,
+  Hammer,
+  HardHat,
+  Layers,
+  ListChecks,
+  Package,
+  Truck,
+  Wrench,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -33,6 +43,26 @@ const ONGLETS_LISTES_MODELES = [
     href: "/parametres/listes/fonctions-equipe",
     cleNavigation: "listesFonctionsEquipe",
     icone: HardHat,
+  },
+  {
+    href: "/parametres/listes/categories-engins",
+    cleNavigation: "listesCategoriesEngins",
+    icone: Truck,
+  },
+  {
+    href: "/parametres/listes/familles-articles",
+    cleNavigation: "listesFamillesArticles",
+    icone: Package,
+  },
+  {
+    href: "/parametres/listes/corps-etat",
+    cleNavigation: "listesCorpsEtat",
+    icone: Hammer,
+  },
+  {
+    href: "/parametres/listes/categories-photos",
+    cleNavigation: "listesCategoriesPhotos",
+    icone: Camera,
   },
 ] as const;
 

@@ -64,6 +64,10 @@ const CARTE_SEGMENTS: Record<string, string> = {
   "/parametres/listes/modes-execution": "listesModesExecution",
   "/parametres/listes/types-projet": "listesTypesProjet",
   "/parametres/listes/fonctions-equipe": "listesFonctionsEquipe",
+  "/parametres/listes/categories-engins": "listesCategoriesEngins",
+  "/parametres/listes/familles-articles": "listesFamillesArticles",
+  "/parametres/listes/corps-etat": "listesCorpsEtat",
+  "/parametres/listes/categories-photos": "listesCategoriesPhotos",
   "/parametres/configuration": "configuration",
   "/parametres/calendrier": "calendrier",
   "/parametres/documents": "configuration",
@@ -80,6 +84,33 @@ const ONGLETS_FIL: Record<string, string> = {
   "/fiche": "projetFiche",
   "/documents": "documents",
 };
+
+/**
+ * Entrées principales des modules (dont celles portées sous `/projets/*`) :
+ * elles s'affichent sans flèche retour ni lien parent vers « Tableau de bord » ou « Chantiers ».
+ * Seules les sous-pages (fiche chantier, sous-écrans Paramètres, détail…) gardent un « n-1 ».
+ */
+const RACINES_MODULES_PRINCIPAUX = new Set<string>([
+  "/tableau-de-bord",
+  "/projets",
+  "/projets/alertes",
+  "/projets/main-oeuvre",
+  "/rapports",
+  "/planning",
+  "/documents",
+  "/stocks",
+  "/equipements",
+  "/tiers",
+  "/parametres",
+  "/abonnement",
+  "/profil",
+  "/notifications",
+  "/finance",
+  "/achats",
+  "/contrats",
+  "/qhse",
+  "/rh",
+]);
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,13 +171,15 @@ export function FilAriane() {
   const cheminCourant = "/" + segments.join("/");
   const courant = { chemin: cheminCourant, texte: libelle(cheminCourant, segments[segments.length - 1] ?? "") };
 
-  // Racine (`/tableau-de-bord`) : rien à mettre en « n-1 ».
-  if (segments.length <= 1 && cheminCourant === "/tableau-de-bord") {
+  // Entrées principales des modules : aucun « n-1 » ni flèche retour vers le tableau de bord.
+  if (segments.length === 0 || RACINES_MODULES_PRINCIPAUX.has(cheminCourant)) {
     return (
-      <Breadcrumb className="hidden min-[1020px]:block">
+      <Breadcrumb className="min-w-0">
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbPage className="block max-w-xs truncate">{courant.texte}</BreadcrumbPage>
+            <BreadcrumbPage className="block max-w-xs truncate font-medium">
+              {courant.texte}
+            </BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>

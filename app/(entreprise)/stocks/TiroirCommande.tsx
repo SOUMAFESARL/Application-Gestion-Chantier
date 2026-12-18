@@ -20,7 +20,13 @@ import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Textarea } from "@/components/ui/textarea";
 import { paysEntreprise } from "@/features/configuration/api";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
-import type { DemandeAppro } from "@/features/stocks";
+import {
+  centimesEnFcfaSaisie,
+  construirePrixSuggeresArticles,
+  estPrixSuggereInchange,
+  resoudrePrixSuggereArticle,
+  type DemandeAppro,
+} from "@/features/stocks";
 import { emettreCommande } from "@/features/stocks/adaptateur";
 import {
   lireQuantite,
@@ -88,11 +94,19 @@ export function TiroirCommande({
         lignesDA.filter((l) => l.reste > 0).length > 0
           ? lignesDA
               .filter((l) => l.reste > 0)
-              .map((l) => ({
-                articleId: l.articleId,
-                quantite: String(l.reste),
-                prixUnitaireFcfa: "",
-              }))
+              .map((l) => {
+                const article = voirMontants
+                  ? donnees.articles.find((a) => a.id === l.articleId)
+                  : undefined;
+                const sugg = voirMontants
+                  ? resoudrePrixSuggereArticle(article, donnees.articlesFournisseurs)
+                  : null;
+                return {
+                  articleId: l.articleId,
+                  quantite: String(l.reste),
+                  prixUnitaireFcfa: sugg ? centimesEnFcfaSaisie(sugg.centimes) : "",
+                };
+              })
           : [{ articleId: "", quantite: "", prixUnitaireFcfa: "" }],
     },
   });
@@ -100,15 +114,40 @@ export function TiroirCommande({
   const fournisseurChoisi = useWatch({ control: form.control, name: "fournisseurId" });
 
   const prixSuggeres = useMemo(() => {
-    const map = new Map<string, number>();
-    if (!voirMontants) return map;
-    for (const af of donnees.articlesFournisseurs) {
-      if (af.tiersId === fournisseurChoisi && af.prixIndicatifCentimes != null) {
-        map.set(af.articleId, af.prixIndicatifCentimes);
+    if (!voirMontants) return new Map();
+    return construirePrixSuggeresArticles(
+      donnees.articles,
+      donnees.articlesFournisseurs,
+      fournisseurChoisi,
+    );
+  }, [donnees.articles, donnees.articlesFournisseurs, fournisseurChoisi, voirMontants]);
+
+  function appliquerPrixFournisseur(nouveauFournisseurId: string) {
+    if (!voirMontants) return;
+    const nouveauxSuggeres = construirePrixSuggeresArticles(
+      donnees.articles,
+      donnees.articlesFournisseurs,
+      nouveauFournisseurId,
+    );
+    const lignesCourantes = form.getValues("lignes");
+    lignesCourantes.forEach((ligne, index) => {
+      if (!ligne.articleId) return;
+      const article = donnees.articles.find((a) => a.id === ligne.articleId);
+      if (
+        estPrixSuggereInchange(
+          ligne.prixUnitaireFcfa ?? "",
+          article,
+          donnees.articlesFournisseurs,
+        )
+      ) {
+        const sugg = nouveauxSuggeres.get(ligne.articleId);
+        form.setValue(
+          `lignes.${index}.prixUnitaireFcfa`,
+          sugg ? centimesEnFcfaSaisie(sugg.centimes) : "",
+        );
       }
-    }
-    return map;
-  }, [donnees.articlesFournisseurs, fournisseurChoisi, voirMontants]);
+    });
+  }
 
   const articles = demande
     ? donnees.articles.filter((m) => lignesDA.some((l) => l.articleId === m.id && l.reste > 0))
@@ -219,7 +258,10 @@ export function TiroirCommande({
                     mode="id"
                     role="FOURNISSEUR"
                     valeur={field.value}
-                    onChange={field.onChange}
+                    onChange={(nouveauFournisseur) => {
+                      field.onChange(nouveauFournisseur);
+                      appliquerPrixFournisseur(nouveauFournisseur);
+                    }}
                     paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
                     disabled={enCours}
                   />

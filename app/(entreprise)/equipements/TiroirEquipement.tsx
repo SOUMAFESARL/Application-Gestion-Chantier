@@ -39,6 +39,8 @@ import {
   type ValeursEquipement,
 } from "@/features/equipements";
 import { creerEquipement, modifierEquipement } from "@/features/equipements/adaptateur";
+import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
+import { REFERENTIEL_CATEGORIES_ENGINS } from "@/features/projets/referentiels";
 import { ComboboxTiers } from "@/features/tiers/components/ComboboxTiers";
 import { ErreurApi } from "@/lib/api";
 
@@ -184,14 +186,18 @@ export function TiroirEquipement({
               <FormItem>
                 <FormLabel>{t("categorie")}</FormLabel>
                 <FormControl>
-                  <Input
-                    {...field}
-                    maxLength={100}
+                  <ComboboxReferentiel
+                    categorie={REFERENTIEL_CATEGORIES_ENGINS}
+                    valeurPar="libelle"
+                    valeur={field.value}
+                    onChange={field.onChange}
                     placeholder={
                       typeEquipement === "MATERIEL"
                         ? t("categoriePlaceholderMateriel")
                         : t("categoriePlaceholderEngin")
                     }
+                    optionVideLibelle={t("aucuneCategorie")}
+                    longueurMax={100}
                     disabled={mutation.isPending}
                   />
                 </FormControl>

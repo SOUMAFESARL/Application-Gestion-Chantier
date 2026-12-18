@@ -35,6 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
+import { REFERENTIEL_FAMILLES_ARTICLES } from "@/features/projets/referentiels";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -484,7 +486,16 @@ function TiroirArticleCatalogue({
               <FormItem>
                 <FormLabel>{t("famille")}</FormLabel>
                 <FormControl>
-                  <Input {...field} maxLength={100} disabled={enCours} />
+                  <ComboboxReferentiel
+                    categorie={REFERENTIEL_FAMILLES_ARTICLES}
+                    valeurPar="libelle"
+                    valeur={field.value}
+                    onChange={field.onChange}
+                    placeholder={t("famillePlaceholder")}
+                    optionVideLibelle={t("aucuneFamille")}
+                    longueurMax={100}
+                    disabled={enCours}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

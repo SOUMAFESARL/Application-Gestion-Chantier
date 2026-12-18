@@ -17,36 +17,61 @@ import {
   type CategorieReferentielLibre,
 } from "../referentiels";
 
+const VALEUR_VIDE = "__AUCUN__";
+
 interface Props extends Omit<ComponentProps<"button">, "value" | "onChange" | "children"> {
   categorie: CategorieReferentielLibre;
-  /** Le type de projet s'enregistre par son code ; le nom d'un lot, par son libellé. */
+  /** Le type de projet s'enregistre par son code ; les catégories libres, par leur libellé. */
   valeurPar: "code" | "libelle";
   valeur: string;
   onChange: (valeur: string) => void;
+  placeholder?: string;
+  /** Libellé permettant de réinitialiser le champ à vide (pour les champs facultatifs). */
+  optionVideLibelle?: string;
+  longueurMax?: number;
+  horsLigne?: boolean;
   taille?: TailleChamp;
   largeur?: LargeurChamp;
 }
 
 /**
- * Un choix dans un référentiel dynamique (types de projet, noms de lot). Un
- * libellé absent de la liste peut s'y ajouter sur place — « Ajouter « … » » —
- * et devient aussitôt proposé à toute l'entreprise. Cet ajout n'est offert
- * qu'à qui en a le droit, et c'est le serveur qui le dit
- * (`GET /referentiels/droits/`, `peut_ajouter`) : sans lui, aucune saisie libre
- * n'est proposée et aucune requête ne part.
+ * Un choix dans un référentiel dynamique. Un libellé absent de la liste peut s'y
+ * ajouter sur place — « Ajouter « … » » — sans fenêtre, et devient aussitôt proposé
+ * à toute l'entreprise. Cet ajout n'est offert qu'à qui en a le droit, selon le serveur.
  */
-export function ComboboxReferentiel({ categorie, valeurPar, valeur, onChange, ...props }: Props) {
+export function ComboboxReferentiel({
+  categorie,
+  valeurPar,
+  valeur,
+  onChange,
+  placeholder,
+  optionVideLibelle,
+  longueurMax,
+  horsLigne = false,
+  ...props
+}: Props) {
   const t = useTranslations("projets.referentiels");
   const cache = useQueryClient();
   const { entrees } = useReferentiel(categorie);
-  const { droits } = useDroitsReferentiels();
+  const { droits } = useDroitsReferentiels(categorie);
 
-  const options: OptionCombobox[] = entrees.map((entree) => ({
+  const optionsListe: OptionCombobox[] = entrees.map((entree) => ({
     valeur: entree[valeurPar],
     libelle: entree.libelle,
     groupe:
       entree.groupe || (entree.origine === "ENTREPRISE" ? t("groupeEntreprise") : undefined),
   }));
+
+  // Conserve l'affichage d'une ancienne saisie libre si elle ne figure pas au référentiel.
+  const optionsAvecHistorique: OptionCombobox[] =
+    valeur && !optionsListe.some((o) => o.valeur === valeur)
+      ? [{ valeur, libelle: valeur }, ...optionsListe]
+      : optionsListe;
+
+  const options: OptionCombobox[] =
+    optionVideLibelle && valeur
+      ? [{ valeur: VALEUR_VIDE, libelle: optionVideLibelle }, ...optionsAvecHistorique]
+      : optionsAvecHistorique;
 
   const ajout = useMutation({
     mutationFn: (libelle: string) => ajouterAuReferentiel(categorie, libelle),
@@ -59,22 +84,31 @@ export function ComboboxReferentiel({ categorie, valeurPar, valeur, onChange, ..
   });
 
   function choisir(choix: string) {
-    if (options.some((option) => option.valeur === choix)) {
+    if (choix === VALEUR_VIDE) {
+      onChange("");
+    } else if (optionsListe.some((option) => option.valeur === choix) || choix === valeur) {
       onChange(choix);
-    } else if (droits.peutAjouter && choix.trim()) {
-      ajout.mutate(choix);
+    } else if ((droits.peutAjouter || horsLigne) && choix.trim()) {
+      const libellePropre = longueurMax ? choix.trim().slice(0, longueurMax) : choix.trim();
+      if (horsLigne) {
+        onChange(libellePropre);
+      } else {
+        ajout.mutate(libellePropre);
+      }
     }
   }
+
+  const saisieAutorisee = droits.peutAjouter || horsLigne;
 
   return (
     <Combobox
       options={options}
       valeur={valeur}
       onChange={choisir}
-      placeholder={t("selectionner")}
-      placeholderRecherche={droits.peutAjouter ? t("rechercher") : t("rechercherSeul")}
+      placeholder={placeholder ?? t("selectionner")}
+      placeholderRecherche={saisieAutorisee ? t("rechercher") : t("rechercherSeul")}
       aucunResultat={t("aucun")}
-      libelleSaisieLibre={droits.peutAjouter ? (saisie) => t("ajouter", { saisie }) : undefined}
+      libelleSaisieLibre={saisieAutorisee ? (saisie) => t("ajouter", { saisie }) : undefined}
       {...props}
       disabled={props.disabled || ajout.isPending}
     />

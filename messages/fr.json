@@ -3899,12 +3899,20 @@
         "titre": {
           "types-projet": "Catégories d’ouvrage",
           "modes-execution": "Modes d’exécution",
-          "fonctions-equipe": "Fonctions d’équipe"
+          "fonctions-equipe": "Fonctions d’équipe",
+          "categories-engins": "Catégories d’engins et matériel",
+          "familles-articles": "Familles d’articles en stock",
+          "corps-etat": "Corps d’état",
+          "categories-photos": "Catégories de photos"
         },
         "placeholder": {
           "types-projet": "Nouvelle catégorie d’ouvrage",
           "modes-execution": "Nouveau mode d’exécution",
-          "fonctions-equipe": "Nouvelle fonction d’équipe"
+          "fonctions-equipe": "Nouvelle fonction d’équipe",
+          "categories-engins": "Nouvelle catégorie d’engin ou matériel",
+          "familles-articles": "Nouvelle famille d’article",
+          "corps-etat": "Nouveau corps d’état",
+          "categories-photos": "Nouvelle catégorie de photo"
         },
         "groupe": {
           "libelle": "Groupe (facultatif)",
@@ -4843,6 +4851,8 @@
         "titreModification": "Modifier l’article",
         "code": "Code",
         "famille": "Famille / Corps d’état",
+        "famillePlaceholder": "Choisir ou créer une famille…",
+        "aucuneFamille": "Aucune famille",
         "designation": "Désignation",
         "categorie": "Catégorie",
         "unite": "Unité",
@@ -4872,6 +4882,8 @@
       "unite": "Unité : {unite}",
       "resteACommander": "Reste à commander : {n}",
       "prixSuggere": "Prix catalogue fournisseur : {montant}",
+      "prixSuggereFournisseur": "Tarif fournisseur : {montant}",
+      "prixSuggereCatalogue": "Prix indicatif catalogue : {montant}",
       "ajouterLigne": "Ajouter un article"
     },
     "motif": {
@@ -5308,6 +5320,10 @@
       "listesModesExecution": "Modes d’exécution",
       "listesTypesProjet": "Catégories d’ouvrage",
       "listesFonctionsEquipe": "Fonctions d’équipe",
+      "listesCategoriesEngins": "Catégories d’engins",
+      "listesFamillesArticles": "Familles d’articles",
+      "listesCorpsEtat": "Corps d’état",
+      "listesCategoriesPhotos": "Catégories photo",
       "contrats": "Contrats",
       "deconnexion": "Se déconnecter",
       "descContrats": "Sous-traitance & marchés",
@@ -6843,7 +6859,8 @@
           "heures": "Heures travaillées",
           "uniteHeures": "h",
           "corpsEtat": "Corps d’état / spécialité (facultatif)",
-          "corpsEtatExemple": "Ex. : manœuvres, ferraillage, déblai…",
+          "corpsEtatExemple": "Choisir ou créer un corps d’état…",
+          "aucunCorpsEtat": "Aucun corps d’état",
           "observation": "Observations"
         },
         "conflits": {
@@ -7987,6 +8004,7 @@
   },
   "equipes": {
     "description": "Les équipes du projet, de notre entreprise ou d’un partenaire, et les cases où elles travaillent.",
+    "registreMainOeuvre": "Main-d’œuvre entreprise",
     "nouvelle": "Nouvelle équipe",
     "vide": "Aucune équipe sur ce projet",
     "videDescription": "Constituez une équipe, puis posez-la sur les cases de l’arbre où elle travaille.",
@@ -8009,6 +8027,8 @@
       "identite": "Identité",
       "nom": "Nom de l’équipe",
       "corpsEtat": "Corps d’état",
+      "corpsEtatPlaceholder": "Choisir ou créer un corps d’état…",
+      "aucunCorpsEtat": "Aucun corps d’état",
       "entreprise": "Entreprise",
       "notreEntreprise": "Notre entreprise",
       "enregistrer": "Enregistrer",
@@ -9080,10 +9100,12 @@
     "sansDonnee": "—",
     "nonAffecte": "Non affecté (au parc)",
     "kpi": {
-      "total": "Engins actifs",
+      "total": "Parc actif",
       "disponibles": "Disponibles",
       "affectes": "Sur chantier",
-      "maintenance": "En panne / entretien"
+      "maintenance": "En panne / entretien",
+      "detailNature": "{engins, plural, =0 {0 engin} one {# engin} other {# engins}} · {materiels, plural, =0 {0 matériel} one {# matériel} other {# matériels}}",
+      "detailPanne": "{pannes, plural, =0 {0 en panne} one {# en panne} other {# en panne}} · {entretiens, plural, =0 {0 en entretien} one {# en entretien} other {# en entretien}}"
     },
     "detention": {
       "PROPRE": "Propriété entreprise",
@@ -9093,7 +9115,8 @@
       "DISPONIBLE": "Disponible",
       "AFFECTE": "Affecté sur chantier",
       "MAINTENANCE": "En maintenance",
-      "EN_PANNE": "En panne"
+      "EN_PANNE": "En panne",
+      "EN_PANNE_OU_MAINTENANCE": "En panne / entretien"
     },
     "interventions": {
       "ENTRETIEN": "Entretien",
@@ -9144,8 +9167,9 @@
       "typeEquipement": "Type dans le parc",
       "code": "Code",
       "categorie": "Catégorie",
-      "categoriePlaceholderEngin": "Ex. : Terrassement, Levage, Compactage",
-      "categoriePlaceholderMateriel": "Ex. : Petit matériel, Coffrage, Outillage",
+      "aucuneCategorie": "Aucune catégorie",
+      "categoriePlaceholderEngin": "Choisir ou créer (ex. : Pelle hydraulique)…",
+      "categoriePlaceholderMateriel": "Choisir ou créer (ex. : Bétonnière, Outillage)…",
       "designation": "Désignation",
       "detention": "Mode de détention",
       "statut": "Statut",

@@ -8,10 +8,12 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FormControl, FormField, FormItem } from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { conflitsIntraJournal, LONGUEUR_MIN_MOTIF_CONFLIT } from "@/features/chantier";
 import type { ConflitEquipeDetecte, EquipeDuJour } from "@/features/chantier";
 import { QUALITES_EXECUTION, type ValeursRapport } from "@/features/chantier/validations";
+import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
+import { REFERENTIEL_CORPS_ETAT } from "@/features/projets/referentiels";
 import { cn } from "@/lib/utils";
 
 import {
@@ -85,7 +87,7 @@ export function SectionEquipes({
         );
       })}
 
-      <BlocJournaliersCard />
+      <BlocJournaliersCard enLigne={enLigne} />
 
       {(conflits.length > 0 || !enLigne) && (
         <BanniereConflitsEquipes conflits={conflits} enLigne={enLigne} />
@@ -297,7 +299,7 @@ function ChampsQualiteEquipe({ rang }: { rang: number }) {
   );
 }
 
-function BlocJournaliersCard() {
+function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
   const t = useTranslations("journal.saisie.equipes.journaliers");
   const { control } = useFormContext<ValeursRapport>();
   const actifs = Boolean(useWatch({ control, name: "journaliers.actifs" }));
@@ -335,10 +337,27 @@ function BlocJournaliersCard() {
               suffixe={t("uniteHeures")}
             />
           </div>
-          <ChampTexte
+          <FormField
+            control={control}
             name="journaliers.corpsEtat"
-            libelle={t("corpsEtat")}
-            placeholder={t("corpsEtatExemple")}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("corpsEtat")}</FormLabel>
+                <FormControl>
+                  <ComboboxReferentiel
+                    categorie={REFERENTIEL_CORPS_ETAT}
+                    valeurPar="libelle"
+                    valeur={field.value ?? ""}
+                    onChange={field.onChange}
+                    placeholder={t("corpsEtatExemple")}
+                    optionVideLibelle={t("aucunCorpsEtat")}
+                    longueurMax={200}
+                    horsLigne={!enLigne}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
           <ChampTexte
             name="journaliers.observation"

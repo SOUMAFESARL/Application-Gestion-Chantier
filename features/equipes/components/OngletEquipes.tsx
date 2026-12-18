@@ -1,12 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Building2, HardHat, Plus, Users } from "lucide-react";
+import { Building2, HardHat, Plus, UserRound, Users } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
-import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
+import { Button } from "@/components/ui/button";
+import {
+  BoutonPermis,
+  PERMISSIONS,
+  peutSurProjet,
+  routeAutorisee,
+  useDroits,
+} from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 
 import { listerEquipesProjet } from "../adaptateur";
@@ -21,9 +29,10 @@ import { TiroirEquipeProjet } from "./TiroirEquipeProjet";
  */
 export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet; equipeOuverte?: string | null }) {
   const t = useTranslations("equipes");
-  const { peutSurProjet } = useDroits();
+  const { droits } = useDroits();
   const [ouverte, setOuverte] = useState<string | "nouvelle" | null>(equipeOuverte);
-  const permis = peutSurProjet(PERMISSIONS.GERER_EQUIPES, projet);
+  const permis = peutSurProjet(droits, PERMISSIONS.GERER_EQUIPES, projet);
+  const peutOuvrirRegistre = routeAutorisee(droits, "/projets/main-oeuvre");
 
   const requete = useQuery({
     queryKey: cleEquipesProjet(projet.id),
@@ -40,10 +49,20 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
-        <BoutonPermis size="sm" permis={permis} permission={PERMISSIONS.GERER_EQUIPES} onClick={() => setOuverte("nouvelle")}>
-          <Plus />
-          {t("nouvelle")}
-        </BoutonPermis>
+        <div className="flex flex-wrap items-center gap-2">
+          {peutOuvrirRegistre && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/projets/main-oeuvre">
+                <UserRound />
+                {t("registreMainOeuvre")}
+              </Link>
+            </Button>
+          )}
+          <BoutonPermis size="sm" permis={permis} permission={PERMISSIONS.GERER_EQUIPES} onClick={() => setOuverte("nouvelle")}>
+            <Plus />
+            {t("nouvelle")}
+          </BoutonPermis>
+        </div>
       </div>
 
       {equipes.length === 0 ? (

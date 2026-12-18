@@ -127,7 +127,10 @@ const GROUPES_NAVIGATION: readonly GroupeNavigation[] = [
         href: "/projets",
         cle: "projets",
         icone: FolderKanban,
-        estActif: (p) => p.startsWith("/projets") && !p.startsWith("/projets/alertes"),
+        estActif: (p) =>
+          p.startsWith("/projets") &&
+          !p.startsWith("/projets/alertes") &&
+          !p.startsWith("/projets/main-oeuvre"),
       },
       {
         href: "/planning",
@@ -157,6 +160,12 @@ const GROUPES_NAVIGATION: readonly GroupeNavigation[] = [
         cle: "equipements",
         icone: Truck,
         estActif: (p) => p.startsWith("/equipements"),
+      },
+      {
+        href: "/projets/main-oeuvre",
+        cle: "projetsMainOeuvre",
+        icone: UserRound,
+        estActif: (p) => p.startsWith("/projets/main-oeuvre"),
       },
       {
         href: "/tiers",
