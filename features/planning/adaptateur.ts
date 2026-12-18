@@ -6,6 +6,8 @@
  *
  * Routes consommées :
  *   GET    /projets/{id}/planning/
+ *   POST   /projets/{id}/planning/pdf-a3/
+ *   GET    /projets/{id}/planning/ms-project/exporter/
  *   POST   /projets/{id}/planning/ms-project/analyser/
  *   POST   /projets/{id}/planning/ms-project/importer/
  *   GET    /elements/{id}/dependances/
@@ -31,6 +33,7 @@ import type {
   ModeMesurePlanning,
   NiveauMsProject,
   OptionsAjoutDependance,
+  OptionsExportMsProject,
   OptionsImportMsProject,
   PlanningGantt,
   ResultatImportMsProject,
@@ -594,4 +597,30 @@ export async function importerMsProject(
     avertissements: (charge.avertissements ?? []).map(versAvertissement),
     planning: versPlanningGantt(charge.planning),
   };
+}
+
+/** Génère le planning grand format A3 paysage découpé par trimestres (.pdf). */
+export async function telechargerPdfPlanningA3(
+  projetId: string,
+  elementsIds?: string[],
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const corps = elementsIds !== undefined ? { elements_ids: elementsIds } : {};
+  return api.creerBlob(`/projets/${projetId}/planning/pdf-a3/`, corps, signal);
+}
+
+/** Télécharge l'export XML Microsoft Project (.xml) neutre et marque blanche du planning. */
+export async function telechargerExportMsProject(
+  projetId: string,
+  options: OptionsExportMsProject,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return api.telecharger(
+    `/projets/${projetId}/planning/ms-project/exporter/`,
+    {
+      inclure_avancement: options.inclureAvancement,
+      inclure_couts: options.inclureCouts,
+    },
+    signal,
+  );
 }

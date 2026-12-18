@@ -634,6 +634,9 @@ export const api = {
   telecharger: (chemin: string, parametres?: Options["parametres"], signal?: AbortSignal) =>
     appelerBlob(chemin, { methode: "GET", parametres, signal }),
 
+  creerBlob: (chemin: string, corps: unknown, signal?: AbortSignal) =>
+    appelerBlob(chemin, { methode: "POST", corps, signal }),
+
   televerser: <T>(chemin: string, corps: FormData, options?: OptionsTeleversement) =>
     televerserFormData<T>(chemin, corps, options),
 };

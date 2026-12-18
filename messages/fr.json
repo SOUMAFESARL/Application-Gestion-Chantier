@@ -8442,6 +8442,8 @@
       "titreDefaut": "Planning du chantier",
       "titreProjet": "Planning — {projet}",
       "nomFichier": "planning-gantt",
+      "imprimerA3": "Imprimer le planning (A3 par trimestres)",
+      "exporterMsProject": "Exporter pour Microsoft Project (.xml)",
       "colonnes": {
         "numero": "N°",
         "libelle": "Tâche",
@@ -8666,6 +8668,33 @@
         "importerCheckbox": "Importer les montants du fichier dans le découpage du projet",
         "permissionChiffrerRequise": "La permission de chiffrage sur l’ensemble du projet est requise pour importer les montants."
       }
+    },
+    "pdfA3": {
+      "titre": "Impression planning A3 par trimestres",
+      "titreProjet": "Planning A3 — {projet}",
+      "descriptionEnCours": "Mise en page du planning A3 paysage aux couleurs de votre entreprise…",
+      "descriptionPret": "Aperçu prêt : chaque page présente un trimestre complet, fidèle aux filtres actifs.",
+      "titreCadre": "Aperçu du planning A3 par trimestres",
+      "nomFichier": "planning-a3",
+      "fermer": "Fermer",
+      "telecharger": "Télécharger le PDF",
+      "imprimer": "Imprimer",
+      "erreur": "Impossible de générer l'impression A3 du planning."
+    },
+    "exportMsProject": {
+      "titre": "Exporter pour Microsoft Project (.xml)",
+      "description": "Génère un fichier XML universel réutilisable dans Microsoft Project ou lors d'un réimport comparatif, avec calendrier, dépendances et ressources.",
+      "optionAvancementTitre": "Inclure l'avancement réel des tâches",
+      "optionAvancementAide": "Ajoute les pourcentages actuels (laissé à 0 % si décoché).",
+      "optionCoutsTitre": "Inclure les coûts prévisionnels",
+      "optionCoutsAide": "Exporte les montants du découpage, matériels et engins (entièrement omis si décoché).",
+      "noteConfidentielle": "Les montants sont automatiquement masqués lorsque votre rôle ne donne pas accès au chiffrage financier.",
+      "annuler": "Annuler",
+      "exporter": "Télécharger (.xml)",
+      "exportEnCours": "Préparation du fichier…",
+      "succes": "Fichier Microsoft Project (.xml) téléchargé.",
+      "erreur": "Impossible d'exporter le planning au format Microsoft Project.",
+      "nomFichier": "planning-ms-project"
     },
     "typesLien": {
       "FS": "FS — Fin → Début",

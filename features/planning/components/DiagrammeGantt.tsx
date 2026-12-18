@@ -9,7 +9,9 @@ import {
   ChevronsUpDown,
   Crosshair,
   Diamond,
+  FileCode2,
   GanttChart,
+  Printer,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -28,6 +30,7 @@ import type { MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "r
 import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
 import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import {
   aCriteresRechercheActifs,
@@ -75,6 +78,8 @@ import type {
   LigneGantt,
   PlanningGantt,
 } from "../types";
+import { ModaleApercuPdfPlanning } from "./ModaleApercuPdfPlanning";
+import { ModaleExportMsProject } from "./ModaleExportMsProject";
 
 const VIEWBOX_MARQUEUR = "0 0 8 8";
 const CHEMIN_MARQUEUR = "M 0 1 L 7 4 L 0 7 Z";
@@ -119,6 +124,8 @@ interface ControleurInfobulle {
 
 export interface PropsDiagrammeGantt {
   planning: PlanningGantt;
+  /** Identifiant du projet permettant les exports PDF A3 et Microsoft Project (.xml). */
+  projetId?: string;
   /** Nom du projet utilisé pour le titre et le nom de fichier de l'export CSV/PDF. */
   nomProjet?: string;
   /** Mode aperçu sans édition au clic (ex. prévisualisation d'un import MS Project). */
@@ -169,6 +176,18 @@ function estTerminee(item: CasePlanning): boolean {
   return item.statut === "TERMINE" || item.statut === "CLOTURE" || item.avancement === 100;
 }
 
+function collecterFeuillesArbre(cases: readonly CasePlanning[]): string[] {
+  const ids: string[] = [];
+  for (const item of cases) {
+    if (item.enfants.length === 0) {
+      ids.push(item.id);
+    } else {
+      ids.push(...collecterFeuillesArbre(item.enfants));
+    }
+  }
+  return ids;
+}
+
 /**
  * Diagramme de Gantt SVG interactif avec panneau d'arborescence synchronisé.
  *
@@ -178,6 +197,7 @@ function estTerminee(item: CasePlanning): boolean {
  */
 export function DiagrammeGantt({
   planning,
+  projetId,
   nomProjet,
   lectureSeule = false,
   masquerExport = false,
@@ -212,6 +232,8 @@ export function DiagrammeGantt({
   const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
   const [demandeScroll, setDemandeScroll] = useState<{ id: string; nonce: number } | null>(null);
   const [survolId, setSurvolId] = useState<string | null>(null);
+  const [apercuPdfA3Ouvert, setApercuPdfA3Ouvert] = useState(false);
+  const [exportMsProjectOuvert, setExportMsProjectOuvert] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -432,6 +454,10 @@ export function DiagrammeGantt({
   }, [demandeScroll, largeurColonne]);
 
   const lignesExport = useMemo(() => construireLignesExportPlanning(lignes), [lignes]);
+  const idsFiltresPdfA3 = useMemo(
+    () => (filtreActif ? collecterFeuillesArbre(casesFiltrees) : undefined),
+    [casesFiltrees, filtreActif],
+  );
 
   const configurationExport = useMemo<ExportTableau<LigneExportPlanning>>(
     () => ({
@@ -640,7 +666,44 @@ export function DiagrammeGantt({
           )}
 
           {!masquerExport && (
-            <MenuExport exporter={configurationExport} lignes={lignesExport} />
+            <>
+              <MenuExport
+                exporter={configurationExport}
+                lignes={lignesExport}
+                actionsMenuHaut={
+                  projetId ? (
+                    <>
+                      <DropdownMenuItem onSelect={() => setApercuPdfA3Ouvert(true)}>
+                        <Printer className="size-4" aria-hidden="true" />
+                        {t("export.imprimerA3")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setExportMsProjectOuvert(true)}>
+                        <FileCode2 className="size-4" aria-hidden="true" />
+                        {t("export.exporterMsProject")}
+                      </DropdownMenuItem>
+                    </>
+                  ) : undefined
+                }
+              />
+              {projetId && (
+                <>
+                  <ModaleApercuPdfPlanning
+                    projetId={projetId}
+                    nomProjet={nomProjet}
+                    elementsIds={idsFiltresPdfA3}
+                    ouverte={apercuPdfA3Ouvert}
+                    onFermer={() => setApercuPdfA3Ouvert(false)}
+                  />
+                  <ModaleExportMsProject
+                    projetId={projetId}
+                    nomProjet={nomProjet}
+                    voitMontants={voitMontants}
+                    ouverte={exportMsProjectOuvert}
+                    onFermer={() => setExportMsProjectOuvert(false)}
+                  />
+                </>
+              )}
+            </>
           )}
 
           {actionsBarreOutils}
