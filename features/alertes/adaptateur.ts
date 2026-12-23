@@ -10,15 +10,19 @@
  * `apps/projets/views/alertes_retard.py`.
  */
 
-import { api } from "@/lib/api";
+import { api, apiAdministration } from "@/lib/api";
 
 import type {
   AlerteRetard,
+  CategorieAlerte,
   CausesAlerte,
+  CouleurCategorieAlerte,
   LotAlerte,
   NiveauAlerte,
   ProjetAlerte,
+  SaisieCategorieAlerte,
   StatutAlerte,
+  TypeAlerteConfig,
 } from "./types";
 
 /* ------------------------------------------------------------------ *
@@ -200,4 +204,140 @@ export async function ignorerAlerte(id: string, commentaire: string): Promise<Al
   const corps: ChargeResolution = { commentaire_resolution: commentaire };
   const charge = await api.modifier<ChargeAlerteRetard>(`/alertes-retard/${id}/ignorer/`, corps);
   return versAlerte(charge);
+}
+
+/* ------------------------------------------------------------------ *
+ * Catégories et seuils dynamiques (3 niveaux : plateforme / entreprise / projet).
+ * ------------------------------------------------------------------ */
+
+interface ChargeCategorieAlerte {
+  id: string;
+  projet?: string | null;
+  type_alerte: TypeAlerteConfig;
+  code: string;
+  libelle: string;
+  couleur: string;
+  seuil_min: number | string;
+  seuil_max: number | string | null;
+  ordre: number;
+  est_actif: boolean;
+  roles_destinataires?: string[] | null;
+}
+
+const COULEURS_VALIDES = new Set<CouleurCategorieAlerte>([
+  "avertissement",
+  "erreur",
+  "information",
+  "primaire",
+]);
+
+function versCouleur(valeur: string): CouleurCategorieAlerte {
+  return COULEURS_VALIDES.has(valeur as CouleurCategorieAlerte)
+    ? (valeur as CouleurCategorieAlerte)
+    : "avertissement";
+}
+
+function versCategorie(charge: ChargeCategorieAlerte): CategorieAlerte {
+  return {
+    id: charge.id,
+    projetId: charge.projet ?? null,
+    typeAlerte: charge.type_alerte,
+    code: charge.code,
+    libelle: charge.libelle,
+    couleur: versCouleur(charge.couleur),
+    seuilMin: versNombre(charge.seuil_min) ?? 0,
+    seuilMax: versNombre(charge.seuil_max),
+    ordre: charge.ordre ?? 0,
+    estActif: Boolean(charge.est_actif),
+    rolesDestinataires: charge.roles_destinataires ?? [],
+  };
+}
+
+function versChargeCategorie(saisie: SaisieCategorieAlerte, inclureProjet: boolean) {
+  const base = {
+    type_alerte: saisie.typeAlerte,
+    code: saisie.code.trim().toUpperCase(),
+    libelle: saisie.libelle.trim(),
+    couleur: saisie.couleur,
+    seuil_min: saisie.seuilMin,
+    seuil_max: saisie.seuilMax,
+    ordre: saisie.ordre,
+    est_actif: saisie.estActif,
+    roles_destinataires: saisie.rolesDestinataires,
+  };
+  return inclureProjet ? { ...base, projet: saisie.projetId ?? null } : base;
+}
+
+export async function listerCategoriesAlertes(
+  projetId?: string | null,
+  signal?: AbortSignal,
+): Promise<CategorieAlerte[]> {
+  const parametres = projetId ? { projet: projetId } : undefined;
+  const charges = await api.lire<ChargeCategorieAlerte[]>(
+    "/alertes-retard/categories/",
+    parametres,
+    signal,
+  );
+  return (charges ?? []).map(versCategorie);
+}
+
+export async function creerCategorieAlerte(
+  saisie: SaisieCategorieAlerte,
+): Promise<CategorieAlerte> {
+  const charge = await api.creer<ChargeCategorieAlerte>(
+    "/alertes-retard/categories/",
+    versChargeCategorie(saisie, true),
+  );
+  return versCategorie(charge);
+}
+
+export async function modifierCategorieAlerte(
+  id: string,
+  saisie: SaisieCategorieAlerte,
+): Promise<CategorieAlerte> {
+  const charge = await api.modifier<ChargeCategorieAlerte>(
+    `/alertes-retard/categories/${id}/`,
+    versChargeCategorie(saisie, false),
+  );
+  return versCategorie(charge);
+}
+
+export async function supprimerCategorieAlerte(id: string): Promise<void> {
+  await api.supprimer(`/alertes-retard/categories/${id}/`);
+}
+
+export async function listerModelesCategoriesAlertes(
+  signal?: AbortSignal,
+): Promise<CategorieAlerte[]> {
+  const charges = await apiAdministration.lire<ChargeCategorieAlerte[]>(
+    "/admins/alertes/categories-defaut/",
+    undefined,
+    signal,
+  );
+  return (charges ?? []).map(versCategorie);
+}
+
+export async function creerModeleCategorieAlerte(
+  saisie: SaisieCategorieAlerte,
+): Promise<CategorieAlerte> {
+  const charge = await apiAdministration.creer<ChargeCategorieAlerte>(
+    "/admins/alertes/categories-defaut/",
+    versChargeCategorie(saisie, false),
+  );
+  return versCategorie(charge);
+}
+
+export async function modifierModeleCategorieAlerte(
+  id: string,
+  saisie: SaisieCategorieAlerte,
+): Promise<CategorieAlerte> {
+  const charge = await apiAdministration.modifier<ChargeCategorieAlerte>(
+    `/admins/alertes/categories-defaut/${id}/`,
+    versChargeCategorie(saisie, false),
+  );
+  return versCategorie(charge);
+}
+
+export async function supprimerModeleCategorieAlerte(id: string): Promise<void> {
+  await apiAdministration.supprimer(`/admins/alertes/categories-defaut/${id}/`);
 }

@@ -141,6 +141,7 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
   // Tout le monde consulte le calendrier de l'entreprise ; l'écriture, elle, exige
   // `administration.calendrier_gerer` (erratum E-4) et se masque dans l'écran.
   ["/parametres/calendrier", TOUS],
+  ["/parametres/alertes", permissions("projets.alertes_configurer", "administration.entreprise_modifier")],
   ["/parametres/documents", permissions("administration.documents_gerer", "administration.entreprise_modifier")],
   ["/parametres/configuration", permissions("administration.entreprise_modifier", "administration.documents_gerer")],
   [
@@ -152,6 +153,7 @@ export const CONDITIONS_ROUTES: readonly (readonly [string, ConditionAcces])[] =
       "administration.documents_gerer",
       "administration.calendrier_gerer",
       "projets.modeles_gerer",
+      "projets.alertes_configurer",
     ),
   ],
   ["/abonnement/tarifs", permissions("administration.abonnement_voir", "administration.abonnement_gerer")],

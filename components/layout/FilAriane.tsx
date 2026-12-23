@@ -70,6 +70,7 @@ const CARTE_SEGMENTS: Record<string, string> = {
   "/parametres/listes/categories-photos": "listesCategoriesPhotos",
   "/parametres/configuration": "configuration",
   "/parametres/calendrier": "calendrier",
+  "/parametres/alertes": "alertes",
   "/parametres/documents": "configuration",
 };
 

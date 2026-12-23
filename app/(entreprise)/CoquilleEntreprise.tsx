@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  BellRing,
   Building2,
   CalendarDays,
   Contact,
@@ -208,6 +209,12 @@ const GROUPES_NAVIGATION: readonly GroupeNavigation[] = [
         cle: "calendrier",
         icone: CalendarDays,
         estActif: (p) => p.startsWith("/parametres/calendrier"),
+      },
+      {
+        href: "/parametres/alertes",
+        cle: "alertes",
+        icone: BellRing,
+        estActif: (p) => p.startsWith("/parametres/alertes"),
       },
       {
         href: "/abonnement",

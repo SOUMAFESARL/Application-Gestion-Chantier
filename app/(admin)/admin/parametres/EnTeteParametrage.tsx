@@ -14,6 +14,7 @@ export type SectionParametrage =
   | "modules"
   | "permissions"
   | "rolesSysteme"
+  | "alertes"
   | "referentiels"
   | "tarifs"
   | "identite"

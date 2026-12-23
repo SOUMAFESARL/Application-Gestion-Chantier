@@ -849,8 +849,25 @@ function versObjectif(charge: ChargeObjectif): ObjectifSuivant {
 
 export const SYNTHESE_DISPONIBLE = true;
 
-export async function lireJournal(signal?: AbortSignal): Promise<Journal> {
-  const charge = await api.lire<ChargeJournal>("/chantier/journal/", undefined, signal);
+export interface OptionsLectureJournal {
+  dateDebut?: string;
+  dateFin?: string;
+  projetId?: string;
+}
+
+export async function lireJournal(
+  signal?: AbortSignal,
+  options?: OptionsLectureJournal,
+): Promise<Journal> {
+  const parametres: Record<string, string> = {};
+  if (options?.dateDebut) parametres.date_debut = options.dateDebut;
+  if (options?.dateFin) parametres.date_fin = options.dateFin;
+  if (options?.projetId) parametres.projet = options.projetId;
+  const charge = await api.lire<ChargeJournal>(
+    "/chantier/journal/",
+    Object.keys(parametres).length > 0 ? parametres : undefined,
+    signal,
+  );
   return {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,

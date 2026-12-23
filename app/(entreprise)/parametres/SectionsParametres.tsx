@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BellRing,
   Building2,
   CalendarDays,
   ChevronRight,
@@ -24,6 +25,7 @@ const SECTIONS: readonly { href: string; cle: string; icone: LucideIcon }[] = [
   { href: "/parametres/roles", cle: "roles", icone: ShieldCheck },
   { href: "/parametres/listes", cle: "listes", icone: ListChecks },
   { href: "/parametres/calendrier", cle: "calendrier", icone: CalendarDays },
+  { href: "/parametres/alertes", cle: "alertes", icone: BellRing },
   { href: "/parametres/configuration", cle: "configuration", icone: Building2 },
 ];
 

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { situationDuJour, tauxSoumission, validationsEnAttente } from "@/features/chantier";
 import type { SituationRapport } from "@/features/chantier";
 import { lireJournal, SYNTHESE_DISPONIBLE } from "@/features/chantier/adaptateur";
-import { CLE_JOURNAL } from "@/features/chantier/cles";
+import { CLE_JOURNAL_COMPLET, CLE_JOURNAL_JOUR } from "@/features/chantier/cles";
 import {
   estRedacteurJournal,
   peutRedigerJournal,
@@ -35,6 +35,15 @@ const ONGLETS: readonly Onglet[] = SYNTHESE_DISPONIBLE
 
 /** Le taux de remise se lit sur une semaine de chantier. */
 const JOURS_TAUX = 5;
+
+/** Fenêtre légère chargée au premier clic et relue toutes les 60 s (Situation du jour). */
+const JOURS_FENETRE_LEGERE = 10;
+
+function dateIsoMoinsJours(jours: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - jours);
+  return d.toISOString().slice(0, 10);
+}
 
 /**
  * Le journal de chantier, vu du Directeur Général (docs/PLAN_INTERFACES_DG.md §3).
@@ -59,8 +68,14 @@ export function JournalChantier() {
   const format = useFormatter();
   const router = useRouter();
   const [onglet, setOnglet] = useState<Onglet>("jour");
+  const [completDemande, setCompletDemande] = useState(false);
   const [filtreJourInitial, setFiltreJourInitial] = useState<SituationRapport | "">("");
   const [filtreJourCle, setFiltreJourCle] = useState(0);
+
+  function changerOnglet(suivant: Onglet) {
+    if (suivant !== "jour") setCompletDemande(true);
+    setOnglet(suivant);
+  }
 
   function ouvrirOngletJour(situation: SituationRapport | "") {
     setFiltreJourInitial(situation);
@@ -78,15 +93,30 @@ export function JournalChantier() {
   // Hors direction, seulement ses chantiers — et le journal de ceux-là.
   const requeteProjets = useProjetsVisibles();
   const sansProjet = requeteProjets.isSuccess && requeteProjets.data.length === 0;
+  const dateDebutLegere = useMemo(() => dateIsoMoinsJours(JOURS_FENETRE_LEGERE), []);
 
-  const requete = useQuery({
-    queryKey: CLE_JOURNAL,
-    queryFn: ({ signal }) => lireJournal(signal),
-    // Un échec de la liste ne bloque pas le journal : il garde sa propre erreur.
+  // Premier clic : uniquement les 10 derniers jours (léger), rafraîchis toutes les 60 s.
+  const requeteJour = useQuery({
+    queryKey: [...CLE_JOURNAL_JOUR, dateDebutLegere],
+    queryFn: ({ signal }) => lireJournal(signal, { dateDebut: dateDebutLegere }),
     enabled: !requeteProjets.isPending && !sansProjet,
-    // Les chefs de chantier déposent tout l'après-midi : seule la situation du jour se relit toutes les 60 s.
     refetchInterval: onglet === "jour" ? 60_000 : false,
   });
+
+  // Autres onglets : historique complet (62 jours) chargé uniquement à la demande.
+  const requeteComplet = useQuery({
+    queryKey: CLE_JOURNAL_COMPLET,
+    queryFn: ({ signal }) => lireJournal(signal),
+    enabled: !requeteProjets.isPending && !sansProjet && (completDemande || onglet !== "jour"),
+    refetchInterval: false,
+  });
+
+  const requete =
+    onglet !== "jour" && requeteComplet.data
+      ? requeteComplet
+      : requeteComplet.data
+        ? requeteComplet
+        : requeteJour;
 
   const journal = useMemo(() => {
     if (!requete.data || !requeteProjets.data) return requete.data;
@@ -207,7 +237,7 @@ export function JournalChantier() {
           icone={Clock}
           ton={chiffres.horsDelai > 0 ? "avertissement" : "neutre"}
           actif={onglet === "validations"}
-          onClick={() => setOnglet("validations")}
+          onClick={() => changerOnglet("validations")}
         />
         <TuileIndicateur
           libelle={t("indicateurs.taux")}
@@ -224,7 +254,7 @@ export function JournalChantier() {
           icone={TrendingUp}
           ton={semaine.taux !== null && semaine.taux < 90 ? "avertissement" : "succes"}
           actif={onglet === "historique"}
-          onClick={() => setOnglet("historique")}
+          onClick={() => changerOnglet("historique")}
         />
       </section>
 
@@ -233,7 +263,7 @@ export function JournalChantier() {
           <Onglets
             onglets={ONGLETS}
             actif={onglet}
-            onChanger={setOnglet}
+            onChanger={changerOnglet}
             libelle={t("onglets.aria")}
             libelleOnglet={(cle) =>
               cle === "validations" && chiffres.validations > 0
@@ -253,9 +283,22 @@ export function JournalChantier() {
               filtreSituationInitial={filtreJourInitial}
             />
           )}
-          {onglet === "validations" && <FileValidation journal={journal} maintenant={maintenant} />}
-          {onglet === "historique" && <HistoriqueRapports journal={journal} />}
-          {onglet === "syntheses" && <SynthesesPeriodiques journal={journal} />}
+          {onglet !== "jour" && requeteComplet.isPending && <EtatChargement />}
+          {onglet !== "jour" && requeteComplet.isError && (
+            <EtatErreur
+              message={t("erreurChargement")}
+              onReessayer={() => void requeteComplet.refetch()}
+            />
+          )}
+          {onglet === "validations" && requeteComplet.data && (
+            <FileValidation journal={journal} maintenant={maintenant} />
+          )}
+          {onglet === "historique" && requeteComplet.data && (
+            <HistoriqueRapports journal={journal} />
+          )}
+          {onglet === "syntheses" && requeteComplet.data && (
+            <SynthesesPeriodiques journal={journal} />
+          )}
         </div>
       </div>
     </div>

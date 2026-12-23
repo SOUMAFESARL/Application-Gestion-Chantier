@@ -420,6 +420,7 @@
       "titreJournal": "Journal de la plateforme — Administration",
       "titrePermissions": "Permissions — Administration",
       "titreRolesSysteme": "Rôles système — Administration",
+      "titreAlertes": "Alertes & seuils — Administration",
       "titreReferentiels": "Référentiels — Administration",
       "titreReferentielsModeles": "Modèles de découpage — Référentiels — Administration",
       "titreReferentielsListes": "Listes de valeurs — Référentiels — Administration",
@@ -458,6 +459,7 @@
       "parametrageModules": "Modules & accès",
       "parametragePermissions": "Permissions",
       "parametrageRolesSysteme": "Rôles système",
+      "parametrageAlertes": "Alertes & seuils",
       "parametrageReferentiels": "Référentiels",
       "parametrageTarifs": "Tarifs abonnements",
       "parametrageIdentite": "Paramètres globaux",
@@ -964,6 +966,10 @@
           "colonneCopies": "Copies entreprises"
         }
       },
+      "alertes": {
+        "titre": "Alertes et seuils par défaut",
+        "description": "Définissez les catégories et seuils de déclenchement appliqués par défaut aux nouvelles entreprises."
+      },
       "rolesSysteme": {
         "titre": "Rôles système",
         "description": "Les rôles proposés à toutes les entreprises. Une création ou un changement de libellé s’applique partout ; le DG de chaque entreprise attribue les permissions.",
@@ -1386,6 +1392,72 @@
       "MODERE": "Modéré",
       "ELEVE": "Élevé",
       "CRITIQUE": "Critique"
+    },
+    "categories": {
+      "titreEntreprise": "Catégories et seuils d’alertes",
+      "descriptionEntreprise": "Configurez les seuils, catégories et destinataires des alertes pour toute l’entreprise ou par projet.",
+      "configurer": "Configurer les seuils",
+      "porteeLabel": "Périmètre configuré",
+      "porteeEntreprise": "Règles par défaut de l’entreprise",
+      "typesAria": "Types d’alertes",
+      "types": {
+        "RETARD": "Retard d’avancement",
+        "JALON": "Jalon manqué",
+        "SANTE": "Indice de santé"
+      },
+      "nouvelle": "Nouvelle catégorie",
+      "aideTrous": "Les intervalles ne peuvent pas se chevaucher. Les écarts sans alerte entre deux seuils sont autorisés.",
+      "videTitre": "Aucune catégorie définie",
+      "videDescription": "Ajoutez une catégorie pour activer des règles personnalisées sur ce type d’alerte.",
+      "videProjet": "Aucune surcharge pour ce projet : les règles de l’entreprise s’appliquent automatiquement.",
+      "colonnes": {
+        "categorie": "Catégorie",
+        "intervalle": "Intervalle de déclenchement",
+        "destinataires": "Rôles destinataires",
+        "statut": "Statut",
+        "actions": "Actions"
+      },
+      "intervalleOuvert": "> {min}",
+      "intervalleFerme": "{min} à {max}",
+      "destinatairesDefaut": "Permissions par défaut",
+      "actif": "Actif",
+      "inactif": "Inactif",
+      "modifierAria": "Modifier la catégorie « {nom} »",
+      "supprimerAria": "Supprimer la catégorie « {nom} »",
+      "titreCreation": "Nouvelle catégorie d’alerte",
+      "titreModification": "Modifier la catégorie d’alerte",
+      "descriptionTiroir": "Les changements s’appliquent dès la prochaine détection automatique.",
+      "enregistrer": "Enregistrer",
+      "champs": {
+        "type": "Type d’alerte",
+        "libelle": "Libellé",
+        "code": "Code",
+        "seuilMin": "Seuil minimum",
+        "seuilMax": "Seuil maximum",
+        "ordre": "Ordre",
+        "couleur": "Couleur du badge",
+        "destinataires": "Rôles destinataires",
+        "estActif": "Catégorie active"
+      },
+      "sansLimite": "Sans limite",
+      "couleurs": {
+        "avertissement": "Orange (avertissement)",
+        "erreur": "Rouge (critique)",
+        "information": "Bleu (information)",
+        "primaire": "Principal"
+      },
+      "aideDestinataires": "Si aucun rôle n’est sélectionné, les permissions d’alerte par défaut s’appliquent.",
+      "titreSuppression": "Supprimer la catégorie",
+      "confirmationSuppression": "Voulez-vous vraiment retirer la catégorie « {nom} » ?",
+      "supprimer": "Supprimer",
+      "annuler": "Annuler",
+      "succesCreation": "Catégorie d’alerte créée.",
+      "succesModification": "Catégorie d’alerte mise à jour.",
+      "succesSuppression": "Catégorie d’alerte supprimée.",
+      "erreur": "L’opération a échoué. Réessayez.",
+      "erreurChargement": "Impossible de charger les catégories d’alertes.",
+      "erreurLibelleRequis": "Renseignez un libellé et un code valides.",
+      "erreurSeuilInvalide": "Le seuil maximum doit être strictement supérieur au seuil minimum."
     },
     "statut": {
       "OUVERTE": "Ouverte",
@@ -2954,6 +3026,7 @@
       "roles": "Créer les rôles et régler ce que chacun peut voir et faire.",
       "listes": "Les catégories d’ouvrage, les modes d’exécution, les listes de valeurs et les modèles de découpage proposés à toute l’entreprise.",
       "calendrier": "Les jours ouvrés de l’entreprise : semaine type, jours fériés et exceptions.",
+      "alertes": "Les catégories, seuils de déclenchement et destinataires des alertes d’entreprise et de projet.",
       "configuration": "Les informations de l’entreprise qui figurent sur vos documents officiels.",
       "documentsPdf": "Le logo et les mentions imprimés en haut et en bas de vos PDF."
     }
@@ -5442,6 +5515,7 @@
       "chargementEntreprise": "Chargement…",
       "collaborateurs": "Collaborateurs",
       "calendrier": "Calendrier",
+      "alertes": "Alertes & seuils",
       "configuration": "Identité & Entreprise",
       "detail": "Détail",
       "espaceEntreprise": "Espace entreprise",

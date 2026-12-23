@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ClockAlert, Eye } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClockAlert, Eye, Settings } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
@@ -9,6 +10,7 @@ import { useCallback, useMemo, useState } from "react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { BoutonActionTableau, EtatChargement, EtatErreur, EtatVide, TexteTronque } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { aideColonnes } from "@/components/ui/data-table";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
@@ -131,10 +133,18 @@ export function ListeAlertes() {
   const filtresActifs = criteresActifs(criteres);
 
   // Le profil et les chantiers : de quoi décider si le bouton de clôture est proposé.
-  const { droits } = useDroits();
+  const { droits, estDirection, peutCode } = useDroits();
+  const peutConfigurerAlertes = estDirection || peutCode("projets.alertes_configurer");
+  const peutTraiterPermission = peutCode("projets.alertes_traiter");
   const requeteProfil = useQuery({ queryKey: ["profil-moi"], queryFn: obtenirProfilMoi });
   const profil = useMemo(() => requeteProfil.data ?? lireProfilLocal(), [requeteProfil.data]);
   const chantiers = useProjetsVisibles().data;
+
+  const niveauxDisponibles = useMemo(() => {
+    const vus = new Set<string>(ORDRE_NIVEAUX);
+    for (const a of alertes) vus.add(a.niveau);
+    return [...vus];
+  }, [alertes]);
 
   const alerteDetail = alertes.find((alerte) => alerte.id === detailId) ?? null;
   const detailCloturable =
@@ -144,6 +154,7 @@ export function ListeAlertes() {
       chantiers?.find((chantier) => chantier.id === alerteDetail.projet.id),
       droits,
       profil,
+      peutTraiterPermission,
     );
 
   /**
@@ -164,7 +175,8 @@ export function ListeAlertes() {
   /** Le fichier garde la référence du chantier et l'indice de santé, que l'écran range dans le détail. */
   const exporter = useMemo<ExportTableau<AlerteRetard>>(() => {
     const libelles = {
-      niveau: (niveau: AlerteRetard["niveau"]) => t(`niveau.${niveau}`),
+      niveau: (niveau: AlerteRetard["niveau"]) =>
+        t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau,
       statut: (statut: AlerteRetard["statut"]) => t(`statut.${statut}`),
       formaterDate,
     };
@@ -290,7 +302,20 @@ export function ListeAlertes() {
 
   return (
     <div className="flex flex-col gap-5">
-      <EnTetePage titre={t("titre")} description={t("sousTitre", { nombre: nombreOuvertes })} />
+      <EnTetePage
+        titre={t("titre")}
+        description={t("sousTitre", { nombre: nombreOuvertes })}
+        actions={
+          peutConfigurerAlertes ? (
+            <Button variant="outline" asChild>
+              <Link href="/parametres/alertes">
+                <Settings className="size-4" aria-hidden="true" />
+                {t("categories.configurer")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {requete.isPending && <EtatChargement />}
 
@@ -423,9 +448,9 @@ export function ListeAlertes() {
                     }
                     libelle={t("filtreNiveau")}
                     libelleTous={t("filtreNiveauTous")}
-                    options={ORDRE_NIVEAUX.map((niveau) => ({
+                    options={niveauxDisponibles.map((niveau) => ({
                       valeur: niveau,
-                      libelle: t(`niveau.${niveau}`),
+                      libelle: t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau,
                     }))}
                   />
                   <FiltreTableau

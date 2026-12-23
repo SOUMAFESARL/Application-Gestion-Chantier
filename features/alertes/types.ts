@@ -7,8 +7,41 @@
  * dans `adaptateur.ts`.
  */
 
-/** La gravité du retard : de quoi dépend la liste des destinataires, côté serveur. */
-export type NiveauAlerte = "MODERE" | "ELEVE" | "CRITIQUE";
+/** Les niveaux historiques connus ; les entreprises peuvent aussi créer des catégories libres. */
+export type NiveauAlerteClassique = "MODERE" | "ELEVE" | "CRITIQUE";
+export type NiveauAlerte = NiveauAlerteClassique | (string & {});
+
+/** Types de règles d'alertes configurables sur 3 niveaux (plateforme, entreprise, projet). */
+export type TypeAlerteConfig = "RETARD" | "JALON" | "SANTE";
+
+export type CouleurCategorieAlerte = "avertissement" | "erreur" | "information" | "primaire";
+
+export interface CategorieAlerte {
+  id: string;
+  projetId: string | null;
+  typeAlerte: TypeAlerteConfig;
+  code: string;
+  libelle: string;
+  couleur: CouleurCategorieAlerte;
+  seuilMin: number;
+  seuilMax: number | null;
+  ordre: number;
+  estActif: boolean;
+  rolesDestinataires: string[];
+}
+
+export interface SaisieCategorieAlerte {
+  projetId?: string | null;
+  typeAlerte: TypeAlerteConfig;
+  code: string;
+  libelle: string;
+  couleur: CouleurCategorieAlerte;
+  seuilMin: number;
+  seuilMax: number | null;
+  ordre: number;
+  estActif: boolean;
+  rolesDestinataires: string[];
+}
 
 /** Le cycle de vie : une alerte s'ouvre, passe en cours, puis se résout ou s'ignore. */
 export type StatutAlerte = "OUVERTE" | "EN_COURS" | "RESOLUE" | "IGNOREE";

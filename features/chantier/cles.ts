@@ -10,6 +10,12 @@ import type { DemandeSynthese, PosteJournal } from "./types";
 /** Le journal des dernières semaines, tous chantiers confondus. */
 export const CLE_JOURNAL = ["chantier", "journal"] as const;
 
+/** Tranche légère des derniers jours (Situation du jour, rafraîchie toutes les 60 s). */
+export const CLE_JOURNAL_JOUR = ["chantier", "journal", "jour"] as const;
+
+/** Historique complet (62 jours), chargé à la demande à l'ouverture des autres onglets. */
+export const CLE_JOURNAL_COMPLET = ["chantier", "journal", "complet"] as const;
+
 /** Un rapport journalier dans son détail. */
 export function cleRapport(id: string) {
   return ["chantier", "rapports", id] as const;

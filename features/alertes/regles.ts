@@ -166,12 +166,16 @@ export function peutCloturerAlerte(
   projet: Projet | undefined,
   droits: Droits | null,
   profil: Pick<ProfilUtilisateur, "id" | "role_global" | "is_dg" | "is_owner"> | null,
+  peutTraiterPermission = false,
 ): boolean {
   if (!alerteOuverte(alerte) || !droits || !profil) return false;
   if (droits.estDirection || profil.is_dg || profil.role_global === "DG") return false;
   if (profil.role_global === "DO") return true;
 
   const moi = personneQuiSigne(droits, profil);
+  if (peutTraiterPermission && projet && moi && fonctionsDansProjet(projet, moi).length > 0) {
+    return true;
+  }
   return Boolean(projet && moi && fonctionsDansProjet(projet, moi).includes("CHEF_PROJET"));
 }
 

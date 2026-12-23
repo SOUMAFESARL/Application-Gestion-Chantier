@@ -54,6 +54,7 @@
   "administration": [
     "abonnement",
     "administration",
+    "alertes",
     "dataTable",
     "etats",
     "marque",

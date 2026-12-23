@@ -21,17 +21,18 @@ const ICONE_ETAT: Record<StatutAlerte, LucideIcon> = {
  * En liste (`mode="icone"`), le statut adopte le format icône unifié.
  */
 
-const CLASSE_GRAVITE: Record<NiveauAlerte, string> = {
+const CLASSE_GRAVITE: Record<string, string> = {
   CRITIQUE: "font-semibold text-erreur",
-  ELEVE: "font-semibold text-orange-600 dark:text-orange-400",
-  MODERE: "text-amber-600 dark:text-amber-400",
+  ELEVE: "font-semibold text-orange-600",
+  MODERE: "text-amber-600",
 };
 
 export function BadgeNiveauAlerte({ niveau }: { niveau: NiveauAlerte }) {
   const t = useTranslations("alertes");
+  const libelle = t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau;
   return (
-    <Badge variante={tonNiveau(niveau)} className={CLASSE_GRAVITE[niveau]}>
-      {t(`niveau.${niveau}`)}
+    <Badge variante={tonNiveau(niveau)} className={CLASSE_GRAVITE[niveau] ?? "font-semibold text-erreur"}>
+      {libelle}
     </Badge>
   );
 }
