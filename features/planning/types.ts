@@ -314,6 +314,23 @@ export interface LigneExportPlanning {
   deltaRetard: number | null;
 }
 
+/** Formats d'impression PDF paysage du planning. */
+export type FormatPdfPlanning = "A3" | "A4";
+
+/** Périmètre des lignes incluses dans l'impression PDF du planning. */
+export type PerimetrePdfPlanning = "VUE_ACTUELLE" | "COMPLET";
+
+/** Paramètres envoyés au générateur PDF planning (`POST /projets/{id}/planning/pdf/`). */
+export interface OptionsPdfPlanning {
+  formatPapier: FormatPdfPlanning;
+  echelle: EchelleGantt;
+  dateDebut: string;
+  dateFin: string;
+  elementsIds?: string[];
+  vueExacte?: boolean;
+  afficherDependances: boolean;
+}
+
 /** Options d'export Microsoft Project (.xml). */
 export interface OptionsExportMsProject {
   inclureAvancement: boolean;

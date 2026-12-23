@@ -14,6 +14,7 @@ import type {
   DependancePlanning,
   EchelleGantt,
   FlecheGantt,
+  FormatPdfPlanning,
   GeometrieBarreGantt,
   GraduationGantt,
   GroupeGraduationGantt,
@@ -28,6 +29,18 @@ import type {
 
 /** Les quatre échelles de zoom du diagramme de Gantt, de la plus fine à la plus large. */
 export const ECHELLES_GANTT: readonly EchelleGantt[] = ["JOUR", "SEMAINE", "MOIS", "TRIMESTRE"];
+
+/** Formats papier paysage disponibles pour l'impression PDF du planning. */
+export const FORMATS_PDF_PLANNING: readonly FormatPdfPlanning[] = ["A3", "A4"];
+
+/**
+ * Plafonds équilibrés stricts par page horizontale (miroir exact de `PLAFONDS_PLANNING_PDF`
+ * côté serveur dans `apps/projets/services/planning_pdf.py`).
+ */
+export const PLAFONDS_PDF_PLANNING: Record<FormatPdfPlanning, Record<EchelleGantt, number>> = {
+  A3: { JOUR: 31, SEMAINE: 16, MOIS: 12, TRIMESTRE: 8 },
+  A4: { JOUR: 14, SEMAINE: 8, MOIS: 6, TRIMESTRE: 4 },
+};
 
 /** Les quatre types de dépendances planning supportés. */
 export const TYPES_DEPENDANCE: readonly TypeDependance[] = ["FS", "SS", "FF", "SF"];
@@ -1006,4 +1019,120 @@ export function validerFichierMsProject(fichier: File): "extension" | "taille" |
   if (!fichier.name.toLowerCase().endsWith(".xml")) return "extension";
   if (fichier.size > TAILLE_MAX_FICHIER_MS_PROJECT) return "taille";
   return null;
+}
+
+/* ------------------------------------------------------------------ *
+ * Règles de période et plafonds pour l'impression PDF A3 / A4 paysage.
+ * ------------------------------------------------------------------ */
+
+function debutLundiUtc(date: Date): Date {
+  const jourSemaine = date.getUTCDay() || 7;
+  return ajouterJoursUtc(date, -(jourSemaine - 1));
+}
+
+/**
+ * Compte exactement le nombre d'unités calendaires (jours, semaines, mois ou trimestres)
+ * couvertes par `[debutIso, finIso]`, bornes incluses. Miroir exact de `compter_unites_periode`.
+ */
+export function compterUnitesPeriodePdf(
+  debutIso: string,
+  finIso: string,
+  echelle: EchelleGantt,
+): number {
+  const dDebut = parserDateIsoUtc(debutIso);
+  const dFin = parserDateIsoUtc(finIso);
+  if (!dDebut || !dFin || dFin < dDebut) return 0;
+
+  if (echelle === "JOUR") {
+    return diffJoursUtc(dDebut, dFin) + 1;
+  }
+  if (echelle === "SEMAINE") {
+    const lundiDebut = debutLundiUtc(dDebut);
+    const lundiFin = debutLundiUtc(dFin);
+    return Math.floor(diffJoursUtc(lundiDebut, lundiFin) / 7) + 1;
+  }
+  if (echelle === "MOIS") {
+    return (
+      (dFin.getUTCFullYear() - dDebut.getUTCFullYear()) * 12 +
+      (dFin.getUTCMonth() - dDebut.getUTCMonth()) +
+      1
+    );
+  }
+  // TRIMESTRE
+  const qDebut = dDebut.getUTCFullYear() * 4 + Math.floor(dDebut.getUTCMonth() / 3);
+  const qFin = dFin.getUTCFullYear() * 4 + Math.floor(dFin.getUTCMonth() / 3);
+  return qFin - qDebut + 1;
+}
+
+/**
+ * Calcule la date de fin maximale incluse qui tient sur 1 page horizontale pour
+ * `(debutIso, format, echelle)`. Miroir exact de `borner_fin_periode`.
+ */
+export function bornerDateFinPdf(
+  debutIso: string,
+  format: FormatPdfPlanning,
+  echelle: EchelleGantt,
+): string {
+  const dDebut = parserDateIsoUtc(debutIso);
+  if (!dDebut) return debutIso;
+  const plafond = PLAFONDS_PDF_PLANNING[format][echelle];
+
+  if (echelle === "JOUR") {
+    return formaterDateIsoUtc(ajouterJoursUtc(dDebut, plafond - 1));
+  }
+  if (echelle === "SEMAINE") {
+    return formaterDateIsoUtc(ajouterJoursUtc(debutLundiUtc(dDebut), plafond * 7 - 1));
+  }
+  if (echelle === "MOIS") {
+    const dernierJour = new Date(
+      Date.UTC(dDebut.getUTCFullYear(), dDebut.getUTCMonth() + plafond, 0),
+    );
+    return formaterDateIsoUtc(dernierJour);
+  }
+  // TRIMESTRE
+  const qDebut = dDebut.getUTCFullYear() * 4 + Math.floor(dDebut.getUTCMonth() / 3);
+  const qFin = qDebut + plafond - 1;
+  const anneeFin = Math.floor(qFin / 4);
+  const moisFin = (qFin % 4) * 3 + 3;
+  return formaterDateIsoUtc(new Date(Date.UTC(anneeFin, moisFin, 0)));
+}
+
+/**
+ * Détermine la période par défaut à l'ouverture de la fenêtre d'impression :
+ * démarre à aujourd'hui (ou au début du projet s'il n'a pas encore commencé ou est déjà clos),
+ * et borne la fin au plafond d'une page horizontale.
+ */
+export function calculerPeriodeInitialePdf(params: {
+  aujourdhui: string;
+  projetDebut: string | null;
+  projetFin: string | null;
+  format: FormatPdfPlanning;
+  echelle: EchelleGantt;
+}): { dateDebut: string; dateFin: string } {
+  const refAuj =
+    parserDateIsoUtc(params.aujourdhui) ??
+    parserDateIsoUtc(dateAujourdhuiIso()) ??
+    new Date();
+  const dProjDeb = parserDateIsoUtc(params.projetDebut);
+  const dProjFin = parserDateIsoUtc(params.projetFin);
+
+  let dateDebutIso: string;
+  if (dProjDeb && dProjDeb > refAuj) {
+    dateDebutIso = formaterDateIsoUtc(dProjDeb);
+  } else if (dProjFin && dProjFin < refAuj && dProjDeb) {
+    dateDebutIso = formaterDateIsoUtc(dProjDeb);
+  } else {
+    dateDebutIso = formaterDateIsoUtc(refAuj);
+  }
+
+  const finPlafondIso = bornerDateFinPdf(dateDebutIso, params.format, params.echelle);
+  const dDebut = parserDateIsoUtc(dateDebutIso);
+  const dFinPlafond = parserDateIsoUtc(finPlafondIso);
+
+  let dateFinIso = finPlafondIso;
+  if (dProjFin && dDebut && dFinPlafond && dProjFin >= dDebut && dProjFin < dFinPlafond) {
+    dateFinIso = formaterDateIsoUtc(dProjFin);
+  }
+
+  return { dateDebut: dateDebutIso, dateFin: dateFinIso };
 }

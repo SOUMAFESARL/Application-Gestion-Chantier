@@ -6,6 +6,7 @@
  *
  * Routes consommées :
  *   GET    /projets/{id}/planning/
+ *   POST   /projets/{id}/planning/pdf/
  *   POST   /projets/{id}/planning/pdf-a3/
  *   GET    /projets/{id}/planning/ms-project/exporter/
  *   POST   /projets/{id}/planning/ms-project/analyser/
@@ -35,6 +36,7 @@ import type {
   OptionsAjoutDependance,
   OptionsExportMsProject,
   OptionsImportMsProject,
+  OptionsPdfPlanning,
   PlanningGantt,
   ResultatImportMsProject,
   TacheMsProject,
@@ -599,7 +601,27 @@ export async function importerMsProject(
   };
 }
 
-/** Génère le planning grand format A3 paysage découpé par trimestres (.pdf). */
+/** Génère le planning PDF marque blanche A3 ou A4 paysage selon la période et l'échelle choisies. */
+export async function telechargerPdfPlanning(
+  projetId: string,
+  options: OptionsPdfPlanning,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const corps: Record<string, unknown> = {
+    format_papier: options.formatPapier,
+    echelle: options.echelle,
+    date_debut: options.dateDebut,
+    date_fin: options.dateFin,
+    afficher_dependances: options.afficherDependances,
+  };
+  if (options.elementsIds !== undefined) {
+    corps.elements_ids = options.elementsIds;
+    corps.vue_exacte = options.vueExacte ?? true;
+  }
+  return api.creerBlob(`/projets/${projetId}/planning/pdf/`, corps, signal);
+}
+
+/** Alias historique conservé pour compatibilité vers l'impression planning A3. */
 export async function telechargerPdfPlanningA3(
   projetId: string,
   elementsIds?: string[],

@@ -8689,7 +8689,8 @@
       "titreDefaut": "Planning du chantier",
       "titreProjet": "Planning — {projet}",
       "nomFichier": "planning-gantt",
-      "imprimerA3": "Imprimer le planning (A3 par trimestres)",
+      "imprimerA3": "Impression A3 (paysage)",
+      "imprimerA4": "Impression A4 (paysage)",
       "exporterMsProject": "Exporter pour Microsoft Project (.xml)",
       "colonnes": {
         "numero": "N°",
@@ -8921,17 +8922,45 @@
         "permissionChiffrerRequise": "La permission de chiffrage sur l’ensemble du projet est requise pour importer les montants."
       }
     },
-    "pdfA3": {
-      "titre": "Impression planning A3 par trimestres",
-      "titreProjet": "Planning A3 — {projet}",
-      "descriptionEnCours": "Mise en page du planning A3 paysage aux couleurs de votre entreprise…",
-      "descriptionPret": "Aperçu prêt : chaque page présente un trimestre complet, fidèle aux filtres actifs.",
-      "titreCadre": "Aperçu du planning A3 par trimestres",
-      "nomFichier": "planning-a3",
+    "pdf": {
+      "titre": "Impression planning {format} paysage",
+      "titreProjet": "Planning {format} — {projet}",
+      "description": "Ajustez le format, l'échelle et la période (strictement sur une page horizontale), puis actualisez l'aperçu avant d'imprimer.",
+      "descriptionEnCours": "Mise en page du planning paysage aux couleurs de votre entreprise…",
+      "descriptionPret": "Aperçu prêt — pagination verticale automatique avec en-tête et pied de page de l'entreprise.",
+      "bandeauObsolete": "Les réglages ont changé : cliquez sur « Actualiser l'aperçu » pour régénérer le PDF.",
+      "titreCadre": "Aperçu du planning à imprimer",
+      "nomFichier": "planning-{format}",
+      "champFormat": "Format",
+      "formats": {
+        "A3": "A3 paysage",
+        "A4": "A4 paysage"
+      },
+      "champEchelle": "Échelle",
+      "champDebut": "Du",
+      "champFin": "Au",
+      "champPerimetre": "Périmètre",
+      "perimetreVueActuelle": "Vue actuelle",
+      "perimetreComplet": "Planning complet",
+      "afficherDependances": "Afficher les liens de dépendance",
+      "actualiserApercu": "Actualiser l'aperçu",
+      "compteurUnites": "{nb} / {max} {unite} max",
+      "unites": {
+        "JOUR": "jours",
+        "SEMAINE": "semaines",
+        "MOIS": "mois",
+        "TRIMESTRE": "trimestres"
+      },
+      "erreurOrdreDates": "La date de fin doit être postérieure ou égale à la date de début.",
+      "erreurPlafond": "Cette période couvre {nb} {unite}, au-delà du maximum de {max} {unite} sur une page {format} paysage. Réduisez la période ou élargissez l'échelle.",
+      "ajusterAuMaximum": "Ajuster au maximum",
+      "ouvrirPleinEcran": "Plein écran",
+      "fermerPleinEcran": "Fermer le plein écran",
+      "ouvrirOnglet": "Ouvrir dans un onglet",
       "fermer": "Fermer",
       "telecharger": "Télécharger le PDF",
       "imprimer": "Imprimer",
-      "erreur": "Impossible de générer l'impression A3 du planning."
+      "erreur": "Impossible de générer l'impression PDF du planning."
     },
     "exportMsProject": {
       "titre": "Exporter pour Microsoft Project (.xml)",

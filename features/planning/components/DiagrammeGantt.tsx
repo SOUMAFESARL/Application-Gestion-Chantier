@@ -80,6 +80,7 @@ import {
 import type {
   CasePlanning,
   EchelleGantt,
+  FormatPdfPlanning,
   GeometrieBarreGantt,
   LigneExportPlanning,
   LigneGantt,
@@ -183,18 +184,6 @@ function estTerminee(item: CasePlanning): boolean {
   return item.statut === "TERMINE" || item.statut === "CLOTURE" || item.avancement === 100;
 }
 
-function collecterFeuillesArbre(cases: readonly CasePlanning[]): string[] {
-  const ids: string[] = [];
-  for (const item of cases) {
-    if (item.enfants.length === 0) {
-      ids.push(item.id);
-    } else {
-      ids.push(...collecterFeuillesArbre(item.enfants));
-    }
-  }
-  return ids;
-}
-
 /**
  * Diagramme de Gantt SVG interactif avec panneau d'arborescence synchronisé.
  *
@@ -239,7 +228,7 @@ export function DiagrammeGantt({
   const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
   const [demandeScroll, setDemandeScroll] = useState<{ id: string; nonce: number } | null>(null);
   const [survolId, setSurvolId] = useState<string | null>(null);
-  const [apercuPdfA3Ouvert, setApercuPdfA3Ouvert] = useState(false);
+  const [formatPdfOuvert, setFormatPdfOuvert] = useState<FormatPdfPlanning | null>(null);
   const [exportMsProjectOuvert, setExportMsProjectOuvert] = useState(false);
   const [pleinEcran, setPleinEcran] = useState(false);
 
@@ -248,14 +237,16 @@ export function DiagrammeGantt({
     const ancienOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPleinEcran(false);
+      if (e.key === "Escape" && !formatPdfOuvert && !exportMsProjectOuvert) {
+        setPleinEcran(false);
+      }
     };
     window.addEventListener("keydown", surTouche);
     return () => {
       document.body.style.overflow = ancienOverflow;
       window.removeEventListener("keydown", surTouche);
     };
-  }, [pleinEcran]);
+  }, [exportMsProjectOuvert, formatPdfOuvert, pleinEcran]);
 
   useEffect(() => {
     return () => {
@@ -476,10 +467,11 @@ export function DiagrammeGantt({
   }, [demandeScroll, largeurColonne]);
 
   const lignesExport = useMemo(() => construireLignesExportPlanning(lignes), [lignes]);
-  const idsFiltresPdfA3 = useMemo(
-    () => (filtreActif ? collecterFeuillesArbre(casesFiltrees) : undefined),
-    [casesFiltrees, filtreActif],
+  const idsVueActuellePdf = useMemo(
+    () => lignes.map((ligne) => ligne.caseItem.id),
+    [lignes],
   );
+  const vueActuelleDifferente = filtreActif || noeudsReplies.size > 0;
 
   const configurationExport = useMemo<ExportTableau<LigneExportPlanning>>(
     () => ({
@@ -536,6 +528,9 @@ export function DiagrammeGantt({
     },
     [lectureSeule, onSelectionnerCase],
   );
+
+  const ouvrirPdfA3 = useCallback(() => setFormatPdfOuvert("A3"), []);
+  const ouvrirPdfA4 = useCallback(() => setFormatPdfOuvert("A4"), []);
 
   const idMarqueurOk = `${prefixeId}-fleche-ok`;
   const idMarqueurKo = `${prefixeId}-fleche-ko`;
@@ -704,9 +699,13 @@ export function DiagrammeGantt({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setApercuPdfA3Ouvert(true)}>
+                    <DropdownMenuItem onSelect={ouvrirPdfA3}>
                       <Printer className="size-4" aria-hidden="true" />
                       {t("export.imprimerA3")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={ouvrirPdfA4}>
+                      <Printer className="size-4" aria-hidden="true" />
+                      {t("export.imprimerA4")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -725,13 +724,22 @@ export function DiagrammeGantt({
               />
               {projetId && (
                 <>
-                  <ModaleApercuPdfPlanning
-                    projetId={projetId}
-                    nomProjet={nomProjet}
-                    elementsIds={idsFiltresPdfA3}
-                    ouverte={apercuPdfA3Ouvert}
-                    onFermer={() => setApercuPdfA3Ouvert(false)}
-                  />
+                  {formatPdfOuvert !== null && (
+                    <ModaleApercuPdfPlanning
+                      key={formatPdfOuvert}
+                      projetId={projetId}
+                      nomProjet={nomProjet}
+                      formatInitial={formatPdfOuvert}
+                      echelleInitiale={echelle}
+                      aujourdhui={planning.aujourdhui}
+                      projetDebut={planning.projetDebut}
+                      projetFin={planning.projetFin}
+                      elementsIdsVueActuelle={idsVueActuellePdf}
+                      vueActuelleDifferente={vueActuelleDifferente}
+                      ouverte
+                      onFermer={() => setFormatPdfOuvert(null)}
+                    />
+                  )}
                   <ModaleExportMsProject
                     projetId={projetId}
                     nomProjet={nomProjet}
