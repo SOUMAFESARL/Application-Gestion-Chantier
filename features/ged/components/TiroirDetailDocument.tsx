@@ -280,7 +280,7 @@ function ContenuTiroirDetail({
 
   return (
     <>
-      <Sheet open={ouverte} onOpenChange={(etat) => !etat && onFermer()}>
+      <Sheet open={ouverte && !pdfPleinEcran} onOpenChange={(etat) => !etat && onFermer()}>
         <SheetContent
           side="right"
           className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
@@ -897,7 +897,7 @@ function ContenuTiroirDetail({
           role="dialog"
           aria-modal="true"
           aria-label={docEffectif.nom}
-          className="fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
+          className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
             <p className="m-0 min-w-0 truncate text-sm font-semibold text-neutral-900">
@@ -934,11 +934,11 @@ function ContenuTiroirDetail({
               </Button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden rounded-md bg-white shadow-lg">
+          <div className="min-h-0 flex-1 overflow-auto rounded-md bg-white shadow-lg">
             <iframe
               src={`${apercuUrl}#toolbar=1&navpanes=1`}
               title={docEffectif.nom}
-              className="h-full w-full border-0 bg-white"
+              className="pointer-events-auto block h-full w-full border-0 bg-white"
             />
           </div>
         </div>

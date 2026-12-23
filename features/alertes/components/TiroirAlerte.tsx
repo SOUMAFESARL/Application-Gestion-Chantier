@@ -23,7 +23,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import { cloturerAlerte } from "@/features/alertes/adaptateur";
+import { cloturerAlerte, ignorerAlerte, prendreEnChargeAlerte } from "@/features/alertes/adaptateur";
 import type { AlerteRetard } from "@/features/alertes/types";
 import {
   COMMENTAIRE_CLOTURE_MIN,
@@ -115,6 +115,7 @@ function ContenuTiroirAlerte({
   const t = useTranslations("alertes.detail");
   const tCloture = useTranslations("alertes.cloture");
   const [enCloture, setEnCloture] = useState(false);
+  const [modeIgnorer, setModeIgnorer] = useState(false);
 
   const form = useForm<SaisieClotureAlerte>({
     resolver: zodResolver(schemaClotureAlerte),
@@ -123,16 +124,31 @@ function ContenuTiroirAlerte({
   });
 
   const mutation = useMutation({
-    mutationFn: (saisie: SaisieClotureAlerte) => cloturerAlerte(alerte.id, saisie.commentaire),
+    mutationFn: (saisie: SaisieClotureAlerte) =>
+      modeIgnorer
+        ? ignorerAlerte(alerte.id, saisie.commentaire)
+        : cloturerAlerte(alerte.id, saisie.commentaire),
     onSuccess: (cloturee) => {
-      toast.success(tCloture("succes"));
+      toast.success(modeIgnorer ? tCloture("succesIgnorer") : tCloture("succes"));
       setEnCloture(false);
+      setModeIgnorer(false);
       onCloturee(cloturee);
     },
     onError: (erreur) => {
       const champ =
         erreur instanceof ErreurApi ? erreur.erreursParChamp.commentaire_resolution : null;
       if (champ) form.setError("commentaire", { message: champ });
+    },
+  });
+
+  const mutationEnCours = useMutation({
+    mutationFn: () => prendreEnChargeAlerte(alerte.id),
+    onSuccess: (maj) => {
+      toast.success(tCloture("succesEnCours"));
+      onCloturee(maj);
+    },
+    onError: (erreur) => {
+      toast.error(erreur instanceof ErreurApi ? erreur.message : tCloture("erreurAction"));
     },
   });
 
@@ -328,19 +344,58 @@ function ContenuTiroirAlerte({
         formId={enCloture ? FORM_CLOTURE_ID : undefined}
         onSubmit={enCloture ? form.handleSubmit((saisie) => mutation.mutate(saisie)) : undefined}
         afficherValidation={peutCloturer}
-        libelleValider={enCloture ? tCloture("confirmer") : t("cloturer")}
-        onValider={!enCloture && peutCloturer ? () => setEnCloture(true) : undefined}
-        enCours={mutation.isPending}
+        libelleValider={
+          enCloture
+            ? modeIgnorer
+              ? tCloture("confirmerIgnorer")
+              : tCloture("confirmer")
+            : t("cloturer")
+        }
+        onValider={
+          !enCloture && peutCloturer
+            ? () => {
+                setModeIgnorer(false);
+                setEnCloture(true);
+              }
+            : undefined
+        }
+        enCours={mutation.isPending || mutationEnCours.isPending}
         desactiverValidation={
           enCloture && (mutation.isPending || longueur < COMMENTAIRE_CLOTURE_MIN)
         }
         piedSupplementaire={
-          <Button type="button" variant="outline" asChild className="sm:mr-auto">
-            <Link href={urlAvancement}>
-              <span>{t("actionAvancement")}</span>
-              <ArrowUpRight aria-hidden="true" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 sm:mr-auto">
+            <Button type="button" variant="outline" asChild>
+              <Link href={urlAvancement}>
+                <span>{t("actionAvancement")}</span>
+                <ArrowUpRight aria-hidden="true" />
+              </Link>
+            </Button>
+            {peutCloturer && !enCloture && alerte.statut === "OUVERTE" && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutationEnCours.isPending}
+                onClick={() => mutationEnCours.mutate()}
+              >
+                {tCloture("prendreEnCharge")}
+              </Button>
+            )}
+            {peutCloturer &&
+              !enCloture &&
+              (alerte.statut === "OUVERTE" || alerte.statut === "EN_COURS") && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setModeIgnorer(true);
+                    setEnCloture(true);
+                  }}
+                >
+                  {tCloture("ignorer")}
+                </Button>
+              )}
+          </div>
         }
         classeCorps="gap-6"
       >
