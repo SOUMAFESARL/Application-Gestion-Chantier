@@ -65,6 +65,8 @@ export interface PropsTiroirFormulaire {
   enCours?: boolean;
   desactiverValidation?: boolean;
   afficherValidation?: boolean;
+  /** Affiche la mention des champs obligatoires en tête du formulaire (activé par défaut). */
+  afficherMentionObligatoire?: boolean;
   varianteValider?: "default" | "destructive";
   piedSupplementaire?: ReactNode;
   sousEnTete?: ReactNode;
@@ -97,6 +99,7 @@ export function TiroirFormulaire({
   enCours = false,
   desactiverValidation = false,
   afficherValidation = true,
+  afficherMentionObligatoire,
   varianteValider = "default",
   piedSupplementaire,
   sousEnTete,
@@ -125,6 +128,8 @@ export function TiroirFormulaire({
     }
   }
 
+  const montrerMentionObligatoire = afficherMentionObligatoire ?? afficherValidation;
+
   const corps = (
     <div
       className={cn(
@@ -133,6 +138,11 @@ export function TiroirFormulaire({
         classeCorps,
       )}
     >
+      {montrerMentionObligatoire && (
+        <p className="m-0 text-xs text-neutral-500">
+          {t("mentionChampsObligatoires")}
+        </p>
+      )}
       {children}
     </div>
   );

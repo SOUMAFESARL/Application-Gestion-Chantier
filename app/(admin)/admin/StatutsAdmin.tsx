@@ -6,7 +6,6 @@ import {
   CircleCheck,
   CircleDashed,
   CircleX,
-  Clock,
   FlaskConical,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -26,7 +25,6 @@ interface ConfigStatut {
 }
 
 const CONFIG_STATUT_CLIENT: Record<StatutClient, ConfigStatut> = {
-  EN_ATTENTE: { icone: Clock, ton: "neutre" },
   ESSAI: { icone: FlaskConical, ton: "information" },
   ACTIF: { icone: CircleCheck, ton: "succes" },
   SUSPENDU: { icone: Ban, ton: "erreur" },

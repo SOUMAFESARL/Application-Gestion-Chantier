@@ -16,6 +16,8 @@ export { Badge } from "./Badge";
 export type { VarianteBadge } from "./Badge";
 
 export { ChampFormulaire } from "./champ-formulaire";
+export { ChampMontant } from "./champ-montant";
+export type { ChampMontantProps } from "./champ-montant";
 
 export {
   CLASSE_HAUTEUR_CHAMP,

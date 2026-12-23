@@ -139,7 +139,8 @@ export function alerteClient(
   if (client.statut === "SUSPENDU") return "SUSPENDU";
 
   if (
-    client.statut === "EN_ATTENTE" &&
+    client.statut === "ESSAI" &&
+    !client.activeLe &&
     joursAvant(client.creeLe, maintenant) <= -SEUIL_INSCRIPTION_SANS_SUITE_JOURS
   ) {
     return "INSCRIPTION_SANS_SUITE";
@@ -263,7 +264,6 @@ export function filtrerClients(
 const ORDRE_STATUTS_CLIENT: StatutClient[] = [
   "ACTIF",
   "ESSAI",
-  "EN_ATTENTE",
   "SUSPENDU",
   "RESILIE",
 ];
@@ -308,7 +308,7 @@ export function plansPresents(clients: ClientPlateforme[]): CodePlan[] {
  * erreur qu'on pouvait lui éviter.
  */
 export function suspensionPossible(client: ClientPlateforme): boolean {
-  return client.statut === "ACTIF" || client.statut === "EN_ATTENTE";
+  return client.statut === "ACTIF" || client.statut === "ESSAI";
 }
 
 /** Symétrique : seul un client suspendu se réactive. */
@@ -324,8 +324,10 @@ export function activationAbonnementPossible(client: ClientPlateforme): boolean 
   return (
     client.statut !== "SUSPENDU" &&
     client.statut !== "RESILIE" &&
-    client.abonnement.statut !== "ACTIF" &&
-    client.abonnement.statut !== "RESILIE"
+    client.abonnement.statut !== "RESILIE" &&
+    (client.statut === "ESSAI" ||
+      client.abonnement.statut !== "ACTIF" ||
+      client.abonnement.lectureSeuleDepuis !== null)
   );
 }
 
@@ -414,9 +416,9 @@ export function nbEssaisBientotExpires(
   ).length;
 }
 
-/** Combien de clients se sont inscrits sans jamais activer leur compte. */
+/** Combien de clients en essai ne se sont encore jamais connectés. */
 export function nbInscriptionsEnAttente(clients: ClientPlateforme[]): number {
-  return clients.filter((client) => client.statut === "EN_ATTENTE").length;
+  return clients.filter((client) => client.statut === "ESSAI" && !client.activeLe).length;
 }
 
 /** Part d'un effectif dans le parc, en pourcentage entier. `0` sur un parc vide. */

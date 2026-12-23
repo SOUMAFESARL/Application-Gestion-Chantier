@@ -119,6 +119,44 @@ export function formaterMillions(centimes: number | null | undefined): string {
 }
 
 /**
+ * Formate une saisie brute en montant lisible avec séparateurs de milliers
+ * (accepte optionnellement jusqu'à 2 décimales). Ex. `"1000000,5"` → `"1 000 000,5"`.
+ */
+export function formaterSaisieMontantDecimales(brut: string): string {
+  const nettoye = brut.replace(/\s|\u00A0|\u202F/g, "");
+  if (nettoye === "") return "";
+
+  const negatif = nettoye.startsWith("-") ? "-" : "";
+  const sansSigne = nettoye.replace(/^-/, "");
+
+  const normalise = sansSigne.replace(/\./g, ",");
+  const [partieEntiereBrute = "", ...reste] = normalise.split(",");
+  const chiffresEntiers = partieEntiereBrute.replace(/\D/g, "");
+  const entiereFormatee = chiffresEntiers
+    ? chiffresEntiers.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, INSECABLE)
+    : reste.length > 0
+      ? "0"
+      : "";
+  if (reste.length === 0) return negatif + entiereFormatee;
+  const decimales = reste.join("").replace(/\D/g, "").slice(0, 2);
+  return `${negatif}${entiereFormatee},${decimales}`;
+}
+
+/**
+ * Convertit une saisie formatée (`"1 000 000"` ou `"1 000 000,50"`) en nombre.
+ * Renvoie `null` si vide ou invalide.
+ */
+export function parserSaisieMontant(saisie: string): number | null {
+  const propre = saisie
+    .replace(/\s|\u00A0|\u202F/g, "")
+    .replace(",", ".")
+    .trim();
+  if (propre === "" || propre === "-" || propre === ".") return null;
+  const valeur = Number(propre);
+  return Number.isFinite(valeur) ? valeur : null;
+}
+
+/**
  * Saisie utilisateur → centimes. L'utilisateur tape « 875 000 000 ».
  * Renvoie `null` si la saisie ne contient aucun chiffre.
  */

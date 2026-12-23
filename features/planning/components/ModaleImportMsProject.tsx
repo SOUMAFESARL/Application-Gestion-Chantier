@@ -18,6 +18,7 @@ import {
   ListChecks,
   ListTree,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -569,6 +570,18 @@ function ContenuModaleImportMsProject({
                 </div>
               </div>
             )}
+
+            {/* Alerte stock systématique (un planning ressourcé ou mis à jour ne modifie pas les stocks) */}
+            <Alert variant="avertissement">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              <AlertTitle>{t("alerteStock.titre")}</AlertTitle>
+              <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-2 text-xs">
+                <span>{t("alerteStock.description")}</span>
+                <Button asChild type="button" variant="outline" size="sm" className="shrink-0">
+                  <Link href="/stocks/inventaires">{t("alerteStock.allerInventaire")}</Link>
+                </Button>
+              </AlertDescription>
+            </Alert>
 
             {/* Avertissements de l'analyse */}
             {analyse.avertissements.length > 0 && (

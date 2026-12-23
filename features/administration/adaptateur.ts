@@ -89,6 +89,7 @@ interface ChargeAbonnement {
   date_debut: string;
   date_fin: string;
   fin_essai: string | null;
+  lecture_seule_depuis?: string | null;
   renouvellement_auto: boolean;
 }
 
@@ -383,6 +384,7 @@ function versAbonnement(charge: ChargeAbonnement): AbonnementClient {
     dateDebut: new Date(charge.date_debut),
     dateFin: new Date(charge.date_fin),
     finEssai: charge.fin_essai ? new Date(charge.fin_essai) : null,
+    lectureSeuleDepuis: charge.lecture_seule_depuis ? new Date(charge.lecture_seule_depuis) : null,
     renouvellementAuto: charge.renouvellement_auto,
   };
 }

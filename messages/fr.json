@@ -5633,6 +5633,7 @@
       "placeholderFormat": "JJ/MM/AAAA"
     },
     "fermer": "Fermer",
+    "mentionChampsObligatoires": "Les champs marqués d'un astérisque (*) sont obligatoires.",
     "menuMobile": "Menu",
     "navigationMobile": "Navigation de l’application",
     "plusActions": "Plus d'actions",
@@ -8394,6 +8395,9 @@
       "deplierTout": "Déplier tout",
       "echelleAria": "Échelle temporelle du diagramme de Gantt",
       "aujourdhui": "Aujourd'hui",
+      "actions": "Actions",
+      "pleinEcran": "Plein écran",
+      "quitterPleinEcran": "Quitter le plein écran",
       "reinitialiserFiltres": "Réinitialiser les filtres"
     },
     "agenda": {
@@ -8555,6 +8559,11 @@
         "dependancesRetenues": "Liens retenus",
         "dependancesIgnorees": "Liens ignorés",
         "inactives": "Désactivées"
+      },
+      "alerteStock": {
+        "titre": "Les stocks ne sont pas mis à jour automatiquement",
+        "description": "Importer un planning (ou une nouvelle version) ne modifie pas les quantités en stock. Pour actualiser vos stocks, réalisez un inventaire physique.",
+        "allerInventaire": "Aller à l'inventaire"
       },
       "avertissements": {
         "titre": "{nombre, plural, one {# avertissement détecté lors de l'analyse} other {# avertissements détectés lors de l'analyse}}"
@@ -9132,6 +9141,8 @@
       "chargementApercu": "Chargement de l’aperçu…",
       "erreurApercu": "L’aperçu n’a pas pu être chargé.",
       "ouvrirPleinEcran": "Ouvrir en plein écran",
+      "ouvrirOnglet": "Ouvrir dans un onglet",
+      "fermerPleinEcran": "Fermer le plein écran",
       "apercuIndisponibleTitre": "Aperçu non disponible pour ce format",
       "apercuIndisponibleDescription": "Téléchargez le fichier ({extension}) pour l’ouvrir avec son logiciel adapté.",
       "detailsTechniques": "Détails techniques du fichier",

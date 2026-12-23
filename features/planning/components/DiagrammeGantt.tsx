@@ -11,6 +11,8 @@ import {
   Diamond,
   FileCode2,
   GanttChart,
+  Maximize2,
+  Minimize2,
   Printer,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -30,7 +32,12 @@ import type { MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "r
 import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
 import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import {
   aCriteresRechercheActifs,
@@ -234,6 +241,16 @@ export function DiagrammeGantt({
   const [survolId, setSurvolId] = useState<string | null>(null);
   const [apercuPdfA3Ouvert, setApercuPdfA3Ouvert] = useState(false);
   const [exportMsProjectOuvert, setExportMsProjectOuvert] = useState(false);
+  const [pleinEcran, setPleinEcran] = useState(false);
+
+  useEffect(() => {
+    if (!pleinEcran) return;
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPleinEcran(false);
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [pleinEcran]);
 
   useEffect(() => {
     return () => {
@@ -520,7 +537,12 @@ export function DiagrammeGantt({
   const idMarqueurNeutre = `${prefixeId}-fleche-neutre`;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-cadre border border-solid border-neutral-200 bg-neutral-0 shadow-sm">
+    <div
+      className={cn(
+        "flex flex-col overflow-hidden border border-solid border-neutral-200 bg-neutral-0 shadow-sm",
+        pleinEcran ? "fixed inset-0 z-50 rounded-none" : "rounded-cadre",
+      )}
+    >
       {/* Barre d'outils du Gantt */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-neutral-200 bg-neutral-50 px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -667,21 +689,32 @@ export function DiagrammeGantt({
 
           {!masquerExport && (
             <>
+              {projetId && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5">
+                      <Printer className="size-4" aria-hidden="true" />
+                      <span>{t("barreOutils.actions")}</span>
+                      <ChevronDown className="size-3.5 text-neutral-500" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setApercuPdfA3Ouvert(true)}>
+                      <Printer className="size-4" aria-hidden="true" />
+                      {t("export.imprimerA3")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               <MenuExport
                 exporter={configurationExport}
                 lignes={lignesExport}
                 actionsMenuHaut={
                   projetId ? (
-                    <>
-                      <DropdownMenuItem onSelect={() => setApercuPdfA3Ouvert(true)}>
-                        <Printer className="size-4" aria-hidden="true" />
-                        {t("export.imprimerA3")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setExportMsProjectOuvert(true)}>
-                        <FileCode2 className="size-4" aria-hidden="true" />
-                        {t("export.exporterMsProject")}
-                      </DropdownMenuItem>
-                    </>
+                    <DropdownMenuItem onSelect={() => setExportMsProjectOuvert(true)}>
+                      <FileCode2 className="size-4" aria-hidden="true" />
+                      {t("export.exporterMsProject")}
+                    </DropdownMenuItem>
                   ) : undefined
                 }
               />
@@ -705,6 +738,24 @@ export function DiagrammeGantt({
               )}
             </>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={pleinEcran}
+            onClick={() => setPleinEcran((v) => !v)}
+            className="h-9 gap-1.5"
+          >
+            {pleinEcran ? (
+              <Minimize2 className="size-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="size-4" aria-hidden="true" />
+            )}
+            <span className="max-sm:hidden">
+              {pleinEcran ? t("barreOutils.quitterPleinEcran") : t("barreOutils.pleinEcran")}
+            </span>
+          </Button>
 
           {actionsBarreOutils}
         </div>

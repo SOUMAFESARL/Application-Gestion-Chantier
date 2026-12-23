@@ -242,7 +242,7 @@ function CalendarDropdown({
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="max-h-64 [scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]">
+      <SelectContent className="z-[70] max-h-64 [scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]">
         {options?.map((option) => (
           <SelectItem
             key={option.value}

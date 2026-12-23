@@ -35,7 +35,6 @@ const GRAVE = "text-erreur";
 const INFO = "text-information";
 
 export const TON_STATUT_CLIENT: Record<StatutClient, string> = {
-  EN_ATTENTE: NEUTRE,
   ESSAI: INFO,
   ACTIF: BON,
   SUSPENDU: GRAVE,

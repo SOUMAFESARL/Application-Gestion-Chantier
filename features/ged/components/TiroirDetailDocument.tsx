@@ -126,6 +126,16 @@ function ContenuTiroirDetail({
   const [etatUrlApercu, setEtatUrlApercu] = useState<{ blob: Blob; url: string } | null>(null);
   const [clePdfPret, setClePdfPret] = useState<string | null>(null);
   const [visionneuseOuverte, setVisionneuseOuverte] = useState(false);
+  const [pdfPleinEcran, setPdfPleinEcran] = useState(false);
+
+  useEffect(() => {
+    if (!pdfPleinEcran) return;
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPdfPleinEcran(false);
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [pdfPleinEcran]);
 
   const [editionOuverte, setEditionOuverte] = useState(false);
   const [nomEdition, setNomEdition] = useState(document.nom);
@@ -453,7 +463,19 @@ function ContenuTiroirDetail({
                         {t("detail.chargementApercu")}
                       </div>
                     ) : (
-                      <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
+                      <div className="relative overflow-hidden rounded-md border border-neutral-200 bg-white">
+                        <div className="flex items-center justify-end gap-1.5 border-b border-neutral-200 bg-neutral-50 px-2.5 py-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPdfPleinEcran(true)}
+                            aria-label={t("detail.ouvrirPleinEcran")}
+                          >
+                            <Maximize2 className="size-3.5" aria-hidden="true" />
+                            <span>{t("detail.ouvrirPleinEcran")}</span>
+                          </Button>
+                        </div>
                         <iframe
                           src={`${apercuUrl}#toolbar=1&navpanes=0`}
                           title={docEffectif.nom}
@@ -869,6 +891,58 @@ function ContenuTiroirDetail({
           </div>
         </SheetContent>
       </Sheet>
+
+      {formatApercu === "pdf" && apercuUrl && pdfPleinEcran && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={docEffectif.nom}
+          className="fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
+            <p className="m-0 min-w-0 truncate text-sm font-semibold text-neutral-900">
+              {docEffectif.nom}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                asChild
+              >
+                <a href={apercuUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  <span>{t("detail.ouvrirOnglet")}</span>
+                </a>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={telechargementId === "actif"}
+                onClick={() => void telechargerActif()}
+              >
+                <Download className="size-4" aria-hidden="true" />
+                <span>{t("actions.telecharger")}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setPdfPleinEcran(false)}
+              >
+                {t("detail.fermerPleinEcran")}
+              </Button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden rounded-md bg-white shadow-lg">
+            <iframe
+              src={`${apercuUrl}#toolbar=1&navpanes=1`}
+              title={docEffectif.nom}
+              className="h-full w-full border-0 bg-white"
+            />
+          </div>
+        </div>
+      )}
 
       {formatApercu === "image" && apercuUrl && (
         <VisionneusePhotos

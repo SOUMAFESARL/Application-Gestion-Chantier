@@ -156,17 +156,11 @@ export interface DemandeModule {
 export type { AvantagePlan, IdentitePlateforme, TarifPlan } from "@/features/plateforme/types";
 
 /**
- * L'état d'une entreprise cliente, vu de la plateforme.
+ * L'état réel d'une entreprise cliente en base de données.
  *
- * `EN_ATTENTE` est le client qui s'est inscrit sans jamais activer son
- * compte : son schéma existe, personne ne s'y est connecté. Le distinguer
- * d'un client actif sans utilisateur est le seul moyen de voir les
- * inscriptions qui n'aboutissent pas.
- *
- * `ESSAI` est le client en période d'essai : Django le porte sur le client
- * lui-même, pas seulement sur son abonnement.
+ * Les quatre statuts officiels : `ESSAI`, `ACTIF`, `SUSPENDU`, `RESILIE`.
  */
-export type StatutClient = "EN_ATTENTE" | "ESSAI" | "ACTIF" | "SUSPENDU" | "RESILIE";
+export type StatutClient = "ESSAI" | "ACTIF" | "SUSPENDU" | "RESILIE";
 
 /** L'état de l'abonnement, indépendant de celui du client. */
 export type StatutAbonnement = "ESSAI" | "ACTIF" | "IMPAYE" | "SUSPENDU" | "RESILIE";
@@ -189,6 +183,8 @@ export interface AbonnementClient {
   dateFin: Date;
   /** `null` dès que l'essai est terminé ou n'a jamais eu lieu. */
   finEssai: Date | null;
+  /** `null` tant que l'abonnement dispose des droits d'écriture. */
+  lectureSeuleDepuis: Date | null;
   renouvellementAuto: boolean;
 }
 
@@ -220,7 +216,7 @@ export interface ClientPlateforme {
   telephones: TelephoneClient[];
   statut: StatutClient;
   creeLe: Date;
-  /** `null` tant que personne ne s'est connecté — voir `EN_ATTENTE`. */
+  /** `null` tant que personne ne s'est connecté. */
   activeLe: Date | null;
   nbUtilisateurs: number;
   nbProjets: number;
