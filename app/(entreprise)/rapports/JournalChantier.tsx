@@ -84,8 +84,8 @@ export function JournalChantier() {
     queryFn: ({ signal }) => lireJournal(signal),
     // Un échec de la liste ne bloque pas le journal : il garde sa propre erreur.
     enabled: !requeteProjets.isPending && !sansProjet,
-    // Les chefs de chantier déposent tout l'après-midi : le jour se relit seul.
-    refetchInterval: 60_000,
+    // Les chefs de chantier déposent tout l'après-midi : seule la situation du jour se relit toutes les 60 s.
+    refetchInterval: onglet === "jour" ? 60_000 : false,
   });
 
   const journal = useMemo(() => {
