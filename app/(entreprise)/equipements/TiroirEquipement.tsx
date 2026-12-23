@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
-import { TiroirFormulaire } from "@/components/ui";
+import { ChampMontant, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -351,12 +351,14 @@ export function TiroirEquipement({
               <FormItem>
                 <FormLabel>{t("tarifJour")}</FormLabel>
                 <FormControl>
-                  <Input
-                    {...field}
-                    type="number"
-                    min={0}
+                  <ChampMontant
+                    valeur={field.value}
+                    onChange={(_n, brut) => field.onChange(brut)}
+                    onBlur={field.onBlur}
+                    name={field.name}
                     largeur="demi"
                     disabled={mutation.isPending}
+                    unite="FCFA"
                   />
                 </FormControl>
                 <FormMessage />

@@ -6,9 +6,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, TiroirFormulaire } from "@/components/ui";
+import { Badge, ChampMontant, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { enregistrerParametresStock } from "@/features/stocks/adaptateur";
@@ -88,15 +87,13 @@ export function TiroirParametresStock({
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="stock-seuil-achat">{t("seuilLabel")}</Label>
-        <Input
+        <ChampMontant
           id="stock-seuil-achat"
-          type="number"
-          min={0}
-          step={1000}
           largeur="moyenne"
           disabled={mutation.isPending}
-          value={seuilFcfa}
-          onChange={(e) => setSeuilFcfa(e.target.value)}
+          valeur={seuilFcfa}
+          onChange={(_n, brut) => setSeuilFcfa(brut)}
+          unite="FCFA"
         />
         <p className="m-0 text-xs text-neutral-500">{t("seuilAide")}</p>
       </div>

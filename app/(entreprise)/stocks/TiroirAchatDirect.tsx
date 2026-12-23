@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
-import { TiroirFormulaire } from "@/components/ui";
+import { ChampMontant, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Combobox } from "@/components/ui/combobox";
 import {
@@ -266,7 +266,15 @@ export function TiroirAchatDirect({
                 <FormItem>
                   <FormLabel>{t("prixUnitaire")}</FormLabel>
                   <FormControl>
-                    <Input {...field} type="number" min={0} largeur="demi" disabled={enCours} />
+                    <ChampMontant
+                      valeur={field.value}
+                      onChange={(_n, brut) => field.onChange(brut)}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      largeur="demi"
+                      disabled={enCours}
+                      unite="FCFA"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

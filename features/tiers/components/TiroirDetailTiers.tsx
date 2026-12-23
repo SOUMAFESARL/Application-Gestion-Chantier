@@ -25,7 +25,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge, EtatChargement, TiroirFormulaire } from "@/components/ui";
+import { Badge, ChampMontant, EtatChargement, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -619,12 +619,11 @@ export function TiroirDetailTiers({
                         <Label htmlFor="prix-fournisseur">
                           {t("catalogue.prixLabel")}
                         </Label>
-                        <Input
+                        <ChampMontant
                           id="prix-fournisseur"
-                          type="number"
-                          min={0}
-                          value={prixFcfa}
-                          onChange={(e) => setPrixFcfa(e.target.value)}
+                          valeur={prixFcfa}
+                          onChange={(_num, brut) => setPrixFcfa(brut)}
+                          unite="FCFA"
                         />
                       </div>
                     )}

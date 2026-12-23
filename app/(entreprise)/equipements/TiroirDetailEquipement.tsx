@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Badge, TiroirFormulaire } from "@/components/ui";
+import { Badge, ChampMontant, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -39,7 +39,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -444,7 +443,13 @@ export function TiroirDetailEquipement({
                             <FormItem>
                               <FormLabel>{t("tarifJourOptionnel")}</FormLabel>
                               <FormControl>
-                                <Input {...field} type="number" min={0} />
+                                <ChampMontant
+                                  valeur={field.value}
+                                  onChange={(_n, brut) => field.onChange(brut)}
+                                  onBlur={field.onBlur}
+                                  name={field.name}
+                                  unite="FCFA"
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -631,7 +636,13 @@ export function TiroirDetailEquipement({
                             <FormItem>
                               <FormLabel>{t("coutIntervention")}</FormLabel>
                               <FormControl>
-                                <Input {...field} type="number" min={0} />
+                                <ChampMontant
+                                  valeur={field.value}
+                                  onChange={(_n, brut) => field.onChange(brut)}
+                                  onBlur={field.onBlur}
+                                  name={field.name}
+                                  unite="FCFA"
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

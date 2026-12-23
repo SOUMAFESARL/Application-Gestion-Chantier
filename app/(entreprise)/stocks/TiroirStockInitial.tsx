@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 
-import { TiroirFormulaire } from "@/components/ui";
+import { ChampMontant, TiroirFormulaire } from "@/components/ui";
 import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
@@ -193,7 +193,14 @@ export function TiroirStockInitial({
                 <FormItem>
                   <FormLabel>{t("coutUnitaire")}</FormLabel>
                   <FormControl>
-                    <Input {...field} type="number" min={0} disabled={enCours} />
+                    <ChampMontant
+                      valeur={field.value}
+                      onChange={(_n, brut) => field.onChange(brut)}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      disabled={enCours}
+                      unite="FCFA"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

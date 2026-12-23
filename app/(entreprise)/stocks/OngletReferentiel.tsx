@@ -20,6 +20,7 @@ import { useForm } from "react-hook-form";
 
 import {
   Badge,
+  ChampMontant,
   EtatVide,
   GroupeActionsTableau,
   IconeStatutTableau,
@@ -662,7 +663,14 @@ function TiroirArticleCatalogue({
                 <FormItem>
                   <FormLabel>{t("prix")}</FormLabel>
                   <FormControl>
-                    <Input {...field} type="number" min={0} disabled={enCours} />
+                    <ChampMontant
+                      valeur={field.value}
+                      onChange={(_n, brut) => field.onChange(brut)}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      disabled={enCours}
+                      unite="FCFA"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
