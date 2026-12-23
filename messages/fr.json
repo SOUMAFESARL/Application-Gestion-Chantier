@@ -1399,6 +1399,8 @@
       "configurer": "Configurer les seuils",
       "porteeLabel": "Périmètre configuré",
       "porteeEntreprise": "Règles par défaut de l’entreprise",
+      "porteeRecherche": "Rechercher un chantier…",
+      "porteeAucunResultat": "Aucun chantier trouvé.",
       "typesAria": "Types d’alertes",
       "types": {
         "RETARD": "Retard d’avancement",
