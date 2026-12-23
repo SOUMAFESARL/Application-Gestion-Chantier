@@ -34,7 +34,7 @@ import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { creerTiers, modifierTiers } from "../adaptateur";
+import { creerTiers, modifierTiers, televerserContratTiers } from "../adaptateur";
 import { CLES_TIERS } from "../cles";
 import { ROLES_TIERS, TYPES_TIERS, type Tiers } from "../types";
 import {
@@ -86,6 +86,7 @@ export function TiroirFormulaireTiers({
   const paysEffectif = pays || PAYS_TELEPHONE_DEFAUT;
   const enModification = tiers !== null;
   const [erreurServeur, setErreurServeur] = useState<string | null>(null);
+  const [fichierContrat, setFichierContrat] = useState<File | null>(null);
 
   const resolver = useMemo(
     () => zodResolver(schemaTiers(paysEffectif)),
@@ -98,11 +99,15 @@ export function TiroirFormulaireTiers({
   });
 
   const mutation = useMutation({
-    mutationFn: (valeurs: ValeursTiers) => {
+    mutationFn: async (valeurs: ValeursTiers) => {
       const demande = versDemandeTiers(valeurs);
-      return enModification
-        ? modifierTiers(tiers.id, demande)
-        : creerTiers(demande);
+      const sauvegarde = enModification
+        ? await modifierTiers(tiers.id, demande)
+        : await creerTiers(demande);
+      if (fichierContrat) {
+        return televerserContratTiers(sauvegarde.id, fichierContrat);
+      }
+      return sauvegarde;
     },
     onSuccess: (resultat) => {
       toast.success(
@@ -430,6 +435,24 @@ export function TiroirFormulaireTiers({
                       </FormItem>
                     )}
                   />
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50/60 p-3">
+                <label className="text-sm font-medium text-neutral-800">
+                  {t("contratLabel")}
+                </label>
+                <p className="m-0 text-xs text-neutral-500">{t("contratAide")}</p>
+                <Input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  disabled={enCours}
+                  onChange={(e) => setFichierContrat(e.target.files?.[0] ?? null)}
+                />
+                {!fichierContrat && tiers?.contratNom && (
+                  <p className="m-0 text-xs text-neutral-600">
+                    {t("contratActuel", { nom: tiers.contratNom })}
+                  </p>
                 )}
               </div>
 

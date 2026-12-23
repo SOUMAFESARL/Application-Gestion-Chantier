@@ -245,11 +245,16 @@ export function DiagrammeGantt({
 
   useEffect(() => {
     if (!pleinEcran) return;
+    const ancienOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const surTouche = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPleinEcran(false);
     };
     window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
+    return () => {
+      document.body.style.overflow = ancienOverflow;
+      window.removeEventListener("keydown", surTouche);
+    };
   }, [pleinEcran]);
 
   useEffect(() => {
@@ -795,7 +800,11 @@ export function DiagrammeGantt({
           ref={conteneurRef}
           className={cn(
             "relative w-full overflow-auto bg-neutral-0",
-            taille === "compact" ? "max-h-[380px]" : "max-h-[68vh]",
+            pleinEcran
+              ? "min-h-0 flex-1"
+              : taille === "compact"
+                ? "max-h-[380px]"
+                : "max-h-[68vh]",
           )}
         >
           <div

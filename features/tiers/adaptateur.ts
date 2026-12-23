@@ -46,6 +46,8 @@ interface ChargeTiers {
   ville?: string | null;
   note_evaluation?: string | number | null;
   est_actif?: boolean;
+  contrat_nom?: string | null;
+  contrat_url?: string | null;
   roles?: (ChargeRoleTiers | string)[];
   roles_codes?: string[];
   nombre_projets?: number;
@@ -110,6 +112,8 @@ function versTiers(charge: ChargeTiers): Tiers {
     noteEvaluation:
       noteNombre !== null && !Number.isNaN(noteNombre) ? noteNombre : null,
     estActif: charge.est_actif ?? true,
+    contratNom: charge.contrat_nom ?? "",
+    contratUrl: charge.contrat_url ?? null,
     roles: normaliserRoles(charge.roles, charge.roles_codes),
     nombreProjetsLies:
       charge.nombre_projets ?? charge.nombre_projets_lies ?? projetsLies.length,
@@ -413,4 +417,18 @@ export async function listerOptionsArticlesTiers(
       designation: a.designation,
       unite: a.unite,
     }));
+}
+
+export async function televerserContratTiers(
+  id: string,
+  fichier: File,
+): Promise<Tiers> {
+  const formData = new FormData();
+  formData.append("fichier", fichier);
+  const charge = await api.televerser<ChargeTiers>(`/tiers/${id}/contrat/`, formData);
+  return versTiers(charge);
+}
+
+export async function retirerContratTiers(id: string): Promise<void> {
+  await api.supprimer(`/tiers/${id}/contrat/`);
 }

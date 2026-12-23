@@ -981,3 +981,51 @@ export async function enregistrerParametresStock(
     ),
   };
 }
+
+export interface ResultatImportArticlesExcel {
+  crees: number;
+  modifies: number;
+  erreurs: { ligne: number; code: string; message: string }[];
+}
+
+export interface ResultatImportInventaireExcel {
+  misesAJour: number;
+  erreurs: { ligne: number; code: string; message: string }[];
+}
+
+export async function telechargerModeleArticlesExcel(): Promise<Blob> {
+  return api.telecharger("/stocks/articles/modele-excel/");
+}
+
+export async function importerArticlesExcel(
+  fichier: File,
+): Promise<ResultatImportArticlesExcel> {
+  const fd = new FormData();
+  fd.append("fichier", fichier);
+  return api.televerser<ResultatImportArticlesExcel>(
+    "/stocks/articles/importer-excel/",
+    fd,
+  );
+}
+
+export async function telechargerModeleInventaireExcel(
+  sessionId: string,
+): Promise<Blob> {
+  return api.telecharger(`/stocks/inventaires/${sessionId}/modele-excel/`);
+}
+
+export async function importerInventaireExcel(
+  sessionId: string,
+  fichier: File,
+): Promise<ResultatImportInventaireExcel> {
+  const fd = new FormData();
+  fd.append("fichier", fichier);
+  const charge = await api.televerser<{
+    mises_a_jour: number;
+    erreurs: { ligne: number; code: string; message: string }[];
+  }>(`/stocks/inventaires/${sessionId}/importer-excel/`, fd);
+  return {
+    misesAJour: charge.mises_a_jour ?? 0,
+    erreurs: charge.erreurs ?? [],
+  };
+}

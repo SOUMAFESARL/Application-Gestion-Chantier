@@ -52,6 +52,8 @@ export interface Tiers extends TiersOption {
   ville: string;
   noteEvaluation: number | null;
   estActif: boolean;
+  contratNom: string;
+  contratUrl: string | null;
   roles: RoleTiers[];
   nombreProjetsLies: number;
   estReference: boolean;
