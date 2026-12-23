@@ -1,7 +1,15 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Info,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -11,10 +19,16 @@ import {
   DialogueConfirmation,
   EtatChargement,
   EtatErreur,
-  EtatVide,
+  GroupeActionsTableau,
+  IconeStatutTableau,
+  TexteTronque,
   TiroirFormulaire,
 } from "@/components/ui";
+import type { ActionMenuTableau } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { aideColonnes } from "@/components/ui/data-table";
+import type { ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,6 +39,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  BORD_DROIT_TABLEAU,
+  FiltreTableau,
+  RechercheTableau,
+  TableauListe,
+} from "@/components/ui/tableau-liste";
 import {
   creerCategorieAlerte,
   creerModeleCategorieAlerte,
@@ -53,6 +73,9 @@ const COULEURS_ALERTE: readonly CouleurCategorieAlerte[] = [
 const ROLES_PROPOSES: readonly string[] = ["DG", "AD", "DO", "DF", "CP", "CT", "CC"];
 
 const FORM_ID = "formulaire-categorie-alerte";
+const colonne = aideColonnes<CategorieAlerte>();
+
+type FiltreStatut = "" | "ACTIF" | "INACTIF";
 
 interface Props {
   /** `plateforme` : défauts Super Admin ; `entreprise` : règles société ou surcharge projet. */
@@ -61,6 +84,14 @@ interface Props {
   projetId?: string | null;
   /** Désactive création, modification et suppression (lecture seule). */
   lectureSeule?: boolean;
+}
+
+function normaliserRecherche(valeur: string): string {
+  return valeur
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
 }
 
 function versCode(libelle: string): string {
@@ -118,8 +149,9 @@ function saisieInitiale(
 }
 
 /**
- * Tableau et tiroir réutilisables pour configurer les catégories et seuils
- * d'alertes sur les 3 niveaux (Super Admin, Entreprise, Projet).
+ * Tableau unifié (`TableauListe` + `IconeStatutTableau` + `GroupeActionsTableau`)
+ * et tiroir (`TiroirFormulaire`) réutilisables pour configurer les catégories et
+ * seuils d'alertes sur les 3 niveaux (Super Admin, Entreprise, Projet).
  */
 export function GestionCategoriesAlertes({
   portee,
@@ -129,6 +161,8 @@ export function GestionCategoriesAlertes({
   const t = useTranslations("alertes.categories");
   const clientRequetes = useQueryClient();
   const [filtreType, setFiltreType] = useState<TypeAlerteConfig>("RETARD");
+  const [recherche, setRecherche] = useState("");
+  const [filtreStatut, setFiltreStatut] = useState<FiltreStatut>("");
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
   const [enEdition, setEnEdition] = useState<CategorieAlerte | null>(null);
   const [aSupprimer, setASupprimer] = useState<CategorieAlerte | null>(null);
@@ -151,10 +185,22 @@ export function GestionCategoriesAlertes({
         : listerCategoriesAlertes(projetId, signal),
   });
 
-  const categories = useMemo(
+  const categoriesDuType = useMemo(
     () => (requete.data ?? []).filter((c) => c.typeAlerte === filtreType),
     [requete.data, filtreType],
   );
+
+  const categories = useMemo(() => {
+    const terme = normaliserRecherche(recherche);
+    return categoriesDuType.filter((cat) => {
+      if (filtreStatut === "ACTIF" && !cat.estActif) return false;
+      if (filtreStatut === "INACTIF" && cat.estActif) return false;
+      if (!terme) return true;
+      return [cat.libelle, cat.code, cat.rolesDestinataires.join(" ")].some((champ) =>
+        normaliserRecherche(champ).includes(terme),
+      );
+    });
+  }, [categoriesDuType, recherche, filtreStatut]);
 
   const mutationSauver = useMutation({
     mutationFn: (payload: { id: string | null; saisie: SaisieCategorieAlerte }) => {
@@ -198,16 +244,130 @@ export function GestionCategoriesAlertes({
     },
   });
 
+  const formaterIntervalle = useMemo(
+    () => (cat: CategorieAlerte) =>
+      cat.seuilMax === null
+        ? t("intervalleOuvert", { min: cat.seuilMin })
+        : t("intervalleFerme", { min: cat.seuilMin, max: cat.seuilMax }),
+    [t],
+  );
+
+  const colonnes = useMemo(
+    () =>
+      colonne.columns([
+        colonne.accessor("libelle", {
+          id: "categorie",
+          header: t("colonnes.categorie"),
+          meta: { largeur: "principale" },
+          cell: ({ row }) => (
+            <div className="flex w-full min-w-0 items-center gap-2">
+              <Badge variante={row.original.couleur} className="shrink-0">
+                {row.original.libelle}
+              </Badge>
+              <TexteTronque
+                texte={row.original.code}
+                variante="colonne"
+                className="text-xs text-neutral-500"
+              />
+            </div>
+          ),
+        }),
+        colonne.display({
+          id: "intervalle",
+          header: t("colonnes.intervalle"),
+          meta: { largeur: "courte", classe: "font-medium tabular-nums text-neutral-900" },
+          cell: ({ row }) => (
+            <TexteTronque texte={formaterIntervalle(row.original)} variante="colonne" />
+          ),
+        }),
+        colonne.display({
+          id: "destinataires",
+          header: t("colonnes.destinataires"),
+          meta: { largeur: "secondaire", classe: "text-neutral-700" },
+          cell: ({ row }) => (
+            <TexteTronque
+              texte={
+                row.original.rolesDestinataires.length > 0
+                  ? row.original.rolesDestinataires.join(", ")
+                  : t("destinatairesDefaut")
+              }
+              variante="colonne"
+            />
+          ),
+        }),
+        colonne.accessor("estActif", {
+          id: "statut",
+          header: t("colonnes.statut"),
+          meta: { largeur: "icone", classe: "text-center" },
+          cell: ({ getValue }) => {
+            const actif = getValue();
+            return (
+              <IconeStatutTableau
+                icone={actif ? CircleCheck : CircleDashed}
+                ton={actif ? "succes" : "neutre"}
+                libelle={actif ? t("actif") : t("inactif")}
+              />
+            );
+          },
+        }),
+        colonne.display({
+          id: "actions",
+          header: () => <span className="sr-only">{t("colonnes.actions")}</span>,
+          meta: { largeur: "actionsCompactes", classe: BORD_DROIT_TABLEAU },
+          cell: ({ row }) => {
+            if (lectureSeule) return null;
+            const actionsLigne: ActionMenuTableau[] = [
+              {
+                id: "modifier",
+                icone: <Pencil />,
+                libelle: t("modifierAria", { nom: row.original.libelle }),
+                onClick: () => {
+                  setEnEdition(row.original);
+                  setEtat(saisieInitiale(row.original, projetId, row.original.typeAlerte));
+                  setErreurForm(null);
+                  setTiroirOuvert(true);
+                },
+              },
+              {
+                id: "supprimer",
+                icone: <Trash2 />,
+                libelle: t("supprimerAria", { nom: row.original.libelle }),
+                ton: "erreur",
+                onClick: () => setASupprimer(row.original),
+              },
+            ];
+            return <GroupeActionsTableau actions={actionsLigne} />;
+          },
+        }),
+      ]),
+    [t, formaterIntervalle, lectureSeule, projetId],
+  );
+
+  const exporter = useMemo<ExportTableau<CategorieAlerte>>(
+    () => ({
+      titre: t("exportTitre"),
+      nomFichier: t("exportNomFichier"),
+      colonnes: [
+        { entete: t("champs.type"), valeur: (c) => t(`types.${c.typeAlerte}`) },
+        { entete: t("colonnes.categorie"), valeur: (c) => c.libelle },
+        { entete: t("champs.code"), valeur: (c) => c.code },
+        { entete: t("colonnes.intervalle"), valeur: (c) => formaterIntervalle(c) },
+        {
+          entete: t("colonnes.destinataires"),
+          valeur: (c) =>
+            c.rolesDestinataires.length > 0
+              ? c.rolesDestinataires.join(", ")
+              : t("destinatairesDefaut"),
+        },
+        { entete: t("colonnes.statut"), valeur: (c) => (c.estActif ? t("actif") : t("inactif")) },
+      ],
+    }),
+    [t, formaterIntervalle],
+  );
+
   function ouvrirCreation() {
     setEnEdition(null);
     setEtat(saisieInitiale(null, projetId, filtreType));
-    setErreurForm(null);
-    setTiroirOuvert(true);
-  }
-
-  function ouvrirEdition(cat: CategorieAlerte) {
-    setEnEdition(cat);
-    setEtat(saisieInitiale(cat, projetId, cat.typeAlerte));
     setErreurForm(null);
     setTiroirOuvert(true);
   }
@@ -233,7 +393,10 @@ export function GestionCategoriesAlertes({
       setErreurForm(t("erreurLibelleRequis"));
       return;
     }
-    if (!Number.isFinite(seuilMin) || (seuilMax !== null && (!Number.isFinite(seuilMax) || seuilMax <= seuilMin))) {
+    if (
+      !Number.isFinite(seuilMin) ||
+      (seuilMax !== null && (!Number.isFinite(seuilMax) || seuilMax <= seuilMin))
+    ) {
       setErreurForm(t("erreurSeuilInvalide"));
       return;
     }
@@ -260,113 +423,132 @@ export function GestionCategoriesAlertes({
     return <EtatErreur message={t("erreurChargement")} onReessayer={() => void requete.refetch()} />;
   }
 
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label={t("typesAria")} className="flex flex-wrap gap-2">
-          {TYPES_ALERTE.map((type) => {
-            const actif = filtreType === type;
-            return (
-              <Button
-                key={type}
-                type="button"
-                role="tab"
-                aria-selected={actif}
-                variant={actif ? "default" : "outline"}
-                size="sm"
-                onClick={() => setFiltreType(type)}
-              >
-                {t(`types.${type}`)}
-              </Button>
-            );
-          })}
-        </div>
+  const filtresActifs = recherche.trim() !== "" || filtreStatut !== "";
 
-        {!lectureSeule && (
-          <Button type="button" onClick={ouvrirCreation}>
-            <Plus className="size-4" aria-hidden="true" />
-            {t("nouvelle")}
-          </Button>
-        )}
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="tablist" aria-label={t("typesAria")} className="flex flex-wrap gap-2">
+        {TYPES_ALERTE.map((type) => {
+          const actif = filtreType === type;
+          return (
+            <Button
+              key={type}
+              type="button"
+              role="tab"
+              aria-selected={actif}
+              variant={actif ? "default" : "outline"}
+              size="sm"
+              onClick={() => setFiltreType(type)}
+            >
+              {t(`types.${type}`)}
+            </Button>
+          );
+        })}
       </div>
 
-      <p className="m-0 text-sm text-neutral-600">{t("aideTrous")}</p>
+      <Alert variant="information">
+        <Info aria-hidden="true" />
+        <AlertDescription>{t("aideTrous")}</AlertDescription>
+      </Alert>
 
-      {categories.length === 0 ? (
-        <EtatVide
-          titre={t("videTitre")}
-          description={portee === "entreprise" && projetId ? t("videProjet") : t("videDescription")}
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-cadre border border-neutral-200 bg-neutral-0">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600 uppercase">
-                <th className="px-4 py-3">{t("colonnes.categorie")}</th>
-                <th className="px-4 py-3">{t("colonnes.intervalle")}</th>
-                <th className="px-4 py-3">{t("colonnes.destinataires")}</th>
-                <th className="px-4 py-3">{t("colonnes.statut")}</th>
-                {!lectureSeule && <th className="px-4 py-3 text-right">{t("colonnes.actions")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((cat) => {
-                const intervalle =
-                  cat.seuilMax === null
-                    ? t("intervalleOuvert", { min: cat.seuilMin })
-                    : t("intervalleFerme", { min: cat.seuilMin, max: cat.seuilMax });
-                return (
-                  <tr key={cat.id} className="border-b border-neutral-100 last:border-b-0">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Badge variante={cat.couleur}>{cat.libelle}</Badge>
-                        <span className="text-xs text-neutral-500">{cat.code}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-medium tabular-nums text-neutral-900">
-                      {intervalle}
-                    </td>
-                    <td className="px-4 py-3 text-neutral-700">
-                      {cat.rolesDestinataires.length > 0
-                        ? cat.rolesDestinataires.join(", ")
-                        : t("destinatairesDefaut")}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variante={cat.estActif ? "succes" : "neutre"}>
-                        {cat.estActif ? t("actif") : t("inactif")}
-                      </Badge>
-                    </td>
-                    {!lectureSeule && (
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={t("modifierAria", { nom: cat.libelle })}
-                            onClick={() => ouvrirEdition(cat)}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={t("supprimerAria", { nom: cat.libelle })}
-                            onClick={() => setASupprimer(cat)}
-                          >
-                            <Trash2 className="size-4 text-erreur" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <TableauListe
+        colonnes={colonnes}
+        donnees={categories}
+        cleLigne={(cat) => cat.id}
+        messageVide={
+          filtresActifs
+            ? t("aucunResultat")
+            : portee === "entreprise" && projetId
+              ? t("videProjet")
+              : t("videDescription")
+        }
+        filtresActifs={filtresActifs}
+        onReinitialiser={() => {
+          setRecherche("");
+          setFiltreStatut("");
+        }}
+        cleCriteres={`${filtreType}|${recherche}|${filtreStatut}`}
+        exporter={exporter}
+        outils={
+          <>
+            <RechercheTableau
+              valeur={recherche}
+              onChangement={setRecherche}
+              libelle={t("rechercheLibelle")}
+              placeholder={t("recherche")}
+            />
+            <FiltreTableau
+              valeur={filtreStatut}
+              onChangement={(valeur) => setFiltreStatut(valeur as FiltreStatut)}
+              libelle={t("filtreStatut")}
+              libelleTous={t("filtreStatutTous")}
+              options={[
+                { valeur: "ACTIF", libelle: t("actif") },
+                { valeur: "INACTIF", libelle: t("inactif") },
+              ]}
+            />
+          </>
+        }
+        actions={
+          !lectureSeule && (
+            <Button type="button" size="sm" onClick={ouvrirCreation}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t("nouvelle")}
+            </Button>
+          )
+        }
+        renduCarteMobile={(cat) => (
+          <article className="flex flex-col gap-2.5 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Badge variante={cat.couleur}>{cat.libelle}</Badge>
+                <span className="truncate text-xs text-neutral-500">{cat.code}</span>
+              </div>
+              <IconeStatutTableau
+                icone={cat.estActif ? CircleCheck : CircleDashed}
+                ton={cat.estActif ? "succes" : "neutre"}
+                libelle={cat.estActif ? t("actif") : t("inactif")}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium tabular-nums text-neutral-900">
+                  {formaterIntervalle(cat)}
+                </span>
+                <span className="truncate text-neutral-600">
+                  {cat.rolesDestinataires.length > 0
+                    ? cat.rolesDestinataires.join(", ")
+                    : t("destinatairesDefaut")}
+                </span>
+              </div>
+              {!lectureSeule && (
+                <GroupeActionsTableau
+                  actions={[
+                    {
+                      id: "modifier",
+                      icone: <Pencil />,
+                      libelle: t("modifierAria", { nom: cat.libelle }),
+                      onClick: () => {
+                        setEnEdition(cat);
+                        setEtat(saisieInitiale(cat, projetId, cat.typeAlerte));
+                        setErreurForm(null);
+                        setTiroirOuvert(true);
+                      },
+                    },
+                    {
+                      id: "supprimer",
+                      icone: <Trash2 />,
+                      libelle: t("supprimerAria", { nom: cat.libelle }),
+                      ton: "erreur",
+                      onClick: () => setASupprimer(cat),
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </article>
+        )}
+      />
 
       <TiroirFormulaire
         ouverte={tiroirOuvert}
@@ -380,9 +562,10 @@ export function GestionCategoriesAlertes({
       >
         <form id={FORM_ID} onSubmit={soumettre} className="flex flex-col gap-4">
           {erreurForm && (
-            <p role="alert" className="m-0 rounded-cadre border border-erreur/30 bg-erreur/5 px-3 py-2 text-sm text-erreur">
-              {erreurForm}
-            </p>
+            <Alert variant="erreur">
+              <CircleX aria-hidden="true" />
+              <AlertDescription>{erreurForm}</AlertDescription>
+            </Alert>
           )}
 
           <div className="flex flex-col gap-1.5">

@@ -1459,7 +1459,14 @@
       "erreur": "L’opération a échoué. Réessayez.",
       "erreurChargement": "Impossible de charger les catégories d’alertes.",
       "erreurLibelleRequis": "Renseignez un libellé et un code valides.",
-      "erreurSeuilInvalide": "Le seuil maximum doit être strictement supérieur au seuil minimum."
+      "erreurSeuilInvalide": "Le seuil maximum doit être strictement supérieur au seuil minimum.",
+      "recherche": "Rechercher une catégorie…",
+      "rechercheLibelle": "Rechercher",
+      "filtreStatut": "Statut",
+      "filtreStatutTous": "Tous les statuts",
+      "exportTitre": "Catégories et seuils d’alertes",
+      "exportNomFichier": "categories-alertes",
+      "aucunResultat": "Aucune catégorie ne correspond à vos critères."
     },
     "statut": {
       "OUVERTE": "Ouverte",
