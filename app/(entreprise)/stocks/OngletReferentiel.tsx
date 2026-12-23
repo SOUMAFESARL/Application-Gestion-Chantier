@@ -4,15 +4,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CircleCheck,
   CircleDashed,
+  Download,
   Package,
   Pencil,
   Plus,
   Power,
   PowerOff,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 
 import {
@@ -35,6 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
 import { REFERENTIEL_FAMILLES_ARTICLES } from "@/features/projets/referentiels";
 import { aideColonnes } from "@/components/ui/data-table";
@@ -64,8 +68,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { correspondRechercheStock, type ArticleCatalogue } from "@/features/stocks";
 import {
   creerArticle,
+  importerArticlesExcel,
   modifierArticle,
   supprimerArticle,
+  telechargerModeleArticlesExcel,
 } from "@/features/stocks/adaptateur";
 import {
   CATEGORIES_ARTICLE,
@@ -98,6 +104,32 @@ export function OngletReferentiel() {
     { mode: "creer" } | { mode: "modifier"; article: ArticleCatalogue } | null
   >(null);
   const [aSupprimer, setASupprimer] = useState<ArticleCatalogue | null>(null);
+  const inputImportExcelRef = useRef<HTMLInputElement | null>(null);
+
+  async function telechargerModele() {
+    try {
+      const blob = await telechargerModeleArticlesExcel();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "modele-articles.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t("erreurModeleExcel"));
+    }
+  }
+
+  async function surImportExcel(fichier: File | undefined) {
+    if (!fichier) return;
+    await ecrire(async () => {
+      const res = await importerArticlesExcel(fichier);
+      toast.success(
+        t("succesImportExcel", { crees: res.crees, modifies: res.modifies }),
+      );
+    }, "");
+    if (inputImportExcelRef.current) inputImportExcelRef.current.value = "";
+  }
 
   const articles = useMemo(
     () =>
@@ -266,6 +298,12 @@ export function OngletReferentiel() {
               cleLigne={(a) => a.id}
               messageVide={t("vide.filtre")}
               exporter={exporter}
+              actionsExportMenu={
+                <DropdownMenuItem onSelect={() => void telechargerModele()}>
+                  <Download className="size-4" aria-hidden="true" />
+                  {t("exporterModele")}
+                </DropdownMenuItem>
+              }
               filtresActifs={recherche.trim() !== ""}
               onReinitialiser={() => setRecherche("")}
               cleCriteres={recherche}
@@ -279,10 +317,28 @@ export function OngletReferentiel() {
               }
               actions={
                 gestes.gererReferentiel && (
-                  <Button type="button" size="sm" onClick={() => setTiroir({ mode: "creer" })}>
-                    <Plus aria-hidden="true" />
-                    <span>{t("ajouter")}</span>
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={inputImportExcelRef}
+                      type="file"
+                      accept=".xlsx"
+                      className="hidden"
+                      onChange={(e) => void surImportExcel(e.target.files?.[0])}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => inputImportExcelRef.current?.click()}
+                    >
+                      <Upload aria-hidden="true" />
+                      <span>{t("importerExcel")}</span>
+                    </Button>
+                    <Button type="button" size="sm" onClick={() => setTiroir({ mode: "creer" })}>
+                      <Plus aria-hidden="true" />
+                      <span>{t("ajouter")}</span>
+                    </Button>
+                  </div>
                 )
               }
             />

@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -86,7 +87,7 @@ export function TiroirFormulaireTiers({
   const paysEffectif = pays || PAYS_TELEPHONE_DEFAUT;
   const enModification = tiers !== null;
   const [erreurServeur, setErreurServeur] = useState<string | null>(null);
-  const [fichierContrat, setFichierContrat] = useState<File | null>(null);
+  const [fichiersContrat, setFichiersContrat] = useState<File[]>([]);
 
   const resolver = useMemo(
     () => zodResolver(schemaTiers(paysEffectif)),
@@ -104,8 +105,8 @@ export function TiroirFormulaireTiers({
       const sauvegarde = enModification
         ? await modifierTiers(tiers.id, demande)
         : await creerTiers(demande);
-      if (fichierContrat) {
-        return televerserContratTiers(sauvegarde.id, fichierContrat);
+      if (fichiersContrat[0]) {
+        return televerserContratTiers(sauvegarde.id, fichiersContrat[0]);
       }
       return sauvegarde;
     },
@@ -438,18 +439,19 @@ export function TiroirFormulaireTiers({
                 )}
               </div>
 
-              <div className="flex flex-col gap-1.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50/60 p-3">
+              <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-neutral-800">
                   {t("contratLabel")}
                 </label>
-                <p className="m-0 text-xs text-neutral-500">{t("contratAide")}</p>
-                <Input
-                  type="file"
+                <ZoneDepotFichiers
+                  fichiers={fichiersContrat}
+                  onChange={setFichiersContrat}
+                  multiple={false}
                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  consigne={t("contratAide")}
                   disabled={enCours}
-                  onChange={(e) => setFichierContrat(e.target.files?.[0] ?? null)}
                 />
-                {!fichierContrat && tiers?.contratNom && (
+                {fichiersContrat.length === 0 && tiers?.contratNom && (
                   <p className="m-0 text-xs text-neutral-600">
                     {t("contratActuel", { nom: tiers.contratNom })}
                   </p>

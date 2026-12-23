@@ -1,8 +1,9 @@
 "use client";
 
-import { CheckCircle2, ClipboardList, Plus, Save } from "lucide-react";
+import { CheckCircle2, ClipboardList, Download, Plus, Save, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Badge, EtatVide, TexteTronque } from "@/components/ui";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import type { LigneInventaire, SessionInventaire } from "@/features/stocks";
 import {
   enregistrerComptage,
+  importerInventaireExcel,
   ouvrirInventaire,
+  telechargerModeleInventaireExcel,
   validerInventaire,
 } from "@/features/stocks/adaptateur";
 import { lireQuantite } from "@/features/stocks/validations";
@@ -31,6 +34,31 @@ export function OngletInventaires() {
     projetsInventaire.length === 1 ? projetsInventaire[0].id : "",
   );
   const [comptages, setComptages] = useState<Record<string, Record<string, string>>>({});
+  const inputsImportRef = useRef<Record<string, HTMLInputElement | null>>({});
+
+  async function telechargerModeleInv(inv: SessionInventaire) {
+    try {
+      const blob = await telechargerModeleInventaireExcel(inv.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `modele-inventaire-${inv.reference}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t("erreurModeleExcel"));
+    }
+  }
+
+  async function surImportInvExcel(inv: SessionInventaire, fichier: File | undefined) {
+    if (!fichier) return;
+    await ecrire(async () => {
+      const res = await importerInventaireExcel(inv.id, fichier);
+      toast.success(t("succesImportExcel", { nombre: res.misesAJour }));
+    }, "");
+    const el = inputsImportRef.current[inv.id];
+    if (el) el.value = "";
+  }
 
   function saisirLigne(invId: string, articleId: string, val: string) {
     setComptages((prev) => ({
@@ -168,15 +196,44 @@ export function OngletInventaires() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {modifiable && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void enregistrerSession(inv)}
-                      >
-                        <Save aria-hidden="true" />
-                        <span>{t("enregistrerComptage")}</span>
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void telechargerModeleInv(inv)}
+                        >
+                          <Download aria-hidden="true" />
+                          <span>{t("exporterModele")}</span>
+                        </Button>
+                        <input
+                          ref={(el) => {
+                            inputsImportRef.current[inv.id] = el;
+                          }}
+                          type="file"
+                          accept=".xlsx"
+                          className="hidden"
+                          onChange={(e) => void surImportInvExcel(inv, e.target.files?.[0])}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => inputsImportRef.current[inv.id]?.click()}
+                        >
+                          <Upload aria-hidden="true" />
+                          <span>{t("importerExcel")}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void enregistrerSession(inv)}
+                        >
+                          <Save aria-hidden="true" />
+                          <span>{t("enregistrerComptage")}</span>
+                        </Button>
+                      </>
                     )}
                     {inv.statut === "BROUILLON" && g.validerInventaire && (
                       <Button

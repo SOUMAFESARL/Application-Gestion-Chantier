@@ -73,6 +73,8 @@ interface PropsTableauListe<T extends RowData> {
    * produit s'exporte — c'est une exigence produit, pas une option d'écran.
    */
   exporter: ExportTableau<T>;
+  /** Actions supplémentaires placées en tête du menu déroulant Exporter (ex. modèle Excel). */
+  actionsExportMenu?: ReactNode;
   /** Les actions de l'écran (« Nouvelle affectation »), au bout de la barre, après l'export. */
   actions?: ReactNode;
   /**
@@ -104,6 +106,7 @@ export function TableauListe<T extends RowData>({
   messageVide,
   outils,
   exporter,
+  actionsExportMenu,
   actions,
   onReinitialiser,
   filtresActifs = false,
@@ -130,7 +133,7 @@ export function TableauListe<T extends RowData>({
   return (
     <Card className="gap-0 overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-end gap-3 border-b border-neutral-200 px-4 py-3 sm:px-6">
-        <MenuExport exporter={exporter} lignes={donnees} />
+        <MenuExport exporter={exporter} lignes={donnees} actionsMenuHaut={actionsExportMenu} />
         {actions}
       </div>
 

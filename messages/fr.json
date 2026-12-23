@@ -4633,6 +4633,10 @@
       "succesComptage": "Comptage enregistré.",
       "succesValidation": "Inventaire validé et stock ajusté.",
       "enregistrerComptage": "Enregistrer le comptage",
+      "exporterModele": "Exporter le modèle Excel",
+      "importerExcel": "Importer Excel",
+      "succesImportExcel": "{nombre} ligne(s) d'inventaire mise(s) à jour depuis Excel.",
+      "erreurModeleExcel": "Impossible de télécharger le modèle Excel d'inventaire.",
       "valider": "Valider l’inventaire",
       "depassementSeuil": "Écart supérieur au seuil",
       "statut": {
@@ -4919,6 +4923,10 @@
     "referentiel": {
       "titre": "Catalogue d’articles",
       "ajouter": "Nouvel article",
+      "exporterModele": "Exporter le modèle Excel",
+      "importerExcel": "Importer Excel",
+      "succesImportExcel": "{crees} article(s) créé(s), {modifies} mis à jour.",
+      "erreurModeleExcel": "Impossible de télécharger le modèle Excel des articles.",
       "rechercheLabel": "Rechercher dans le catalogue",
       "recherchePlaceholder": "Code, désignation, famille…",
       "colonnes": {
@@ -6768,13 +6776,13 @@
         "blocageEnvoye": "Blocage bloquant signalé aux validateurs et approbateurs.",
         "panneEnvoyee": "Panne d'engin signalée aux validateurs et approbateurs.",
         "incidentEnvoye": "Incident grave signalé aux validateurs et approbateurs.",
-        "echecEnvoi": "L'alerte n'a pas pu partir. Elle sera renvoyée au retour du réseau.",
-        "bouton": "Alerter maintenant",
+        "echecEnvoi": "Le signalement n'a pas pu partir. Il sera renvoyé au retour du réseau.",
+        "bouton": "Signalement immédiat",
         "envoiEnCours": "Envoi en cours…",
-        "reessayer": "Réessayer l’alerte",
-        "dejaEnvoyee": "Alerte immédiate déjà transmise.",
-        "horsLigneImpossible": "Hors connexion : l’alerte partira automatiquement à la soumission en ligne.",
-        "descriptionCourte": "Ajoutez encore {manque} caractère(s) (minimum {min}) pour envoyer l’alerte.",
+        "reessayer": "Réessayer le signalement",
+        "dejaEnvoyee": "Signalement immédiat déjà transmis.",
+        "horsLigneImpossible": "Hors connexion : le signalement partira automatiquement à la soumission en ligne.",
+        "descriptionCourte": "Ajoutez encore {manque} caractère(s) (minimum {min}) pour envoyer le signalement.",
         "pretPourEnvoi": "Situation critique prête à être signalée aux responsables."
       },
       "photos": {

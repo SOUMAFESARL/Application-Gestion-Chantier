@@ -178,3 +178,26 @@ export async function cloturerAlerte(id: string, commentaire: string): Promise<A
   const charge = await api.modifier<ChargeAlerteRetard>(`/alertes-retard/${id}/resoudre/`, corps);
   return versAlerte(charge);
 }
+
+/**
+ * Passe une alerte ouverte au statut `EN_COURS` — `PATCH /alertes-retard/{id}/prendre-en-charge/`.
+ */
+export async function prendreEnChargeAlerte(
+  id: string,
+  commentaire = "",
+): Promise<AlerteRetard> {
+  const charge = await api.modifier<ChargeAlerteRetard>(
+    `/alertes-retard/${id}/prendre-en-charge/`,
+    { commentaire_resolution: commentaire },
+  );
+  return versAlerte(charge);
+}
+
+/**
+ * Passe une alerte ouverte ou en cours au statut `IGNOREE` — `PATCH /alertes-retard/{id}/ignorer/`.
+ */
+export async function ignorerAlerte(id: string, commentaire: string): Promise<AlerteRetard> {
+  const corps: ChargeResolution = { commentaire_resolution: commentaire };
+  const charge = await api.modifier<ChargeAlerteRetard>(`/alertes-retard/${id}/ignorer/`, corps);
+  return versAlerte(charge);
+}
