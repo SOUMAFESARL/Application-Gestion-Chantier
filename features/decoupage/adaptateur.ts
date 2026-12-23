@@ -649,6 +649,9 @@ interface ChargeCase {
   acces: "COMPLET" | "CHEMIN";
   code?: string;
   nature?: string | null;
+  poids_nul?: boolean;
+  suivre_au_journal?: boolean;
+  suivie_au_journal_effective?: boolean;
   ordre?: number;
   est_actif?: boolean;
   statut?: string;
@@ -768,6 +771,11 @@ function versCase(charge: ChargeCase, temporels: Temporels): CaseArbre {
     acces: charge.acces,
     code: charge.code ?? "",
     nature: charge.nature === "ETUDE" ? "ETUDE" : "TRAVAUX",
+    poidsNul: Boolean(charge.poids_nul),
+    suivreAuJournal: charge.suivre_au_journal ?? true,
+    suivieAuJournalEffective:
+      charge.suivie_au_journal_effective ??
+      ((charge.suivre_au_journal ?? true) && charge.nature !== "ETUDE"),
     ordre: charge.ordre ?? 0,
     estActif: charge.est_actif ?? true,
     statut: charge.statut ?? "",
@@ -884,6 +892,8 @@ export async function creerCase(projetId: string, creation: CreationCase): Promi
       libelle: creation.libelle,
       code: creation.code,
       nature: creation.nature,
+      poids_nul: creation.poidsNul,
+      suivre_au_journal: creation.suivreAuJournal,
       mode_mesure: creation.modeMesure,
       unite: creation.unite,
       quantite_prevue: creation.quantitePrevue,
@@ -903,6 +913,8 @@ export async function modifierCase(caseId: string, modification: ModificationCas
       libelle: modification.libelle,
       code: modification.code,
       nature: modification.nature,
+      poids_nul: modification.poidsNul,
+      suivre_au_journal: modification.suivreAuJournal,
       mode_mesure: modification.modeMesure,
       unite: modification.unite,
       quantite_prevue: modification.quantitePrevue,
@@ -1051,6 +1063,14 @@ interface ChargeCourbe {
   reel: { date: string; valeur: number | null }[];
   rythme_par_semaine: number | null;
   fin_estimee: string | null;
+  avancement_physique_pct?: number | null;
+  taux_delai_previsionnel_pct?: number | null;
+  taux_delai_contractuel_pct?: number | null;
+  ecart_physique_delai_pts?: number | null;
+  jours_ouvres_ecoules?: number | null;
+  jours_ouvres_totaux?: number | null;
+  jours_restants?: number | null;
+  jours_depassement?: number | null;
 }
 
 /** Le prévu, le réel et la fin estimée du projet, ou d'une case (`caseId`). */
@@ -1064,14 +1084,43 @@ export async function lireCourbe(
     caseId ? { element: caseId } : undefined,
     signal,
   );
+  const pointFini = (p: { date: string; valeur: number | null }) => ({
+    date: p.date,
+    valeur: p.valeur !== null && Number.isFinite(p.valeur) ? p.valeur : null,
+  });
   return {
     caseId: charge.element_id,
     debut: charge.debut,
     finPrevue: charge.fin_prevue,
     finContractuelle: charge.fin_contractuelle,
-    prevu: charge.prevu ?? [],
-    reel: charge.reel ?? [],
-    rythmeParSemaine: charge.rythme_par_semaine,
+    prevu: (charge.prevu ?? []).map(pointFini),
+    reel: (charge.reel ?? []).map(pointFini),
+    rythmeParSemaine:
+      charge.rythme_par_semaine !== null && Number.isFinite(charge.rythme_par_semaine)
+        ? charge.rythme_par_semaine
+        : null,
     finEstimee: charge.fin_estimee,
+    avancementPhysiquePct:
+      charge.avancement_physique_pct != null && Number.isFinite(charge.avancement_physique_pct)
+        ? charge.avancement_physique_pct
+        : null,
+    tauxDelaiPrevisionnelPct:
+      charge.taux_delai_previsionnel_pct != null &&
+      Number.isFinite(charge.taux_delai_previsionnel_pct)
+        ? charge.taux_delai_previsionnel_pct
+        : null,
+    tauxDelaiContractuelPct:
+      charge.taux_delai_contractuel_pct != null &&
+      Number.isFinite(charge.taux_delai_contractuel_pct)
+        ? charge.taux_delai_contractuel_pct
+        : null,
+    ecartPhysiqueDelaiPts:
+      charge.ecart_physique_delai_pts != null && Number.isFinite(charge.ecart_physique_delai_pts)
+        ? charge.ecart_physique_delai_pts
+        : null,
+    joursOuvresEcoules: charge.jours_ouvres_ecoules ?? null,
+    joursOuvresTotaux: charge.jours_ouvres_totaux ?? null,
+    joursRestants: charge.jours_restants ?? null,
+    joursDepassement: charge.jours_depassement ?? 0,
   };
 }

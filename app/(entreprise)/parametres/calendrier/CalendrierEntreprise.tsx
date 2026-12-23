@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +62,16 @@ export function CalendrierEntreprise() {
 
   return (
     <div className="flex flex-col">
-      <EnTetePage className="mb-5" titre={t("titre")} description={t("description")} />
+      <EnTetePage
+        className="mb-5"
+        titre={t("titre")}
+        description={t("description")}
+        actions={
+          donnees?.pays ? (
+            <Badge variante="neutre">{t("paysBadge", { pays: donnees.pays })}</Badge>
+          ) : undefined
+        }
+      />
 
       <Alert variant="information" className="mb-4">
         <Info aria-hidden="true" />

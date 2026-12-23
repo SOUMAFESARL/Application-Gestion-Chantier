@@ -48,9 +48,22 @@ export function Montant({
   voitMontants: boolean;
   format?: "complet" | "milliers";
 }) {
+  const tPoids = useTranslations("decoupage.poidsNul");
   if (une.acces !== "COMPLET") return <>{ABSENT}</>;
   if (!voitMontants) return <span className="text-neutral-500">{MONTANT_MASQUE}</span>;
   const valeur = une.estFeuille ? une.montant : une.poids;
+  if (une.poidsNul) {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+        {valeur !== null && (
+          <span className="text-neutral-400 line-through">
+            {format === "milliers" ? formaterMilliers(valeur) : formaterMontant(valeur)}
+          </span>
+        )}
+        <Badge variante="neutre">{tPoids("badge")}</Badge>
+      </span>
+    );
+  }
   if (valeur === null) {
     return (
       <span className={cn("whitespace-nowrap tabular-nums", une.depasseEnveloppe && "text-erreur")}>

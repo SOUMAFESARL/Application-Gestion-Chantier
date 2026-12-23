@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Camera, Eye, EyeOff, KeyRound, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { AlertCircle, Camera, Eye, EyeOff, Globe, KeyRound, Laptop, LogOut, ShieldCheck, Smartphone, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -14,6 +14,7 @@ import { ChampTelephone } from "@/components/metier/ChampTelephone";
 import { ChampsMotDePasse } from "@/components/metier/ChampsMotDePasse";
 import {
   Badge,
+  DialogueConfirmation,
   EtatChargement,
   EtatErreur,
 } from "@/components/ui";
@@ -27,14 +28,17 @@ import {
   FORMATS_AVATAR,
   changerMotDePasseMoi,
   initialesProfil,
+  listerMesAppareils,
   modifierProfilMoi,
   nomAffiche,
   obtenirProfilMoi,
   refusAvatar,
+  revoquerMesAutresAppareils,
+  revoquerMonAppareil,
   supprimerAvatar,
   televerserAvatar,
 } from "@/features/auth";
-import type { ProfilUtilisateur } from "@/features/auth";
+import type { AppareilConnecte, ProfilUtilisateur } from "@/features/auth";
 import { schemaChangementMotDePasse, schemaProfil } from "@/features/auth/validations";
 import type { SaisieProfil, ValeursProfil } from "@/features/auth/validations";
 import { useReglesMotDePasse } from "@/features/auth/reglesMotDePasse";
@@ -110,6 +114,8 @@ export function EcranProfil() {
           <BlocPhoto profil={requete.data} />
           <div className="flex flex-col gap-4">
             <BlocInformations profil={requete.data} />
+            <BlocLangue profil={requete.data} />
+            <BlocAppareilsConnectes />
             <BlocCompte profil={requete.data} />
             <BlocMotDePasse />
             <BlocHabilitations />
@@ -705,6 +711,193 @@ function BlocHabilitations() {
             </div>
           ))}
         </dl>
+      )}
+    </section>
+  );
+}
+
+const CLE_APPAREILS = ["auth", "appareils"] as const;
+
+function BlocLangue({ profil }: { profil: ProfilUtilisateur }) {
+  const t = useTranslations("profil.langue");
+  const cache = useQueryClient();
+  const langueActuelle: "fr" | "en" = profil.langue === "en" ? "en" : "fr";
+
+  const mutation = useMutation({
+    mutationFn: (langue: "fr" | "en") => modifierProfilMoi({ langue }),
+    onSuccess: (nouveau) => {
+      cache.setQueryData(CLE_PROFIL, nouveau);
+      toast.success(t("succes"));
+    },
+    onError: (cause) => toast.error(messageDe(cause, t("erreur"))),
+  });
+
+  return (
+    <section className={CARTE}>
+      <div className="mb-4 flex items-start gap-3 border-b border-neutral-100 pb-4">
+        <span className={PASTILLE_ICONE}>
+          <Globe size={18} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="mb-0.5 text-sm font-semibold text-neutral-900">{t("titre")}</h2>
+          <p className="text-sm text-neutral-600">{t("description")}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(["fr", "en"] as const).map((code) => (
+          <Button
+            key={code}
+            type="button"
+            size="sm"
+            variant={langueActuelle === code ? "default" : "outline"}
+            disabled={mutation.isPending}
+            onClick={() => {
+              if (langueActuelle !== code) mutation.mutate(code);
+            }}
+          >
+            {t(`options.${code}`)}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BlocAppareilsConnectes() {
+  const t = useTranslations("profil.appareils");
+  const cache = useQueryClient();
+  const [aRevoquer, setARevoquer] = useState<AppareilConnecte | null>(null);
+  const [confirmerAutres, setConfirmerAutres] = useState(false);
+
+  const requete = useQuery({
+    queryKey: CLE_APPAREILS,
+    queryFn: ({ signal }) => listerMesAppareils(signal),
+  });
+
+  const revocationUn = useMutation({
+    mutationFn: (id: string) => revoquerMonAppareil(id),
+    onSuccess: async () => {
+      setARevoquer(null);
+      toast.success(t("succesUn"));
+      await cache.invalidateQueries({ queryKey: CLE_APPAREILS });
+    },
+    onError: (cause) => toast.error(messageDe(cause, t("erreur"))),
+  });
+
+  const revocationAutres = useMutation({
+    mutationFn: () => revoquerMesAutresAppareils(),
+    onSuccess: async ({ revoques }) => {
+      setConfirmerAutres(false);
+      toast.success(t("succesAutres", { nombre: revoques }));
+      await cache.invalidateQueries({ queryKey: CLE_APPAREILS });
+    },
+    onError: (cause) => toast.error(messageDe(cause, t("erreur"))),
+  });
+
+  const appareils = requete.data ?? [];
+  const aAutres = appareils.some((a) => !a.est_appareil_courant);
+
+  return (
+    <section className={CARTE}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+        <div className="flex items-start gap-3">
+          <span className={PASTILLE_ICONE}>
+            <Laptop size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="mb-0.5 text-sm font-semibold text-neutral-900">{t("titre")}</h2>
+            <p className="text-sm text-neutral-600">{t("description")}</p>
+          </div>
+        </div>
+        {aAutres && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirmerAutres(true)}
+            disabled={revocationAutres.isPending}
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            {t("deconnecterAutres")}
+          </Button>
+        )}
+      </div>
+
+      {requete.isPending ? (
+        <EtatChargement />
+      ) : requete.isError ? (
+        <EtatErreur onReessayer={() => void requete.refetch()} />
+      ) : appareils.length === 0 ? (
+        <p className="text-sm text-neutral-600">{t("vide")}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col divide-y divide-neutral-100 p-0">
+          {appareils.map((app) => (
+            <li key={app.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="flex min-w-0 items-center gap-3">
+                {app.type_appareil === "WEB" ? (
+                  <Laptop className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+                ) : (
+                  <Smartphone className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+                )}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-medium text-neutral-900">
+                      {app.nom_appareil || app.type_appareil_display}
+                    </span>
+                    {app.est_appareil_courant && (
+                      <Badge variante="succes">{t("cetAppareil")}</Badge>
+                    )}
+                  </div>
+                  <p className="m-0 text-xs text-neutral-500">
+                    {app.derniere_activite ? formaterDateHeure(app.derniere_activite) : ABSENT}
+                    {app.adresse_ip ? ` (${app.adresse_ip})` : ""}
+                  </p>
+                </div>
+              </div>
+              {!app.est_appareil_courant && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setARevoquer(app)}
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  {t("deconnecter")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {aRevoquer && (
+        <DialogueConfirmation
+          ouvert
+          onFermer={() => setARevoquer(null)}
+          titre={t("confirmerUnTitre")}
+          description={t("confirmerUnDescription", {
+            nom: aRevoquer.nom_appareil || aRevoquer.type_appareil_display,
+          })}
+          libelleConfirmer={t("deconnecter")}
+          libelleAnnuler={t("annuler")}
+          variante="destructive"
+          enCours={revocationUn.isPending}
+          onConfirmer={() => revocationUn.mutate(aRevoquer.id)}
+        />
+      )}
+
+      {confirmerAutres && (
+        <DialogueConfirmation
+          ouvert
+          onFermer={() => setConfirmerAutres(false)}
+          titre={t("confirmerAutresTitre")}
+          description={t("confirmerAutresDescription")}
+          libelleConfirmer={t("deconnecterAutres")}
+          libelleAnnuler={t("annuler")}
+          variante="destructive"
+          enCours={revocationAutres.isPending}
+          onConfirmer={() => revocationAutres.mutate()}
+        />
       )}
     </section>
   );

@@ -69,6 +69,8 @@ export const CODES_METIER = [
   // Planning & import Microsoft Project (.xml)
   "import_ms_project_bloque",
   "remplacement_decoupage_requis",
+  // Études techniques & marché public
+  "verrou_etudes_marche_public",
 ] as const;
 
 export type CodeErreur =

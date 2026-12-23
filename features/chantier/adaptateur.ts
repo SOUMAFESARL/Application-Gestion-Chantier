@@ -410,6 +410,7 @@ interface ChargeRapport extends ChargeEntree {
   passation_sortante?: string;
   motif_conflit_equipes?: string;
   arbitrage_conflit?: ChargeArbitrageConflit | null;
+  demarre_sous_derogation?: boolean;
 }
 
 interface ChargeObjectif {
@@ -744,6 +745,7 @@ function versRapport(charge: ChargeRapport): RapportJournalier {
     passationSortante: charge.passation_sortante ?? "",
     motifConflitEquipes: charge.motif_conflit_equipes ?? "",
     arbitrageConflit: versArbitrageConflit(charge.arbitrage_conflit),
+    demarreSousDerogation: Boolean(charge.demarre_sous_derogation),
   };
 }
 
@@ -1188,6 +1190,21 @@ interface ChargePreparation {
   } | null;
   conflits_equipes?: ChargeConflitEquipe[];
   peut_arbitrer_conflits?: boolean;
+  verrou_etudes?: {
+    est_marche_public: boolean;
+    bloque_global: boolean;
+    elements_bloques_ids?: string[];
+    dossiers_bloquants?: {
+      id: string;
+      reference: string;
+      titre: string;
+      statut: string;
+      etape_courante: string;
+      portee_verrou: "GLOBALE" | "CIBLEE";
+      elements_bloques_ids?: string[];
+    }[];
+    demarre_sous_derogation: boolean;
+  };
   blocages_ouverts: {
     id: string;
     titre: string;
@@ -1230,6 +1247,8 @@ interface ChargePreparation {
     categorie?: string;
     unite: string;
     stock_debut: number;
+    stock_en_attente_reception?: number;
+    en_attente_validation_reception?: boolean;
     seuil_alerte: number;
   }[];
   catalogue_articles?: {
@@ -1239,6 +1258,8 @@ interface ChargePreparation {
     categorie?: string;
     unite: string;
     stock_debut: number;
+    stock_en_attente_reception?: number;
+    en_attente_validation_reception?: boolean;
     seuil_alerte: number;
   }[];
   equipements_parc?: {
@@ -1593,6 +1614,23 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       : null,
     conflitsEquipes: (charge.conflits_equipes ?? []).map(versConflitEquipe),
     peutArbitrerConflits: Boolean(charge.peut_arbitrer_conflits),
+    verrouEtudes: charge.verrou_etudes
+      ? {
+          estMarchePublic: Boolean(charge.verrou_etudes.est_marche_public),
+          bloqueGlobal: Boolean(charge.verrou_etudes.bloque_global),
+          elementsBloquesIds: charge.verrou_etudes.elements_bloques_ids ?? [],
+          dossiersBloquants: (charge.verrou_etudes.dossiers_bloquants ?? []).map((d) => ({
+            id: d.id,
+            reference: d.reference,
+            titre: d.titre,
+            statut: d.statut,
+            etapeCourante: d.etape_courante,
+            porteeVerrou: d.portee_verrou,
+            elementsBloquesIds: d.elements_bloques_ids ?? [],
+          })),
+          demarreSousDerogation: Boolean(charge.verrou_etudes.demarre_sous_derogation),
+        }
+      : undefined,
     blocagesOuverts,
     projet: {
       id: charge.projet.id,
@@ -1626,6 +1664,8 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       categorie: materiau.categorie ?? "",
       unite: materiau.unite,
       stockDebut: materiau.stock_debut,
+      stockEnAttenteReception: materiau.stock_en_attente_reception ?? 0,
+      enAttenteValidationReception: Boolean(materiau.en_attente_validation_reception),
       seuilAlerte: materiau.seuil_alerte,
     })),
     catalogueArticles: (charge.catalogue_articles ?? charge.materiaux).map((materiau) => ({
@@ -1635,6 +1675,8 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       categorie: materiau.categorie ?? "",
       unite: materiau.unite,
       stockDebut: materiau.stock_debut,
+      stockEnAttenteReception: materiau.stock_en_attente_reception ?? 0,
+      enAttenteValidationReception: Boolean(materiau.en_attente_validation_reception),
       seuilAlerte: materiau.seuil_alerte,
     })),
     equipementsParc: (charge.equipements_parc ?? []).map((eq) => ({
@@ -1845,4 +1887,23 @@ export async function envoyerAlerte(
 /** Télécharge le PDF officiel généré côté serveur (image exacte du journal de chantier). */
 export async function telechargerPdfRapport(id: string, signal?: AbortSignal): Promise<Blob> {
   return api.telecharger(`/chantier/rapports/${id}/pdf/`, undefined, signal);
+}
+
+/** Télécharge le PDF marque blanche de synthèse périodique généré côté serveur. */
+export async function telechargerPdfSyntheseServeur(
+  demande: { projetId: string; type: string; debut: string; fin: string },
+  inline = false,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return api.telecharger(
+    "/chantier/syntheses/pdf/",
+    {
+      projet: demande.projetId,
+      type: demande.type,
+      date_debut: demande.debut,
+      date_fin: demande.fin,
+      ...(inline ? { inline: 1 } : {}),
+    },
+    signal,
+  );
 }

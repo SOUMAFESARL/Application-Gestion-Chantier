@@ -87,6 +87,8 @@ export interface DocumentGed {
   estReference: boolean;
   estAutomatique: boolean;
   estValideBpe?: boolean;
+  dossierEtudeId?: string | null;
+  miniatureUrl?: string | null;
   origine: OrigineDocumentGed;
   sourceLiaison: SourceLiaisonGed | null;
   versionActive: VersionDocumentGed | null;

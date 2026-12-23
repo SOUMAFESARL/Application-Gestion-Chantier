@@ -20,7 +20,9 @@ import {
   tauxPresence,
 } from "@/features/chantier";
 import type { DemandeSynthese, SynthesePeriodique, TypePeriode } from "@/features/chantier";
-import { lireSynthese } from "@/features/chantier/adaptateur";
+import { useState } from "react";
+import { toast } from "sonner";
+import { lireSynthese, telechargerPdfSyntheseServeur } from "@/features/chantier/adaptateur";
 import { cleSynthese } from "@/features/chantier/cles";
 import { jourDe } from "@/features/chantier/regles";
 import { ABSENT, formaterDate, formaterDateHeure, formaterJourMoisNumerique, formaterQuantite } from "@/lib/format";
@@ -41,9 +43,8 @@ import {
   SectionDocument,
   TableauDocument,
 } from "../document";
-import { useGenerationDocumentPdf } from "../GenerationDocumentPdf";
 import { CircuitSynthese } from "./CircuitSynthese";
-import { contenuSynthesePdf, signe } from "./contenuSynthesePdf";
+import { signe } from "./contenuSynthesePdf";
 
 const TYPES: TypePeriode[] = ["HEBDOMADAIRE", "MENSUELLE", "PERSONNALISEE"];
 
@@ -146,15 +147,36 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
     ok: tRapport("materiaux.ok"),
     horsStock: tRapport("materiaux.horsStock"),
   };
-  const tJournal = useTranslations("journal");
-  const { pdf, indicateur } = useGenerationDocumentPdf(t(`type.${synthese.type}`), (source) =>
-    contenuSynthesePdf((cle, valeurs) => tJournal(cle, valeurs), {
-      ...source,
-      synthese,
-      periode: libellePeriode,
-      modeExecution: (lot) => libelleModeLot(lot, tMode),
-    }),
-  );
+  const [pdfEnCours, setPdfEnCours] = useState(false);
+
+  async function ouvrirOuTelechargerPdf(inline: boolean) {
+    setPdfEnCours(true);
+    try {
+      const blob = await telechargerPdfSyntheseServeur(demande, inline);
+      const url = URL.createObjectURL(blob);
+      if (inline) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        const lien = document.createElement("a");
+        lien.href = url;
+        lien.download = `${synthese.reference || "synthese"}.pdf`;
+        document.body.appendChild(lien);
+        lien.click();
+        lien.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      toast.error(t("erreurChargement"));
+    } finally {
+      setPdfEnCours(false);
+    }
+  }
+
+  const pdf = {
+    telecharger: () => void ouvrirOuTelechargerPdf(false),
+    imprimer: () => void ouvrirOuTelechargerPdf(true),
+    enCours: pdfEnCours,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -695,7 +717,6 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
         <PiedDocument />
       </article>
-      {indicateur}
     </div>
   );
 }

@@ -38,7 +38,6 @@ import {
 } from "@/features/projets/cles";
 import type { ResultatReprogrammation } from "@/features/projets/types";
 import {
-  JUSTIFICATION_MIN,
   schemaReprogrammation,
   versReprogrammation,
   type SaisieReprogrammation,
@@ -48,7 +47,6 @@ import { cleDecoupage } from "@/features/decoupage/cles";
 import type { Prolongation } from "@/features/decoupage/types";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 const FORM_ID = "form-reprogrammation";
 
@@ -123,8 +121,8 @@ export function ModaleReprogrammation({
   });
 
   const enCours = form.formState.isSubmitting;
-  const justification = useWatch({ control: form.control, name: "justification" }) ?? "";
-  const longueur = justification.trim().length;
+  const _justification = useWatch({ control: form.control, name: "justification" }) ?? "";
+  void _justification;
 
   async function soumettre(valeurs: SaisieReprogrammation) {
     setErreur(null);
@@ -197,7 +195,7 @@ export function ModaleReprogrammation({
         formId={FORM_ID}
         onSubmit={form.handleSubmit(soumettre)}
         enCours={enCours}
-        desactiverValidation={enCours || longueur < JUSTIFICATION_MIN}
+        desactiverValidation={enCours}
         libelleAnnuler={t("annuler", { defaultValue: "Annuler" })}
         libelleValider={prolongations ? t("prolongerEtEnregistrer") : t("enregistrer")}
       >
@@ -327,28 +325,16 @@ export function ModaleReprogrammation({
           name="justification"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between">
-                <FormLabel>{t("justification")}</FormLabel>
-                <span
-                  className={cn(
-                    "text-xs",
-                    longueur >= JUSTIFICATION_MIN
-                      ? "text-neutral-500"
-                      : "font-medium text-amber-600",
-                  )}
-                >
-                  {t("compteur", { actuel: longueur, min: JUSTIFICATION_MIN })}
-                </span>
-              </div>
+              <FormLabel>{t("justification")}</FormLabel>
               <FormControl>
                 <Textarea
                   {...field}
                   rows={3}
-                  placeholder={t("justificationAide")}
+                  placeholder={t("justificationOptionnelle")}
                   disabled={enCours}
                 />
               </FormControl>
-              <FormDescription>{t("justificationAide")}</FormDescription>
+              <FormDescription>{t("justificationOptionnelle")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}

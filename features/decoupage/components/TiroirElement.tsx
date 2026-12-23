@@ -61,6 +61,7 @@ import {
 } from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
@@ -286,17 +287,28 @@ function FormulaireCreationElement({
 }) {
   const t = useTranslations("decoupage");
   const client = useQueryClient();
+  const { peutSurProjet } = useDroits();
+  const peutPoidsNul = peutSurProjet(PERMISSIONS.POIDS_NUL_GERER, projet);
 
   const [libelle, setLibelle] = useState("");
   const [code, setCode] = useState("");
   const [nature, setNature] = useState<NatureElement>(parent.natureDefaut ?? "TRAVAUX");
+  const [poidsNul, setPoidsNul] = useState(false);
+  const [suivreAuJournal, setSuivreAuJournal] = useState(
+    (parent.natureDefaut ?? "TRAVAUX") !== "ETUDE",
+  );
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
   const parentCase = parent.id && arbre ? trouverCase(arbre.cases, parent.id) : null;
   const motifRequis = parent.commence ?? parentCase?.commence ?? false;
   const niveauCible = arbre ? niveauCibleAjout(arbre.niveaux, parentCase) : null;
-  const modifie = libelle.trim() !== "" || code.trim() !== "" || motif.trim() !== "";
+  const modifie =
+    libelle.trim() !== "" ||
+    code.trim() !== "" ||
+    motif.trim() !== "" ||
+    poidsNul ||
+    (nature !== "ETUDE" && !suivreAuJournal);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -305,6 +317,8 @@ function FormulaireCreationElement({
         libelle: libelle.trim(),
         code: code.trim() || undefined,
         nature,
+        poidsNul: peutPoidsNul ? poidsNul : undefined,
+        suivreAuJournal: nature === "ETUDE" ? false : suivreAuJournal,
         motif: motifRequis ? motif.trim() : undefined,
       }),
     onSuccess: async () => {
@@ -384,6 +398,41 @@ function FormulaireCreationElement({
         </Champ>
       </div>
 
+      {(peutPoidsNul || nature !== "ETUDE") && (
+        <div className="flex flex-col gap-2.5">
+          {peutPoidsNul && (
+            <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-neutral-900">
+                  {t("poidsNul.libelle")}
+                </span>
+                <span className="text-xs text-neutral-500">{t("poidsNul.aide")}</span>
+              </div>
+              <Switch
+                checked={poidsNul}
+                onCheckedChange={setPoidsNul}
+                aria-label={t("poidsNul.libelle")}
+              />
+            </div>
+          )}
+          {nature !== "ETUDE" && (
+            <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-neutral-900">
+                  {t("journal.libelle")}
+                </span>
+                <span className="text-xs text-neutral-500">{t("journal.aide")}</span>
+              </div>
+              <Switch
+                checked={suivreAuJournal}
+                onCheckedChange={setSuivreAuJournal}
+                aria-label={t("journal.libelle")}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {motifRequis && (
         <Champ libelle={t("gestes.champs.motif")} aide={t("gestes.ajout.motifAide")}>
           <Textarea value={motif} onChange={(e) => setMotif(e.target.value)} rows={3} />
@@ -455,6 +504,10 @@ function ContenuEditionElement({
               <Badge variante={cible.nature === "ETUDE" ? "information" : "neutre"}>
                 {cible.nature === "ETUDE" ? t("nature.badgeEtude") : t("nature.badgeTravaux")}
               </Badge>
+              {cible.poidsNul && <Badge variante="neutre">{t("poidsNul.badge")}</Badge>}
+              {!cible.suivieAuJournalEffective && cible.nature !== "ETUDE" && (
+                <Badge variante="information">{t("journal.badgeHors")}</Badge>
+              )}
               {cible.code && <Badge variante="neutre">{cible.code}</Badge>}
               <span className="ml-auto flex flex-wrap items-center gap-3 tabular-nums">
                 <span className="text-neutral-600">
@@ -573,6 +626,7 @@ function OngletGeneralEtMesure({
   const { libelle: libelleMode } = useReferentiel(REFERENTIEL_MODES_EXECUTION);
 
   const peutDecouper = peutSurProjet(PERMISSIONS.DECOUPER, projet);
+  const peutPoidsNul = peutSurProjet(PERMISSIONS.POIDS_NUL_GERER, projet);
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet);
   const niveauCible = arbre.niveaux.find((niveau) => niveau.id === cible.niveau.id) ?? null;
   const gestes = gestesPossibles(cible);
@@ -638,6 +692,8 @@ function OngletGeneralEtMesure({
   const [libelle, setLibelle] = useState(cible.libelle);
   const [code, setCode] = useState(cible.code);
   const [nature, setNature] = useState<NatureElement>(cible.nature);
+  const [poidsNul, setPoidsNul] = useState<boolean>(cible.poidsNul);
+  const [suivreAuJournal, setSuivreAuJournal] = useState<boolean>(cible.suivreAuJournal);
   const [modeMesure, setModeMesure] = useState<ModeMesure>(cible.modeMesure ?? "QUANTITE");
   const [unite, setUnite] = useState<UniteMesure | null>(cible.unite);
   const [quantite, setQuantite] = useState(
@@ -657,6 +713,10 @@ function OngletGeneralEtMesure({
     if (libelle.trim() !== cible.libelle) resultat.libelle = libelle.trim();
     if (code.trim() !== cible.code) resultat.code = code.trim();
     if (nature !== cible.nature) resultat.nature = nature;
+    if (peutPoidsNul && poidsNul !== cible.poidsNul) resultat.poidsNul = poidsNul;
+    if (peutDecouper && suivreAuJournal !== cible.suivreAuJournal) {
+      resultat.suivreAuJournal = suivreAuJournal;
+    }
     if (modeExecution !== cible.modeExecution) resultat.modeExecution = modeExecution || null;
     if (cible.estFeuille) {
       if (modeMesure !== cible.modeMesure) resultat.modeMesure = modeMesure;
@@ -681,7 +741,11 @@ function OngletGeneralEtMesure({
     montant,
     montantInitial,
     nature,
+    peutDecouper,
+    peutPoidsNul,
+    poidsNul,
     quantite,
+    suivreAuJournal,
     unite,
     voitMontants,
   ]);
@@ -896,6 +960,12 @@ function OngletGeneralEtMesure({
                 {t("tiroir.sectionMesureRapide")}
               </h3>
             </div>
+            {!cible.suivieAuJournalEffective && (
+              <Alert variant="information">
+                <CircleAlert className="size-4" aria-hidden="true" />
+                <AlertDescription>{t("journal.alerteMesureHorsJournal")}</AlertDescription>
+              </Alert>
+            )}
             {modeMesureActif === "QUANTITE" && (
               <Champ
                 libelle={t("gestes.mesure.quantiteRealisee", {
@@ -988,7 +1058,7 @@ function OngletGeneralEtMesure({
               </h3>
             </div>
 
-            {!peutDecouper && (
+            {!peutDecouper && !peutPoidsNul && (
               <Alert variant="information">
                 <CircleAlert className="size-4" aria-hidden="true" />
                 <AlertDescription>{t("tiroir.lectureSeule")}</AlertDescription>
@@ -1169,6 +1239,48 @@ function OngletGeneralEtMesure({
               </Champ>
             )}
 
+            {(peutPoidsNul || nature !== "ETUDE") && (
+              <div className="flex flex-col gap-2.5">
+                {peutPoidsNul && (
+                  <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-neutral-900">
+                        {t("poidsNul.libelle")}
+                      </span>
+                      <span className="text-xs text-neutral-500">{t("poidsNul.aide")}</span>
+                    </div>
+                    <Switch
+                      checked={poidsNul}
+                      onCheckedChange={(checked) => {
+                        setPoidsNul(checked);
+                        onSaleChange(true);
+                      }}
+                      aria-label={t("poidsNul.libelle")}
+                    />
+                  </div>
+                )}
+                {nature !== "ETUDE" && (
+                  <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-neutral-900">
+                        {t("journal.libelle")}
+                      </span>
+                      <span className="text-xs text-neutral-500">{t("journal.aide")}</span>
+                    </div>
+                    <Switch
+                      checked={suivreAuJournal}
+                      disabled={!peutDecouper}
+                      onCheckedChange={(checked) => {
+                        setSuivreAuJournal(checked);
+                        onSaleChange(true);
+                      }}
+                      aria-label={t("journal.libelle")}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             {motifModifRequis && (
               <Champ libelle={t("gestes.champs.motif")} aide={t("gestes.modification.motifAide")}>
                 <Textarea
@@ -1189,7 +1301,7 @@ function OngletGeneralEtMesure({
               </Alert>
             )}
 
-            {peutDecouper && (
+            {(peutDecouper || peutPoidsNul) && (
               <div className="flex justify-end">
                 <Button
                   type="submit"

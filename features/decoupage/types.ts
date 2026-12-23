@@ -223,6 +223,9 @@ export interface CaseArbre {
   /** Le code libre, repris du bordereau du client (A-4). */
   code: string;
   nature: NatureElement;
+  poidsNul: boolean;
+  suivreAuJournal: boolean;
+  suivieAuJournalEffective: boolean;
   ordre: number;
   estActif: boolean;
   statut: string;
@@ -302,6 +305,8 @@ export interface CreationCase {
   libelle: string;
   code?: string;
   nature?: NatureElement;
+  poidsNul?: boolean;
+  suivreAuJournal?: boolean;
   modeMesure?: ModeMesure;
   unite?: UniteMesure;
   quantitePrevue?: number | null;
@@ -316,6 +321,8 @@ export interface ModificationCase {
   libelle?: string;
   code?: string;
   nature?: NatureElement;
+  poidsNul?: boolean;
+  suivreAuJournal?: boolean;
   modeMesure?: ModeMesure;
   unite?: UniteMesure | null;
   quantitePrevue?: number | null;
@@ -387,4 +394,13 @@ export interface CourbeAvancement {
   rythmeParSemaine: number | null;
   /** Le rythme récent prolongé jusqu'à 100 % : affichée, jamais appliquée aux dates. */
   finEstimee: string | null;
+  /** Indicateurs serveur fiabilisés de délai (taux plafonné à 100 %). */
+  avancementPhysiquePct: number | null;
+  tauxDelaiPrevisionnelPct: number | null;
+  tauxDelaiContractuelPct: number | null;
+  ecartPhysiqueDelaiPts: number | null;
+  joursOuvresEcoules: number | null;
+  joursOuvresTotaux: number | null;
+  joursRestants: number | null;
+  joursDepassement: number;
 }

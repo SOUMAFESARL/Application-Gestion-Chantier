@@ -110,8 +110,12 @@ export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[
         const courant = valeurs[rang];
         const infoStock = courant?.articleId ? stocksParId.get(courant.articleId) : undefined;
         const cumul = courant?.articleId ? (cumulParArticle.get(courant.articleId) ?? 0) : 0;
-        const reste = infoStock
+        const enAttente = infoStock?.stockEnAttenteReception ?? 0;
+        const resteValide = infoStock
           ? Math.round((infoStock.stockDebut - cumul) * 1000) / 1000
+          : null;
+        const resteAvecAttente = infoStock
+          ? Math.round((infoStock.stockDebut + enAttente - cumul) * 1000) / 1000
           : null;
         return (
           <CarteLigne
@@ -150,23 +154,40 @@ export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[
                 </FormItem>
               )}
             />
-            {infoStock && reste !== null && (
+            {infoStock && enAttente > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variante="avertissement">
+                  {t("materiaux.enAttenteReceptionBadge", {
+                    quantite: enAttente,
+                    unite: infoStock.unite,
+                  })}
+                </Badge>
+              </div>
+            )}
+            {infoStock && resteValide !== null && resteAvecAttente !== null && (
               <p
                 className={
-                  reste < 0
+                  resteAvecAttente < 0
                     ? "m-0 text-xs font-medium text-erreur tabular-nums"
-                    : "m-0 text-xs text-neutral-600 tabular-nums"
+                    : resteValide < 0
+                      ? "m-0 text-xs font-medium text-amber-700 tabular-nums"
+                      : "m-0 text-xs text-neutral-600 tabular-nums"
                 }
               >
-                {reste < 0
+                {resteAvecAttente < 0
                   ? t("materiaux.stockDepasseInline", {
-                      stock: infoStock.stockDebut,
+                      stock: infoStock.stockDebut + enAttente,
                       unite: infoStock.unite,
                     })
-                  : t("materiaux.resteDisponible", {
-                      reste,
-                      unite: infoStock.unite,
-                    })}
+                  : resteValide < 0
+                    ? t("materiaux.receptionAValiderAvantApprobation", {
+                        quantite: enAttente,
+                        unite: infoStock.unite,
+                      })
+                    : t("materiaux.resteDisponible", {
+                        reste: resteValide,
+                        unite: infoStock.unite,
+                      })}
               </p>
             )}
             <div className={PAIRE}>

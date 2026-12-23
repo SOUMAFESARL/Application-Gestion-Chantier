@@ -107,6 +107,8 @@ interface ChargeDocumentGed {
   est_reference?: boolean;
   est_automatique?: boolean;
   est_valide_bpe?: boolean;
+  dossier_etude_id?: string | null;
+  miniature_url?: string | null;
   origine?: string | null;
   source_liaison?: ChargeSourceLiaison | null;
   version_active?: ChargeVersionDocument | null;
@@ -306,6 +308,8 @@ function versDocumentGed(charge: ChargeDocumentGed): DocumentGed {
     estReference: Boolean(charge.est_reference),
     estAutomatique,
     estValideBpe: charge.est_valide_bpe,
+    dossierEtudeId: charge.dossier_etude_id ?? null,
+    miniatureUrl: charge.miniature_url ?? null,
     origine: versOrigine(charge.origine, estAutomatique, sourceLiaison?.typeSource),
     sourceLiaison,
     versionActive,
@@ -694,6 +698,30 @@ export async function ajouterVersionDocumentGed(
     options,
   );
   return versVersionDocument(charge);
+}
+
+/** Charge la miniature JPEG légère d'une photo GED (générée côté serveur). */
+export async function telechargerMiniatureGed(
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return api.telecharger(`/ged/documents/${documentId}/miniature/`, undefined, signal);
+}
+
+/** Reclasse une photo GED (même issue du journal F2) sans toucher le fichier d'origine. */
+export async function reclasserPhotoGed(
+  documentId: string,
+  saisie: { categoriePhoto?: string; elementId?: string | null; description?: string },
+): Promise<DocumentGed> {
+  const corps: Record<string, unknown> = {};
+  if (saisie.categoriePhoto !== undefined) corps.categorie_photo = saisie.categoriePhoto;
+  if (saisie.elementId !== undefined) corps.element_id = saisie.elementId;
+  if (saisie.description !== undefined) corps.description = saisie.description;
+  const charge = await api.modifier<ChargeDocumentGed>(
+    `/ged/documents/${documentId}/classement/`,
+    corps,
+  );
+  return versDocumentGed(charge);
 }
 
 /** Télécharge ou charge l'aperçu intégré (`?inline=1`) de la version active. */

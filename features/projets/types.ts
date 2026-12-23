@@ -985,8 +985,8 @@ export interface MotifReport {
 export interface Reprogrammation {
   dateDebutPrevue?: string | null;
   dateFinPrevue: string;
-  motifId: string;
-  justification: string;
+  motifId?: string | null;
+  justification?: string;
   /** Confirme la prolongation des cases parentes (et du projet) que le serveur a listées. */
   prolonger?: boolean;
 }

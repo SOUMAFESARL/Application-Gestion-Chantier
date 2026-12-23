@@ -84,9 +84,23 @@ export interface EntrepriseProfil {
 
 /** Ce que `PATCH /auth/profil/` accepte de l'utilisateur lui-même. */
 export interface DemandeModificationProfil {
-  prenom: string;
-  nom: string;
-  telephone: string;
+  prenom?: string;
+  nom?: string;
+  telephone?: string;
+  langue?: "fr" | "en";
+}
+
+export interface AppareilConnecte {
+  id: string;
+  type_appareil: "WEB" | "ANDROID" | "IOS";
+  type_appareil_display: string;
+  nom_appareil: string;
+  navigateur: string;
+  systeme_exploitation: string;
+  adresse_ip: string | null;
+  est_appareil_courant: boolean;
+  derniere_activite: string | null;
+  cree_le: string;
 }
 
 /**
@@ -177,11 +191,12 @@ async function relireProfil(): Promise<ProfilUtilisateur> {
 export async function modifierProfilMoi(
   demande: DemandeModificationProfil,
 ): Promise<ProfilUtilisateur> {
-  const profil = await api.modifier<ProfilUtilisateur>("/auth/profil/", {
-    prenom: demande.prenom,
-    nom: demande.nom,
-    telephone: demande.telephone,
-  });
+  const corps: Record<string, string> = {};
+  if (demande.prenom !== undefined) corps.prenom = demande.prenom;
+  if (demande.nom !== undefined) corps.nom = demande.nom;
+  if (demande.telephone !== undefined) corps.telephone = demande.telephone;
+  if (demande.langue !== undefined) corps.langue = demande.langue;
+  const profil = await api.modifier<ProfilUtilisateur>("/auth/profil/", corps);
   annoncerProfil(profil);
   return profil;
 }
@@ -344,5 +359,17 @@ export async function changerMotDePasseMoi(demande: {
   if (profil && profil.doit_changer_mot_de_passe) {
     ecrireProfilLocal({ ...profil, doit_changer_mot_de_passe: false });
   }
+}
+
+export async function listerMesAppareils(signal?: AbortSignal): Promise<AppareilConnecte[]> {
+  return api.lire<AppareilConnecte[]>("/auth/profil/appareils/", undefined, signal);
+}
+
+export async function revoquerMonAppareil(id: string): Promise<void> {
+  await api.supprimer(`/auth/profil/appareils/${id}/`);
+}
+
+export async function revoquerMesAutresAppareils(): Promise<{ revoques: number }> {
+  return api.creer<{ revoques: number }>("/auth/profil/appareils/revoquer-autres/", {});
 }
 

@@ -178,6 +178,14 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
     courbe.data?.finPrevue ?? caseSelectionnee?.dateFinPrevue ?? projet.dateFinPrevue;
 
   const infoDelai = useMemo(() => {
+    const tauxServeur = courbe.data?.tauxDelaiPrevisionnelPct;
+    const joursServeur = courbe.data?.joursRestants;
+    if (tauxServeur !== null && tauxServeur !== undefined && Number.isFinite(tauxServeur)) {
+      return {
+        pourcentage: Math.min(100, Math.max(0, Math.round(tauxServeur * 10) / 10)),
+        joursRestants: joursServeur ?? null,
+      };
+    }
     const tsDebut = enTimestamp(debutDelai);
     const tsFin = enTimestamp(finDelai);
     if (!Number.isFinite(tsDebut) || !Number.isFinite(tsFin) || tsFin <= tsDebut) {
@@ -195,7 +203,7 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
       pourcentage: Math.round(ratio * 10) / 10,
       joursRestants,
     };
-  }, [debutDelai, finDelai]);
+  }, [courbe.data, debutDelai, finDelai]);
 
   if (!projet.decoupageCree) {
     return <EtatVide titre={t("sansDecoupage")} description={t("sansDecoupageDescription")} />;
@@ -227,7 +235,7 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
         <Tuile
           titre={t("tauxDelai")}
           sousLigne={
-            infoDelai ? (
+            infoDelai && infoDelai.joursRestants !== null ? (
               infoDelai.joursRestants >= 0 ? (
                 <span>{t("joursRestants", { jours: infoDelai.joursRestants })}</span>
               ) : (

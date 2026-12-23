@@ -1411,8 +1411,8 @@ export async function reprogrammer(
     {
       date_debut_prevue: reprogrammation.dateDebutPrevue || undefined,
       date_fin_prevue: reprogrammation.dateFinPrevue,
-      motif_id: reprogrammation.motifId,
-      justification: reprogrammation.justification,
+      motif_id: reprogrammation.motifId ? reprogrammation.motifId : null,
+      justification: reprogrammation.justification ?? "",
       prolonger: reprogrammation.prolonger ?? false,
     },
   );

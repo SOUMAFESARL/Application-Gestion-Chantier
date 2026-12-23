@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formaterDate } from "@/lib/format";
 
-import { telechargerDocumentGed } from "../adaptateur";
+import { telechargerDocumentGed, telechargerMiniatureGed } from "../adaptateur";
 import { joindreInfosGed } from "../regles";
 import type { DocumentGed } from "../types";
 
@@ -206,7 +206,8 @@ export function GaleriePhotosGed({
     const enVol = promessesRef.current.get(documentId);
     if (enVol) return enVol;
 
-    const requete = telechargerDocumentGed(documentId, signal, true)
+    const requete = telechargerMiniatureGed(documentId, signal)
+      .catch(() => telechargerDocumentGed(documentId, signal, true))
       .then((blob) => {
         const url = URL.createObjectURL(blob);
         cacheUrlsRef.current.set(documentId, url);

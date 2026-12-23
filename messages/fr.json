@@ -819,12 +819,16 @@
         "ajouterValeur": "Ajouter à la liste",
         "importerExcel": "Importer Excel / CSV",
         "rechercherValeur": "Rechercher une valeur ou un groupe…",
-      "export": {
-        "libelle": "Libellé",
-        "groupe": "Groupe",
-        "origine": "Origine",
-        "code": "Code"
-      },
+        "export": {
+          "titre": "Listes de valeurs de découpage (Plateforme)",
+          "nomFichier": "listes-decoupage-plateforme",
+          "colonneLibelle": "Nom de la liste",
+          "colonneDescription": "Description",
+          "colonneStatut": "Statut",
+          "colonneValeurs": "Nombre de valeurs",
+          "colonneUtilisationsPlateforme": "Modèles plateforme",
+          "colonneUtilisationsEntreprises": "Usages entreprises"
+        },
         "aucuneValeurRecherche": "Aucune valeur ne correspond à la recherche.",
         "aucuneValeurDansListe": "Cette liste ne contient pas encore de valeur.",
         "modifierValeur": "Modifier la valeur",
@@ -856,17 +860,7 @@
         "succesImportValeurs": "Import terminé : {ajoutees, plural, =0 {aucune valeur nouvelle} one {# valeur ajoutée} other {# valeurs ajoutées}}{ignorees, plural, =0 {} one { (# doublon ignoré)} other { (# doublons ignorés)}}.",
         "succesModificationValeur": "Valeur modifiée.",
         "succesSuppressionValeur": "Valeur retirée.",
-        "erreur": "L’opération n’a pas abouti. Réessayez.",
-        "export": {
-          "titre": "Listes de valeurs de découpage (Plateforme)",
-          "nomFichier": "listes-decoupage-plateforme",
-          "colonneLibelle": "Nom de la liste",
-          "colonneDescription": "Description",
-          "colonneStatut": "Statut",
-          "colonneValeurs": "Nombre de valeurs",
-          "colonneUtilisationsPlateforme": "Modèles plateforme",
-          "colonneUtilisationsEntreprises": "Usages entreprises"
-        }
+        "erreur": "L’opération n’a pas abouti. Réessayez."
       },
       "modelesDecoupage": {
         "titre": "Modèles de découpage de projet (Plateforme)",
@@ -1642,6 +1636,50 @@
       "fermer": "Fermer",
       "succesCreation": "L’exception a été enregistrée.",
       "succesRetrait": "L’exception a été retirée."
+    },
+    "paysBadge": "Pays : {pays}",
+    "projet": {
+      "titre": "Calendrier — {projet}",
+      "description": "Configurez les jours ouvrés, les postes de jour ou de nuit, le régime de rotation et les exceptions propres à ce chantier.",
+      "lectureSeule": "Vous consultez ce calendrier en lecture seule.",
+      "joursTitre": "Jours ouvrés du chantier",
+      "joursAide": "Par défaut, le chantier suit la semaine type de l’entreprise. Décochez l’option ci-dessous pour définir des jours ouvrés propres.",
+      "heriteEntreprise": "Reprendre la semaine type de l’entreprise",
+      "joursTravailles": "Jours travaillés du chantier",
+      "postesTitre": "Régime de rotation et postes de travail",
+      "regimeRotation": "Régime de rotation",
+      "regimes": {
+        "STANDARD": "Horaire standard",
+        "2X8": "Postes 2x8",
+        "3X8": "Postes 3x8",
+        "CONTINU": "Travail continu",
+        "PERSONNALISE": "Personnalisé"
+      },
+      "ajouterPoste": "Ajouter un poste",
+      "supprimerPoste": "Supprimer ce poste",
+      "libellePoste": "Libellé du poste",
+      "nouveauPoste": "Poste {numero}",
+      "horairePrincipal": "Horaire principal",
+      "posteDefaut": "Poste de jour",
+      "heureDebut": "Heure de début",
+      "heureFin": "Heure de fin",
+      "posteNuit": "Poste de nuit (chevauche minuit)",
+      "exceptionsTitre": "Exceptions locales du chantier",
+      "exceptionsAide": "Ajoutez une journée chômée ou travaillée valable uniquement sur ce chantier.",
+      "exceptionsVide": "Aucune exception locale enregistrée pour ce chantier.",
+      "exceptionDate": "Date",
+      "exceptionType": "Statut",
+      "exceptionOuvre": "Jour travaillé",
+      "exceptionChome": "Jour chômé",
+      "exceptionMotif": "Motif",
+      "exceptionMotifPlaceholder": "Ex. : arrêt local, coulée exceptionnelle",
+      "ajouterException": "Ajouter",
+      "supprimerException": "Supprimer cette exception",
+      "annuler": "Annuler",
+      "enregistrer": "Enregistrer",
+      "fermer": "Fermer",
+      "succes": "Calendrier du chantier enregistré.",
+      "erreur": "Impossible d’enregistrer le calendrier du chantier."
     }
   },
   "configuration": {
@@ -1810,7 +1848,8 @@
     "reseauIndisponible": "Connexion indisponible. Vérifiez votre réseau puis réessayez.",
     "titre404": "Page introuvable",
     "import_ms_project_bloque": "Impossible d'importer un planning MS Project : l'exécution de ce projet a déjà démarré.",
-    "remplacement_decoupage_requis": "Ce projet possède déjà un découpage. Confirmez son remplacement pour importer ce planning MS Project."
+    "remplacement_decoupage_requis": "Ce projet possède déjà un découpage. Confirmez son remplacement pour importer ce planning MS Project.",
+    "verrou_etudes_marche_public": "Ce marché public est verrouillé tant que les dossiers d'études requis ne sont pas validés « Bon pour exécution » ou couverts par une dérogation Direction."
   },
   "essai": {
     "compteur": "{jours, plural, =0 {Essai terminé} =1 {Essai · dernier jour} other {Essai · # jours}}"
@@ -2243,7 +2282,8 @@
       "avancement": "Avancement",
       "equipes": "Équipes",
       "avenants": "Contrat & Avenants",
-      "documents": "Documents"
+      "documents": "Documents",
+      "calendrier": "Calendrier"
     },
     "moaDrawer": {
       "ouvrirBouton": "Compléter la fiche client (PDF)",
@@ -2665,6 +2705,8 @@
       "aideRole": "Par défaut, le rôle du collaborateur sur la plateforme.",
       "aideRoleAvecPlateforme": "Sur la plateforme : {role}.",
       "champPerimetre": "Périmètre",
+      "aideMultiCc": "Plusieurs chefs de chantier peuvent intervenir sur ce projet : leurs périmètres doivent être strictement exclusifs.",
+      "alerteCcToutLeProjet": "{nom} couvre actuellement tout le projet. Attribuez-lui d’abord un périmètre précis avant d’affecter un autre chef de chantier.",
       "sansArbre": "Le projet n’est pas encore découpé : l’affectation couvre tout le projet.",
       "annuler": "Annuler",
       "enregistrer": "Enregistrer",
@@ -4096,7 +4138,8 @@
       "systeme": "Système",
       "prolongationRequise": "Ces dates dépassent celles de cases parentes : enregistrer les prolongera.",
       "prolongation": "« {libelle} » : fin du {finAvant} au {finApres}",
-      "prolongerEtEnregistrer": "Prolonger et enregistrer"
+      "prolongerEtEnregistrer": "Prolonger et enregistrer",
+      "justificationOptionnelle": "Motif ou précision facultative (aucune longueur minimale)."
     }
   },
   "referentielVilles": {
@@ -6318,6 +6361,7 @@
       "identification": "Identification",
       "projet": "Projet",
       "lots": "Tâches du jour travaillées",
+      "badgeDerogationEtudes": "Démarré sous dérogation",
       "lotsValeur": "{n, plural, =0 {Aucune tâche du jour travaillée} one {# tâche du jour travaillée} other {# tâches du jour travaillées}}",
       "lotMode": "{code} — {nom} ({mode})",
       "titrePage": "{chantier} — rapport du {jour}",
@@ -6766,7 +6810,9 @@
         "consomme": "Quantité consommée",
         "unite": "Unité",
         "uniteExemple": "Ex. : sac",
-        "ajouter": "Ajouter un matériau consommé"
+        "ajouter": "Ajouter un matériau consommé",
+        "enAttenteReceptionBadge": "{quantite} {unite} en attente de validation de réception",
+        "receptionAValiderAvantApprobation": "Saisie tolérée ({quantite} {unite} en attente de validation). La réception devra être validée avant l’approbation finale."
       },
       "livraisons": {
         "description": "Ce qui a été réceptionné sur le chantier aujourd'hui, avec quantité numérique et unité.",
@@ -7015,6 +7061,15 @@
         "evenements": "Événements",
         "photos": "Preuves",
         "synthese": "Synthèse"
+      },
+      "etudesVerrou": {
+        "badgeDerogation": "Démarré sous dérogation",
+        "derogationDescription": "Ce marché public bénéficie d'une dérogation Direction tracée avec accord écrit du maître d'ouvrage.",
+        "titreGlobal": "Marché public verrouillé — visas d'études manquants",
+        "descriptionGlobal": "Impossible d'enregistrer ou de soumettre un journal tant que les dossiers d'études suivants ne sont pas validés « Bon pour exécution » ou couverts par une dérogation Direction : {references}.",
+        "titreCible": "Certaines tâches de travaux sont verrouillées",
+        "descriptionCible": "{nombre, plural, one {# tâche de travaux dépend} other {# tâches de travaux dépendent}} d'études non encore validées « Bon pour exécution » ({references}).",
+        "ouvrirEtudes": "Ouvrir l'espace Études du chantier"
       },
       "sansObjet": {
         "rh": "Aucune équipe n'est encore configurée sur ce chantier : configurez les équipes dans la fiche projet pour activer le pointage nominatif.",
@@ -7317,6 +7372,32 @@
       "identique": "Le nouveau mot de passe doit être différent de l'actuel.",
       "erreurIdentique": "Le nouveau mot de passe doit être différent de l’actuel.",
       "ancienIncorrect": "L’ancien mot de passe est incorrect."
+    },
+    "langue": {
+      "titre": "Langue de l’interface",
+      "description": "Choisissez votre langue préférée pour votre compte.",
+      "options": {
+        "fr": "Français",
+        "en": "English"
+      },
+      "succes": "Langue enregistrée.",
+      "erreur": "Impossible de modifier la langue."
+    },
+    "appareils": {
+      "titre": "Appareils connectés",
+      "description": "Consultez les navigateurs et téléphones actuellement connectés à votre compte.",
+      "vide": "Aucun appareil actif enregistré.",
+      "cetAppareil": "Cet appareil",
+      "deconnecter": "Déconnecter",
+      "deconnecterAutres": "Déconnecter les autres appareils",
+      "annuler": "Annuler",
+      "confirmerUnTitre": "Déconnecter cet appareil ?",
+      "confirmerUnDescription": "La session sur « {nom} » sera immédiatement fermée.",
+      "confirmerAutresTitre": "Déconnecter tous les autres appareils ?",
+      "confirmerAutresDescription": "Toutes vos autres sessions actives seront fermées immédiatement.",
+      "succesUn": "Appareil déconnecté.",
+      "succesAutres": "{nombre} autre(s) appareil(s) déconnecté(s).",
+      "erreur": "Impossible de déconnecter cet appareil."
     }
   },
   "selecteurHeure": {
@@ -7667,6 +7748,17 @@
       "badgeTravaux": "Travaux",
       "badgeEtude": "Étude"
     },
+    "poidsNul": {
+      "badge": "Poids nul",
+      "libelle": "Poids nul dans l’avancement",
+      "aide": "Cette case garde son propre avancement mais ne pèse pas dans le parent ni dans le projet (ex. ordre de service)."
+    },
+    "journal": {
+      "badgeHors": "Hors journal",
+      "libelle": "Suivre dans le journal de chantier",
+      "aide": "Décoché, cette case (et ses sous-tâches) n’apparaît plus dans le journal de chantier ; son avancement se met à jour ici.",
+      "alerteMesureHorsJournal": "Cette case est exclue du journal de chantier : actualisez son avancement directement ici depuis le découpage."
+    },
     "etudesDevis": {
       "ongletsAria": "Espaces Études et Devis",
       "devisTravaux": "Devis des travaux",
@@ -7928,6 +8020,7 @@
     "perimetre": {
       "rechercher": "Rechercher une case…",
       "toutLeProjet": "Aucune case cochée : tout le projet.",
+      "occupePar": "Occupé par {nom}",
       "aucuneCase": "Aucune case choisie.",
       "casesChoisies": "{nombre, plural, one {# case choisie} other {# cases choisies}}",
       "aucunResultat": "Aucune case ne correspond."
@@ -8357,7 +8450,40 @@
       "aucuneCase": "L’équipe n’est posée sur aucune case.",
       "retirerCase": "Retirer l’équipe de « {libelle} »",
       "affectee": "Équipe posée sur la case.",
-      "affecter": "Poser ici"
+      "affecter": "Poser ici",
+      "feuillesUniquementAide": "Les équipes s’affectent uniquement aux tâches finales actives de travaux."
+    },
+    "copier": {
+      "bouton": "Copier une équipe",
+      "titre": "Copier une équipe depuis un autre chantier",
+      "description": "Reprend la composition et les paramètres de l’équipe sans ses anciennes tâches.",
+      "projetSource": "Chantier source",
+      "choisirProjet": "Choisir un chantier",
+      "equipeSource": "Équipe à copier",
+      "choisirEquipe": "Choisir une équipe",
+      "nouveauNom": "Nom sur ce chantier (optionnel)",
+      "nouveauNomPlaceholder": "Laissez vide pour garder le nom d’origine",
+      "copierMembres": "Copier aussi les membres actifs",
+      "annuler": "Annuler",
+      "valider": "Copier l’équipe",
+      "succes": "Équipe « {nom} » copiée sur ce chantier.",
+      "erreur": "Impossible de copier cette équipe."
+    },
+    "rotation": {
+      "titre": "Horaires et rotation",
+      "description": "Configurez les horaires de jour ou de nuit ainsi que le cycle de présence et repos.",
+      "activer": "Activer une rotation personnalisée pour cette équipe",
+      "poste": "Libellé du poste",
+      "dateReference": "Date de début du cycle",
+      "heureDebut": "Heure de début",
+      "heureFin": "Heure de fin",
+      "joursOn": "Jours travaillés",
+      "joursOff": "Jours de repos",
+      "posteNuit": "Poste de nuit (chevauche minuit)",
+      "annuler": "Annuler",
+      "enregistrer": "Enregistrer la rotation",
+      "succes": "Cycle de rotation enregistré.",
+      "erreur": "Impossible d’enregistrer le cycle de rotation."
     }
   },
   "avenants": {
@@ -8859,24 +8985,38 @@
       "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
       "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
       "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
-      "deposer": "Déposer un livrable",
-      "videTitre": "Aucun livrable déposé pour visa",
-      "videAide": "Déposez un plan, une note de calcul ou un dossier technique afin de lancer le circuit BET → Normalisation → MOE.",
-      "filtreRecherchePlaceholder": "Rechercher un livrable (code, titre)…",
+      "bandeauMarchePublic": "Marché public : chaque visa exige une pièce justificative, et les travaux restent verrouillés jusqu'au Bon pour exécution ou dérogation tracée de la Direction.",
+      "deposer": "Créer un dossier d’étude",
+      "videTitre": "Aucun dossier d’étude enregistré",
+      "videAide": "Créez un dossier et déposez un plan (.pdf ou .dwg) afin de lancer le circuit Bureau d’études → Normalisation → Maîtrise d’œuvre.",
+      "filtreRecherchePlaceholder": "Rechercher un dossier (référence, titre)…",
       "colonnes": {
-        "code": "Code",
-        "titre": "Livrable & portée",
-        "indice": "Ind.",
+        "code": "Référence",
+        "titre": "Dossier & portée",
+        "indice": "Version",
         "bet": "1. BET",
         "normalisation": "2. Normalisation",
         "moe": "3. MOE",
         "statut": "Statut",
+        "honoraires": "Honoraires",
         "actions": "Actions"
       },
       "etapes": {
+        "DEPOT_BET": "Dépôt BET",
         "BET": "BET",
         "NORMALISATION": "Normalisation",
-        "MOE": "MOE"
+        "MOE": "MOE",
+        "VALIDEE": "Validée BPE"
+      },
+      "statuts": {
+        "BROUILLON": "Brouillon",
+        "EN_COURS_VISAS": "En cours de visas",
+        "A_REPRENDRE": "À reprendre",
+        "VALIDEE_BPE": "Validé BPE",
+        "FOURNIE_MOA": "Fournie MOA"
+      },
+      "badges": {
+        "sousDerogation": "Démarré sous dérogation"
       },
       "verdicts": {
         "EN_ATTENTE": "En attente",
@@ -8892,56 +9032,79 @@
       },
       "portees": {
         "GLOBAL": "Global chantier",
-        "CIBLE": "Ciblé sur une tâche"
+        "GLOBALE": "Tout le chantier",
+        "CIBLE": "Ciblé sur une tâche",
+        "CIBLEE": "Tâches liées"
       },
       "actions": {
         "examiner": "Examiner / Viser",
-        "nouvelleRevision": "Nouvelle révision",
+        "nouvelleRevision": "Nouvelle version",
         "supprimer": "Supprimer"
       },
       "depot": {
-        "titre": "Déposer un livrable pour visa",
-        "description": "Renseignez les informations du document à soumettre au contrôle en trois étapes.",
-        "code": "Code document",
-        "codePlaceholder": "Ex. : NDC-BET-004",
-        "titreChamp": "Intitulé du livrable",
-        "titrePlaceholder": "Ex. : Note de calcul coffrage fondations",
-        "portee": "Portée",
-        "elementLie": "Élément ciblé du découpage",
-        "elementPlaceholder": "Choisir un élément du chantier…",
-        "fichier": "Référence / Nom du fichier",
+        "titre": "Créer un dossier d’étude technique",
+        "description": "Renseignez les informations du dossier à soumettre au circuit en trois étapes.",
+        "code": "Référence (auto si vide)",
+        "codePlaceholder": "Ex. : ETU-001",
+        "titreChamp": "Intitulé du dossier",
+        "titrePlaceholder": "Ex. : Plans d’exécution béton armé",
+        "portee": "Portée du verrou travaux",
+        "elementLie": "Tâche d’étude liée",
+        "elementPlaceholder": "Choisir une tâche d’étude…",
+        "fournieParMoa": "Étude fournie et déjà validée par le maître d’ouvrage",
+        "justificatifMoa": "Justificatif MOA (.pdf, .dwg ou image)",
+        "honoraires": "Honoraires prestataire (FCFA)",
+        "honorairesPlaceholder": "Ex. : 2 500 000",
+        "fichier": "Plan / livrable (.pdf ou .dwg)",
         "fichierPlaceholder": "Ex. : Fondations_IndA.pdf",
         "commentaire": "Note de dépôt",
-        "valider": "Soumettre au visa",
-        "succes": "Livrable « {code} » soumis au circuit BET."
+        "valider": "Enregistrer le dossier",
+        "succes": "Dossier « {code} » créé."
       },
       "examen": {
         "titre": "Circuit de visa — {code}",
-        "description": "Historique des indices et décision de validation par étape.",
-        "historiqueRevisions": "Révisions déposées",
-        "depotRevisionTitre": "Déposer un nouvel indice ({indice})",
-        "fichier": "Nouveau fichier / référence",
+        "description": "Historique des versions et décisions de validation par étape.",
+        "historiqueRevisions": "Versions déposées",
+        "historiqueVisas": "Historique des visas",
+        "depotRevisionTitre": "Déposer une nouvelle version ({indice})",
+        "avertissementResetVisas": "Le dépôt d’une nouvelle version conserve l’historique précédent mais remet les visas en cours à zéro.",
+        "fichier": "Nouveau fichier (.pdf ou .dwg)",
         "commentaire": "Motif de la révision",
-        "validerRevision": "Publier l’indice",
-        "revisionAjoutee": "Indice « {indice} » publié : le circuit redémarre au BET.",
+        "validerRevision": "Publier la version",
+        "revisionAjoutee": "Version « {indice} » publiée : le circuit repart au contrôle de normalisation.",
         "etapeSelectionnee": "Étape visée",
         "verdict": "Décision du visa",
+        "dateDecision": "Date officielle de décision",
+        "justificatif": "Pièce justificative (obligatoire en marché public)",
         "observation": "Observations techniques",
         "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
         "enregistrerVisa": "Enregistrer le visa",
         "visaEnregistre": "Visa « {etape} » enregistré.",
-        "indiceCourant": "Indice {indice} · {fichier}",
+        "ouvrirPlanBpe": "Ouvrir le plan validé BPE dans Documents",
+        "indiceCourant": "Version {indice} · {fichier}",
         "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
       },
+      "derogation": {
+        "titre": "Dérogation Direction (marché public)",
+        "motifPlaceholder": "Expliquez le motif de la dérogation (30 caractères minimum)…",
+        "accordMoa": "Accord écrit du maître d’ouvrage (obligatoire)",
+        "action": "Accorder la dérogation",
+        "motifCourt": "Le motif doit contenir au moins 30 caractères.",
+        "accordRequis": "Joignez l’accord écrit du maître d’ouvrage.",
+        "succes": "Dérogation Direction enregistrée avec trace d’audit."
+      },
       "suppression": {
-        "titre": "Supprimer le livrable « {code} » ?",
-        "description": "Le livrable et son historique de visas seront retirés de ce chantier.",
+        "titre": "Supprimer le dossier « {code} » ?",
+        "description": "Le dossier et son historique de visas seront retirés de ce chantier.",
         "action": "Supprimer",
-        "succes": "Livrable « {code} » supprimé."
+        "succes": "Dossier « {code} » supprimé."
       },
       "erreurs": {
-        "champsRequis": "Renseignez le code et l’intitulé du livrable.",
-        "elementRequis": "Sélectionnez l’élément ciblé dans le découpage."
+        "generique": "Une erreur est survenue sur le dossier d’étude.",
+        "champsRequis": "Renseignez l’intitulé du dossier d’étude.",
+        "elementRequis": "Sélectionnez la tâche d’étude ciblée.",
+        "fichierRequis": "Sélectionnez un fichier .pdf ou .dwg.",
+        "justificatifRequisPublic": "Sur un marché public, une pièce justificative est obligatoire."
       }
     }
   },
@@ -9139,7 +9302,9 @@
       "non": "Non",
       "misAJourLe": "Mis à jour le",
       "auteur": "Auteur",
-      "sha256": "Empreinte SHA-256"
+      "sha256": "Empreinte SHA-256",
+      "serveurXlsx": "Export complet Excel",
+      "erreurServeur": "Impossible de générer l’export serveur."
     },
     "depot": {
       "titre": "Déposer un document",
@@ -9662,5 +9827,8 @@
         }
       }
     }
+  },
+  "filAriane": {
+    "projetCalendrier": "Calendrier"
   }
 }

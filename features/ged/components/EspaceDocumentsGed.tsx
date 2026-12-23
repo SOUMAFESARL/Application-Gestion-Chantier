@@ -44,6 +44,7 @@ import {
 import type { ActionMenuTableau } from "@/components/ui";
 import { DataTable, aideColonnes } from "@/components/ui/data-table";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
+import { telechargerExportListeServeur } from "@/lib/export/serveur";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { BORD_DROIT_TABLEAU, BORD_GAUCHE_TABLEAU } from "@/components/ui/tableau-liste";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1134,6 +1135,21 @@ export function EspaceDocumentsGed({ projetIdFixe }: { projetIdFixe?: string }) 
                     lignes={documents}
                     compact
                   />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void telechargerExportListeServeur("documents", "xlsx", {
+                        projet: projetIdFixe ?? (criteres.projetId || undefined),
+                        categorie: criteres.categorie || undefined,
+                        q: criteres.recherche.trim() || undefined,
+                      }).catch(() => toast.error(t("export.erreurServeur")));
+                    }}
+                  >
+                    <Download className="size-4" aria-hidden="true" />
+                    {t("export.serveurXlsx")}
+                  </Button>
                 </div>
               </div>
 

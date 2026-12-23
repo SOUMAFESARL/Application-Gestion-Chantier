@@ -275,6 +275,9 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
             {rapport.poste !== "JOURNEE" && (
               <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
             )}
+            {rapport.demarreSousDerogation && (
+              <Badge variante="avertissement">{t("badgeDerogationEtudes")}</Badge>
+            )}
             <Badge variante="neutre">{t("lotsValeur", { n: rapport.lots.length })}</Badge>
             <BadgeSituation situation={rapport.situation} />
           </>
@@ -293,6 +296,9 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
             <>
               {rapport.poste !== "JOURNEE" && (
                 <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
+              )}
+              {rapport.demarreSousDerogation && (
+                <Badge variante="avertissement">{t("badgeDerogationEtudes")}</Badge>
               )}
               <BadgeSituation situation={rapport.situation} />
               {reference && <Badge variante="neutre">{reference}</Badge>}

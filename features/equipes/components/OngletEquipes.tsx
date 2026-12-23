@@ -1,14 +1,19 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Building2, HardHat, Plus, UserRound, Users } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, Copy, HardHat, Plus, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { toast } from "sonner";
 
-import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
+import { Badge, EtatChargement, EtatErreur, EtatVide, TiroirFormulaire } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   BoutonPermis,
   PERMISSIONS,
@@ -16,12 +21,17 @@ import {
   routeAutorisee,
   useDroits,
 } from "@/features/habilitations";
+import { listerProjets } from "@/features/projets/adaptateur";
+import { CLE_LISTE_PROJETS } from "@/features/projets/cles";
 import type { Projet } from "@/features/projets/types";
+import { ErreurApi } from "@/lib/api";
 
-import { listerEquipesProjet } from "../adaptateur";
+import { copierEquipeChantier, listerEquipesProjet } from "../adaptateur";
 import { cleEquipesProjet } from "../cles";
 import type { EquipeProjet } from "../types";
 import { TiroirEquipeProjet } from "./TiroirEquipeProjet";
+
+const FORM_COPIER_EQUIPE_ID = "form-copier-equipe";
 
 /**
  * L'onglet Équipes de la fiche projet (décision P12) : les équipes du projet, de notre entreprise
@@ -32,6 +42,7 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
   const t = useTranslations("equipes");
   const { droits } = useDroits();
   const [ouverte, setOuverte] = useState<string | "nouvelle" | null>(equipeOuverte);
+  const [copieOuverte, setCopieOuverte] = useState(false);
   const permis = peutSurProjet(droits, PERMISSIONS.GERER_EQUIPES, projet);
   const peutOuvrirRegistre = routeAutorisee(droits, "/projets/main-oeuvre");
 
@@ -86,6 +97,16 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
               </Link>
             </Button>
           )}
+          <BoutonPermis
+            size="sm"
+            variant="outline"
+            permis={permis}
+            permission={PERMISSIONS.GERER_EQUIPES}
+            onClick={() => setCopieOuverte(true)}
+          >
+            <Copy />
+            {t("copier.bouton")}
+          </BoutonPermis>
           <BoutonPermis size="sm" permis={permis} permission={PERMISSIONS.GERER_EQUIPES} onClick={() => setOuverte("nouvelle")}>
             <Plus />
             {t("nouvelle")}
@@ -114,7 +135,130 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
           onFermer={() => setOuverte(null)}
         />
       )}
+
+      {copieOuverte && (
+        <TiroirCopierEquipe
+          projetCible={projet}
+          onFermer={() => setCopieOuverte(false)}
+          onCopiee={(creee) => {
+            setCopieOuverte(false);
+            setOuverte(creee.id);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function TiroirCopierEquipe({
+  projetCible,
+  onFermer,
+  onCopiee,
+}: {
+  projetCible: Projet;
+  onFermer: () => void;
+  onCopiee: (equipe: EquipeProjet) => void;
+}) {
+  const t = useTranslations("equipes.copier");
+  const cache = useQueryClient();
+  const [projetSourceId, setProjetSourceId] = useState("");
+  const [equipeSourceId, setEquipeSourceId] = useState("");
+  const [nouveauNom, setNouveauNom] = useState("");
+  const [copierMembres, setCopierMembres] = useState(true);
+
+  const projets = useQuery({
+    queryKey: CLE_LISTE_PROJETS,
+    queryFn: ({ signal }) => listerProjets(signal),
+  });
+  const sources = (projets.data ?? []).filter((p) => p.id !== projetCible.id);
+
+  const equipesSources = useQuery({
+    queryKey: cleEquipesProjet(projetSourceId || "vide"),
+    queryFn: ({ signal }) => listerEquipesProjet(projetSourceId, signal),
+    enabled: Boolean(projetSourceId),
+  });
+
+  const copie = useMutation({
+    mutationFn: () =>
+      copierEquipeChantier(projetCible.id, {
+        projetSourceId: projetSourceId || undefined,
+        equipeSourceId,
+        nouveauNom,
+        copierMembres,
+      }),
+    onSuccess: async ({ resultat, avertissements }) => {
+      toast.success(t("succes", { nom: resultat.nom }));
+      for (const av of avertissements) {
+        toast.warning(av.message);
+      }
+      await cache.invalidateQueries({ queryKey: cleEquipesProjet(projetCible.id) });
+      onCopiee(resultat);
+    },
+    onError: (e) => toast.error(e instanceof ErreurApi ? e.message : t("erreur")),
+  });
+
+  return (
+    <TiroirFormulaire
+      ouverte
+      onFermer={onFermer}
+      titre={t("titre")}
+      description={t("description")}
+      taille="md"
+      formId={FORM_COPIER_EQUIPE_ID}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!equipeSourceId) return;
+        copie.mutate();
+      }}
+      enCours={copie.isPending}
+      desactiverValidation={!equipeSourceId || copie.isPending}
+      libelleAnnuler={t("annuler")}
+      libelleValider={t("valider")}
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("projetSource")}</Label>
+          <Combobox
+            options={sources.map((p) => ({ valeur: p.id, libelle: p.nom }))}
+            valeur={projetSourceId}
+            onChange={(val) => {
+              setProjetSourceId(val);
+              setEquipeSourceId("");
+            }}
+            placeholder={t("choisirProjet")}
+            largeur="pleine"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("equipeSource")}</Label>
+          <Combobox
+            options={(equipesSources.data ?? [])
+              .filter((e) => e.estActive)
+              .map((e) => ({ valeur: e.id, libelle: e.nom }))}
+            valeur={equipeSourceId}
+            onChange={setEquipeSourceId}
+            placeholder={t("choisirEquipe")}
+            disabled={!projetSourceId || equipesSources.isPending}
+            largeur="pleine"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("nouveauNom")}</Label>
+          <Input
+            value={nouveauNom}
+            onChange={(e) => setNouveauNom(e.target.value)}
+            placeholder={t("nouveauNomPlaceholder")}
+          />
+        </div>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
+          <Checkbox
+            checked={copierMembres}
+            onCheckedChange={(c) => setCopierMembres(c === true)}
+          />
+          <span>{t("copierMembres")}</span>
+        </label>
+      </div>
+    </TiroirFormulaire>
   );
 }
 

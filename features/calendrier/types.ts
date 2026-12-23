@@ -26,6 +26,7 @@ export type SemaineType = Record<JourSemaine, boolean>;
 export interface PlageHoraire {
   debut: string;
   fin: string;
+  chevaucheMinuit?: boolean;
 }
 
 /** Les horaires de travail pour chacun des sept jours de la semaine. */
@@ -50,10 +51,50 @@ export interface ExceptionCalendrier {
 
 /** Ce que le serveur rend pour une période. */
 export interface Calendrier {
+  pays?: string;
   semaineType: SemaineType;
   horairesTravail: HorairesSemaine;
   feriesNationaux: JourFerie[];
   exceptions: ExceptionCalendrier[];
+}
+
+export interface PosteTravailProjet {
+  code: string;
+  libelle: string;
+  debut: string;
+  fin: string;
+  chevaucheMinuit?: boolean;
+}
+
+export interface ExceptionLocaleProjet {
+  date: string;
+  ouvre: boolean;
+  motif: string;
+}
+
+export interface CalendrierProjetConfig {
+  heriteEntreprise: boolean;
+  lundi: boolean;
+  mardi: boolean;
+  mercredi: boolean;
+  jeudi: boolean;
+  vendredi: boolean;
+  samedi: boolean;
+  dimanche: boolean;
+  regimeRotation: string;
+  postesTravail: PosteTravailProjet[];
+  exceptionsLocales: ExceptionLocaleProjet[];
+}
+
+export interface CycleRotationEquipeConfig {
+  actif: boolean;
+  posteTravail: string;
+  heureDebut: string;
+  heureFin: string;
+  chevaucheMinuit: boolean;
+  joursOn: number;
+  joursOff: number;
+  dateReference: string | null;
 }
 
 export interface CreationException {

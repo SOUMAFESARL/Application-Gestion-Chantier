@@ -74,6 +74,7 @@ import {
 
 import {
   enregistrerAvenant,
+  lireProchainNumeroAvenant,
   listerAvenants,
   retirerAvenant,
   telechargerDocumentAvenant,
@@ -680,7 +681,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
             size="sm"
             permis={permis}
             permission={PERMISSIONS.AVENANTS_GERER}
-            disabled={!aContrat}
+            disabled={!aContrat || !peutModifierProjet}
             onClick={() => setCreation(true)}
           >
             <FilePlus2 />
@@ -688,7 +689,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
           </BoutonPermis>
         }
       />
-      {creation && aContrat && (
+      {creation && aContrat && peutModifierProjet && (
         <TiroirAvenant
           projet={projet}
           numeroSuggere={numeroSuggere}
@@ -729,6 +730,13 @@ function TiroirAvenant({
   const tCreationProjet = useTranslations("projets.tiroirCreation");
   const { voitMontants } = useDroits();
   const [numero, setNumero] = useState(numeroSuggere);
+  const [numeroTouche, setNumeroTouche] = useState(false);
+  const prochainNumero = useQuery({
+    queryKey: [...cleAvenants(projet.id), "prochain-numero"],
+    queryFn: ({ signal }) => lireProchainNumeroAvenant(projet.id, signal),
+    staleTime: 0,
+  });
+  const numeroAffiche = numeroTouche ? numero : (prochainNumero.data ?? numero);
   const [date, setDate] = useState("");
   const [objet, setObjet] = useState("");
   const [annees, setAnnees] = useState("0");
@@ -756,7 +764,7 @@ function TiroirAvenant({
         throw new Error(t("erreurValeurNegative"));
       }
       return enregistrerAvenant(projet.id, {
-        numero,
+        numero: numeroAffiche,
         dateSignature: date,
         objet,
         anneesAccordees: valAnnees,
@@ -789,9 +797,9 @@ function TiroirAvenant({
     ecriture.mutate();
   }
 
-  const champsBaseComplets = Boolean(numero.trim() && date && objet.trim());
+  const champsBaseComplets = Boolean(numeroAffiche.trim() && date && objet.trim());
   const modifie = Boolean(
-    numero.trim() !== numeroSuggere ||
+    numeroTouche ||
       date ||
       objet.trim() ||
       annees !== "0" ||
@@ -825,7 +833,14 @@ function TiroirAvenant({
                   *
                 </span>
               </span>
-              <Input value={numero} maxLength={30} onChange={(e) => setNumero(e.target.value)} />
+              <Input
+                value={numeroAffiche}
+                maxLength={30}
+                onChange={(e) => {
+                  setNumeroTouche(true);
+                  setNumero(e.target.value);
+                }}
+              />
             </label>
             <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
               <span>

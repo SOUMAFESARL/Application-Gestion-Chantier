@@ -19,7 +19,9 @@ import {
 import { JOURS_SEMAINE } from "./types";
 import type {
   Calendrier,
+  CalendrierProjetConfig,
   CreationException,
+  CycleRotationEquipeConfig,
   ExceptionCalendrier,
   HorairesSemaine,
   JourFerie,
@@ -49,9 +51,41 @@ interface ChargeException {
 }
 
 interface ChargeCalendrier {
+  pays?: string;
   semaine_type: ChargeSemaineType;
   feries_nationaux?: ChargeJourFerie[] | null;
   exceptions?: ChargeException[] | null;
+}
+
+interface ChargeCalendrierProjet {
+  herite_entreprise: boolean;
+  lundi: boolean;
+  mardi: boolean;
+  mercredi: boolean;
+  jeudi: boolean;
+  vendredi: boolean;
+  samedi: boolean;
+  dimanche: boolean;
+  regime_rotation?: string;
+  postes_travail?: {
+    code: string;
+    libelle: string;
+    debut: string;
+    fin: string;
+    chevauche_minuit?: boolean;
+  }[];
+  exceptions_locales?: { date: string; ouvre: boolean; motif: string }[];
+}
+
+interface ChargeCycleRotationEquipe {
+  actif: boolean;
+  poste_travail: string;
+  heure_debut: string;
+  heure_fin: string;
+  chevauche_minuit?: boolean;
+  jours_on: number;
+  jours_off: number;
+  date_reference?: string | null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -96,10 +130,46 @@ function versException(charge: ChargeException): ExceptionCalendrier {
 
 function versCalendrier(charge: ChargeCalendrier): Calendrier {
   return {
+    pays: charge.pays,
     semaineType: versSemaineType(charge.semaine_type),
     horairesTravail: versHorairesTravail(charge.semaine_type),
     feriesNationaux: (charge.feries_nationaux ?? []).map(versJourFerie),
     exceptions: (charge.exceptions ?? []).map(versException),
+  };
+}
+
+function versCalendrierProjet(c: ChargeCalendrierProjet): CalendrierProjetConfig {
+  return {
+    heriteEntreprise: c.herite_entreprise,
+    lundi: c.lundi,
+    mardi: c.mardi,
+    mercredi: c.mercredi,
+    jeudi: c.jeudi,
+    vendredi: c.vendredi,
+    samedi: c.samedi,
+    dimanche: c.dimanche,
+    regimeRotation: c.regime_rotation ?? "STANDARD",
+    postesTravail: (c.postes_travail ?? []).map((p) => ({
+      code: p.code,
+      libelle: p.libelle,
+      debut: p.debut,
+      fin: p.fin,
+      chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+    })),
+    exceptionsLocales: c.exceptions_locales ?? [],
+  };
+}
+
+function versCycleRotation(c: ChargeCycleRotationEquipe): CycleRotationEquipeConfig {
+  return {
+    actif: Boolean(c.actif),
+    posteTravail: c.poste_travail || "JOUR",
+    heureDebut: c.heure_debut || "07:30",
+    heureFin: c.heure_fin || "17:00",
+    chevaucheMinuit: Boolean(c.chevauche_minuit) || c.heure_fin < c.heure_debut,
+    joursOn: c.jours_on ?? 5,
+    joursOff: c.jours_off ?? 2,
+    dateReference: c.date_reference ?? null,
   };
 }
 
@@ -148,4 +218,76 @@ export async function creerException(creation: CreationException): Promise<Excep
 /** `DELETE /calendrier/exceptions/{id}/` — suppression logique côté serveur. */
 export async function supprimerException(id: string): Promise<void> {
   await api.supprimer(`/calendrier/exceptions/${id}/`);
+}
+
+export async function lireCalendrierProjet(
+  projetId: string,
+  signal?: AbortSignal,
+): Promise<CalendrierProjetConfig> {
+  return versCalendrierProjet(
+    await api.lire<ChargeCalendrierProjet>(`/projets/${projetId}/calendrier/`, undefined, signal),
+  );
+}
+
+export async function modifierCalendrierProjet(
+  projetId: string,
+  config: Partial<CalendrierProjetConfig>,
+): Promise<CalendrierProjetConfig> {
+  const charge: Record<string, unknown> = {};
+  if (config.heriteEntreprise !== undefined) charge.herite_entreprise = config.heriteEntreprise;
+  for (const j of JOURS_SEMAINE) {
+    if (config[j] !== undefined) charge[j] = config[j];
+  }
+  if (config.regimeRotation !== undefined) charge.regime_rotation = config.regimeRotation;
+  if (config.postesTravail !== undefined) {
+    charge.postes_travail = config.postesTravail.map((p) => ({
+      code: p.code,
+      libelle: p.libelle,
+      debut: p.debut,
+      fin: p.fin,
+      chevauche_minuit: Boolean(p.chevaucheMinuit) || p.fin < p.debut,
+    }));
+  }
+  if (config.exceptionsLocales !== undefined) {
+    charge.exceptions_locales = config.exceptionsLocales;
+  }
+  return versCalendrierProjet(
+    await api.modifier<ChargeCalendrierProjet>(`/projets/${projetId}/calendrier/`, charge),
+  );
+}
+
+export async function lireRotationEquipe(
+  projetId: string,
+  equipeId: string,
+  signal?: AbortSignal,
+): Promise<CycleRotationEquipeConfig> {
+  return versCycleRotation(
+    await api.lire<ChargeCycleRotationEquipe>(
+      `/projets/${projetId}/equipes/${equipeId}/rotation/`,
+      undefined,
+      signal,
+    ),
+  );
+}
+
+export async function modifierRotationEquipe(
+  projetId: string,
+  equipeId: string,
+  config: Partial<CycleRotationEquipeConfig>,
+): Promise<CycleRotationEquipeConfig> {
+  const charge: Record<string, unknown> = {};
+  if (config.actif !== undefined) charge.actif = config.actif;
+  if (config.posteTravail !== undefined) charge.poste_travail = config.posteTravail;
+  if (config.heureDebut !== undefined) charge.heure_debut = config.heureDebut;
+  if (config.heureFin !== undefined) charge.heure_fin = config.heureFin;
+  if (config.chevaucheMinuit !== undefined) charge.chevauche_minuit = config.chevaucheMinuit;
+  if (config.joursOn !== undefined) charge.jours_on = config.joursOn;
+  if (config.joursOff !== undefined) charge.jours_off = config.joursOff;
+  if (config.dateReference !== undefined) charge.date_reference = config.dateReference;
+  return versCycleRotation(
+    await api.modifier<ChargeCycleRotationEquipe>(
+      `/projets/${projetId}/equipes/${equipeId}/rotation/`,
+      charge,
+    ),
+  );
 }

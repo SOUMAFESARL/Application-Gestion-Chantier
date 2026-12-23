@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
+import { lireRotationEquipe, modifierRotationEquipe } from "@/features/calendrier/adaptateur";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { cleEquipes } from "@/features/projets/cles";
 import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
@@ -419,6 +420,7 @@ export function TiroirEquipeProjet({
           <>
             <Membres projet={projet} equipe={equipe} permis={permis} />
             <Cases projet={projet} equipe={equipe} permis={permis} />
+            <SectionRotationEquipe projet={projet} equipe={equipe} permis={permis} />
             {permis && <ActionsEquipe projet={projet} equipe={equipe} onSupprimee={onFermer} />}
           </>
         )}
@@ -1349,7 +1351,7 @@ function Cases({ projet, equipe, permis }: { projet: Projet; equipe: EquipeProje
         )
       }
     >
-      <p className="m-0 text-xs text-neutral-500">{t("heritage")}</p>
+      <p className="m-0 text-xs text-neutral-500">{t("feuillesUniquementAide")}</p>
       {equipe.cases.length === 0 ? (
         <p className="m-0 text-sm text-neutral-500">{t("aucuneCase")}</p>
       ) : (
@@ -1377,7 +1379,14 @@ function Cases({ projet, equipe, permis }: { projet: Projet; equipe: EquipeProje
       )}
       {choix !== null && (
         <div className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 p-3">
-          <SelecteurPerimetre projetId={projet.id} valeur={choix} onChange={setChoix} unique />
+          <SelecteurPerimetre
+            projetId={projet.id}
+            valeur={choix}
+            onChange={setChoix}
+            unique
+            feuillesUniquement
+            exclureEtudes
+          />
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => setChoix(null)}>
               {t("annuler")}
@@ -1387,6 +1396,162 @@ function Cases({ projet, equipe, permis }: { projet: Projet; equipe: EquipeProje
               {t("affecter")}
             </Button>
           </div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function SectionRotationEquipe({
+  projet,
+  equipe,
+  permis,
+}: {
+  projet: Projet;
+  equipe: EquipeProjet;
+  permis: boolean;
+}) {
+  const t = useTranslations("equipes.rotation");
+  const cache = useQueryClient();
+  const requete = useQuery({
+    queryKey: ["calendrier", "rotation", projet.id, equipe.id],
+    queryFn: ({ signal }) => lireRotationEquipe(projet.id, equipe.id, signal),
+  });
+
+  const [brouillon, setBrouillon] = useState<{
+    actif: boolean;
+    posteTravail: string;
+    heureDebut: string;
+    heureFin: string;
+    joursOn: number;
+    joursOff: number;
+    dateReference: string;
+  } | null>(null);
+
+  const donnees = brouillon ?? (requete.data
+    ? {
+        actif: requete.data.actif,
+        posteTravail: requete.data.posteTravail,
+        heureDebut: requete.data.heureDebut,
+        heureFin: requete.data.heureFin,
+        joursOn: requete.data.joursOn,
+        joursOff: requete.data.joursOff,
+        dateReference: requete.data.dateReference ?? "",
+      }
+    : null);
+
+  const enregistrement = useMutation({
+    mutationFn: () =>
+      modifierRotationEquipe(projet.id, equipe.id, {
+        actif: donnees?.actif ?? false,
+        posteTravail: donnees?.posteTravail ?? "JOUR",
+        heureDebut: donnees?.heureDebut ?? "07:30",
+        heureFin: donnees?.heureFin ?? "17:00",
+        chevaucheMinuit: Boolean(donnees && donnees.heureFin < donnees.heureDebut),
+        joursOn: donnees?.joursOn ?? 5,
+        joursOff: donnees?.joursOff ?? 2,
+        dateReference: donnees?.dateReference || null,
+      }),
+    onSuccess: async () => {
+      setBrouillon(null);
+      toast.success(t("succes"));
+      await cache.invalidateQueries({ queryKey: ["calendrier", "rotation", projet.id, equipe.id] });
+    },
+    onError: (e) => toast.error(messageErreur(e, t("erreur"))),
+  });
+
+  if (!donnees) return null;
+
+  const maj = (partiel: Partial<typeof donnees>) =>
+    setBrouillon({ ...donnees, ...partiel });
+
+  return (
+    <Section titre={t("titre")}>
+      <p className="m-0 text-xs text-neutral-500">{t("description")}</p>
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
+        <Checkbox
+          checked={donnees.actif}
+          onCheckedChange={(c) => maj({ actif: c === true })}
+          disabled={!permis}
+        />
+        <span>{t("activer")}</span>
+      </label>
+      {donnees.actif && (
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+          <div className="flex flex-col gap-1">
+            <Label>{t("poste")}</Label>
+            <Input
+              value={donnees.posteTravail}
+              onChange={(e) => maj({ posteTravail: e.target.value })}
+              disabled={!permis}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>{t("dateReference")}</Label>
+            <SelecteurDate
+              valeur={donnees.dateReference}
+              onChange={(v) => maj({ dateReference: v ?? "" })}
+              disabled={!permis}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>{t("heureDebut")}</Label>
+            <Input
+              type="time"
+              value={donnees.heureDebut}
+              onChange={(e) => maj({ heureDebut: e.target.value })}
+              disabled={!permis}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>{t("heureFin")}</Label>
+            <Input
+              type="time"
+              value={donnees.heureFin}
+              onChange={(e) => maj({ heureFin: e.target.value })}
+              disabled={!permis}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>{t("joursOn")}</Label>
+            <Input
+              type="number"
+              min={1}
+              max={90}
+              value={donnees.joursOn}
+              onChange={(e) => maj({ joursOn: Math.max(1, Number(e.target.value) || 1) })}
+              disabled={!permis}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>{t("joursOff")}</Label>
+            <Input
+              type="number"
+              min={0}
+              max={90}
+              value={donnees.joursOff}
+              onChange={(e) => maj({ joursOff: Math.max(0, Number(e.target.value) || 0) })}
+              disabled={!permis}
+            />
+          </div>
+        </div>
+      )}
+      {donnees.actif && donnees.heureFin < donnees.heureDebut && (
+        <Badge variante="information">{t("posteNuit")}</Badge>
+      )}
+      {permis && brouillon && (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => setBrouillon(null)}>
+            {t("annuler")}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => enregistrement.mutate()}
+            disabled={enregistrement.isPending}
+          >
+            {enregistrement.isPending && <LoaderCircle className="animate-spin" />}
+            {t("enregistrer")}
+          </Button>
         </div>
       )}
     </Section>

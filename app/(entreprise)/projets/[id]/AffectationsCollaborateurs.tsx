@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { HardHat, LoaderCircle, Pencil, Repeat, Trash2, UserPlus } from "lucide-react";
+import { LoaderCircle, Pencil, Repeat, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -229,27 +229,15 @@ export function AffectationsCollaborateurs({
           messageVide={t("vide")}
           exporter={exporter}
           actions={
-            <span className="flex flex-wrap gap-2">
-              <BoutonPermis
-                size="sm"
-                variant="outline"
-                permis={peutAffecter}
-                permission={PERMISSIONS.AFFECTER_MEMBRES}
-                onClick={() => setFenetre({ type: "chefChantier" })}
-              >
-                <HardHat />
-                {t("changerChefChantier")}
-              </BoutonPermis>
-              <BoutonPermis
-                size="sm"
-                permis={peutAffecter}
-                permission={PERMISSIONS.AFFECTER_MEMBRES}
-                onClick={() => setFenetre({ type: "affecter" })}
-              >
-                <UserPlus />
-                {t("affecter")}
-              </BoutonPermis>
-            </span>
+            <BoutonPermis
+              size="sm"
+              permis={peutAffecter}
+              permission={PERMISSIONS.AFFECTER_MEMBRES}
+              onClick={() => setFenetre({ type: "affecter" })}
+            >
+              <UserPlus />
+              {t("affecter")}
+            </BoutonPermis>
           }
         />
       )}
@@ -345,7 +333,6 @@ export function TiroirAffectationCollaborateur({
   const dejaAffectes = useQuery({
     queryKey: cleAffectationsCollaborateurs(projet.id),
     queryFn: ({ signal }) => listerAffectationsCollaborateurs(projet.id, signal),
-    enabled: affectation === null,
   });
   const roles = useRolesProjet();
 
@@ -360,6 +347,35 @@ export function TiroirAffectationCollaborateur({
   const rolesProposes = (roles.data ?? []).filter(
     (r) => r.code.toUpperCase() !== ROLE_CHEF_PROJET || peutDesignerChefProjet(projet, droits),
   );
+
+  // Point 20 : plusieurs chefs de chantier possibles, mais périmètres strictement exclusifs.
+  const estCc = role.toUpperCase() === ROLE_CHEF_CHANTIER;
+  const autresCc = useMemo(
+    () =>
+      (dejaAffectes.data ?? []).filter(
+        (a) =>
+          !a.dateFin &&
+          a.estActif &&
+          a.roleProjet.toUpperCase() === ROLE_CHEF_CHANTIER &&
+          a.id !== affectation?.id,
+      ),
+    [dejaAffectes.data, affectation?.id],
+  );
+  const autreCcToutProjet = useMemo(
+    () => autresCc.find((a) => a.perimetres.length === 0) ?? null,
+    [autresCc],
+  );
+  const occupationsCc = useMemo<Record<string, string> | undefined>(() => {
+    if (!estCc || autresCc.length === 0) return undefined;
+    const map: Record<string, string> = {};
+    for (const cc of autresCc) {
+      for (const p of cc.perimetres) {
+        map[p.id] = cc.utilisateur.nomComplet;
+      }
+    }
+    return map;
+  }, [estCc, autresCc]);
+  const perimetreObligatoireCc = estCc && autresCc.length > 0;
 
   const ecriture = useMutation({
     mutationFn: () =>
@@ -399,7 +415,12 @@ export function TiroirAffectationCollaborateur({
       description={t("sousTitre")}
       onValider={() => ecriture.mutate()}
       enCours={ecriture.isPending}
-      desactiverValidation={(!affectation && !utilisateurId) || !role}
+      desactiverValidation={
+        (!affectation && !utilisateurId) ||
+        !role ||
+        (perimetreObligatoireCc && perimetres.length === 0) ||
+        (estCc && Boolean(autreCcToutProjet))
+      }
       libelleAnnuler={t("annuler")}
       libelleValider={affectation ? t("enregistrer") : t("affecter")}
     >
@@ -441,8 +462,25 @@ export function TiroirAffectationCollaborateur({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-neutral-700">{t("champPerimetre")}</span>
+            {estCc && (
+              <Alert variant="information">
+                <AlertDescription>{t("aideMultiCc")}</AlertDescription>
+              </Alert>
+            )}
+            {estCc && autreCcToutProjet && (
+              <Alert variant="avertissement">
+                <AlertDescription>
+                  {t("alerteCcToutLeProjet", { nom: autreCcToutProjet.utilisateur.nomComplet })}
+                </AlertDescription>
+              </Alert>
+            )}
             {projet.decoupageCree ? (
-              <SelecteurPerimetre projetId={projet.id} valeur={perimetres} onChange={setPerimetres} />
+              <SelecteurPerimetre
+                projetId={projet.id}
+                valeur={perimetres}
+                onChange={setPerimetres}
+                occupationsParElementId={occupationsCc}
+              />
             ) : (
               <span className="text-sm text-neutral-500">{t("sansArbre")}</span>
             )}

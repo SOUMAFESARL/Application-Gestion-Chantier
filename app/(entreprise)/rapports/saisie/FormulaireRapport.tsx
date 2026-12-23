@@ -10,11 +10,14 @@ import {
   CloudOff,
   CloudUpload,
   LoaderCircle,
+  Lock,
   NotebookPen,
   Save,
   Send,
+  ShieldAlert,
   Undo2,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -22,6 +25,7 @@ import { useForm, useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -543,17 +547,73 @@ export function FormulaireRapport({
     };
   };
 
+  const verrouEtudes = preparation.verrouEtudes;
+  const bloqueGlobalEtudes = Boolean(verrouEtudes?.bloqueGlobal);
+  const nbElementsBloquesEtudes = verrouEtudes?.elementsBloquesIds.length ?? 0;
+
   return (
     <Form {...formulaire} preRempli={!depart.restauree}>
       <form
         noValidate
         onSubmit={(evenement) => {
           evenement.preventDefault();
+          if (bloqueGlobalEtudes) return;
           void demanderSoumission();
         }}
         className="flex flex-col gap-4"
       >
         {entete}
+
+        {verrouEtudes?.demarreSousDerogation && (
+          <Alert variant="avertissement">
+            <ShieldAlert className="size-4" aria-hidden="true" />
+            <AlertTitle className="flex flex-wrap items-center gap-2">
+              <Badge variante="avertissement">{t("etudesVerrou.badgeDerogation")}</Badge>
+            </AlertTitle>
+            <AlertDescription>{t("etudesVerrou.derogationDescription")}</AlertDescription>
+          </Alert>
+        )}
+
+        {bloqueGlobalEtudes && verrouEtudes && (
+          <Alert variant="erreur">
+            <Lock className="size-4" aria-hidden="true" />
+            <AlertTitle>{t("etudesVerrou.titreGlobal")}</AlertTitle>
+            <AlertDescription className="flex flex-col gap-2">
+              <span>
+                {t("etudesVerrou.descriptionGlobal", {
+                  references: verrouEtudes.dossiersBloquants.map((d) => d.reference).join(", "),
+                })}
+              </span>
+              <Link
+                href={`/projets/${projet.id}/etudes-dqe`}
+                className="font-medium underline underline-offset-2"
+              >
+                {t("etudesVerrou.ouvrirEtudes")}
+              </Link>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {!bloqueGlobalEtudes && nbElementsBloquesEtudes > 0 && verrouEtudes && (
+          <Alert variant="avertissement">
+            <Lock className="size-4" aria-hidden="true" />
+            <AlertTitle>{t("etudesVerrou.titreCible")}</AlertTitle>
+            <AlertDescription className="flex flex-col gap-2">
+              <span>
+                {t("etudesVerrou.descriptionCible", {
+                  nombre: nbElementsBloquesEtudes,
+                  references: verrouEtudes.dossiersBloquants.map((d) => d.reference).join(", "),
+                })}
+              </span>
+              <Link
+                href={`/projets/${projet.id}/etudes-dqe`}
+                className="font-medium underline underline-offset-2"
+              >
+                {t("etudesVerrou.ouvrirEtudes")}
+              </Link>
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div
           data-barre-collante
@@ -766,7 +826,7 @@ export function FormulaireRapport({
                 variant="outline"
                 size="lg"
                 onClick={() => void enregistrerManuellement()}
-                disabled={enregistrementEnCours || soumission.isPending}
+                disabled={enregistrementEnCours || soumission.isPending || bloqueGlobalEtudes}
               >
                 {enregistrementEnCours ? (
                   <LoaderCircle className="animate-spin" aria-hidden="true" />
@@ -775,7 +835,7 @@ export function FormulaireRapport({
                 )}
                 {t("enregistrer")}
               </Button>
-              <Button type="submit" size="lg" disabled={soumission.isPending}>
+              <Button type="submit" size="lg" disabled={soumission.isPending || bloqueGlobalEtudes}>
                 <Send aria-hidden="true" />
                 {t("soumettre")}
               </Button>

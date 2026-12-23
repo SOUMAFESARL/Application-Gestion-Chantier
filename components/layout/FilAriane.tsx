@@ -79,6 +79,7 @@ const ONGLETS_FIL: Record<string, string> = {
   "/decoupage": "projetDecoupage",
   "/avancement": "projetAvancement",
   "/equipes": "projetEquipes",
+  "/calendrier": "projetCalendrier",
   "/avenants": "projetAvenants",
   "/configuration": "projetConfiguration",
   "/planning": "planning",

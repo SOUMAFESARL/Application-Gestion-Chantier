@@ -112,12 +112,12 @@ export function horairesIdentiques(a: HorairesSemaine, b: HorairesSemaine): bool
 
 const FORMAT_HEURE_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Vrai si la plage horaire est au format `HH:MM` et que la fin est strictement postérieure au début. */
+/** Vrai si la plage horaire est au format `HH:MM` (horaires de nuit autorisés, début ≠ fin). */
 export function plageHoraireValide(plage: PlageHoraire): boolean {
   if (!FORMAT_HEURE_RE.test(plage.debut) || !FORMAT_HEURE_RE.test(plage.fin)) {
     return false;
   }
-  return plage.fin > plage.debut;
+  return plage.fin !== plage.debut;
 }
 
 /** Retourne le premier jour ouvré dont les horaires sont invalides, ou `null` si tout est valide. */

@@ -399,6 +399,7 @@ export interface RapportJournalier extends EntreeJournal {
   passationSortante: string;
   motifConflitEquipes: string;
   arbitrageConflit: ArbitrageConflitRapport | null;
+  demarreSousDerogation?: boolean;
 }
 
 /* ------------------------------------------------------------------ *
@@ -578,6 +579,8 @@ export interface MateriauDisponible {
   categorie?: string;
   unite: string;
   stockDebut: number;
+  stockEnAttenteReception?: number;
+  enAttenteValidationReception?: boolean;
   seuilAlerte: number;
 }
 
@@ -766,6 +769,22 @@ export interface ProjetSaisie {
   redacteur: string;
 }
 
+export interface VerrouEtudesJournal {
+  estMarchePublic: boolean;
+  bloqueGlobal: boolean;
+  elementsBloquesIds: string[];
+  dossiersBloquants: {
+    id: string;
+    reference: string;
+    titre: string;
+    statut: string;
+    etapeCourante: string;
+    porteeVerrou: "GLOBALE" | "CIBLEE";
+    elementsBloquesIds: string[];
+  }[];
+  demarreSousDerogation: boolean;
+}
+
 export interface PreparationSaisie {
   aujourdhui: string;
   poste: PosteJournal;
@@ -792,6 +811,7 @@ export interface PreparationSaisie {
   reprises: ReprisesRapport;
   conflitsEquipes: ConflitEquipeDetecte[];
   peutArbitrerConflits: boolean;
+  verrouEtudes?: VerrouEtudesJournal;
   rapport: RapportExistant | null;
 }
 

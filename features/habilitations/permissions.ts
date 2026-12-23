@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   VOIR_TOUT: "projets.voir_tout",
   VOIR_MONTANTS: "projets.voir_montants",
   DECOUPER: "projets.decouper",
+  POIDS_NUL_GERER: "projets.poids_nul_gerer",
   CHIFFRER: "projets.chiffrer",
   PLANIFIER: "projets.planifier",
   PROLONGER: "projets.prolonger",
@@ -29,6 +30,13 @@ export const PERMISSIONS = {
   CHANTIER_APPROUVER: "chantier.approuver",
   SYNTHESE_REDIGER: "chantier.synthese_rediger",
   SYNTHESE_APPROUVER: "chantier.synthese_approuver",
+  ETUDES_LIRE: "etudes.lire",
+  ETUDES_GERER: "etudes.gerer",
+  ETUDES_DEPOSER: "etudes.deposer",
+  ETUDES_VISER_NORMALISATION: "etudes.viser_normalisation",
+  ETUDES_VISER_MOE: "etudes.viser_moe",
+  ETUDES_ENREGISTRER_VISA_TIERS: "etudes.enregistrer_visa_tiers",
+  ETUDES_DEROGER_VERROU: "etudes.deroger_verrou_travaux",
 } as const;
 
 export type CodePermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

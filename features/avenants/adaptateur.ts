@@ -21,7 +21,7 @@ interface ChargeAvenant {
   annees_accordees?: number;
   mois_accordes?: number;
   jours_accordes: number;
-  montant: number | null;
+  montant?: number | null;
   porte_sur: "PROJET" | "CASES";
   cases?: { id: string; libelle: string }[];
   document: { nom: string; type: string } | null;
@@ -66,6 +66,19 @@ function versChargeAvenant(saisie: SaisieAvenant): FormData {
 export async function listerAvenants(projetId: string, signal?: AbortSignal): Promise<Avenant[]> {
   const charge = await api.lire<ChargeAvenant[]>(`/projets/${projetId}/avenants/`, undefined, signal);
   return (Array.isArray(charge) ? charge : []).map(versAvenant);
+}
+
+/** Prochain code incrémental `AV-NN` calculé côté serveur pour ce projet. */
+export async function lireProchainNumeroAvenant(
+  projetId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const charge = await api.lire<{ prochain_numero: string }>(
+    `/projets/${projetId}/avenants/prochain-numero/`,
+    undefined,
+    signal,
+  );
+  return charge.prochain_numero;
 }
 
 export async function enregistrerAvenant(projetId: string, saisie: SaisieAvenant): Promise<Avenant> {

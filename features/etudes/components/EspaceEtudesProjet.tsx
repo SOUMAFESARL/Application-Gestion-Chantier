@@ -6,16 +6,20 @@ import {
   CircleAlert,
   Clock,
   ClipboardCheck,
+  ExternalLink,
   FileCheck2,
   FilePlus2,
   LoaderCircle,
+  Lock,
   Pencil,
   Plus,
   Search,
+  ShieldAlert,
   Trash2,
   Upload,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -33,8 +37,9 @@ import {
   TiroirFormulaire,
   type VarianteBadge,
 } from "@/components/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -64,31 +70,37 @@ import {
   filtrerCasesParNature,
 } from "@/features/decoupage/regles";
 import type { CaseArbre } from "@/features/decoupage/types";
+import { CLE_TOUTES_LISTES_DOCUMENTS_GED } from "@/features/ged/cles";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import { modifierProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 import { projetModifiable } from "@/features/projets/regles";
 import type { EtudeProjet, Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, formaterDate, formaterSaisieMontant } from "@/lib/format";
+import {
+  ABSENT,
+  formaterDate,
+  formaterMontant,
+  formaterSaisieMontant,
+  saisieEnCentimes,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
-  creerLivrableEtude,
-  deposerNouvelleRevision,
-  enregistrerDecisionVisa,
-  enregistrerLivrablesEtudesSimules,
-  etapeActiveCircuit,
-  indiceRevisionSuivant,
-  lireLivrablesEtudesSimules,
-  verdictGlobalLivrable,
-} from "../simulation";
+  accorderDerogationEtude,
+  creerDossierEtude,
+  deposerVersionEtude,
+  enregistrerVisaEtude,
+  listerDossiersEtudes,
+  supprimerDossierEtude,
+} from "../adaptateur";
+import { cleDossiersEtudes, cleVerrouEtudes } from "../cles";
 import {
   ETAPES_VISA,
+  type AvisVisaEtude,
+  type DossierEtude,
   type EtapeVisa,
-  type LivrableEtude,
-  type PorteeLivrable,
-  type VerdictVisa,
+  type PorteeVerrouEtude,
 } from "../types";
 
 const CLES_DISPONIBILITES = ["disponible", "partielle", "en_acquisition", "litige"] as const;
@@ -108,7 +120,7 @@ export interface PropsEspaceEtudesProjet {
   onCreerEtudeDecoupage: () => void;
 }
 
-function iconeVerdictVisa(verdict: VerdictVisa) {
+function iconeVerdictVisa(verdict: AvisVisaEtude | "EN_ATTENTE") {
   switch (verdict) {
     case "VSO":
       return { icone: CheckCircle2, ton: "succes" as VarianteBadge };
@@ -121,10 +133,30 @@ function iconeVerdictVisa(verdict: VerdictVisa) {
   }
 }
 
+function verdictPourEtape(dossier: DossierEtude, etape: EtapeVisa): AvisVisaEtude | "EN_ATTENTE" {
+  const numVersion = dossier.versionCourante?.numero ?? 0;
+  const visa = dossier.visas.find(
+    (v) => v.etape === etape && v.numeroVersion === numVersion,
+  );
+  return visa?.avis ?? "EN_ATTENTE";
+}
+
+function varianteStatutDossier(statut: DossierEtude["statut"]): VarianteBadge {
+  switch (statut) {
+    case "VALIDEE_BPE":
+    case "FOURNIE_MOA":
+      return "succes";
+    case "A_REPRENDRE":
+      return "erreur";
+    case "EN_COURS_VISAS":
+      return "avertissement";
+    default:
+      return "neutre";
+  }
+}
+
 function libelleCourtEtape(etape: EtapeVisa): string {
   switch (etape) {
-    case "BET":
-      return "BET";
     case "NORMALISATION":
       return "NORM";
     case "MOE":
@@ -136,7 +168,7 @@ function libelleCourtEtape(etape: EtapeVisa): string {
  * Espace Études & Visas d'un projet :
  * 1. Tâches d'études issues du découpage réel (`Element.nature = "ETUDE"`).
  * 2. Foncier, autorisations et études préalables enregistrés dans la fiche projet.
- * 3. Circuit de visas techniques (BET → Normalisation → MOE) simulé localement.
+ * 3. Circuit de visas techniques (BET → Normalisation → MOE) branché sur l'API réelle.
  */
 export function EspaceEtudesProjet({
   projet,
@@ -804,8 +836,20 @@ function ChampsFoncierEtAutorisations({
 }
 
 /* ------------------------------------------------------------------ *
- * 3. Circuit de Visas Techniques (`BET → Normalisation → MOE`, localStorage).
+ * 3. Circuit de Visas Techniques (`BET → Normalisation → MOE`, API réelle).
  * ------------------------------------------------------------------ */
+
+function extraireMessageErreurEtude(e: unknown, repli: string): string {
+  if (e instanceof ErreurApi) {
+    const champs = Object.values(e.erreursParChamp ?? {});
+    if (e.code === "validation" && champs.length > 0) {
+      return champs.join(" ");
+    }
+    return e.message || repli;
+  }
+  if (e instanceof Error && e.message) return e.message;
+  return repli;
+}
 
 function SectionCircuitVisas({
   projet,
@@ -817,34 +861,67 @@ function SectionCircuitVisas({
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
   const tDt = useTranslations("dataTable");
+  const queryClient = useQueryClient();
+  const { peutSurProjet, voitMontants } = useDroits();
 
-  const [livrables, setLivrables] = useState<LivrableEtude[]>(() =>
-    lireLivrablesEtudesSimules(projet.id),
-  );
+  const modifiable = projetModifiable(projet);
+  const peutCreer =
+    modifiable &&
+    (peutSurProjet(PERMISSIONS.ETUDES_GERER, projet) ||
+      peutSurProjet(PERMISSIONS.ETUDES_DEPOSER, projet));
+  const peutGerer = modifiable && peutSurProjet(PERMISSIONS.ETUDES_GERER, projet);
+
+  const requete = useQuery({
+    queryKey: cleDossiersEtudes(projet.id),
+    queryFn: ({ signal }) => listerDossiersEtudes(projet.id, signal),
+  });
+
   const [recherche, setRecherche] = useState("");
   const [depotOuvert, setDepotOuvert] = useState(false);
-  const [livrableExamineId, setLivrableExamineId] = useState<string | null>(null);
-  const [livrableASupprimer, setLivrableASupprimer] = useState<LivrableEtude | null>(null);
+  const [dossierExamineId, setDossierExamineId] = useState<string | null>(null);
+  const [dossierASupprimer, setDossierASupprimer] = useState<DossierEtude | null>(null);
 
-  function sauvegarder(suivants: LivrableEtude[]) {
-    setLivrables(suivants);
-    enregistrerLivrablesEtudesSimules(projet.id, suivants);
-  }
+  const invalidationComplete = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: cleDossiersEtudes(projet.id) }),
+      queryClient.invalidateQueries({ queryKey: cleVerrouEtudes(projet.id) }),
+      queryClient.invalidateQueries({ queryKey: cleArbre(projet.id) }),
+      queryClient.invalidateQueries({ queryKey: CLE_TOUTES_LISTES_DOCUMENTS_GED }),
+    ]);
+  };
 
-  const livrablesFiltres = useMemo(() => {
+  const suppression = useMutation({
+    mutationFn: (id: string) => supprimerDossierEtude(projet.id, id),
+    onSuccess: async (_res, id) => {
+      if (dossierExamineId === id) setDossierExamineId(null);
+      if (dossierASupprimer) {
+        toast.success(t("suppression.succes", { code: dossierASupprimer.reference }));
+      }
+      setDossierASupprimer(null);
+      await invalidationComplete();
+    },
+    onError: (e) => {
+      toast.error(extraireMessageErreurEtude(e, t("erreurs.generique")));
+      setDossierASupprimer(null);
+    },
+  });
+
+  const dossiers = useMemo(() => requete.data ?? [], [requete.data]);
+
+  const dossiersFiltres = useMemo(() => {
     const q = recherche.trim().toLowerCase();
-    if (!q) return livrables;
-    return livrables.filter(
+    if (!q) return dossiers;
+    return dossiers.filter(
       (item) =>
-        item.code.toLowerCase().includes(q) ||
+        item.reference.toLowerCase().includes(q) ||
         item.titre.toLowerCase().includes(q) ||
-        (item.elementLibelle?.toLowerCase().includes(q) ?? false),
+        item.elements.some((el) => el.libelle.toLowerCase().includes(q)),
     );
-  }, [livrables, recherche]);
+  }, [dossiers, recherche]);
 
-  const livrableExamine = useMemo(
-    () => livrables.find((item) => item.id === livrableExamineId) ?? null,
-    [livrables, livrableExamineId],
+  const dossierExamine = useMemo(
+    () => dossiers.find((item) => item.id === dossierExamineId) ?? null,
+    [dossiers, dossierExamineId],
   );
 
   return (
@@ -854,269 +931,308 @@ function SectionCircuitVisas({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        <Button type="button" size="sm" onClick={() => setDepotOuvert(true)}>
-          <FilePlus2 className="size-4" aria-hidden="true" />
-          {t("deposer")}
-        </Button>
+        {peutCreer && (
+          <Button type="button" size="sm" onClick={() => setDepotOuvert(true)}>
+            <FilePlus2 className="size-4" aria-hidden="true" />
+            {t("deposer")}
+          </Button>
+        )}
       </div>
 
-      <Alert variant="information">
-        <CircleAlert className="size-4" aria-hidden="true" />
-        <AlertDescription>{t("bandeauSimulation")}</AlertDescription>
-      </Alert>
-
-      {livrables.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-60 flex-1 max-w-sm">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
-              aria-hidden="true"
-            />
-            <Input
-              value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
-              placeholder={t("filtreRecherchePlaceholder")}
-              className="pl-9"
-            />
-          </div>
-          {recherche.trim() !== "" && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
-              {tDt("reinitialiserFiltres")}
-            </Button>
-          )}
-        </div>
+      {projet.natureProjet === "PUBLIC" && (
+        <Alert variant="avertissement">
+          <Lock className="size-4" aria-hidden="true" />
+          <AlertDescription>{t("bandeauMarchePublic")}</AlertDescription>
+        </Alert>
       )}
 
-      {livrablesFiltres.length === 0 ? (
-        <EtatVide titre={t("videTitre")} description={t("videAide")} />
-      ) : (
+      {requete.isPending && <EtatChargement />}
+      {requete.isError && <EtatErreur onReessayer={() => void requete.refetch()} />}
+
+      {!requete.isPending && !requete.isError && (
         <>
-          <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
-            <Table className="w-full min-w-[820px] table-fixed">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[120px]">
-                    <TexteTronque texte={t("colonnes.code")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[260px]">
-                    <TexteTronque texte={t("colonnes.titre")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[64px]">
-                    <TexteTronque texte={t("colonnes.indice")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[74px]">
-                    <TexteTronque texte={t("colonnes.bet")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[96px]">
-                    <TexteTronque texte={t("colonnes.normalisation")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[74px]">
-                    <TexteTronque texte={t("colonnes.moe")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[74px]">
-                    <TexteTronque texte={t("colonnes.statut")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[92px] text-right">
-                    <TexteTronque texte={t("colonnes.actions")} variante="colonne" />
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {livrablesFiltres.map((item) => {
-                  const globalVerdict = verdictGlobalLivrable(item);
-                  const globalCfg = iconeVerdictVisa(globalVerdict);
-                  return (
-                    <TableRow
-                      key={item.id}
-                      onClick={() => setLivrableExamineId(item.id)}
-                      className="cursor-pointer transition-colors"
-                    >
-                      <TableCell className="overflow-hidden font-mono text-xs">
-                        <TexteTronque texte={item.code} />
-                      </TableCell>
-                      <TableCell className="overflow-hidden">
-                        <div className="flex flex-col gap-0.5">
-                          <TexteTronque texte={item.titre} />
-                          <span className="truncate text-xs text-neutral-500">
-                            {item.portee === "CIBLE" && item.elementLibelle
-                              ? item.elementLibelle
-                              : t(`portees.${item.portee}`)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variante="neutre">{item.revisionCourante}</Badge>
-                      </TableCell>
-                      {ETAPES_VISA.map((etape) => {
-                        const verdict = item.circuit[etape].verdict;
-                        const cfg = iconeVerdictVisa(verdict);
-                        return (
-                          <TableCell key={etape}>
+          {dossiers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-60 max-w-sm flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={recherche}
+                  onChange={(e) => setRecherche(e.target.value)}
+                  placeholder={t("filtreRecherchePlaceholder")}
+                  className="pl-9"
+                />
+              </div>
+              {recherche.trim() !== "" && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setRecherche("")}>
+                  {tDt("reinitialiserFiltres")}
+                </Button>
+              )}
+            </div>
+          )}
+
+          {dossiersFiltres.length === 0 ? (
+            <EtatVide titre={t("videTitre")} description={t("videAide")} />
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
+                <Table className="w-full min-w-[860px] table-fixed">
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-[108px]">
+                        <TexteTronque texte={t("colonnes.code")} variante="colonne" />
+                      </TableHead>
+                      <TableHead className="w-[240px]">
+                        <TexteTronque texte={t("colonnes.titre")} variante="colonne" />
+                      </TableHead>
+                      <TableHead className="w-[62px]">
+                        <TexteTronque texte={t("colonnes.indice")} variante="colonne" />
+                      </TableHead>
+                      <TableHead className="w-[96px]">
+                        <TexteTronque texte={t("colonnes.normalisation")} variante="colonne" />
+                      </TableHead>
+                      <TableHead className="w-[74px]">
+                        <TexteTronque texte={t("colonnes.moe")} variante="colonne" />
+                      </TableHead>
+                      <TableHead className="w-[138px]">
+                        <TexteTronque texte={t("colonnes.statut")} variante="colonne" />
+                      </TableHead>
+                      {voitMontants && (
+                        <TableHead className="w-[116px] text-right">
+                          <TexteTronque texte={t("colonnes.honoraires")} variante="colonne" />
+                        </TableHead>
+                      )}
+                      <TableHead className="w-[96px] text-right">
+                        <TexteTronque texte={t("colonnes.actions")} variante="colonne" />
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dossiersFiltres.map((item) => {
+                      const vNorm = verdictPourEtape(item, "NORMALISATION");
+                      const vMoe = verdictPourEtape(item, "MOE");
+                      const cfgNorm = iconeVerdictVisa(vNorm);
+                      const cfgMoe = iconeVerdictVisa(vMoe);
+                      return (
+                        <TableRow
+                          key={item.id}
+                          onClick={() => setDossierExamineId(item.id)}
+                          className="cursor-pointer transition-colors"
+                        >
+                          <TableCell className="overflow-hidden font-mono text-xs">
+                            <TexteTronque texte={item.reference} />
+                          </TableCell>
+                          <TableCell className="overflow-hidden">
+                            <div className="flex flex-col gap-0.5">
+                              <TexteTronque texte={item.titre} />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate text-xs text-neutral-500">
+                                  {item.porteeVerrou === "CIBLEE" && item.elements.length > 0
+                                    ? item.elements.map((e) => e.libelle).join(", ")
+                                    : t(`portees.${item.porteeVerrou}`)}
+                                </span>
+                                {item.demarreSousDerogation && (
+                                  <Badge variante="avertissement">
+                                    {t("badges.sousDerogation")}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variante="neutre">
+                              {item.versionCourante ? `v${item.versionCourante.numero}` : ABSENT}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
                             <IconeStatutTableau
-                              icone={cfg.icone}
-                              ton={cfg.ton}
-                              libelle={`${t(`etapes.${etape}`)} : ${t(`verdicts.${verdict}`)}`}
+                              icone={cfgNorm.icone}
+                              ton={cfgNorm.ton}
+                              libelle={`${t("etapes.NORMALISATION")} : ${t(`verdicts.${vNorm}`)}`}
                             />
                           </TableCell>
-                        );
-                      })}
-                      <TableCell>
-                        <IconeStatutTableau
-                          icone={globalCfg.icone}
-                          ton={globalCfg.ton}
-                          libelle={t(`verdicts.${globalVerdict}`)}
-                        />
-                      </TableCell>
-                      <TableCell
-                        className="text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <GroupeActionsTableau
-                          actions={[
-                            {
-                              id: "examiner",
-                              icone: <ClipboardCheck />,
-                              libelle: t("actions.examiner"),
-                              onClick: () => setLivrableExamineId(item.id),
-                            },
-                            {
-                              id: "supprimer",
-                              icone: <Trash2 />,
-                              libelle: t("actions.supprimer"),
-                              ton: "erreur",
-                              onClick: () => setLivrableASupprimer(item),
-                            },
-                          ]}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex flex-col gap-2.5 md:hidden">
-            {livrablesFiltres.map((item) => {
-              const globalVerdict = verdictGlobalLivrable(item);
-              const globalCfg = iconeVerdictVisa(globalVerdict);
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => setLivrableExamineId(item.id)}
-                  className="flex cursor-pointer flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-xs text-neutral-500">
-                        <span className="font-mono">{item.code}</span>
-                        <Badge variante="neutre">{item.revisionCourante}</Badge>
-                      </div>
-                      <p className="m-0 mt-0.5 font-medium text-neutral-900">{item.titre}</p>
-                    </div>
-                    <IconeStatutTableau
-                      icone={globalCfg.icone}
-                      ton={globalCfg.ton}
-                      libelle={t(`verdicts.${globalVerdict}`)}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2">
-                    <div className="flex items-center gap-2">
-                      {ETAPES_VISA.map((etape) => {
-                        const verdict = item.circuit[etape].verdict;
-                        const cfg = iconeVerdictVisa(verdict);
-                        return (
-                          <div key={etape} className="flex items-center gap-1 text-xs text-neutral-600">
-                            <span>{libelleCourtEtape(etape)}</span>
+                          <TableCell>
                             <IconeStatutTableau
-                              icone={cfg.icone}
-                              ton={cfg.ton}
-                              libelle={t(`verdicts.${verdict}`)}
+                              icone={cfgMoe.icone}
+                              ton={cfgMoe.ton}
+                              libelle={`${t("etapes.MOE")} : ${t(`verdicts.${vMoe}`)}`}
                             />
-                          </div>
-                        );
-                      })}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variante={varianteStatutDossier(item.statut)}>
+                              {t(`statuts.${item.statut}`)}
+                            </Badge>
+                          </TableCell>
+                          {voitMontants && (
+                            <TableCell className="text-right tabular-nums text-xs">
+                              {item.coutPrestataireCentimes !== null
+                                ? formaterMontant(item.coutPrestataireCentimes)
+                                : ABSENT}
+                            </TableCell>
+                          )}
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <GroupeActionsTableau
+                              actions={[
+                                {
+                                  id: "examiner",
+                                  icone: <ClipboardCheck />,
+                                  libelle: t("actions.examiner"),
+                                  onClick: () => setDossierExamineId(item.id),
+                                },
+                                ...(peutGerer
+                                  ? [
+                                      {
+                                        id: "supprimer",
+                                        icone: <Trash2 />,
+                                        libelle: t("actions.supprimer"),
+                                        ton: "erreur" as const,
+                                        onClick: () => setDossierASupprimer(item),
+                                      },
+                                    ]
+                                  : []),
+                              ]}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="flex flex-col gap-2.5 md:hidden">
+                {dossiersFiltres.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => setDossierExamineId(item.id)}
+                    className="flex cursor-pointer flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                          <span className="font-mono">{item.reference}</span>
+                          <Badge variante="neutre">
+                            {item.versionCourante ? `v${item.versionCourante.numero}` : ABSENT}
+                          </Badge>
+                        </div>
+                        <p className="m-0 mt-0.5 font-medium text-neutral-900">{item.titre}</p>
+                      </div>
+                      <Badge variante={varianteStatutDossier(item.statut)}>
+                        {t(`statuts.${item.statut}`)}
+                      </Badge>
                     </div>
-                    <div onClick={(e) => e.stopPropagation()}>
-                      <BoutonActionTableau
-                        icone={<Trash2 />}
-                        libelle={t("actions.supprimer")}
-                        ton="erreur"
-                        onClick={() => setLivrableASupprimer(item)}
-                      />
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2">
+                      <div className="flex items-center gap-2">
+                        {ETAPES_VISA.map((etape) => {
+                          const v = verdictPourEtape(item, etape);
+                          const cfg = iconeVerdictVisa(v);
+                          return (
+                            <div key={etape} className="flex items-center gap-1 text-xs text-neutral-600">
+                              <span>{libelleCourtEtape(etape)}</span>
+                              <IconeStatutTableau
+                                icone={cfg.icone}
+                                ton={cfg.ton}
+                                libelle={t(`verdicts.${v}`)}
+                              />
+                            </div>
+                          );
+                        })}
+                        {item.demarreSousDerogation && (
+                          <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
+                        )}
+                      </div>
+                      {peutGerer && (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <BoutonActionTableau
+                            icone={<Trash2 />}
+                            libelle={t("actions.supprimer")}
+                            ton="erreur"
+                            onClick={() => setDossierASupprimer(item)}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
 
-      <TiroirDepotLivrable
+      <TiroirCreationDossier
         ouverte={depotOuvert}
+        projet={projet}
         elementsCiblables={elementsCiblables}
         onFermer={() => setDepotOuvert(false)}
-        onCreer={(livrable) => {
-          sauvegarder([livrable, ...livrables]);
+        onCree={async (dossier) => {
           setDepotOuvert(false);
-          toast.success(t("depot.succes", { code: livrable.code }));
+          toast.success(t("depot.succes", { code: dossier.reference }));
+          await invalidationComplete();
         }}
       />
 
-      {livrableExamine && (
-        <TiroirExamenVisa
-          livrable={livrableExamine}
-          onFermer={() => setLivrableExamineId(null)}
-          onMettreAJour={(maj) =>
-            sauvegarder(livrables.map((item) => (item.id === maj.id ? maj : item)))
-          }
+      {dossierExamine && (
+        <TiroirExamenDossier
+          projet={projet}
+          dossier={dossierExamine}
+          modifiable={modifiable}
+          onFermer={() => setDossierExamineId(null)}
+          onMaj={invalidationComplete}
         />
       )}
 
       <DialogueConfirmation
-        ouvert={livrableASupprimer !== null}
-        onFermer={() => setLivrableASupprimer(null)}
+        ouvert={dossierASupprimer !== null}
+        onFermer={() => setDossierASupprimer(null)}
         titre={
-          livrableASupprimer
-            ? t("suppression.titre", { code: livrableASupprimer.code })
+          dossierASupprimer
+            ? t("suppression.titre", { code: dossierASupprimer.reference })
             : ""
         }
         description={t("suppression.description")}
         libelleConfirmer={t("suppression.action")}
         libelleAnnuler={tGenerique("annuler")}
         variante="destructive"
+        enCours={suppression.isPending}
         onConfirmer={() => {
-          if (livrableASupprimer) {
-            sauvegarder(livrables.filter((item) => item.id !== livrableASupprimer.id));
-            toast.success(t("suppression.succes", { code: livrableASupprimer.code }));
-            if (livrableExamineId === livrableASupprimer.id) setLivrableExamineId(null);
-          }
-          setLivrableASupprimer(null);
+          if (dossierASupprimer) suppression.mutate(dossierASupprimer.id);
         }}
       />
     </section>
   );
 }
 
-function TiroirDepotLivrable({
+function TiroirCreationDossier({
   ouverte,
+  projet,
   elementsCiblables,
   onFermer,
-  onCreer,
+  onCree,
 }: {
   ouverte: boolean;
+  projet: Projet;
   elementsCiblables: CaseArbre[];
   onFermer: () => void;
-  onCreer: (livrable: LivrableEtude) => void;
+  onCree: (dossier: DossierEtude) => Promise<void>;
 }) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
-  const [code, setCode] = useState("");
+  const { voitMontants } = useDroits();
+
+  const [reference, setReference] = useState("");
   const [titre, setTitre] = useState("");
-  const [portee, setPortee] = useState<PorteeLivrable>("GLOBAL");
+  const [portee, setPortee] = useState<PorteeVerrouEtude>("CIBLEE");
   const [elementId, setElementId] = useState("");
-  const [nomFichier, setNomFichier] = useState("");
+  const [fournieParMoa, setFournieParMoa] = useState(false);
+  const [honoraires, setHonoraires] = useState("");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [justificatifMoa, setJustificatifMoa] = useState<File | null>(null);
   const [commentaire, setCommentaire] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -1129,37 +1245,52 @@ function TiroirDepotLivrable({
     [elementsCiblables],
   );
 
+  const reinitialiser = () => {
+    setReference("");
+    setTitre("");
+    setPortee("CIBLEE");
+    setElementId("");
+    setFournieParMoa(false);
+    setHonoraires("");
+    setFichier(null);
+    setJustificatifMoa(null);
+    setCommentaire("");
+    setErreur(null);
+  };
+
+  const creation = useMutation({
+    mutationFn: () =>
+      creerDossierEtude(projet.id, {
+        reference,
+        titre,
+        porteeVerrou: portee,
+        elementsIds: elementId ? [elementId] : [],
+        fournieParMoa,
+        justificatifMoaFichier: justificatifMoa,
+        coutPrestataireCentimes:
+          voitMontants && honoraires.trim() !== "" ? saisieEnCentimes(honoraires) : null,
+        fichier,
+        commentaireDepot: commentaire,
+      }),
+    onSuccess: async (dossier) => {
+      reinitialiser();
+      await onCree(dossier);
+    },
+    onError: (e) => setErreur(extraireMessageErreurEtude(e, t("erreurs.generique"))),
+  });
+
   function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
-    if (!code.trim() || !titre.trim()) {
+    setErreur(null);
+    if (!titre.trim()) {
       setErreur(t("erreurs.champsRequis"));
       return;
     }
-    if (portee === "CIBLE" && !elementId) {
-      setErreur(t("erreurs.elementRequis"));
+    if (fournieParMoa && projet.natureProjet === "PUBLIC" && !justificatifMoa && !fichier) {
+      setErreur(t("erreurs.justificatifRequisPublic"));
       return;
     }
-    const elementCible = elementsCiblables.find((e) => e.id === elementId);
-    onCreer(
-      creerLivrableEtude({
-        code,
-        titre,
-        portee,
-        elementId: portee === "CIBLE" ? elementId : null,
-        elementLibelle: elementCible
-          ? `${elementCible.numero ? `${elementCible.numero} ` : ""}${elementCible.libelle}`
-          : null,
-        nomFichier,
-        commentaire,
-      }),
-    );
-    setCode("");
-    setTitre("");
-    setPortee("GLOBAL");
-    setElementId("");
-    setNomFichier("");
-    setCommentaire("");
-    setErreur(null);
+    creation.mutate();
   }
 
   return (
@@ -1167,7 +1298,8 @@ function TiroirDepotLivrable({
       ouverte={ouverte}
       onFermer={onFermer}
       taille="lg"
-      modifie={Boolean(code || titre || nomFichier || commentaire)}
+      modifie={Boolean(reference || titre || fichier || justificatifMoa || commentaire || honoraires)}
+      enCours={creation.isPending}
       titre={t("depot.titre")}
       description={t("depot.description")}
       onSubmit={soumettre}
@@ -1178,22 +1310,20 @@ function TiroirDepotLivrable({
         <div className="flex flex-col gap-1.5">
           <Label>{t("depot.code")}</Label>
           <Input
-            value={code}
+            value={reference}
             placeholder={t("depot.codePlaceholder")}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => setReference(e.target.value)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>{t("depot.portee")}</Label>
-          <Select value={portee} onValueChange={(v) => setPortee(v as PorteeLivrable)}>
+          <Select value={portee} onValueChange={(v) => setPortee(v as PorteeVerrouEtude)}>
             <SelectTrigger size="champ" largeur="pleine" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="GLOBAL">{t("portees.GLOBAL")}</SelectItem>
-              <SelectItem value="CIBLE" disabled={optionsElements.length === 0}>
-                {t("portees.CIBLE")}
-              </SelectItem>
+              <SelectItem value="CIBLEE">{t("portees.CIBLEE")}</SelectItem>
+              <SelectItem value="GLOBALE">{t("portees.GLOBALE")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1208,7 +1338,7 @@ function TiroirDepotLivrable({
         />
       </div>
 
-      {portee === "CIBLE" && (
+      {optionsElements.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <Label>{t("depot.elementLie")}</Label>
           <Combobox
@@ -1222,12 +1352,44 @@ function TiroirDepotLivrable({
         </div>
       )}
 
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-800">
+        <Checkbox
+          checked={fournieParMoa}
+          onCheckedChange={(c) => setFournieParMoa(c === true)}
+        />
+        <span>{t("depot.fournieParMoa")}</span>
+      </label>
+
+      {fournieParMoa && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("depot.justificatifMoa")}</Label>
+          <Input
+            type="file"
+            accept=".pdf,.dwg,.jpg,.jpeg,.png"
+            onChange={(e) => setJustificatifMoa(e.target.files?.[0] ?? null)}
+          />
+        </div>
+      )}
+
+      {voitMontants && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("depot.honoraires")}</Label>
+          <Input
+            value={honoraires}
+            inputMode="numeric"
+            className="tabular-nums"
+            placeholder={t("depot.honorairesPlaceholder")}
+            onChange={(e) => setHonoraires(formaterSaisieMontant(e.target.value))}
+          />
+        </div>
+      )}
+
       <div className="flex flex-col gap-1.5">
         <Label>{t("depot.fichier")}</Label>
         <Input
-          value={nomFichier}
-          placeholder={t("depot.fichierPlaceholder")}
-          onChange={(e) => setNomFichier(e.target.value)}
+          type="file"
+          accept=".pdf,.dwg"
+          onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
         />
       </div>
 
@@ -1250,61 +1412,134 @@ function TiroirDepotLivrable({
   );
 }
 
-function TiroirExamenVisa({
-  livrable,
+function TiroirExamenDossier({
+  projet,
+  dossier,
+  modifiable,
   onFermer,
-  onMettreAJour,
+  onMaj,
 }: {
-  livrable: LivrableEtude;
+  projet: Projet;
+  dossier: DossierEtude;
+  modifiable: boolean;
   onFermer: () => void;
-  onMettreAJour: (maj: LivrableEtude) => void;
+  onMaj: () => Promise<void>;
 }) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
-  const [etape, setEtape] = useState<EtapeVisa>(() => etapeActiveCircuit(livrable));
-  const [verdictChoisi, setVerdictChoisi] = useState<"VSO" | "VAO" | "REFUSE" | "">(() => {
-    const existant = livrable.circuit[etapeActiveCircuit(livrable)].verdict;
-    return existant === "EN_ATTENTE" ? "" : existant;
-  });
-  const [observation, setObservation] = useState(
-    () => livrable.circuit[etapeActiveCircuit(livrable)].observation,
-  );
-  const [nouveauFichier, setNouveauFichier] = useState("");
+  const { peutSurProjet } = useDroits();
+
+  const [avis, setAvis] = useState<AvisVisaEtude | "">("");
+  const [dateDecision, setDateDecision] = useState(() => new Date().toISOString().slice(0, 10));
+  const [commentaireVisa, setCommentaireVisa] = useState("");
+  const [justificatifVisa, setJustificatifVisa] = useState<File | null>(null);
+  const [nouveauFichier, setNouveauFichier] = useState<File | null>(null);
   const [noteRevision, setNoteRevision] = useState("");
+  const [motifDerogation, setMotifDerogation] = useState("");
+  const [accordMoaFichier, setAccordMoaFichier] = useState<File | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const prochainIndice = indiceRevisionSuivant(livrable.revisionCourante);
+  const etapeVisaActive: EtapeVisa | null =
+    dossier.statut === "EN_COURS_VISAS" &&
+    (dossier.etapeCourante === "NORMALISATION" || dossier.etapeCourante === "MOE")
+      ? dossier.etapeCourante
+      : null;
 
-  function selectionnerEtape(nouvelleEtape: EtapeVisa) {
-    setEtape(nouvelleEtape);
-    const v = livrable.circuit[nouvelleEtape].verdict;
-    setVerdictChoisi(v === "EN_ATTENTE" ? "" : v);
-    setObservation(livrable.circuit[nouvelleEtape].observation);
-    setErreur(null);
-  }
+  const peutViserEtape =
+    modifiable &&
+    etapeVisaActive !== null &&
+    ((etapeVisaActive === "NORMALISATION" &&
+      (peutSurProjet(PERMISSIONS.ETUDES_VISER_NORMALISATION, projet) ||
+        peutSurProjet(PERMISSIONS.ETUDES_ENREGISTRER_VISA_TIERS, projet))) ||
+      (etapeVisaActive === "MOE" &&
+        (peutSurProjet(PERMISSIONS.ETUDES_VISER_MOE, projet) ||
+          peutSurProjet(PERMISSIONS.ETUDES_ENREGISTRER_VISA_TIERS, projet))));
 
-  function validerDecision() {
-    if (!verdictChoisi) {
-      setErreur(t("examen.verdictRequis"));
-      return;
-    }
-    const maj = enregistrerDecisionVisa(livrable, etape, verdictChoisi, observation);
-    onMettreAJour(maj);
-    toast.success(t("examen.visaEnregistre", { etape: t(`etapes.${etape}`) }));
-    setErreur(null);
-  }
+  const peutDeposerRevision =
+    modifiable &&
+    !dossier.fournieParMoa &&
+    (peutSurProjet(PERMISSIONS.ETUDES_DEPOSER, projet) ||
+      peutSurProjet(PERMISSIONS.ETUDES_GERER, projet));
 
-  function publierRevision() {
-    const maj = deposerNouvelleRevision(livrable, {
-      nomFichier: nouveauFichier,
-      commentaire: noteRevision,
-    });
-    onMettreAJour(maj);
-    setNouveauFichier("");
-    setNoteRevision("");
-    selectionnerEtape("BET");
-    toast.success(t("examen.revisionAjoutee", { indice: maj.revisionCourante }));
-  }
+  const peutDeroger =
+    modifiable &&
+    projet.natureProjet === "PUBLIC" &&
+    dossier.estVerrouilleTravaux &&
+    peutSurProjet(PERMISSIONS.ETUDES_DEROGER_VERROU, projet);
+
+  const mutationVisa = useMutation({
+    mutationFn: () => {
+      if (!etapeVisaActive || !avis) throw new Error(t("examen.verdictRequis"));
+      if (projet.natureProjet === "PUBLIC" && !justificatifVisa) {
+        throw new Error(t("erreurs.justificatifRequisPublic"));
+      }
+      return enregistrerVisaEtude(projet.id, dossier.id, {
+        etape: etapeVisaActive,
+        avis,
+        dateDecision,
+        commentaire: commentaireVisa,
+        justificatifFichier: justificatifVisa,
+      });
+    },
+    onSuccess: async () => {
+      setAvis("");
+      setCommentaireVisa("");
+      setJustificatifVisa(null);
+      setErreur(null);
+      toast.success(
+        t("examen.visaEnregistre", {
+          etape: etapeVisaActive ? t(`etapes.${etapeVisaActive}`) : "",
+        }),
+      );
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreurEtude(e, t("erreurs.generique"))),
+  });
+
+  const mutationRevision = useMutation({
+    mutationFn: () => {
+      if (!nouveauFichier) throw new Error(t("erreurs.fichierRequis"));
+      return deposerVersionEtude(projet.id, dossier.id, {
+        fichier: nouveauFichier,
+        commentaire: noteRevision,
+      });
+    },
+    onSuccess: async (maj) => {
+      setNouveauFichier(null);
+      setNoteRevision("");
+      setErreur(null);
+      toast.success(
+        t("examen.revisionAjoutee", {
+          indice: `v${maj.versionCourante?.numero ?? 1}`,
+        }),
+      );
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreurEtude(e, t("erreurs.generique"))),
+  });
+
+  const mutationDerogation = useMutation({
+    mutationFn: () => {
+      if (motifDerogation.trim().length < 30) {
+        throw new Error(t("derogation.motifCourt"));
+      }
+      if (!accordMoaFichier) {
+        throw new Error(t("derogation.accordRequis"));
+      }
+      return accorderDerogationEtude(projet.id, dossier.id, {
+        motif: motifDerogation,
+        accordMoaFichier,
+      });
+    },
+    onSuccess: async () => {
+      setMotifDerogation("");
+      setAccordMoaFichier(null);
+      setErreur(null);
+      toast.success(t("derogation.succes"));
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreurEtude(e, t("erreurs.generique"))),
+  });
 
   return (
     <TiroirFormulaire
@@ -1313,25 +1548,42 @@ function TiroirExamenVisa({
       taille="lg"
       afficherValidation={false}
       libelleAnnuler={tGenerique("fermer")}
-      titre={t("examen.titre", { code: livrable.code })}
-      description={livrable.titre}
+      titre={t("examen.titre", { code: dossier.reference })}
+      description={dossier.titre}
     >
-      {/* Chaîne des 3 étapes */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variante={varianteStatutDossier(dossier.statut)}>
+          {t(`statuts.${dossier.statut}`)}
+        </Badge>
+        {dossier.versionCourante && (
+          <Badge variante="neutre">{`v${dossier.versionCourante.numero}`}</Badge>
+        )}
+        {dossier.demarreSousDerogation && (
+          <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
+        )}
+        {dossier.documentBpeId && (
+          <Link
+            href={`/projets/${projet.id}/documents?doc=${dossier.documentBpeId}`}
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 underline-offset-2 hover:underline"
+          >
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            {t("examen.ouvrirPlanBpe")}
+          </Link>
+        )}
+      </div>
+
+      {/* Chaîne des 2 étapes de visa après dépôt BET */}
+      <div className="grid grid-cols-2 gap-2">
         {ETAPES_VISA.map((itemEtape) => {
-          const decision = livrable.circuit[itemEtape];
-          const cfg = iconeVerdictVisa(decision.verdict);
-          const actif = etape === itemEtape;
+          const verdict = verdictPourEtape(dossier, itemEtape);
+          const cfg = iconeVerdictVisa(verdict);
+          const actif = etapeVisaActive === itemEtape;
           return (
-            <button
+            <div
               key={itemEtape}
-              type="button"
-              onClick={() => selectionnerEtape(itemEtape)}
               className={cn(
-                "flex cursor-pointer flex-col gap-1.5 rounded-cadre border border-solid p-2.5 text-left transition-colors",
-                actif
-                  ? "border-primary-500 bg-primary-50/70"
-                  : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+                "flex flex-col gap-1.5 rounded-cadre border border-solid p-2.5",
+                actif ? "border-primary-500 bg-primary-50/70" : "border-neutral-200 bg-neutral-0",
               )}
             >
               <div className="flex items-center justify-between gap-1">
@@ -1341,115 +1593,250 @@ function TiroirExamenVisa({
                 <IconeStatutTableau
                   icone={cfg.icone}
                   ton={cfg.ton}
-                  libelle={t(`verdicts.${decision.verdict}`)}
+                  libelle={t(`verdicts.${verdict}`)}
                 />
               </div>
-              <span className="text-[11px] text-neutral-600">
-                {t(`verdictsCourts.${decision.verdict}`)}
-              </span>
-            </button>
+              <span className="text-[11px] text-neutral-600">{t(`verdictsCourts.${verdict}`)}</span>
+            </div>
           );
         })}
       </div>
 
-      {/* Formulaire visa de l'étape active */}
-      <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5">
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("examen.verdict")}</Label>
-          <Select
-            value={verdictChoisi || VALEUR_VIDE}
-            onValueChange={(v) =>
-              setVerdictChoisi(v === VALEUR_VIDE ? "" : (v as "VSO" | "VAO" | "REFUSE"))
-            }
-          >
-            <SelectTrigger size="champ" largeur="pleine" className="w-full bg-neutral-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
-              <SelectItem value="VSO">{t("verdicts.VSO")}</SelectItem>
-              <SelectItem value="VAO">{t("verdicts.VAO")}</SelectItem>
-              <SelectItem value="REFUSE">{t("verdicts.REFUSE")}</SelectItem>
-            </SelectContent>
-          </Select>
+      {erreur && (
+        <Alert variant="erreur">
+          <CircleAlert className="size-4" aria-hidden="true" />
+          <AlertDescription>{erreur}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* Formulaire de visa de l'étape active */}
+      {peutViserEtape && etapeVisaActive && (
+        <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5">
+          <span className="text-sm font-semibold text-neutral-900">
+            {t(`etapes.${etapeVisaActive}`)}
+          </span>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label>{t("examen.verdict")}</Label>
+              <Select
+                value={avis || VALEUR_VIDE}
+                onValueChange={(v) => setAvis(v === VALEUR_VIDE ? "" : (v as AvisVisaEtude))}
+              >
+                <SelectTrigger size="champ" largeur="pleine" className="w-full bg-neutral-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
+                  <SelectItem value="VSO">{t("verdicts.VSO")}</SelectItem>
+                  <SelectItem value="VAO">{t("verdicts.VAO")}</SelectItem>
+                  <SelectItem value="REFUSE">{t("verdicts.REFUSE")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>{t("examen.dateDecision")}</Label>
+              <SelecteurDate
+                valeur={dateDecision}
+                onChange={setDateDecision}
+                disabled={mutationVisa.isPending}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>{t("examen.justificatif")}</Label>
+            <Input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.dwg"
+              className="bg-neutral-0"
+              onChange={(e) => setJustificatifVisa(e.target.files?.[0] ?? null)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>{t("examen.observation")}</Label>
+            <Textarea
+              rows={2}
+              value={commentaireVisa}
+              className="bg-neutral-0"
+              placeholder={t("examen.observationPlaceholder")}
+              onChange={(e) => setCommentaireVisa(e.target.value)}
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              disabled={mutationVisa.isPending}
+              onClick={() => mutationVisa.mutate()}
+            >
+              {mutationVisa.isPending && <LoaderCircle className="size-4 animate-spin" />}
+              {t("examen.enregistrerVisa")}
+            </Button>
+          </div>
         </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("examen.observation")}</Label>
-          <Textarea
-            rows={2}
-            value={observation}
-            className="bg-neutral-0"
-            placeholder={t("examen.observationPlaceholder")}
-            onChange={(e) => setObservation(e.target.value)}
-          />
-        </div>
-
-        {erreur && (
-          <Alert variant="erreur">
-            <CircleAlert className="size-4" aria-hidden="true" />
-            <AlertDescription>{erreur}</AlertDescription>
-          </Alert>
-        )}
-
-        <div className="flex justify-end">
-          <Button type="button" size="sm" onClick={validerDecision}>
-            {t("examen.enregistrerVisa")}
-          </Button>
-        </div>
-      </div>
-
-      <Separator />
+      )}
 
       {/* Nouvelle révision */}
-      <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
-        <span className="text-sm font-semibold text-neutral-900">
-          {t("examen.depotRevisionTitre", { indice: prochainIndice })}
-        </span>
-        <Input
-          value={nouveauFichier}
-          placeholder={t("examen.fichier")}
-          onChange={(e) => setNouveauFichier(e.target.value)}
-        />
-        <Textarea
-          rows={2}
-          value={noteRevision}
-          placeholder={t("examen.commentaire")}
-          onChange={(e) => setNoteRevision(e.target.value)}
-        />
-        <div className="flex justify-end">
-          <Button type="button" size="sm" variant="outline" onClick={publierRevision}>
-            <Upload className="size-4" aria-hidden="true" />
-            {t("examen.validerRevision")}
-          </Button>
-        </div>
-      </div>
+      {peutDeposerRevision && (
+        <>
+          <Separator />
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
+            <span className="text-sm font-semibold text-neutral-900">
+              {t("examen.depotRevisionTitre", {
+                indice: `v${(dossier.versionCourante?.numero ?? 0) + 1}`,
+              })}
+            </span>
+            <p className="m-0 text-xs text-neutral-600">{t("examen.avertissementResetVisas")}</p>
+            <Input
+              type="file"
+              accept=".pdf,.dwg"
+              onChange={(e) => setNouveauFichier(e.target.files?.[0] ?? null)}
+            />
+            <Textarea
+              rows={2}
+              value={noteRevision}
+              placeholder={t("examen.commentaire")}
+              onChange={(e) => setNoteRevision(e.target.value)}
+            />
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={mutationRevision.isPending}
+                onClick={() => mutationRevision.mutate()}
+              >
+                <Upload className="size-4" aria-hidden="true" />
+                {t("examen.validerRevision")}
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
 
-      {/* Historique des révisions */}
-      <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold text-neutral-700">
-          {t("examen.historiqueRevisions")}
-        </span>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {livrable.revisions.map((rev) => (
-            <li
-              key={rev.id}
-              className="flex flex-col gap-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-neutral-900">
-                  {t("examen.indiceCourant", {
-                    indice: rev.indice,
-                    fichier: rev.nomFichier,
-                  })}
-                </span>
-                <span className="text-neutral-500 tabular-nums">{formaterDate(rev.dateDepot)}</span>
+      {/* Dérogation Direction (marché public uniquement) */}
+      {projet.natureProjet === "PUBLIC" && (dossier.derogations.length > 0 || peutDeroger) && (
+        <>
+          <Separator />
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="size-4 text-avertissement" aria-hidden="true" />
+              <span className="text-sm font-semibold text-neutral-900">
+                {t("derogation.titre")}
+              </span>
+            </div>
+            {dossier.derogations.map((der) => (
+              <Alert key={der.id} variant="avertissement">
+                <AlertTitle>{t("badges.sousDerogation")}</AlertTitle>
+                <AlertDescription>
+                  <p className="m-0">{der.motif}</p>
+                  <span className="mt-1 block text-xs">
+                    {`${der.accordeParNom} · ${formaterDate(der.accordeLe)}`}
+                  </span>
+                </AlertDescription>
+              </Alert>
+            ))}
+            {peutDeroger && (
+              <div className="flex flex-col gap-2.5">
+                <Textarea
+                  rows={3}
+                  value={motifDerogation}
+                  placeholder={t("derogation.motifPlaceholder")}
+                  onChange={(e) => setMotifDerogation(e.target.value)}
+                />
+                <div className="flex flex-col gap-1.5">
+                  <Label>{t("derogation.accordMoa")}</Label>
+                  <Input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={(e) => setAccordMoaFichier(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={mutationDerogation.isPending}
+                    onClick={() => mutationDerogation.mutate()}
+                  >
+                    {t("derogation.action")}
+                  </Button>
+                </div>
               </div>
-              {rev.commentaire && <p className="m-0 text-neutral-600">{rev.commentaire}</p>}
-            </li>
-          ))}
-        </ul>
-      </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Historique des visas */}
+      {dossier.visas.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-neutral-700">
+            {t("examen.historiqueVisas")}
+          </span>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {dossier.visas.map((v) => {
+              const cfg = iconeVerdictVisa(v.avis);
+              return (
+                <li
+                  key={v.id}
+                  className="flex flex-col gap-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-medium text-neutral-900">
+                      <Badge variante="neutre">{`v${v.numeroVersion}`}</Badge>
+                      {t(`etapes.${v.etape}`)}
+                      <IconeStatutTableau
+                        icone={cfg.icone}
+                        ton={cfg.ton}
+                        libelle={t(`verdicts.${v.avis}`)}
+                      />
+                    </span>
+                    <span className="text-neutral-500 tabular-nums">
+                      {formaterDate(v.dateDecision)}
+                    </span>
+                  </div>
+                  {v.auteurNom && <span className="text-neutral-500">{v.auteurNom}</span>}
+                  {v.commentaire && <p className="m-0 text-neutral-700">{v.commentaire}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* Historique des versions */}
+      {dossier.versions.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-neutral-700">
+            {t("examen.historiqueRevisions")}
+          </span>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {dossier.versions.map((rev) => (
+              <li
+                key={rev.id}
+                className="flex flex-col gap-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-neutral-900">
+                    {t("examen.indiceCourant", {
+                      indice: `v${rev.numero}`,
+                      fichier: rev.nomFichier,
+                    })}
+                  </span>
+                  <span className="text-neutral-500 tabular-nums">
+                    {rev.deposeLe ? formaterDate(rev.deposeLe) : ABSENT}
+                  </span>
+                </div>
+                {rev.commentaire && <p className="m-0 text-neutral-600">{rev.commentaire}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </TiroirFormulaire>
   );
 }

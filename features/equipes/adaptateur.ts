@@ -398,7 +398,28 @@ export async function retirerMembre(
   );
 }
 
-/** Poser une équipe sur une case : ses descendants en héritent, sauf affectation plus précise. */
+/** Copier une équipe d'un autre chantier vers le projet cible (sans affectations de tâches). */
+export async function copierEquipeChantier(
+  projetCibleId: string,
+  saisie: {
+    equipeSourceId: string;
+    projetSourceId?: string;
+    nouveauNom?: string;
+    copierMembres?: boolean;
+  },
+): Promise<AvecAvertissements<EquipeProjet>> {
+  return avecAvertissements(
+    await api.creer<ChargeEquipe>(`/projets/${projetCibleId}/equipes/copier/`, {
+      equipe_source_id: saisie.equipeSourceId,
+      ...(saisie.projetSourceId ? { projet_source_id: saisie.projetSourceId } : {}),
+      nouveau_nom: (saisie.nouveauNom ?? "").trim(),
+      copier_membres: saisie.copierMembres ?? true,
+    }),
+    versEquipe,
+  );
+}
+
+/** Poser une équipe sur une tâche finale de travaux. */
 export async function affecterEquipeCase(
   projetId: string,
   equipeId: string,
