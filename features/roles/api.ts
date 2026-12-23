@@ -195,3 +195,17 @@ export async function supprimerRole(
 ): Promise<ResultatSuppressionRole> {
   return api.creer<ResultatSuppressionRole>(`/roles/${roleId}/supprimer/`, payload);
 }
+
+export interface ResultatAlignementRolesSysteme {
+  message: string;
+  roles_alignes: number;
+  codes: string[];
+}
+
+/**
+ * `POST /parametres/roles/aligner-systeme/` — Aligne tous les rôles système
+ * de l'entreprise (hors DG) sur les permissions par défaut définies par la plateforme.
+ */
+export async function alignerRolesSysteme(): Promise<ResultatAlignementRolesSysteme> {
+  return api.creer<ResultatAlignementRolesSysteme>("/parametres/roles/aligner-systeme/", {});
+}

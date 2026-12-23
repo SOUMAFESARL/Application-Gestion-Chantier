@@ -432,3 +432,7 @@ export async function televerserContratTiers(
 export async function retirerContratTiers(id: string): Promise<void> {
   await api.supprimer(`/tiers/${id}/contrat/`);
 }
+
+export async function telechargerContratTiers(id: string): Promise<Blob> {
+  return api.telecharger(`/tiers/${id}/contrat/`);
+}

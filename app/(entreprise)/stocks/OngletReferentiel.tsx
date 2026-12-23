@@ -127,6 +127,15 @@ export function OngletReferentiel() {
       toast.success(
         t("succesImportExcel", { crees: res.crees, modifies: res.modifies }),
       );
+      if (res.erreurs.length > 0) {
+        const resume = res.erreurs
+          .slice(0, 3)
+          .map((e) => `L${e.ligne}: ${e.message}`)
+          .join(" · ");
+        toast.warning(
+          t("avertissementImportExcel", { nombre: res.erreurs.length, detail: resume }),
+        );
+      }
     }, "");
     if (inputImportExcelRef.current) inputImportExcelRef.current.value = "";
   }

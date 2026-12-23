@@ -1,15 +1,16 @@
 "use client";
 
-import { Info, Plus } from "lucide-react";
+import { Info, Plus, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EnTetePage } from "@/components/layout/EnTetePage";
-import { EtatChargement, EtatErreur } from "@/components/ui";
+import { DialogueConfirmation, EtatChargement, EtatErreur } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useDroits } from "@/features/habilitations";
 import {
+  alignerRolesSysteme,
   creerRole,
   gestesSurRole,
   listerModulesEntreprise,
@@ -40,6 +41,7 @@ export default function ParametresRolesPage() {
   const [modalNouveauOuverte, setModalNouveauOuverte] = useState(false);
   const [roleAEditer, setRoleAEditer] = useState<RoleItem | null>(null);
   const [roleASupprimer, setRoleASupprimer] = useState<RoleItem | null>(null);
+  const [confirmAlignementOuverte, setConfirmAlignementOuverte] = useState(false);
   const [actionEnCours, setActionEnCours] = useState(false);
 
   const chargerDonnees = useCallback(async () => {
@@ -79,6 +81,20 @@ export default function ParametresRolesPage() {
       vivant = false;
     };
   }, [t]);
+
+  async function handleAlignerRolesSysteme() {
+    setActionEnCours(true);
+    try {
+      const res = await alignerRolesSysteme();
+      setConfirmAlignementOuverte(false);
+      toast.success(t("succesAlignement", { nombre: res.roles_alignes }));
+      await chargerDonnees();
+    } catch (err: unknown) {
+      toast.error(err instanceof ErreurApi && err.message ? err.message : t("erreurAction"));
+    } finally {
+      setActionEnCours(false);
+    }
+  }
 
   async function handleCreationRole(payload: CreationRolePayload) {
     setActionEnCours(true);
@@ -177,13 +193,24 @@ export default function ParametresRolesPage() {
           description={t("sousTitre")}
           actions={
             peutGerer && (
-              <Button
-                type="button"
-                onClick={() => setModalNouveauOuverte(true)}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("nouveauRole")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={actionEnCours}
+                  onClick={() => setConfirmAlignementOuverte(true)}
+                >
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                  {t("alignerSysteme")}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => setModalNouveauOuverte(true)}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  {t("nouveauRole")}
+                </Button>
+              </div>
             )
           }
         />
@@ -201,6 +228,18 @@ export default function ParametresRolesPage() {
         gestes={gestesRole}
         onOuvrirRole={setRoleAEditer}
         onSupprimerRole={handleDemandeSuppression}
+      />
+
+      <DialogueConfirmation
+        ouvert={confirmAlignementOuverte}
+        onFermer={() => !actionEnCours && setConfirmAlignementOuverte(false)}
+        onConfirmer={() => void handleAlignerRolesSysteme()}
+        titre={t("alignerSystemeTitre")}
+        description={t("alignerSystemeMessage")}
+        libelleConfirmer={t("alignerSystemeConfirmer")}
+        libelleAnnuler={t("alignerSystemeAnnuler")}
+        variante="default"
+        enCours={actionEnCours}
       />
 
       <ModalNouveauRole

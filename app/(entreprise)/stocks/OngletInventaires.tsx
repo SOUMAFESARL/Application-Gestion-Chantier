@@ -55,6 +55,15 @@ export function OngletInventaires() {
     await ecrire(async () => {
       const res = await importerInventaireExcel(inv.id, fichier);
       toast.success(t("succesImportExcel", { nombre: res.misesAJour }));
+      if (res.erreurs.length > 0) {
+        const resume = res.erreurs
+          .slice(0, 3)
+          .map((e) => `L${e.ligne}: ${e.message}`)
+          .join(" · ");
+        toast.warning(
+          t("avertissementImportExcel", { nombre: res.erreurs.length, detail: resume }),
+        );
+      }
     }, "");
     const el = inputsImportRef.current[inv.id];
     if (el) el.value = "";

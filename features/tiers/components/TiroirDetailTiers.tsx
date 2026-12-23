@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Building2,
+  Download,
   ExternalLink,
+  FileText,
   FolderKanban,
   Mail,
   MapPin,
@@ -53,8 +55,10 @@ import {
   listerArticlesFournisseur,
   listerHistoriqueAchatsTiers,
   listerOptionsArticlesTiers,
+  retirerContratTiers,
   supprimerArticleFournisseur,
   supprimerTiers,
+  telechargerContratTiers,
 } from "../adaptateur";
 import { CLES_TIERS } from "../cles";
 import { formaterNoteEvaluation } from "../regles";
@@ -93,6 +97,36 @@ export function TiroirDetailTiers({
   const [onglet, setOnglet] = useState<OngletDetailTiers>("fiche");
   const [confirmationSuppression, setConfirmationSuppression] = useState(false);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const [telechargementContrat, setTelechargementContrat] = useState(false);
+
+  async function gererTelechargementContrat(tiersId: string, nom: string) {
+    setTelechargementContrat(true);
+    try {
+      const blob = await telechargerContratTiers(tiersId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nom || "contrat";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t("erreurContrat"));
+    } finally {
+      setTelechargementContrat(false);
+    }
+  }
+
+  const mutationRetirerContrat = useMutation({
+    mutationFn: () => retirerContratTiers(tiersInitial.id),
+    onSuccess: () => {
+      toast.success(t("contratRetire"));
+      void cache.invalidateQueries({ queryKey: CLES_TIERS.detail(tiersInitial.id) });
+      void cache.invalidateQueries({ queryKey: CLES_TIERS.tous });
+    },
+    onError: () => {
+      toast.error(t("erreurContrat"));
+    },
+  });
 
   // Formulaire inline ajout article fournisseur
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
@@ -429,6 +463,49 @@ export function TiroirDetailTiers({
                     </div>
                   </dl>
                 </section>
+
+                {tiers.contratUrl && (
+                  <section className="flex flex-col gap-2.5">
+                    <h3 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
+                      {t("sectionContrat")}
+                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-cadre border border-neutral-200 bg-neutral-0 px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-4 shrink-0 text-primary-600" aria-hidden="true" />
+                        <span className="truncate text-sm font-medium text-neutral-900">
+                          {tiers.contratNom || t("contratSansNom")}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={telechargementContrat}
+                          onClick={() =>
+                            void gererTelechargementContrat(tiers.id, tiers.contratNom)
+                          }
+                        >
+                          <Download aria-hidden="true" />
+                          <span>{t("telechargerContrat")}</span>
+                        </Button>
+                        {peutEcrire && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={mutationRetirerContrat.isPending}
+                            onClick={() => mutationRetirerContrat.mutate()}
+                            className="text-erreur hover:bg-erreur/10 hover:text-erreur"
+                          >
+                            <Trash2 aria-hidden="true" />
+                            <span>{t("retirerContrat")}</span>
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                )}
 
                 <section className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
