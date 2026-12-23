@@ -67,6 +67,7 @@ export function ListeRolesSysteme() {
 
   const [action, setAction] = useState<Action>(null);
   const [saisie, setSaisie] = useState<DemandeRoleSysteme>(SAISIE_VIDE);
+  const [permissionsTexte, setPermissionsTexte] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
   const requete = useQuery({
@@ -86,6 +87,7 @@ export function ListeRolesSysteme() {
           }
         : SAISIE_VIDE,
     );
+    setPermissionsTexte(role ? role.permissionsDefaut.join("\n") : "");
     setAction({ type: "formulaire", role });
   }
 
@@ -101,9 +103,17 @@ export function ListeRolesSysteme() {
   const enregistrement = useMutation({
     mutationFn: () => {
       if (enModification) {
+        const permissionsDefaut =
+          enModification.code.toUpperCase() === "DG"
+            ? undefined
+            : permissionsTexte
+                .split(/[\s,;]+/)
+                .map((c) => c.trim().toLowerCase())
+                .filter(Boolean);
         return modifierRoleSysteme(enModification.id, {
           libelle: saisie.libelle,
           description: saisie.description,
+          ...(permissionsDefaut !== undefined ? { permissionsDefaut } : {}),
         });
       }
       return creerRoleSysteme(saisie);
@@ -255,6 +265,21 @@ export function ListeRolesSysteme() {
             onChange={(e) => setSaisie((s) => ({ ...s, description: e.target.value }))}
           />
         </div>
+        {enModification && enModification.code.toUpperCase() !== "DG" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="role-systeme-permissions">{t("permissionsDefaut")}</Label>
+            <p className="m-0 text-xs text-neutral-500">{t("aidePermissionsDefaut")}</p>
+            <Textarea
+              id="role-systeme-permissions"
+              rows={5}
+              value={permissionsTexte}
+              placeholder={t("placeholderPermissionsDefaut")}
+              disabled={enregistrement.isPending}
+              className="font-mono text-xs"
+              onChange={(e) => setPermissionsTexte(e.target.value)}
+            />
+          </div>
+        )}
         {erreur && (
           <Alert variant="erreur">
             <CircleX aria-hidden="true" />

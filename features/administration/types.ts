@@ -514,12 +514,15 @@ export interface RoleSysteme {
   portee: PorteeRoleSysteme;
   /** Codes des modules du gabarit — appliqués aux seules entreprises à venir. */
   modules: string[];
+  /** Codes des permissions appliqués par défaut aux futures entreprises et lors de l'alignement. */
+  permissionsDefaut: string[];
 }
 
 export interface DemandeRoleSysteme {
   code: string;
   libelle: string;
   description: string;
+  permissionsDefaut?: string[];
 }
 
 /** Les référentiels de la plateforme, proposés à toutes les entreprises. */

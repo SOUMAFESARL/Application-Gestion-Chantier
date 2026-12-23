@@ -1337,6 +1337,7 @@ interface ChargeRoleSysteme {
   description: string;
   portee: PorteeRoleSysteme;
   modules: string[];
+  permissions_defaut?: string[];
 }
 
 function versRoleSysteme(charge: ChargeRoleSysteme): RoleSysteme {
@@ -1347,6 +1348,7 @@ function versRoleSysteme(charge: ChargeRoleSysteme): RoleSysteme {
     description: charge.description,
     portee: charge.portee,
     modules: charge.modules,
+    permissionsDefaut: charge.permissions_defaut ?? [],
   };
 }
 
@@ -1376,14 +1378,18 @@ export async function creerRoleSysteme(demande: DemandeRoleSysteme): Promise<Rol
 /** `PATCH /admins/roles-systeme/{id}/` — le code reste. */
 export async function modifierRoleSysteme(
   id: string,
-  demande: { libelle: string; description: string },
+  demande: { libelle: string; description: string; permissionsDefaut?: string[] },
 ): Promise<RoleSysteme> {
+  const corps: Record<string, unknown> = {
+    libelle: demande.libelle,
+    description: demande.description,
+  };
+  if (demande.permissionsDefaut !== undefined) {
+    corps.permissions_defaut = demande.permissionsDefaut;
+  }
   const charge = await apiAdministration.modifier<ChargeRoleSysteme>(
     `/admins/roles-systeme/${id}/`,
-    {
-      libelle: demande.libelle,
-      description: demande.description,
-    },
+    corps,
   );
   return versRoleSysteme(charge);
 }
