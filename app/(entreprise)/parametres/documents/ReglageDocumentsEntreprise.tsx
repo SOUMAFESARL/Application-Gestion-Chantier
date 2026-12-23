@@ -34,10 +34,11 @@ import type {
   ReglageDocuments,
 } from "@/features/documents";
 
+const SEPARATEUR_LIGNE = "·";
 const CLASSE_ALIGN_ENTETE: Record<AlignementDocument, string> = {
-  GAUCHE: "items-start text-left",
-  CENTRE: "items-center text-center",
-  DROITE: "items-end text-right",
+  GAUCHE: "items-start justify-start text-left",
+  CENTRE: "items-center justify-center text-center",
+  DROITE: "items-end justify-end text-right",
 };
 
 const CLASSE_ALIGN_PIED: Record<AlignementDocument, string> = {
@@ -471,11 +472,29 @@ function Apercu({ reglage, enregistres, entreprise }: PropsApercu) {
                       return (
                         <div key={h} className={cn("flex min-w-0 flex-col gap-1", CLASSE_ALIGN_ENTETE[h])}>
                           {aLogoIci && blocLogoApercu}
-                          {lignes.map((ligne, idx) => (
-                            <span key={`${idx}-${ligne}`} className="text-xs text-neutral-700">
-                              {ligne}
-                            </span>
-                          ))}
+                          {lignes.length > 0 && (
+                            <div
+                              className={cn(
+                                "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-700",
+                                h === "CENTRE"
+                                  ? "justify-center"
+                                  : h === "DROITE"
+                                    ? "justify-end"
+                                    : "justify-start",
+                              )}
+                            >
+                              {lignes.map((ligne, idx) => (
+                                <span key={`${idx}-${ligne}`} className="inline-flex items-center gap-x-2">
+                                  {idx > 0 && (
+                                    <span aria-hidden="true" className="text-neutral-300">
+                                      {SEPARATEUR_LIGNE}
+                                    </span>
+                                  )}
+                                  <span>{ligne}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
