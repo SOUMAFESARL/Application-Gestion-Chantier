@@ -19,7 +19,7 @@ import {
   RechercheTableau,
   TableauListe,
 } from "@/components/ui/tableau-liste";
-import { listerAlertes } from "@/features/alertes/adaptateur";
+import { listerAlertes, listerCategoriesAlertes } from "@/features/alertes/adaptateur";
 import { BadgeEtatAlerte, BadgeNiveauAlerte } from "@/features/alertes/components/BadgesAlerte";
 import { TiroirAlerte } from "@/features/alertes/components/TiroirAlerte";
 import { CLE_LISTE_ALERTES } from "@/features/alertes/cles";
@@ -117,6 +117,20 @@ export function ListeAlertes() {
     queryFn: ({ signal }) => listerAlertes(signal),
   });
 
+  const requeteCategories = useQuery({
+    queryKey: ["alertes", "categories", "entreprise"] as const,
+    queryFn: ({ signal }) => listerCategoriesAlertes(null, signal),
+    staleTime: 5 * 60_000,
+  });
+
+  const categoriesParCode = useMemo(() => {
+    const map = new Map<string, { libelle: string; couleur: "neutre" | "information" | "avertissement" | "erreur" }>();
+    for (const cat of requeteCategories.data ?? []) {
+      map.set(cat.code, { libelle: cat.libelle, couleur: cat.couleur });
+    }
+    return map;
+  }, [requeteCategories.data]);
+
   // Le repli tient dans un `useMemo` : un `?? []` rend un tableau neuf à chaque rendu.
   const alertes = useMemo(() => requete.data ?? [], [requete.data]);
   const alertesFiltrees = useMemo(() => filtrerAlertes(alertes, criteres), [alertes, criteres]);
@@ -176,7 +190,7 @@ export function ListeAlertes() {
   const exporter = useMemo<ExportTableau<AlerteRetard>>(() => {
     const libelles = {
       niveau: (niveau: AlerteRetard["niveau"]) =>
-        t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau,
+        categoriesParCode.get(niveau)?.libelle ?? (t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau),
       statut: (statut: AlerteRetard["statut"]) => t(`statut.${statut}`),
       formaterDate,
     };
@@ -188,7 +202,7 @@ export function ListeAlertes() {
         valeur: (alerte: AlerteRetard) => valeursExportAlerte(alerte, libelles)[rang],
       })),
     };
-  }, [t]);
+  }, [t, categoriesParCode]);
 
   const colonnes = useMemo(
     () =>
@@ -244,7 +258,16 @@ export function ListeAlertes() {
           id: "niveau",
           header: t("colonne.niveau"),
           meta: { largeur: "statut" },
-          cell: ({ row }) => <BadgeNiveauAlerte niveau={row.original.niveau} />,
+          cell: ({ row }) => {
+            const cat = categoriesParCode.get(row.original.niveau);
+            return (
+              <BadgeNiveauAlerte
+                niveau={row.original.niveau}
+                couleur={cat?.couleur}
+                libelle={cat?.libelle}
+              />
+            );
+          },
         }),
         colonne.display({
           id: "retard",
@@ -297,7 +320,7 @@ export function ListeAlertes() {
           ),
         }),
       ]),
-    [t],
+    [t, categoriesParCode],
   );
 
   return (
@@ -409,7 +432,11 @@ export function ListeAlertes() {
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs">
                       <div className="flex items-center gap-2.5">
-                        <BadgeNiveauAlerte niveau={alerte.niveau} />
+                        <BadgeNiveauAlerte
+                          niveau={alerte.niveau}
+                          couleur={categoriesParCode.get(alerte.niveau)?.couleur}
+                          libelle={categoriesParCode.get(alerte.niveau)?.libelle}
+                        />
                         {ecart !== null && (
                           <span
                             className={cn(
@@ -450,7 +477,9 @@ export function ListeAlertes() {
                     libelleTous={t("filtreNiveauTous")}
                     options={niveauxDisponibles.map((niveau) => ({
                       valeur: niveau,
-                      libelle: t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau,
+                      libelle:
+                        categoriesParCode.get(niveau)?.libelle ??
+                        (t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau),
                     }))}
                   />
                   <FiltreTableau

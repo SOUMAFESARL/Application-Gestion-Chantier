@@ -65,10 +65,10 @@ import { ErreurApi } from "@/lib/api";
 
 const TYPES_ALERTE: readonly TypeAlerteConfig[] = ["RETARD", "JALON", "SANTE"];
 const COULEURS_ALERTE: readonly CouleurCategorieAlerte[] = [
+  "neutre",
+  "information",
   "avertissement",
   "erreur",
-  "information",
-  "primaire",
 ];
 const ROLES_PROPOSES: readonly string[] = ["DG", "AD", "DO", "DF", "CP", "CT", "CC"];
 
@@ -669,7 +669,7 @@ export function GestionCategoriesAlertes({
               <SelectContent>
                 {COULEURS_ALERTE.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {t(`couleurs.${c}`)}
+                    <Badge variante={c}>{t(`couleurs.${c}`)}</Badge>
                   </SelectItem>
                 ))}
               </SelectContent>

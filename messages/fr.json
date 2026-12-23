@@ -1437,16 +1437,16 @@
         "seuilMin": "Seuil minimum",
         "seuilMax": "Seuil maximum",
         "ordre": "Ordre",
-        "couleur": "Couleur du badge",
+        "couleur": "Niveau de gravité visuel",
         "destinataires": "Rôles destinataires",
         "estActif": "Catégorie active"
       },
       "sansLimite": "Sans limite",
       "couleurs": {
-        "avertissement": "Orange (avertissement)",
-        "erreur": "Rouge (critique)",
-        "information": "Bleu (information)",
-        "primaire": "Principal"
+        "neutre": "Neutre (suivi discret)",
+        "information": "Informatif (à surveiller)",
+        "avertissement": "Avertissement (retard modéré)",
+        "erreur": "Critique (urgence forte)"
       },
       "aideDestinataires": "Si aucun rôle n’est sélectionné, les permissions d’alerte par défaut s’appliquent.",
       "titreSuppression": "Supprimer la catégorie",

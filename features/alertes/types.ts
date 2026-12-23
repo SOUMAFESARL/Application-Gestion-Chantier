@@ -14,7 +14,7 @@ export type NiveauAlerte = NiveauAlerteClassique | (string & {});
 /** Types de règles d'alertes configurables sur 3 niveaux (plateforme, entreprise, projet). */
 export type TypeAlerteConfig = "RETARD" | "JALON" | "SANTE";
 
-export type CouleurCategorieAlerte = "avertissement" | "erreur" | "information" | "primaire";
+export type CouleurCategorieAlerte = "neutre" | "information" | "avertissement" | "erreur";
 
 export interface CategorieAlerte {
   id: string;

@@ -225,10 +225,10 @@ interface ChargeCategorieAlerte {
 }
 
 const COULEURS_VALIDES = new Set<CouleurCategorieAlerte>([
+  "neutre",
+  "information",
   "avertissement",
   "erreur",
-  "information",
-  "primaire",
 ]);
 
 function versCouleur(valeur: string): CouleurCategorieAlerte {

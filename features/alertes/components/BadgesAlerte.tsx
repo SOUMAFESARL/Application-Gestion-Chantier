@@ -6,7 +6,11 @@ import { useTranslations } from "next-intl";
 
 import { Badge, IconeStatutTableau } from "@/components/ui";
 import { tonNiveau, tonStatut } from "@/features/alertes/regles";
-import type { NiveauAlerte, StatutAlerte } from "@/features/alertes/types";
+import type {
+  CouleurCategorieAlerte,
+  NiveauAlerte,
+  StatutAlerte,
+} from "@/features/alertes/types";
 
 const ICONE_ETAT: Record<StatutAlerte, LucideIcon> = {
   OUVERTE: CircleAlert,
@@ -27,11 +31,21 @@ const CLASSE_GRAVITE: Record<string, string> = {
   MODERE: "text-amber-600",
 };
 
-export function BadgeNiveauAlerte({ niveau }: { niveau: NiveauAlerte }) {
+export function BadgeNiveauAlerte({
+  niveau,
+  couleur,
+  libelle: libelleForce,
+}: {
+  niveau: NiveauAlerte;
+  couleur?: CouleurCategorieAlerte;
+  libelle?: string;
+}) {
   const t = useTranslations("alertes");
-  const libelle = t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau;
+  const libelle = libelleForce ?? (t.has(`niveau.${niveau}`) ? t(`niveau.${niveau}`) : niveau);
+  const variante = couleur ?? tonNiveau(niveau);
+  const classe = couleur ? undefined : CLASSE_GRAVITE[niveau] ?? "font-semibold text-erreur";
   return (
-    <Badge variante={tonNiveau(niveau)} className={CLASSE_GRAVITE[niveau] ?? "font-semibold text-erreur"}>
+    <Badge variante={variante} className={classe}>
       {libelle}
     </Badge>
   );
