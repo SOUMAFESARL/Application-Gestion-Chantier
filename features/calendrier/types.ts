@@ -104,7 +104,7 @@ export interface CreationException {
 }
 
 /** La couche qui décide du statut d'un jour — de la plus forte à la plus faible. */
-export type RaisonJour = "EXCEPTION" | "FERIE" | "SEMAINE_TYPE";
+export type RaisonJour = "EXCEPTION_CHANTIER" | "EXCEPTION" | "FERIE" | "SEMAINE_TYPE";
 
 /** Un jour du calendrier, avec la réponse à « est-il ouvré, et pourquoi ? ». */
 export interface StatutJour {
@@ -113,6 +113,8 @@ export interface StatutJour {
   raison: RaisonJour;
   /** Le motif de l'exception ou le libellé du férié ; `null` pour la semaine type. */
   libelle: string | null;
-  /** L'exception qui décide du jour, s'il y en a une. */
+  /** L'exception d'entreprise qui décide du jour, s'il y en a une. */
   exception: ExceptionCalendrier | null;
+  /** L'exception locale du chantier qui décide du jour, s'il y en a une. */
+  exceptionLocale?: ExceptionLocaleProjet | null;
 }

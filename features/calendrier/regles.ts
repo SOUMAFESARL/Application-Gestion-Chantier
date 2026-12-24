@@ -18,12 +18,23 @@
 import { JOURS_SEMAINE } from "./types";
 import type {
   Calendrier,
+  CalendrierProjetConfig,
   HorairesSemaine,
   JourSemaine,
   PlageHoraire,
+  PosteTravailProjet,
   SemaineType,
   StatutJour,
 } from "./types";
+
+/** Régimes de rotation pris en charge sur un chantier. */
+export const REGIMES_ROTATION_PROJET = [
+  "STANDARD",
+  "2X8",
+  "3X8",
+  "CONTINU",
+  "PERSONNALISE",
+] as const;
 
 /** Longueur maximale du motif d'une exception (`ExceptionCalendrier.motif`). */
 export const MOTIF_EXCEPTION_MAX = 150;
@@ -240,4 +251,165 @@ export function joursDuMois(
 /** Le nombre de jours ouvrés d'une liste de jours — le chiffre que le mois résume. */
 export function compterOuvres(jours: StatutJour[]): number {
   return jours.filter((jour) => jour.ouvre).length;
+}
+
+/* ------------------------------------------------------------------ *
+ * Règles du calendrier de chantier (hiérarchie 4 couches alignée serveur).
+ * ------------------------------------------------------------------ */
+
+/** Extrait la semaine type portée par la configuration d'un chantier. */
+export function semaineDeConfigProjet(config: CalendrierProjetConfig): SemaineType {
+  return {
+    lundi: config.lundi,
+    mardi: config.mardi,
+    mercredi: config.mercredi,
+    jeudi: config.jeudi,
+    vendredi: config.vendredi,
+    samedi: config.samedi,
+    dimanche: config.dimanche,
+  };
+}
+
+/** Semaine type effectivement appliquée au chantier (entreprise si héritée, sinon locale). */
+export function semaineEffectiveProjet(
+  config: CalendrierProjetConfig,
+  entreprise: Calendrier,
+): SemaineType {
+  return config.heriteEntreprise ? entreprise.semaineType : semaineDeConfigProjet(config);
+}
+
+/**
+ * Statut d'un jour sur le chantier **sans** son exception locale :
+ * exception d'entreprise, puis férié national, puis semaine type effective.
+ */
+export function statutDeBaseProjet(
+  date: string,
+  entreprise: Calendrier,
+  config: CalendrierProjetConfig,
+): StatutJour {
+  const exceptionEntreprise = entreprise.exceptions.find((e) => e.date === date);
+  if (exceptionEntreprise) {
+    return {
+      date,
+      ouvre: exceptionEntreprise.ouvre,
+      raison: "EXCEPTION",
+      libelle: exceptionEntreprise.motif,
+      exception: exceptionEntreprise,
+      exceptionLocale: null,
+    };
+  }
+  const ferie = entreprise.feriesNationaux.find((f) => f.date === date);
+  if (ferie) {
+    return {
+      date,
+      ouvre: false,
+      raison: "FERIE",
+      libelle: ferie.libelle,
+      exception: null,
+      exceptionLocale: null,
+    };
+  }
+  const semaine = semaineEffectiveProjet(config, entreprise);
+  return {
+    date,
+    ouvre: semaine[jourDeSemaine(date)],
+    raison: "SEMAINE_TYPE",
+    libelle: null,
+    exception: null,
+    exceptionLocale: null,
+  };
+}
+
+/**
+ * Statut effectif d'un jour sur le chantier (hiérarchie exacte du serveur) :
+ * 1. Exception locale du chantier ;
+ * 2. Exception d'entreprise ;
+ * 3. Férié national ;
+ * 4. Semaine type du chantier (ou de l'entreprise si héritée).
+ */
+export function statutDuJourProjet(
+  date: string,
+  entreprise: Calendrier,
+  config: CalendrierProjetConfig,
+): StatutJour {
+  const locale = config.exceptionsLocales.find((e) => e.date === date);
+  if (locale) {
+    return {
+      date,
+      ouvre: locale.ouvre,
+      raison: "EXCEPTION_CHANTIER",
+      libelle: locale.motif,
+      exception: null,
+      exceptionLocale: locale,
+    };
+  }
+  return statutDeBaseProjet(date, entreprise, config);
+}
+
+/** Sens inversé d'une nouvelle exception locale par rapport au statut de base du chantier. */
+export function sensNouvelleExceptionProjet(
+  date: string,
+  entreprise: Calendrier,
+  config: CalendrierProjetConfig,
+): boolean {
+  return !statutDeBaseProjet(date, entreprise, config).ouvre;
+}
+
+/** Les jours du mois résolus pour un chantier (avec le décalage lundi → dimanche). */
+export function joursDuMoisProjet(
+  affiche: MoisAffiche,
+  entreprise: Calendrier,
+  config: CalendrierProjetConfig,
+): { decalage: number; jours: StatutJour[] } {
+  const total = joursDansLeMois(affiche);
+  const premier = dateIso(affiche.annee, affiche.mois, 1);
+  const decalage = JOURS_SEMAINE.indexOf(jourDeSemaine(premier));
+  const jours = Array.from({ length: total }, (_, rang) =>
+    statutDuJourProjet(dateIso(affiche.annee, affiche.mois, rang + 1), entreprise, config),
+  );
+  return { decalage, jours };
+}
+
+/** Compare deux listes de postes de travail (libellés, heures et ordre). */
+export function postesIdentiques(
+  a: readonly PosteTravailProjet[],
+  b: readonly PosteTravailProjet[],
+): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(
+    (p, idx) =>
+      p.code === b[idx].code &&
+      p.libelle.trim() === b[idx].libelle.trim() &&
+      p.debut === b[idx].debut &&
+      p.fin === b[idx].fin,
+  );
+}
+
+/** Compare la semaine type, l'héritage, le régime et les postes (hors exceptions locales). */
+export function configSemainePostesIdentique(
+  a: CalendrierProjetConfig,
+  b: CalendrierProjetConfig,
+): boolean {
+  return (
+    a.heriteEntreprise === b.heriteEntreprise &&
+    semainesIdentiques(semaineDeConfigProjet(a), semaineDeConfigProjet(b)) &&
+    a.regimeRotation === b.regimeRotation &&
+    postesIdentiques(a.postesTravail, b.postesTravail)
+  );
+}
+
+/** Retourne l'index du premier poste invalide (libellé vide ou horaire incohérent), ou `null`. */
+export function premierPosteInvalide(
+  postes: readonly PosteTravailProjet[],
+): { index: number; raison: "libelle" | "horaire" } | null {
+  for (let i = 0; i < postes.length; i += 1) {
+    const poste = postes[i];
+    if (!poste.libelle.trim()) {
+      return { index: i, raison: "libelle" };
+    }
+    if (!plageHoraireValide({ debut: poste.debut, fin: poste.fin })) {
+      return { index: i, raison: "horaire" };
+    }
+  }
+  return null;
 }

@@ -122,7 +122,12 @@ export function ModaleException({ jour, calendrier, onFermer }: Props) {
         libelleEnCours={t("modale.enCours")}
       >
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={idMotif}>{t("modale.motif")}</Label>
+          <Label htmlFor={idMotif}>
+            {t("modale.motif")}
+            <span className="ml-0.5 text-erreur" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id={idMotif}
             {...formulaire.register("motif")}

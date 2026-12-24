@@ -1,0 +1,439 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  configSemainePostesIdentique,
+  JOURS_SEMAINE,
+  premierPosteInvalide,
+  REGIMES_ROTATION_PROJET,
+  semaineDeConfigProjet,
+  semaineEffectiveProjet,
+  semaineValide,
+} from "@/features/calendrier";
+import type {
+  Calendrier,
+  CalendrierProjetConfig,
+  JourSemaine,
+  PosteTravailProjet,
+} from "@/features/calendrier";
+import { modifierCalendrierProjet } from "@/features/calendrier/adaptateur";
+import { cleCalendrierProjet } from "@/features/calendrier/cles";
+import { ErreurApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  projetId: string;
+  config: CalendrierProjetConfig;
+  calendrierEntreprise: Calendrier;
+  peutGerer: boolean;
+}
+
+/**
+ * Semaine type, régime de rotation et postes de travail d'un chantier.
+ *
+ * Conçue à l'image exacte de `SemaineTypeCarte` (calendrier d'entreprise) :
+ * - lecture seule : synthèse en badges des jours travaillés et cartes horaires ;
+ * - écriture : option d'héritage entreprise, 7 cases alignées horizontalement
+ *   (toujours visibles même en mode hérité), grille de cartes de postes de travail
+ *   et barre d'enregistrement dédiée au pied de la carte.
+ */
+export function SemaineChantierCarte({
+  projetId,
+  config,
+  calendrierEntreprise,
+  peutGerer,
+}: Props) {
+  const t = useTranslations("calendrier");
+  const tProjet = useTranslations("calendrier.projet");
+  const cache = useQueryClient();
+  const idBase = useId();
+
+  const [brouillon, setBrouillon] = useState<CalendrierProjetConfig | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const affichee = brouillon ?? config;
+  const semaineEffective = semaineEffectiveProjet(affichee, calendrierEntreprise);
+  const modifiee = brouillon !== null && !configSemainePostesIdentique(brouillon, config);
+
+  const enregistrement = useMutation({
+    mutationFn: (payload: CalendrierProjetConfig) =>
+      modifierCalendrierProjet(projetId, {
+        heriteEntreprise: payload.heriteEntreprise,
+        lundi: payload.lundi,
+        mardi: payload.mardi,
+        mercredi: payload.mercredi,
+        jeudi: payload.jeudi,
+        vendredi: payload.vendredi,
+        samedi: payload.samedi,
+        dimanche: payload.dimanche,
+        regimeRotation: payload.regimeRotation,
+        postesTravail: payload.postesTravail,
+      }),
+    onSuccess: (sauvegarde) => {
+      cache.setQueryData(cleCalendrierProjet(projetId), sauvegarde);
+      setBrouillon(null);
+      setErreur(null);
+      toast.success(tProjet("succes"));
+    },
+    onError: (cause) => {
+      toast.error(cause instanceof ErreurApi ? cause.message : tProjet("erreur"));
+    },
+  });
+
+  function maj(partiel: Partial<CalendrierProjetConfig>) {
+    setBrouillon({ ...affichee, ...partiel });
+    setErreur(null);
+  }
+
+  function basculerHeritage(herite: boolean) {
+    if (!herite && affichee.heriteEntreprise) {
+      // Pré-remplit avec les jours actifs de l'entreprise pour éviter toute bascule surprise.
+      const base = calendrierEntreprise.semaineType;
+      maj({
+        heriteEntreprise: false,
+        lundi: base.lundi,
+        mardi: base.mardi,
+        mercredi: base.mercredi,
+        jeudi: base.jeudi,
+        vendredi: base.vendredi,
+        samedi: base.samedi,
+        dimanche: base.dimanche,
+      });
+      return;
+    }
+    maj({ heriteEntreprise: herite });
+  }
+
+  function basculerJour(jour: JourSemaine, coche: boolean) {
+    maj({ [jour]: coche });
+  }
+
+  function majPoste(index: number, partiel: Partial<PosteTravailProjet>) {
+    const postes = affichee.postesTravail.map((poste, i) => {
+      if (i !== index) return poste;
+      const suivant = { ...poste, ...partiel };
+      suivant.chevaucheMinuit = suivant.fin < suivant.debut;
+      return suivant;
+    });
+    maj({ postesTravail: postes });
+  }
+
+  function ajouterPoste() {
+    const numero = affichee.postesTravail.length + 1;
+    const nouveau: PosteTravailProjet = {
+      code: `POSTE_${numero}`,
+      libelle: tProjet("nouveauPoste", { numero }),
+      debut: "22:00",
+      fin: "06:00",
+      chevaucheMinuit: true,
+    };
+    maj({ postesTravail: [...affichee.postesTravail, nouveau] });
+  }
+
+  function supprimerPoste(index: number) {
+    if (affichee.postesTravail.length <= 1) return;
+    maj({ postesTravail: affichee.postesTravail.filter((_, i) => i !== index) });
+  }
+
+  function enregistrer() {
+    if (!affichee.heriteEntreprise && !semaineValide(semaineDeConfigProjet(affichee))) {
+      setErreur(t("semaineType.erreurVide"));
+      return;
+    }
+    const problemePoste = premierPosteInvalide(affichee.postesTravail);
+    if (problemePoste) {
+      setErreur(
+        problemePoste.raison === "libelle"
+          ? tProjet("erreurPosteLibelle", { numero: problemePoste.index + 1 })
+          : tProjet("erreurPosteHoraire", {
+              poste: affichee.postesTravail[problemePoste.index].libelle.trim(),
+            }),
+      );
+      return;
+    }
+    setErreur(null);
+    enregistrement.mutate(affichee);
+  }
+
+  const badgeMode = (
+    <Badge variante={affichee.heriteEntreprise ? "neutre" : "primaire"}>
+      {affichee.heriteEntreprise ? tProjet("badgeHerite") : tProjet("badgePersonnalise")}
+    </Badge>
+  );
+
+  if (!peutGerer) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{tProjet("semainePostesTitre")}</CardTitle>
+          <CardAction>{badgeMode}</CardAction>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-neutral-600">{tProjet("joursAideLecture")}</p>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {JOURS_SEMAINE.map((jour) => (
+              <li key={jour}>
+                <Badge variante={semaineEffective[jour] ? "succes" : "neutre"}>
+                  {t("semaineType.jourEtat", {
+                    jour: t(`jours.${jour}`),
+                    etat: semaineEffective[jour] ? t("etat.ouvre") : t("etat.nonOuvre"),
+                  })}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-5 border-t border-neutral-200 pt-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="m-0 text-sm font-semibold text-neutral-900">
+                {tProjet("postesTitre")}
+              </h4>
+              <Badge variante="neutre">
+                {tProjet(`regimes.${affichee.regimeRotation}`)}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {affichee.postesTravail.map((poste, index) => {
+                const estNuit = poste.fin < poste.debut;
+                return (
+                  <div
+                    key={`${poste.code}-${index}`}
+                    className="flex flex-col gap-1.5 rounded-md border border-neutral-200 bg-neutral-50/60 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-neutral-800">
+                        {poste.libelle}
+                      </span>
+                      <Badge variante={estNuit ? "information" : "succes"}>
+                        {estNuit ? tProjet("badgePosteNuitCourt") : tProjet("badgePosteJourCourt")}
+                      </Badge>
+                    </div>
+                    <p className="m-0 text-xs text-neutral-600 tabular-nums">
+                      {tProjet("plageHoraire", { debut: poste.debut, fin: poste.fin })}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{tProjet("semainePostesTitre")}</CardTitle>
+        <CardAction>{badgeMode}</CardAction>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-4 text-sm text-neutral-600">{tProjet("joursAide")}</p>
+
+        <div className="mb-4 flex items-center gap-2">
+          <Checkbox
+            id={`${idBase}-heritage`}
+            className="bg-card"
+            checked={affichee.heriteEntreprise}
+            disabled={enregistrement.isPending}
+            onCheckedChange={(coche) => basculerHeritage(coche === true)}
+          />
+          <Label htmlFor={`${idBase}-heritage`} className="cursor-pointer font-medium">
+            {tProjet("heriteEntreprise")}
+          </Label>
+        </div>
+
+        <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-3 p-0">
+          {JOURS_SEMAINE.map((jour) => {
+            const coche = semaineEffective[jour];
+            const desactive = affichee.heriteEntreprise || enregistrement.isPending;
+            return (
+              <li key={jour} className="flex items-center gap-2">
+                <Checkbox
+                  id={`${idBase}-${jour}`}
+                  className="bg-card"
+                  checked={coche}
+                  disabled={desactive}
+                  onCheckedChange={(etat) => basculerJour(jour, etat === true)}
+                />
+                <Label
+                  htmlFor={`${idBase}-${jour}`}
+                  className={cn(desactive && "text-neutral-500")}
+                >
+                  {t(`jours.${jour}`)}
+                </Label>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-5 border-t border-neutral-200 pt-4">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h4 className="m-0 text-sm font-semibold text-neutral-900">
+                {tProjet("postesTitre")}
+              </h4>
+              <p className="m-0 mt-0.5 text-xs text-neutral-600">{tProjet("postesAide")}</p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${idBase}-regime`} className="text-xs text-neutral-600">
+                  {tProjet("regimeRotation")}
+                </Label>
+                <Select
+                  value={affichee.regimeRotation}
+                  onValueChange={(v) => maj({ regimeRotation: v })}
+                  disabled={enregistrement.isPending}
+                >
+                  <SelectTrigger id={`${idBase}-regime`} className="h-8 w-44 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REGIMES_ROTATION_PROJET.map((regime) => (
+                      <SelectItem key={regime} value={regime}>
+                        {tProjet(`regimes.${regime}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={enregistrement.isPending}
+                onClick={ajouterPoste}
+                className="h-8"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {tProjet("ajouterPoste")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {affichee.postesTravail.map((poste, index) => {
+              const estNuit = poste.fin < poste.debut;
+              return (
+                <div
+                  key={`${poste.code}-${index}`}
+                  className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-50/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Input
+                      aria-label={tProjet("libellePoste")}
+                      value={poste.libelle}
+                      disabled={enregistrement.isPending}
+                      onChange={(e) => majPoste(index, { libelle: e.target.value })}
+                      className="h-8 flex-1 bg-card text-xs font-medium"
+                    />
+                    <Badge variante={estNuit ? "information" : "succes"}>
+                      {estNuit ? tProjet("badgePosteNuitCourt") : tProjet("badgePosteJourCourt")}
+                    </Badge>
+                    {affichee.postesTravail.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={tProjet("supprimerPoste")}
+                        disabled={enregistrement.isPending}
+                        onClick={() => supprimerPoste(index)}
+                        className="shrink-0 text-erreur hover:bg-erreur/10 hover:text-erreur"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-1">
+                      <Label
+                        htmlFor={`${idBase}-poste-${index}-debut`}
+                        className="text-xs text-neutral-600"
+                      >
+                        {t("semaineType.heureDebut")}
+                      </Label>
+                      <Input
+                        id={`${idBase}-poste-${index}-debut`}
+                        type="time"
+                        value={poste.debut}
+                        disabled={enregistrement.isPending}
+                        onChange={(e) => majPoste(index, { debut: e.target.value })}
+                        className="h-8 bg-card text-xs tabular-nums"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label
+                        htmlFor={`${idBase}-poste-${index}-fin`}
+                        className="text-xs text-neutral-600"
+                      >
+                        {t("semaineType.heureFin")}
+                      </Label>
+                      <Input
+                        id={`${idBase}-poste-${index}-fin`}
+                        type="time"
+                        value={poste.fin}
+                        disabled={enregistrement.isPending}
+                        onChange={(e) => majPoste(index, { fin: e.target.value })}
+                        className="h-8 bg-card text-xs tabular-nums"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {erreur && (
+          <p role="alert" className="mt-3 text-xs font-medium text-erreur">
+            {erreur}
+          </p>
+        )}
+
+        <div className="mt-4 flex justify-end gap-3">
+          {modifiee && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={enregistrement.isPending}
+              onClick={() => {
+                setBrouillon(null);
+                setErreur(null);
+              }}
+            >
+              {t("semaineType.annuler")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={!modifiee}
+            enCours={enregistrement.isPending}
+            onClick={enregistrer}
+          >
+            {enregistrement.isPending ? t("semaineType.enCours") : tProjet("enregistrerSemaine")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

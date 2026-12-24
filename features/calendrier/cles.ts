@@ -12,3 +12,8 @@ export const CLE_CALENDRIER = ["calendrier"] as const;
 export function cleCalendrier(debut: string, fin: string) {
   return ["calendrier", debut, fin] as const;
 }
+
+/** La configuration du calendrier propre à un projet. */
+export function cleCalendrierProjet(projetId: string) {
+  return ["calendrier", "projet", projetId] as const;
+}
