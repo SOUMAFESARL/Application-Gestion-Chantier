@@ -1,0 +1,1182 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import {
+  Ban,
+  Building2,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  LoaderCircle,
+  Lock,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  TriangleAlert,
+  Upload,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import {
+  Badge,
+  IconeStatutTableau,
+  TiroirFormulaire,
+  type VarianteBadge,
+} from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SelecteurDate } from "@/components/ui/SelecteurDate";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
+import { PERMISSIONS, useDroits } from "@/features/habilitations";
+import type { Projet } from "@/features/projets/types";
+import { ErreurApi } from "@/lib/api";
+import { ABSENT, formaterDate, formaterMontant } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+import {
+  accorderDerogationEtude,
+  deposerVersionEtude,
+  enregistrerVisaEtude,
+  leverReservesEtude,
+  revoquerDerogationEtude,
+} from "../adaptateur";
+import {
+  codeErreurFichierEtude,
+  dernierVaoActif,
+  LONGUEUR_MIN_MOTIF_DEROGATION,
+  LONGUEUR_MIN_MOTIF_REVOCATION,
+  verdictPourEtape,
+} from "../regles";
+import {
+  ETAPES_VISA,
+  type AvisVisaDecision,
+  type AvisVisaEtude,
+  type DossierEtude,
+  type EtapeVisa,
+} from "../types";
+import {
+  ActionsFichierEtude,
+  VisionneuseFichierEtude,
+  type CibleApercuEtude,
+} from "./VisionneuseFichierEtude";
+
+const VALEUR_VIDE = "__vide__";
+const EXTENSIONS_LIVRABLE = [".pdf", ".dwg"] as const;
+const EXTENSIONS_JUSTIFICATIF = [".pdf", ".dwg", ".jpg", ".jpeg", ".png", ".webp"] as const;
+
+function Ast() {
+  return (
+    <span className="ml-0.5 text-erreur" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
+function extraireMessageErreur(e: unknown, repli: string): string {
+  if (e instanceof ErreurApi) {
+    const champs = Object.values(e.erreursParChamp ?? {});
+    if (e.code === "validation" && champs.length > 0) {
+      return champs.join(" ");
+    }
+    return e.message || repli;
+  }
+  if (e instanceof Error && e.message) return e.message;
+  return repli;
+}
+
+export function iconeVerdictVisa(verdict: AvisVisaEtude | "EN_ATTENTE") {
+  switch (verdict) {
+    case "VSO":
+    case "LEVEE_RESERVES":
+      return { icone: CheckCircle2, ton: "succes" as VarianteBadge };
+    case "VAO":
+      return { icone: FileCheck2, ton: "avertissement" as VarianteBadge };
+    case "REFUSE":
+      return { icone: XCircle, ton: "erreur" as VarianteBadge };
+    default:
+      return { icone: Clock, ton: "neutre" as VarianteBadge };
+  }
+}
+
+export function varianteStatutDossier(statut: DossierEtude["statut"]): VarianteBadge {
+  switch (statut) {
+    case "VALIDEE_BPE":
+    case "FOURNIE_MOA":
+      return "succes";
+    case "A_REPRENDRE":
+      return "erreur";
+    case "EN_COURS_VISAS":
+    case "RESERVES_A_LEVER":
+      return "avertissement";
+    default:
+      return "neutre";
+  }
+}
+
+interface Props {
+  projet: Projet;
+  dossier: DossierEtude;
+  modifiable: boolean;
+  peutGerer: boolean;
+  onModifier: () => void;
+  onFermer: () => void;
+  onMaj: () => Promise<void>;
+}
+
+export function TiroirExamenDossierEtude({
+  projet,
+  dossier,
+  modifiable,
+  peutGerer,
+  onModifier,
+  onFermer,
+  onMaj,
+}: Props) {
+  const t = useTranslations("etudes.visas");
+  const tGenerique = useTranslations("uiGenerique");
+  const { peutSurProjet, voitMontants } = useDroits();
+
+  const estPublic = projet.natureProjet === "PUBLIC";
+  const [apercuActif, setApercuActif] = useState<CibleApercuEtude | null>(null);
+
+  // Formulaire visa
+  const [avis, setAvis] = useState<AvisVisaDecision | "">("");
+  const [dateDecision, setDateDecision] = useState(() => new Date().toISOString().slice(0, 10));
+  const [commentaireVisa, setCommentaireVisa] = useState("");
+  const [fichiersJustifVisa, setFichiersJustifVisa] = useState<File[]>([]);
+  const [estVisaTiers, setEstVisaTiers] = useState(false);
+  const [auteurNomTiers, setAuteurNomTiers] = useState("");
+
+  // Formulaire levée des réserves VAO
+  const [dateLevee, setDateLevee] = useState(() => new Date().toISOString().slice(0, 10));
+  const [commentaireLevee, setCommentaireLevee] = useState("");
+  const [fichiersJustifLevee, setFichiersJustifLevee] = useState<File[]>([]);
+  const [estLeveeTiers, setEstLeveeTiers] = useState(false);
+  const [auteurNomLeveeTiers, setAuteurNomLeveeTiers] = useState("");
+
+  // Formulaire nouvelle révision
+  const [fichiersRevision, setFichiersRevision] = useState<File[]>([]);
+  const [noteRevision, setNoteRevision] = useState("");
+
+  // Formulaire dérogation & révocation
+  const [motifDerogation, setMotifDerogation] = useState("");
+  const [fichiersAccordMoa, setFichiersAccordMoa] = useState<File[]>([]);
+  const [revocationId, setRevocationId] = useState<string | null>(null);
+  const [motifRevocation, setMotifRevocation] = useState("");
+
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const peutEnregistrerVisaTiers = peutSurProjet(
+    PERMISSIONS.ETUDES_ENREGISTRER_VISA_TIERS,
+    projet,
+  );
+
+  const etapeVisaActive: EtapeVisa | null =
+    dossier.statut === "EN_COURS_VISAS" &&
+    (dossier.etapeCourante === "NORMALISATION" || dossier.etapeCourante === "MOE")
+      ? dossier.etapeCourante
+      : null;
+
+  const etapeReservesActive: EtapeVisa | null =
+    dossier.statut === "RESERVES_A_LEVER" &&
+    (dossier.etapeCourante === "NORMALISATION" || dossier.etapeCourante === "MOE")
+      ? dossier.etapeCourante
+      : null;
+
+  const peutViser = (etape: EtapeVisa | null) =>
+    modifiable &&
+    etape !== null &&
+    ((etape === "NORMALISATION" &&
+      (peutSurProjet(PERMISSIONS.ETUDES_VISER_NORMALISATION, projet) ||
+        peutEnregistrerVisaTiers)) ||
+      (etape === "MOE" &&
+        (peutSurProjet(PERMISSIONS.ETUDES_VISER_MOE, projet) ||
+          peutEnregistrerVisaTiers)));
+
+  const peutViserEtape = peutViser(etapeVisaActive);
+  const peutLeverReserves = peutViser(etapeReservesActive);
+
+  const peutDeposerRevision =
+    modifiable &&
+    !dossier.fournieParMoa &&
+    (peutSurProjet(PERMISSIONS.ETUDES_DEPOSER, projet) ||
+      peutSurProjet(PERMISSIONS.ETUDES_GERER, projet));
+
+  const peutGererDerogation =
+    modifiable &&
+    estPublic &&
+    peutSurProjet(PERMISSIONS.ETUDES_DEROGER_VERROU, projet);
+
+  const peutAccorderDerogation = peutGererDerogation && dossier.estVerrouilleTravaux;
+
+  const vaoCourant = dernierVaoActif(dossier);
+
+  function refuserLivrable(f: File): string | null {
+    const code = codeErreurFichierEtude(f, EXTENSIONS_LIVRABLE);
+    return code ? t(`fichiers.erreurs.${code}`, { extensions: ".pdf, .dwg" }) : null;
+  }
+
+  function refuserJustificatif(f: File): string | null {
+    const code = codeErreurFichierEtude(f, EXTENSIONS_JUSTIFICATIF);
+    return code
+      ? t(`fichiers.erreurs.${code}`, { extensions: ".pdf, .dwg, .jpg, .png" })
+      : null;
+  }
+
+  const mutationVisa = useMutation({
+    mutationFn: () => {
+      if (!etapeVisaActive || !avis) throw new Error(t("examen.verdictRequis"));
+      if ((avis === "VAO" || avis === "REFUSE") && !commentaireVisa.trim()) {
+        throw new Error(t("examen.observationRequise"));
+      }
+      if (estPublic && fichiersJustifVisa.length === 0) {
+        throw new Error(t("erreurs.justificatifRequisPublic"));
+      }
+      if (estVisaTiers && !auteurNomTiers.trim()) {
+        throw new Error(t("examen.signataireTiersRequis"));
+      }
+      return enregistrerVisaEtude(projet.id, dossier.id, {
+        etape: etapeVisaActive,
+        avis,
+        dateDecision,
+        commentaire: commentaireVisa,
+        justificatifFichier: fichiersJustifVisa[0] ?? null,
+        estVisaTiers,
+        auteurNom: estVisaTiers ? auteurNomTiers : undefined,
+      });
+    },
+    onSuccess: async () => {
+      setAvis("");
+      setCommentaireVisa("");
+      setFichiersJustifVisa([]);
+      setEstVisaTiers(false);
+      setAuteurNomTiers("");
+      setErreur(null);
+      toast.success(
+        t("examen.visaEnregistre", {
+          etape: etapeVisaActive ? t(`etapes.${etapeVisaActive}`) : "",
+        }),
+      );
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+  });
+
+  const mutationLevee = useMutation({
+    mutationFn: () => {
+      if (!commentaireLevee.trim()) {
+        throw new Error(t("leveeReserves.commentaireRequis"));
+      }
+      if (estPublic && fichiersJustifLevee.length === 0) {
+        throw new Error(t("erreurs.justificatifRequisPublic"));
+      }
+      if (estLeveeTiers && !auteurNomLeveeTiers.trim()) {
+        throw new Error(t("examen.signataireTiersRequis"));
+      }
+      return leverReservesEtude(projet.id, dossier.id, {
+        dateDecision: dateLevee,
+        commentaire: commentaireLevee,
+        justificatifFichier: fichiersJustifLevee[0] ?? null,
+        estVisaTiers: estLeveeTiers,
+        auteurNom: estLeveeTiers ? auteurNomLeveeTiers : undefined,
+      });
+    },
+    onSuccess: async () => {
+      setCommentaireLevee("");
+      setFichiersJustifLevee([]);
+      setEstLeveeTiers(false);
+      setAuteurNomLeveeTiers("");
+      setErreur(null);
+      toast.success(t("leveeReserves.succes"));
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+  });
+
+  const mutationRevision = useMutation({
+    mutationFn: () => {
+      if (fichiersRevision.length === 0) throw new Error(t("erreurs.fichierRequis"));
+      return deposerVersionEtude(projet.id, dossier.id, {
+        fichier: fichiersRevision[0],
+        commentaire: noteRevision,
+      });
+    },
+    onSuccess: async (maj) => {
+      setFichiersRevision([]);
+      setNoteRevision("");
+      setErreur(null);
+      toast.success(
+        t("examen.revisionAjoutee", {
+          indice: `v${maj.versionCourante?.numero ?? 1}`,
+        }),
+      );
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+  });
+
+  const mutationDerogation = useMutation({
+    mutationFn: () => {
+      if (motifDerogation.trim().length < LONGUEUR_MIN_MOTIF_DEROGATION) {
+        throw new Error(t("derogation.motifCourt"));
+      }
+      if (fichiersAccordMoa.length === 0) {
+        throw new Error(t("derogation.accordRequis"));
+      }
+      return accorderDerogationEtude(projet.id, dossier.id, {
+        motif: motifDerogation,
+        accordMoaFichier: fichiersAccordMoa[0],
+      });
+    },
+    onSuccess: async () => {
+      setMotifDerogation("");
+      setFichiersAccordMoa([]);
+      setErreur(null);
+      toast.success(t("derogation.succes"));
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+  });
+
+  const mutationRevocation = useMutation({
+    mutationFn: (derogationId: string) => {
+      if (motifRevocation.trim().length < LONGUEUR_MIN_MOTIF_REVOCATION) {
+        throw new Error(t("derogation.motifRevocationCourt"));
+      }
+      return revoquerDerogationEtude(projet.id, dossier.id, derogationId, motifRevocation);
+    },
+    onSuccess: async () => {
+      setRevocationId(null);
+      setMotifRevocation("");
+      setErreur(null);
+      toast.success(t("derogation.revoqueeSucces"));
+      await onMaj();
+    },
+    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+  });
+
+  const suivi = dossier.suiviDelai;
+
+  return (
+    <>
+      <TiroirFormulaire
+        ouverte={!apercuActif}
+        onFermer={onFermer}
+        taille="xl"
+        afficherValidation={false}
+        afficherMentionObligatoire={
+          peutViserEtape || peutLeverReserves || peutDeposerRevision || peutAccorderDerogation
+        }
+        libelleAnnuler={tGenerique("fermer")}
+        titre={t("examen.titre", { code: dossier.reference })}
+        description={dossier.titre}
+      >
+        {/* Bandeau de synthèse & bouton Modifier */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variante={varianteStatutDossier(dossier.statut)}>
+              {t(`statuts.${dossier.statut}`)}
+            </Badge>
+            {dossier.versionCourante && (
+              <Badge variante="neutre">{`v${dossier.versionCourante.numero}`}</Badge>
+            )}
+            {dossier.tiersBetNom && (
+              <Badge variante="neutre" icone={<Building2 aria-hidden="true" />}>
+                {dossier.tiersBetNom}
+              </Badge>
+            )}
+            {dossier.demarreSousDerogation && (
+              <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
+            )}
+            {suivi.estEnRetardInstruction ? (
+              <Badge variante="erreur" icone={<Clock aria-hidden="true" />}>
+                {t("delai.badgeRetard", { jours: suivi.joursRetardInstruction })}
+              </Badge>
+            ) : suivi.dateEcheanceInstruction ? (
+              <Badge variante="neutre" icone={<Clock aria-hidden="true" />}>
+                {t("delai.badgeEcheance", {
+                  date: formaterDate(suivi.dateEcheanceInstruction),
+                })}
+              </Badge>
+            ) : null}
+            {voitMontants && dossier.coutPrestataireCentimes !== null && (
+              <Badge variante="neutre">
+                {formaterMontant(dossier.coutPrestataireCentimes)}
+              </Badge>
+            )}
+          </div>
+          {peutGerer && (
+            <Button type="button" variant="outline" size="sm" onClick={onModifier}>
+              <Pencil className="size-3.5" aria-hidden="true" />
+              {t("actions.modifier")}
+            </Button>
+          )}
+        </div>
+
+        {/* Pièces principales consultables (version courante, BPE, justificatif MOA) */}
+        <div className="flex flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/70 p-3.5">
+          <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+            {t("fichiers.sectionTitre")}
+          </span>
+
+          {dossier.versionCourante?.documentId ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <FileText className="size-4 shrink-0 text-primary-600" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="m-0 truncate text-sm font-medium text-neutral-900">
+                    {dossier.versionCourante.nomFichier || `v${dossier.versionCourante.numero}`}
+                  </p>
+                  <p className="m-0 text-xs text-neutral-500">
+                    {t("fichiers.versionCouranteMeta", {
+                      indice: `v${dossier.versionCourante.numero}`,
+                      date: dossier.versionCourante.deposeLe
+                        ? formaterDate(dossier.versionCourante.deposeLe)
+                        : ABSENT,
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ActionsFichierEtude
+                projetId={projet.id}
+                dossierId={dossier.id}
+                documentId={dossier.versionCourante.documentId}
+                versionId={dossier.versionCourante.versionId}
+                nom={`${dossier.reference} (v${dossier.versionCourante.numero})`}
+                nomFichier={
+                  dossier.versionCourante.nomFichier || `${dossier.reference}_v${dossier.versionCourante.numero}.pdf`
+                }
+                mimeType={dossier.versionCourante.mimeType}
+                onConsulter={setApercuActif}
+              />
+            </div>
+          ) : (
+            <p className="m-0 text-xs text-neutral-500">{t("fichiers.aucunLivrable")}</p>
+          )}
+
+          {dossier.documentBpeId && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-succes/30 bg-succes/5 px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ShieldCheck className="size-4 shrink-0 text-succes" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="m-0 truncate text-sm font-medium text-neutral-900">
+                    {dossier.documentBpeNom || t("examen.planBpeLibelle")}
+                  </p>
+                  <Link
+                    href={`/projets/${projet.id}/documents?doc=${dossier.documentBpeId}`}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 underline-offset-2 hover:underline"
+                  >
+                    <ExternalLink className="size-3" aria-hidden="true" />
+                    {t("examen.ouvrirPlanBpe")}
+                  </Link>
+                </div>
+              </div>
+              <ActionsFichierEtude
+                projetId={projet.id}
+                dossierId={dossier.id}
+                documentId={dossier.documentBpeId}
+                nom={`${dossier.reference} (BPE)`}
+                nomFichier={dossier.documentBpeNom || `${dossier.reference}_BPE.pdf`}
+                mimeType={dossier.documentBpeMimeType}
+                onConsulter={setApercuActif}
+              />
+            </div>
+          )}
+
+          {dossier.justificatifMoaDocumentId && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <FileCheck2 className="size-4 shrink-0 text-neutral-600" aria-hidden="true" />
+                <span className="truncate text-xs font-medium text-neutral-800">
+                  {dossier.justificatifMoaNom || t("depot.justificatifMoa")}
+                </span>
+              </div>
+              <ActionsFichierEtude
+                projetId={projet.id}
+                dossierId={dossier.id}
+                documentId={dossier.justificatifMoaDocumentId}
+                nom={`${dossier.reference} — ${t("depot.justificatifMoa")}`}
+                nomFichier={dossier.justificatifMoaNom || `${dossier.reference}_MOA.pdf`}
+                mimeType={dossier.justificatifMoaMimeType}
+                onConsulter={setApercuActif}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Portée du verrou marché public & tâches travaux effectivement bloquées */}
+        {estPublic && (
+          <div className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
+                <Lock className="size-3.5 text-neutral-600" aria-hidden="true" />
+                {t("verrou.titreSection")}
+              </span>
+              <Badge variante="neutre">{t(`portees.${dossier.porteeVerrou}`)}</Badge>
+            </div>
+
+            {dossier.avertissementVerrouSansCible ? (
+              <Alert variant="avertissement">
+                <TriangleAlert className="size-4" aria-hidden="true" />
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{t("verrou.avertissementSansCible")}</span>
+                  {peutGerer && (
+                    <Button type="button" variant="outline" size="sm" onClick={onModifier}>
+                      {t("verrou.definirCibles")}
+                    </Button>
+                  )}
+                </AlertDescription>
+              </Alert>
+            ) : dossier.porteeVerrou === "GLOBALE" ? (
+              <p className="m-0 text-xs text-neutral-600">
+                {dossier.estVerrouilleTravaux
+                  ? t("verrou.globalActif")
+                  : t("verrou.globalLeve")}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <p className="m-0 text-xs text-neutral-600">
+                  {dossier.estVerrouilleTravaux
+                    ? t("verrou.tachesVerrouillees", {
+                        nombre: dossier.elementsTravauxBloques.length,
+                      })
+                    : t("verrou.tachesCouvertesLevees", {
+                        nombre: dossier.elementsTravauxBloques.length,
+                      })}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {dossier.elementsTravauxBloques.map((el) => (
+                    <Badge key={el.id} variante={dossier.estVerrouilleTravaux ? "avertissement" : "neutre"}>
+                      {el.code ? `${el.code} · ${el.libelle}` : el.libelle}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Chaîne des 2 étapes de visa après dépôt BET */}
+        <div className="grid grid-cols-2 gap-2">
+          {ETAPES_VISA.map((itemEtape) => {
+            const verdict = verdictPourEtape(dossier, itemEtape);
+            const cfg = iconeVerdictVisa(verdict);
+            const actif = etapeVisaActive === itemEtape;
+            const enReserves = etapeReservesActive === itemEtape;
+            return (
+              <div
+                key={itemEtape}
+                className={cn(
+                  "flex flex-col gap-1.5 rounded-cadre border border-solid p-2.5",
+                  enReserves
+                    ? "border-avertissement bg-avertissement/10"
+                    : actif
+                      ? "border-primary-500 bg-primary-50/70"
+                      : "border-neutral-200 bg-neutral-0",
+                )}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-semibold text-neutral-900">
+                    {t(`etapes.${itemEtape}`)}
+                  </span>
+                  <IconeStatutTableau
+                    icone={cfg.icone}
+                    ton={cfg.ton}
+                    libelle={t(`verdicts.${verdict}`)}
+                  />
+                </div>
+                <span className="text-[11px] text-neutral-600">
+                  {enReserves ? t("statuts.RESERVES_A_LEVER") : t(`verdictsCourts.${verdict}`)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {erreur && (
+          <Alert variant="erreur">
+            <CircleAlert className="size-4" aria-hidden="true" />
+            <AlertDescription>{erreur}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Bloc VAO — Réserves à lever (bloquant jusqu'à v+1 ou confirmation explicite) */}
+        {etapeReservesActive && (
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-avertissement/60 bg-avertissement/5 p-3.5">
+            <Alert variant="avertissement">
+              <TriangleAlert className="size-4" aria-hidden="true" />
+              <AlertTitle>
+                {t("leveeReserves.alerteTitre")}
+              </AlertTitle>
+              <AlertDescription className="flex flex-col gap-1">
+                <span>{t("leveeReserves.alerteDescription")}</span>
+                {vaoCourant?.commentaire && (
+                  <span className="font-medium text-neutral-900">
+                    {t("leveeReserves.observationsVao", { texte: vaoCourant.commentaire })}
+                  </span>
+                )}
+              </AlertDescription>
+            </Alert>
+
+            {peutLeverReserves && (
+              <div className="flex flex-col gap-3">
+                <span className="text-sm font-semibold text-neutral-900">
+                  {t("leveeReserves.formulaireTitre", {
+                    etape: t(`etapes.${etapeReservesActive}`),
+                  })}
+                </span>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>
+                    {t("leveeReserves.dateDecision")}
+                    <Ast />
+                  </Label>
+                  <SelecteurDate
+                    valeur={dateLevee}
+                    onChange={setDateLevee}
+                    disabled={mutationLevee.isPending}
+                  />
+                </div>
+
+                {peutEnregistrerVisaTiers && (
+                  <div className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-0 p-2.5">
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                      <Checkbox
+                        checked={estLeveeTiers}
+                        onCheckedChange={(c) => setEstLeveeTiers(c === true)}
+                      />
+                      <span>{t("examen.visaTiersCase")}</span>
+                    </label>
+                    {estLeveeTiers && (
+                      <div className="flex flex-col gap-1">
+                        <Label>
+                          {t("examen.signataireTiers")}
+                          <Ast />
+                        </Label>
+                        <Input
+                          value={auteurNomLeveeTiers}
+                          placeholder={t("examen.signataireTiersPlaceholder")}
+                          onChange={(e) => setAuteurNomLeveeTiers(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>
+                    {t("leveeReserves.justificatif")}
+                    {estPublic && <Ast />}
+                  </Label>
+                  <ZoneDepotFichiers
+                    fichiers={fichiersJustifLevee}
+                    onChange={setFichiersJustifLevee}
+                    accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                    refuser={refuserJustificatif}
+                    consigne={t("fichiers.consigneJustificatif")}
+                    disabled={mutationLevee.isPending}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>
+                    {t("leveeReserves.commentaire")}
+                    <Ast />
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={commentaireLevee}
+                    className="bg-neutral-0"
+                    placeholder={t("leveeReserves.commentairePlaceholder")}
+                    onChange={(e) => setCommentaireLevee(e.target.value)}
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={mutationLevee.isPending}
+                    onClick={() => mutationLevee.mutate()}
+                  >
+                    {mutationLevee.isPending && (
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    )}
+                    {t("leveeReserves.valider")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Formulaire de visa de l'étape active */}
+        {peutViserEtape && etapeVisaActive && (
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5">
+            <span className="text-sm font-semibold text-neutral-900">
+              {t(`etapes.${etapeVisaActive}`)}
+            </span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  {t("examen.verdict")}
+                  <Ast />
+                </Label>
+                <Select
+                  value={avis || VALEUR_VIDE}
+                  onValueChange={(v) =>
+                    setAvis(v === VALEUR_VIDE ? "" : (v as AvisVisaDecision))
+                  }
+                >
+                  <SelectTrigger size="champ" largeur="pleine" className="w-full bg-neutral-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
+                    <SelectItem value="VSO">{t("verdicts.VSO")}</SelectItem>
+                    <SelectItem value="VAO">{t("verdicts.VAO")}</SelectItem>
+                    <SelectItem value="REFUSE">{t("verdicts.REFUSE")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  {t("examen.dateDecision")}
+                  <Ast />
+                </Label>
+                <SelecteurDate
+                  valeur={dateDecision}
+                  onChange={setDateDecision}
+                  disabled={mutationVisa.isPending}
+                />
+              </div>
+            </div>
+
+            {avis === "VAO" && (
+              <Alert variant="information">
+                <CircleAlert className="size-4" aria-hidden="true" />
+                <AlertDescription>{t("examen.infoVaoBloquant")}</AlertDescription>
+              </Alert>
+            )}
+
+            {peutEnregistrerVisaTiers && (
+              <div className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-0 p-2.5">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                  <Checkbox
+                    checked={estVisaTiers}
+                    onCheckedChange={(c) => setEstVisaTiers(c === true)}
+                  />
+                  <span>{t("examen.visaTiersCase")}</span>
+                </label>
+                {estVisaTiers && (
+                  <div className="flex flex-col gap-1">
+                    <Label>
+                      {t("examen.signataireTiers")}
+                      <Ast />
+                    </Label>
+                    <Input
+                      value={auteurNomTiers}
+                      placeholder={t("examen.signataireTiersPlaceholder")}
+                      onChange={(e) => setAuteurNomTiers(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                {t("examen.justificatif")}
+                {estPublic && <Ast />}
+              </Label>
+              <ZoneDepotFichiers
+                fichiers={fichiersJustifVisa}
+                onChange={setFichiersJustifVisa}
+                accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
+                refuser={refuserJustificatif}
+                consigne={t("fichiers.consigneJustificatif")}
+                disabled={mutationVisa.isPending}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                {t("examen.observation")}
+                {(avis === "VAO" || avis === "REFUSE") && <Ast />}
+              </Label>
+              <Textarea
+                rows={2}
+                value={commentaireVisa}
+                className="bg-neutral-0"
+                placeholder={t("examen.observationPlaceholder")}
+                onChange={(e) => setCommentaireVisa(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                disabled={mutationVisa.isPending}
+                onClick={() => mutationVisa.mutate()}
+              >
+                {mutationVisa.isPending && (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                )}
+                {t("examen.enregistrerVisa")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Nouvelle révision */}
+        {peutDeposerRevision && (
+          <>
+            <Separator />
+            <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
+              <span className="text-sm font-semibold text-neutral-900">
+                {t("examen.depotRevisionTitre", {
+                  indice: `v${(dossier.versionCourante?.numero ?? 0) + 1}`,
+                })}
+              </span>
+              <p className="m-0 text-xs text-neutral-600">
+                {dossier.statut === "VALIDEE_BPE"
+                  ? t("examen.avertissementResetPostBpe")
+                  : t("examen.avertissementResetVisas")}
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  {t("examen.fichier")}
+                  <Ast />
+                </Label>
+                <ZoneDepotFichiers
+                  fichiers={fichiersRevision}
+                  onChange={setFichiersRevision}
+                  accept=".pdf,.dwg"
+                  refuser={refuserLivrable}
+                  consigne={t("fichiers.consigneLivrable")}
+                  disabled={mutationRevision.isPending}
+                />
+              </div>
+              <Textarea
+                rows={2}
+                value={noteRevision}
+                placeholder={t("examen.commentaire")}
+                onChange={(e) => setNoteRevision(e.target.value)}
+              />
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={mutationRevision.isPending}
+                  onClick={() => mutationRevision.mutate()}
+                >
+                  {mutationRevision.isPending ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload className="size-4" aria-hidden="true" />
+                  )}
+                  {t("examen.validerRevision")}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Dérogation Direction (marché public uniquement) */}
+        {estPublic && (dossier.derogations.length > 0 || peutAccorderDerogation) && (
+          <>
+            <Separator />
+            <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="size-4 text-avertissement" aria-hidden="true" />
+                <span className="text-sm font-semibold text-neutral-900">
+                  {t("derogation.titre")}
+                </span>
+              </div>
+              {dossier.derogations.map((der) => (
+                <div
+                  key={der.id}
+                  className={cn(
+                    "flex flex-col gap-2 rounded-cadre border border-solid p-3 text-xs",
+                    der.estActive
+                      ? "border-avertissement/60 bg-avertissement/5"
+                      : "border-neutral-200 bg-neutral-50/70",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge
+                      variante={
+                        der.estActive ? "avertissement" : der.estRevoquee ? "erreur" : "succes"
+                      }
+                    >
+                      {der.estActive
+                        ? t("badges.sousDerogation")
+                        : der.estRevoquee
+                          ? t("derogation.badgeRevoquee")
+                          : t("derogation.badgeClotureeBpe")}
+                    </Badge>
+                    <span className="text-neutral-500 tabular-nums">
+                      {`${der.accordeParNom} · ${formaterDate(der.accordeLe)}`}
+                    </span>
+                  </div>
+                  <p className="m-0 text-neutral-800">{der.motif}</p>
+                  {!der.estActive && der.clotureeLe && (
+                    <p className="m-0 text-neutral-600">
+                      {t("derogation.clotureDetail", {
+                        date: formaterDate(der.clotureeLe),
+                        auteur: der.clotureeParNom || ABSENT,
+                        motif: der.motifCloture || ABSENT,
+                      })}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {der.accordMoaDocumentId && (
+                      <ActionsFichierEtude
+                        projetId={projet.id}
+                        dossierId={dossier.id}
+                        documentId={der.accordMoaDocumentId}
+                        nom={`${dossier.reference} — ${t("derogation.accordMoaCourt")}`}
+                        nomFichier={der.accordMoaNom || `${dossier.reference}_accord_MOA.pdf`}
+                        mimeType={der.accordMoaMimeType}
+                        onConsulter={setApercuActif}
+                      />
+                    )}
+                    {der.estActive && peutGererDerogation && revocationId !== der.id && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setRevocationId(der.id);
+                          setMotifRevocation("");
+                          setErreur(null);
+                        }}
+                      >
+                        <Ban className="size-3.5" aria-hidden="true" />
+                        {t("derogation.revoquer")}
+                      </Button>
+                    )}
+                  </div>
+                  {revocationId === der.id && (
+                    <div className="flex flex-col gap-2 rounded-md border border-erreur/30 bg-neutral-0 p-2.5">
+                      <Label>
+                        {t("derogation.motifRevocation")}
+                        <Ast />
+                      </Label>
+                      <Textarea
+                        rows={2}
+                        value={motifRevocation}
+                        placeholder={t("derogation.motifRevocationPlaceholder")}
+                        onChange={(e) => setMotifRevocation(e.target.value)}
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRevocationId(null)}
+                        >
+                          {tGenerique("annuler")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          disabled={mutationRevocation.isPending}
+                          onClick={() => mutationRevocation.mutate(der.id)}
+                        >
+                          {mutationRevocation.isPending && (
+                            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                          )}
+                          {t("derogation.confirmerRevocation")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {peutAccorderDerogation && (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>
+                      {t("derogation.motifChamp")}
+                      <Ast />
+                    </Label>
+                    <Textarea
+                      rows={3}
+                      value={motifDerogation}
+                      placeholder={t("derogation.motifPlaceholder")}
+                      onChange={(e) => setMotifDerogation(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>
+                      {t("derogation.accordMoa")}
+                      <Ast />
+                    </Label>
+                    <ZoneDepotFichiers
+                      fichiers={fichiersAccordMoa}
+                      onChange={setFichiersAccordMoa}
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      refuser={refuserJustificatif}
+                      consigne={t("fichiers.consigneJustificatif")}
+                      disabled={mutationDerogation.isPending}
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={mutationDerogation.isPending}
+                      onClick={() => mutationDerogation.mutate()}
+                    >
+                      {mutationDerogation.isPending && (
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      )}
+                      {t("derogation.action")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Historique des visas & levées de réserves */}
+        {dossier.visas.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-neutral-700">
+              {t("examen.historiqueVisas")}
+            </span>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {dossier.visas.map((v) => {
+                const cfg = iconeVerdictVisa(v.avis);
+                return (
+                  <li
+                    key={v.id}
+                    className="flex flex-col gap-1.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium text-neutral-900">
+                        <Badge variante="neutre">{`v${v.numeroVersion}`}</Badge>
+                        {t(`etapes.${v.etape}`)}
+                        <IconeStatutTableau
+                          icone={cfg.icone}
+                          ton={cfg.ton}
+                          libelle={t(`verdicts.${v.avis}`)}
+                        />
+                        <span className="text-neutral-600">{t(`verdictsCourts.${v.avis}`)}</span>
+                      </span>
+                      <span className="text-neutral-500 tabular-nums">
+                        {formaterDate(v.dateDecision)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-neutral-500">
+                      {v.auteurNom && <span>{v.auteurNom}</span>}
+                      {v.estVisaTiers && (
+                        <Badge variante="information" icone={<UserCheck aria-hidden="true" />}>
+                          {t("examen.badgeVisaTiers")}
+                        </Badge>
+                      )}
+                    </div>
+                    {v.commentaire && <p className="m-0 text-neutral-700">{v.commentaire}</p>}
+                    {v.justificatifDocumentId && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-1.5">
+                        <span className="truncate text-neutral-600">
+                          {v.justificatifNom || t("examen.justificatifCourt")}
+                        </span>
+                        <ActionsFichierEtude
+                          projetId={projet.id}
+                          dossierId={dossier.id}
+                          documentId={v.justificatifDocumentId}
+                          nom={`${dossier.reference} v${v.numeroVersion} — ${t(`etapes.${v.etape}`)}`}
+                          nomFichier={v.justificatifNom || `${dossier.reference}_justificatif.pdf`}
+                          mimeType={v.justificatifMimeType}
+                          onConsulter={setApercuActif}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {/* Historique des versions */}
+        {dossier.versions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-neutral-700">
+              {t("examen.historiqueRevisions")}
+            </span>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {dossier.versions.map((rev) => (
+                <li
+                  key={rev.id}
+                  className="flex flex-col gap-1.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-neutral-900">
+                      {t("examen.indiceCourant", {
+                        indice: `v${rev.numero}`,
+                        fichier: rev.nomFichier,
+                      })}
+                    </span>
+                    <span className="text-neutral-500 tabular-nums">
+                      {rev.deposeLe ? formaterDate(rev.deposeLe) : ABSENT}
+                    </span>
+                  </div>
+                  {rev.commentaire && <p className="m-0 text-neutral-600">{rev.commentaire}</p>}
+                  {(rev.documentId || dossier.versionCourante?.documentId) && (
+                    <div className="flex justify-end border-t border-neutral-100 pt-1.5">
+                      <ActionsFichierEtude
+                        projetId={projet.id}
+                        dossierId={dossier.id}
+                        documentId={rev.documentId || dossier.versionCourante?.documentId || ""}
+                        versionId={rev.id}
+                        nom={`${dossier.reference} (v${rev.numero}) — ${rev.nomFichier}`}
+                        nomFichier={rev.nomFichier}
+                        mimeType={rev.mimeType}
+                        onConsulter={setApercuActif}
+                      />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </TiroirFormulaire>
+
+      <VisionneuseFichierEtude
+        projetId={projet.id}
+        dossierId={dossier.id}
+        cible={apercuActif}
+        onFermer={() => setApercuActif(null)}
+      />
+    </>
+  );
+}

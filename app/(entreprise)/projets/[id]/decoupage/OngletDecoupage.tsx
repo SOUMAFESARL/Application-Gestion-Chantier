@@ -39,7 +39,10 @@ function ContenuEtudesDevis({ projetId }: { projetId: string }) {
   const params = useSearchParams();
 
   const vueActive: VueEtudesDevis = params.get("vue") === "etudes" ? "etudes" : "travaux";
-  const [elementEtudeOuvertId, setElementEtudeOuvertId] = useState<string | null>(null);
+  const [elementEtudeOuvert, setElementEtudeOuvert] = useState<{
+    id: string;
+    focusMesure?: boolean;
+  } | null>(null);
   const [creationEtudeOuverte, setCreationEtudeOuverte] = useState(false);
 
   const requeteProjet = useQuery({
@@ -105,22 +108,23 @@ function ContenuEtudesDevis({ projetId }: { projetId: string }) {
         <>
           <EspaceEtudesProjet
             projet={projet}
-            onOuvrirElement={(id) => {
+            onOuvrirElement={(id, options) => {
               setCreationEtudeOuverte(false);
-              setElementEtudeOuvertId(id);
+              setElementEtudeOuvert({ id, focusMesure: options?.focusMesure });
             }}
             onCreerEtudeDecoupage={() => {
-              setElementEtudeOuvertId(null);
+              setElementEtudeOuvert(null);
               setCreationEtudeOuverte(true);
             }}
           />
           <TiroirElement
             projet={projet}
-            elementId={creationEtudeOuverte ? null : elementEtudeOuvertId}
+            elementId={creationEtudeOuverte ? null : (elementEtudeOuvert?.id ?? null)}
             creationSousParent={creationEtudeOuverte ? { id: null, natureDefaut: "ETUDE" } : null}
             ongletInitial="general"
+            focusMesure={Boolean(elementEtudeOuvert?.focusMesure)}
             onFermer={() => {
-              setElementEtudeOuvertId(null);
+              setElementEtudeOuvert(null);
               setCreationEtudeOuverte(false);
             }}
           />

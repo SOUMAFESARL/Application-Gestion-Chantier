@@ -13,9 +13,11 @@ import {
   CheckIcon,
   CircleAlert,
   Diamond,
+  ExternalLink,
   Link2,
   ListFilter,
   LoaderCircle,
+  Lock,
   Pause,
   Pencil,
   Plus,
@@ -25,8 +27,9 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -65,6 +68,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
+import { lireVerrouEtudes } from "@/features/etudes/adaptateur";
+import { cleDossiersEtudes, cleVerrouEtudes } from "@/features/etudes/cles";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import {
   ajouterDependanceElement,
@@ -172,6 +177,8 @@ export interface PropsTiroirElement {
   creationSousParent?: ParentCreationElement | null;
   /** Onglet affiché à l'ouverture (`general` par défaut, `planning` depuis le Gantt). */
   ongletInitial?: OngletTiroirElement;
+  /** Place directement le focus sur le bloc de mesure rapide à l'ouverture. */
+  focusMesure?: boolean;
   uniteAvancement?: string;
   onFermer: () => void;
 }
@@ -201,6 +208,7 @@ export function TiroirElement({
   elementId,
   creationSousParent = null,
   ongletInitial = "general",
+  focusMesure = false,
   uniteAvancement = UNITE_AVANCEMENT,
   onFermer,
 }: PropsTiroirElement) {
@@ -259,6 +267,7 @@ export function TiroirElement({
       arbre={arbre as ArbreProjet}
       cible={cible}
       ongletInitial={ongletInitial}
+      focusMesure={focusMesure}
       uniteAvancement={uniteAvancement}
       onOuvrirCreationSous={(parent) => setAjoutEnfantLocal(parent)}
       onFermer={fermerTout}
@@ -301,6 +310,8 @@ function FormulaireCreationElement({
   const [erreur, setErreur] = useState<string | null>(null);
 
   const parentCase = parent.id && arbre ? trouverCase(arbre.cases, parent.id) : null;
+  const parentEnEtude = parentCase?.nature === "ETUDE";
+  const natureEffective: NatureElement = parentEnEtude ? "ETUDE" : nature;
   const motifRequis = parent.commence ?? parentCase?.commence ?? false;
   const niveauCible = arbre ? niveauCibleAjout(arbre.niveaux, parentCase) : null;
   const modifie =
@@ -308,7 +319,7 @@ function FormulaireCreationElement({
     code.trim() !== "" ||
     motif.trim() !== "" ||
     poidsNul ||
-    (nature !== "ETUDE" && !suivreAuJournal);
+    (natureEffective !== "ETUDE" && !suivreAuJournal);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -316,9 +327,9 @@ function FormulaireCreationElement({
         parentId: parent.id,
         libelle: libelle.trim(),
         code: code.trim() || undefined,
-        nature,
+        nature: natureEffective,
         poidsNul: peutPoidsNul ? poidsNul : undefined,
-        suivreAuJournal: nature === "ETUDE" ? false : suivreAuJournal,
+        suivreAuJournal: natureEffective === "ETUDE" ? false : suivreAuJournal,
         motif: motifRequis ? motif.trim() : undefined,
       }),
     onSuccess: async () => {
@@ -328,6 +339,8 @@ function FormulaireCreationElement({
         client.invalidateQueries({ queryKey: cleDecoupage(projet.id) }),
         client.invalidateQueries({ queryKey: clePlanningGantt(projet.id) }),
         client.invalidateQueries({ queryKey: cleProjet(projet.id) }),
+        client.invalidateQueries({ queryKey: cleDossiersEtudes(projet.id) }),
+        client.invalidateQueries({ queryKey: cleVerrouEtudes(projet.id) }),
       ]);
       onFermer();
     },
@@ -382,8 +395,19 @@ function FormulaireCreationElement({
         <Champ libelle={t("gestes.champs.code")} aide={t("gestes.champs.codeAide")}>
           <Input value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} />
         </Champ>
-        <Champ libelle={t("tiroir.nature")}>
-          <Select value={nature} onValueChange={(v) => setNature(v as NatureElement)}>
+        <Champ
+          libelle={t("tiroir.nature")}
+          aide={parentEnEtude ? t("tiroir.natureHeriteeParentEtude") : undefined}
+        >
+          <Select
+            value={natureEffective}
+            disabled={parentEnEtude}
+            onValueChange={(v) => {
+              const nouvelle = v as NatureElement;
+              setNature(nouvelle);
+              setSuivreAuJournal(nouvelle !== "ETUDE");
+            }}
+          >
             <SelectTrigger size="champ" largeur="pleine" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -398,7 +422,7 @@ function FormulaireCreationElement({
         </Champ>
       </div>
 
-      {(peutPoidsNul || nature !== "ETUDE") && (
+      {(peutPoidsNul || natureEffective !== "ETUDE") && (
         <div className="flex flex-col gap-2.5">
           {peutPoidsNul && (
             <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
@@ -415,7 +439,7 @@ function FormulaireCreationElement({
               />
             </div>
           )}
-          {nature !== "ETUDE" && (
+          {natureEffective !== "ETUDE" && (
             <div className="flex items-start justify-between gap-3 rounded-cadre border border-neutral-200 px-3 py-2.5">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-neutral-900">
@@ -458,6 +482,7 @@ function ContenuEditionElement({
   arbre,
   cible,
   ongletInitial,
+  focusMesure,
   uniteAvancement,
   onOuvrirCreationSous,
   onFermer,
@@ -466,6 +491,7 @@ function ContenuEditionElement({
   arbre: ArbreProjet;
   cible: CaseArbre;
   ongletInitial: OngletTiroirElement;
+  focusMesure: boolean;
   uniteAvancement: string;
   onOuvrirCreationSous: (parent: ParentCreationElement) => void;
   onFermer: () => void;
@@ -552,6 +578,7 @@ function ContenuEditionElement({
             projet={projet}
             arbre={arbre}
             cible={cible}
+            focusMesure={focusMesure}
             onSaleChange={setModifieLocal}
             onOuvrirCreationSous={onOuvrirCreationSous}
             onFermer={onFermer}
@@ -609,6 +636,7 @@ function OngletGeneralEtMesure({
   projet,
   arbre,
   cible,
+  focusMesure,
   onSaleChange,
   onOuvrirCreationSous,
   onFermer,
@@ -616,6 +644,7 @@ function OngletGeneralEtMesure({
   projet: Projet;
   arbre: ArbreProjet;
   cible: CaseArbre;
+  focusMesure: boolean;
   onSaleChange: (dirty: boolean) => void;
   onOuvrirCreationSous: (parent: ParentCreationElement) => void;
   onFermer: () => void;
@@ -630,6 +659,48 @@ function OngletGeneralEtMesure({
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet);
   const niveauCible = arbre.niveaux.find((niveau) => niveau.id === cible.niveau.id) ?? null;
   const gestes = gestesPossibles(cible);
+  const parentCase = cible.parentId ? trouverCase(arbre.cases, cible.parentId) : null;
+  const parentEnEtude = parentCase?.nature === "ETUDE";
+  const nbDescendants = compterDescendants(cible);
+  const nbDescendantsDesactives = compterDescendantsDesactives(cible);
+
+  const refFormMesure = useRef<HTMLFormElement | null>(null);
+  const refChampMesure = useRef<HTMLInputElement | null>(null);
+
+  const requeteVerrou = useQuery({
+    queryKey: cleVerrouEtudes(projet.id),
+    queryFn: ({ signal }) => lireVerrouEtudes(projet.id, signal),
+    enabled: projet.natureProjet === "PUBLIC" && cible.estFeuille && cible.nature === "TRAVAUX",
+  });
+  const verrouEtudes = requeteVerrou.data ?? null;
+  const estVerrouilleeEtude = Boolean(
+    verrouEtudes &&
+      (verrouEtudes.bloqueGlobal || verrouEtudes.elementsBloquesIds.includes(cible.id)),
+  );
+  const dossiersBloquantsCase = useMemo(() => {
+    if (!verrouEtudes) return [];
+    if (verrouEtudes.bloqueGlobal) return verrouEtudes.dossiersBloquants;
+    return verrouEtudes.dossiersBloquants.filter((d) =>
+      d.elementsBloquesIds.includes(cible.id),
+    );
+  }, [cible.id, verrouEtudes]);
+  const referencesBloquantes = dossiersBloquantsCase.map((d) => d.reference).join(", ");
+
+  const lienEtudesVerrou =
+    dossiersBloquantsCase.length === 1
+      ? `/projets/${projet.id}/etudes-dqe?vue=etudes&dossier=${dossiersBloquantsCase[0].id}`
+      : `/projets/${projet.id}/etudes-dqe?vue=etudes`;
+
+  useEffect(() => {
+    if (!focusMesure) return;
+    const rafId = window.requestAnimationFrame(() => {
+      refFormMesure.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (!estVerrouilleeEtude) {
+        refChampMesure.current?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [focusMesure, estVerrouilleeEtude]);
 
   async function invaliderTout() {
     await Promise.all([
@@ -639,6 +710,8 @@ function OngletGeneralEtMesure({
       client.invalidateQueries({ queryKey: clePlanningGantt(projet.id) }),
       client.invalidateQueries({ queryKey: cleProjet(projet.id) }),
       client.invalidateQueries({ queryKey: CLE_LISTE_PROJETS }),
+      client.invalidateQueries({ queryKey: cleDossiersEtudes(projet.id) }),
+      client.invalidateQueries({ queryKey: cleVerrouEtudes(projet.id) }),
     ]);
   }
 
@@ -676,6 +749,7 @@ function OngletGeneralEtMesure({
 
   function soumettreMesure(evenement: React.FormEvent) {
     evenement.preventDefault();
+    if (estVerrouilleeEtude) return;
     if (!commentaireMesure.trim()) {
       setErreurMesure(t("gestes.mesure.commentaireRequis"));
       return;
@@ -706,7 +780,11 @@ function OngletGeneralEtMesure({
   const [modeExecution, setModeExecution] = useState(cible.modeExecution);
   const [motifModif, setMotifModif] = useState("");
   const [erreurModif, setErreurModif] = useState<string | null>(null);
+  const [payloadCascadeEnAttente, setPayloadCascadeEnAttente] = useState<ModificationCase | null>(
+    null,
+  );
   const modeFige = cible.estFeuille && cible.commence;
+  const changementNatureCascade = !cible.estFeuille && nbDescendants > 0 && nature !== cible.nature;
 
   const changements = useMemo<ModificationCase>(() => {
     const resultat: ModificationCase = {};
@@ -762,10 +840,14 @@ function OngletGeneralEtMesure({
       toast.success(t("gestes.modification.succes", { libelle: libelle.trim() || cible.libelle }));
       setMotifModif("");
       setErreurModif(null);
+      setPayloadCascadeEnAttente(null);
       onSaleChange(false);
       await invaliderTout();
     },
-    onError: (e) => setErreurModif(messageServeur(e, t("gestes.erreur"))),
+    onError: (e) => {
+      setPayloadCascadeEnAttente(null);
+      setErreurModif(messageServeur(e, t("gestes.erreur")));
+    },
   });
 
   function soumettreProprietes(evenement: React.FormEvent) {
@@ -782,10 +864,15 @@ function OngletGeneralEtMesure({
       return;
     }
     setErreurModif(null);
-    mutationModif.mutate({
+    const payload: ModificationCase = {
       ...changements,
       motif: motifModifRequis ? motifModif.trim() : undefined,
-    });
+    };
+    if (changementNatureCascade) {
+      setPayloadCascadeEnAttente(payload);
+      return;
+    }
+    mutationModif.mutate(payload);
   }
 
   /* ---- Actions de cycle de vie (Clôturer, Rouvrir, Désactiver, Réactiver, Supprimer) ---- */
@@ -870,9 +957,6 @@ function OngletGeneralEtMesure({
     );
   }
 
-  const nbDescendants = compterDescendants(cible);
-  const nbDescendantsDesactives = compterDescendantsDesactives(cible);
-
   return (
     <>
       {!cible.estActif && (
@@ -950,16 +1034,40 @@ function OngletGeneralEtMesure({
         <>
           <Separator />
           <form
+            ref={refFormMesure}
             noValidate
             onSubmit={soumettreMesure}
             className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5"
           >
             <div className="flex items-center gap-2">
-              <Ruler className="size-4 text-primary-600" aria-hidden="true" />
+              {estVerrouilleeEtude ? (
+                <Lock className="size-4 text-avertissement" aria-hidden="true" />
+              ) : (
+                <Ruler className="size-4 text-primary-600" aria-hidden="true" />
+              )}
               <h3 className="m-0 text-sm font-semibold text-neutral-900">
                 {t("tiroir.sectionMesureRapide")}
               </h3>
             </div>
+            {estVerrouilleeEtude && (
+              <Alert variant="avertissement">
+                <Lock className="size-4" aria-hidden="true" />
+                <AlertDescription className="flex flex-col gap-2">
+                  <span>
+                    {t("tiroir.verrouEtudeMesure", {
+                      references: referencesBloquantes || t("tiroir.verrouEtudeDossiers"),
+                    })}
+                  </span>
+                  <Link
+                    href={lienEtudesVerrou}
+                    className="inline-flex w-fit items-center gap-1 font-medium text-primary-700 underline underline-offset-2 hover:text-primary-800"
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    {t("tiroir.voirEtudesVisas")}
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            )}
             {!cible.suivieAuJournalEffective && (
               <Alert variant="information">
                 <CircleAlert className="size-4" aria-hidden="true" />
@@ -978,10 +1086,12 @@ function OngletGeneralEtMesure({
                 }
               >
                 <Input
+                  ref={refChampMesure}
                   type="number"
                   min={0}
                   step="any"
                   inputMode="decimal"
+                  disabled={estVerrouilleeEtude}
                   value={valeurMesure}
                   onChange={(e) => {
                     setValeurMesure(e.target.value);
@@ -993,11 +1103,13 @@ function OngletGeneralEtMesure({
             {modeMesureActif === "POURCENTAGE" && (
               <Champ libelle={t("gestes.mesure.pourcentage")}>
                 <Input
+                  ref={refChampMesure}
                   type="number"
                   min={0}
                   max={100}
                   step="any"
                   inputMode="decimal"
+                  disabled={estVerrouilleeEtude}
                   value={valeurMesure}
                   onChange={(e) => {
                     setValeurMesure(e.target.value);
@@ -1010,6 +1122,7 @@ function OngletGeneralEtMesure({
               <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
                 <Checkbox
                   checked={jalonAtteint}
+                  disabled={estVerrouilleeEtude}
                   onCheckedChange={(v) => {
                     setJalonAtteint(v === true);
                     onSaleChange(true);
@@ -1021,6 +1134,7 @@ function OngletGeneralEtMesure({
             <Champ libelle={t("gestes.champs.commentaire")}>
               <Textarea
                 rows={2}
+                disabled={estVerrouilleeEtude}
                 value={commentaireMesure}
                 onChange={(e) => {
                   setCommentaireMesure(e.target.value);
@@ -1035,7 +1149,11 @@ function OngletGeneralEtMesure({
               </Alert>
             )}
             <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={mutationMesure.isPending}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={estVerrouilleeEtude || mutationMesure.isPending}
+              >
                 {mutationMesure.isPending && (
                   <LoaderCircle className="animate-spin" aria-hidden="true" />
                 )}
@@ -1089,12 +1207,21 @@ function OngletGeneralEtMesure({
                   }}
                 />
               </Champ>
-              <Champ libelle={t("tiroir.nature")}>
+              <Champ
+                libelle={t("tiroir.nature")}
+                aide={
+                  parentEnEtude && cible.nature === "ETUDE"
+                    ? t("tiroir.natureVerrouilleeParParentEtude")
+                    : undefined
+                }
+              >
                 <Select
                   value={nature}
-                  disabled={!peutDecouper}
+                  disabled={!peutDecouper || (parentEnEtude && cible.nature === "ETUDE")}
                   onValueChange={(v) => {
-                    setNature(v as NatureElement);
+                    const nouvelle = v as NatureElement;
+                    setNature(nouvelle);
+                    setSuivreAuJournal(nouvelle !== "ETUDE");
                     onSaleChange(true);
                   }}
                 >
@@ -1111,6 +1238,20 @@ function OngletGeneralEtMesure({
                 </Select>
               </Champ>
             </div>
+
+            {changementNatureCascade && (
+              <Alert variant="avertissement">
+                <TriangleAlert className="size-4" aria-hidden="true" />
+                <AlertDescription>
+                  {t(
+                    nature === "ETUDE"
+                      ? "tiroir.alerteCascadeVersEtude"
+                      : "tiroir.alerteCascadeVersTravaux",
+                    { nombre: nbDescendants },
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
 
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <Champ
@@ -1434,6 +1575,25 @@ function OngletGeneralEtMesure({
             {actionOuverte === "cloturer" && (
               <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5 text-sm">
                 <p className="m-0 text-neutral-700">{t("gestes.cloturer.description")}</p>
+                {estVerrouilleeEtude && (
+                  <Alert variant="avertissement">
+                    <Lock className="size-4" aria-hidden="true" />
+                    <AlertDescription className="flex flex-col gap-2">
+                      <span>
+                        {t("tiroir.verrouEtudeCloture", {
+                          references: referencesBloquantes || t("tiroir.verrouEtudeDossiers"),
+                        })}
+                      </span>
+                      <Link
+                        href={lienEtudesVerrou}
+                        className="inline-flex w-fit items-center gap-1 font-medium text-primary-700 underline underline-offset-2 hover:text-primary-800"
+                      >
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                        {t("tiroir.voirEtudesVisas")}
+                      </Link>
+                    </AlertDescription>
+                  </Alert>
+                )}
                 {erreurCycleVie && (
                   <Alert variant="erreur">
                     <CircleAlert className="size-4" aria-hidden="true" />
@@ -1452,7 +1612,7 @@ function OngletGeneralEtMesure({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={mutationCloture.isPending}
+                    disabled={estVerrouilleeEtude || mutationCloture.isPending}
                     onClick={() => mutationCloture.mutate()}
                   >
                     {mutationCloture.isPending && (
@@ -1620,6 +1780,26 @@ function OngletGeneralEtMesure({
           </section>
         </>
       )}
+
+      <DialogueConfirmation
+        ouvert={payloadCascadeEnAttente !== null}
+        onFermer={() => !mutationModif.isPending && setPayloadCascadeEnAttente(null)}
+        titre={t("tiroir.confirmCascadeNatureTitre")}
+        description={t(
+          nature === "ETUDE"
+            ? "tiroir.confirmCascadeVersEtude"
+            : "tiroir.confirmCascadeVersTravaux",
+          { libelle: cible.libelle, nombre: nbDescendants },
+        )}
+        libelleConfirmer={t("tiroir.confirmCascadeAction")}
+        libelleAnnuler={t("gestes.annuler")}
+        enCours={mutationModif.isPending}
+        onConfirmer={() => {
+          if (payloadCascadeEnAttente) {
+            mutationModif.mutate(payloadCascadeEnAttente);
+          }
+        }}
+      />
 
       <DialogueConfirmation
         ouvert={confirmSuppressionOuverte}

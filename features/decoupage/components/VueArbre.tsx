@@ -17,8 +17,10 @@ import {
   Download,
   Eye,
   EyeOff,
+  Lock,
   Pencil,
   Plus,
+  Ruler,
   Settings2,
   TriangleAlert,
 } from "lucide-react";
@@ -34,7 +36,9 @@ import {
   EtatChargement,
   EtatErreur,
   EtatVide,
+  GroupeActionsTableau,
   TexteTronque,
+  type ActionMenuTableau,
 } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,8 +49,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { lireVerrouEtudes } from "@/features/etudes/adaptateur";
+import { cleVerrouEtudes } from "@/features/etudes/cles";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
-import { budgetEnVigueur, sourcePlafondBudget } from "@/features/projets/regles";
+import {
+  budgetEnVigueur,
+  projetModifiable,
+  sourcePlafondBudget,
+} from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { BandeauRupturesStock } from "@/features/stocks/components/BandeauRupturesStock";
 import { ErreurApi } from "@/lib/api";
@@ -98,7 +108,9 @@ export function VueArbre({ projet }: { projet: Projet }) {
   const tEtudesDevis = useTranslations("decoupage.etudesDevis");
   const tRecherche = useTranslations("rechercheElements");
   const { peutSurProjet, voitMontants } = useDroits();
-  const [caseOuverte, setCaseOuverte] = useState<string | null>(null);
+  const [caseOuverte, setCaseOuverte] = useState<{ id: string; focusMesure?: boolean } | null>(
+    null,
+  );
   const [creationRacine, setCreationRacine] = useState(false);
   const [reglages, setReglages] = useState(false);
   const [deplie, setDeplie] = useState<ExpandedState>(true);
@@ -116,6 +128,19 @@ export function VueArbre({ projet }: { projet: Projet }) {
     queryKey: cleArbre(projet.id),
     queryFn: ({ signal }) => lireArbre(projet.id, signal),
   });
+
+  const requeteVerrou = useQuery({
+    queryKey: cleVerrouEtudes(projet.id),
+    queryFn: ({ signal }) => lireVerrouEtudes(projet.id, signal),
+    enabled: projet.natureProjet === "PUBLIC",
+  });
+
+  const verrouEtudes = requeteVerrou.data ?? null;
+  const bloqueGlobal = Boolean(verrouEtudes?.bloqueGlobal);
+  const idsBloquesVerrou = useMemo(
+    () => new Set(verrouEtudes?.elementsBloquesIds ?? []),
+    [verrouEtudes],
+  );
 
   const export_ = useMutation({
     mutationFn: async (format: "xlsx" | "csv") => {
@@ -211,6 +236,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
 
   const arbre = requete.data;
   const peutDecouper = peutSurProjet(PERMISSIONS.DECOUPER, projet);
+  const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && projetModifiable(projet);
   const nbDesactivees = compterCasesDesactivees(casesTravaux);
   const casesApresActives = afficherDesactivees
     ? casesTravaux
@@ -374,7 +400,11 @@ export function VueArbre({ projet }: { projet: Projet }) {
           cases={casesVisibles}
           deplie={deplieEffectif}
           onDeplieChange={setDeplie}
-          onOuvrir={setCaseOuverte}
+          onOuvrir={(id) => setCaseOuverte({ id })}
+          onOuvrirMesure={(id) => setCaseOuverte({ id, focusMesure: true })}
+          peutMesurer={peutMesurer}
+          bloqueGlobal={bloqueGlobal}
+          idsBloquesVerrou={idsBloquesVerrou}
           elementSurligneId={elementSurligneId}
           conteneurRef={tableauConteneurRef}
         />
@@ -382,9 +412,10 @@ export function VueArbre({ projet }: { projet: Projet }) {
 
       <TiroirElement
         projet={projet}
-        elementId={creationRacine ? null : caseOuverte}
+        elementId={creationRacine ? null : (caseOuverte?.id ?? null)}
         creationSousParent={creationRacine ? { id: null, natureDefaut: "TRAVAUX" } : null}
         ongletInitial="general"
+        focusMesure={caseOuverte?.focusMesure ?? false}
         onFermer={() => {
           setCaseOuverte(null);
           setCreationRacine(false);
@@ -399,6 +430,10 @@ function TableauArbre({
   deplie,
   onDeplieChange,
   onOuvrir,
+  onOuvrirMesure,
+  peutMesurer,
+  bloqueGlobal,
+  idsBloquesVerrou,
   elementSurligneId,
   conteneurRef,
 }: {
@@ -406,6 +441,10 @@ function TableauArbre({
   deplie: ExpandedState;
   onDeplieChange: OnChangeFn<ExpandedState>;
   onOuvrir: (id: string) => void;
+  onOuvrirMesure: (id: string) => void;
+  peutMesurer: boolean;
+  bloqueGlobal: boolean;
+  idsBloquesVerrou: Set<string>;
   elementSurligneId: string | null;
   conteneurRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -420,6 +459,12 @@ function TableauArbre({
           header: () => <TexteTronque texte={t("colonnes.element")} variante="colonne" />,
           cell: ({ row }) => {
             const une = row.original;
+            const estVerrouillee =
+              une.estFeuille &&
+              une.estActif &&
+              !une.cloture &&
+              une.nature === "TRAVAUX" &&
+              (bloqueGlobal || idsBloquesVerrou.has(une.id));
             return (
               <div
                 className="flex w-full min-w-0 items-center gap-1.5"
@@ -460,6 +505,12 @@ function TableauArbre({
                     !une.estActif && "font-normal text-neutral-500 line-through",
                   )}
                 />
+                {estVerrouillee && (
+                  <Lock
+                    className="size-3.5 shrink-0 text-avertissement"
+                    aria-label={t("mesureVerrouilleeEtude")}
+                  />
+                )}
                 {!une.estActif && (
                   <Badge variante="neutre" className="max-w-28 shrink-0" dansElementInteractif>
                     {t("etats.desactivee")}
@@ -529,18 +580,41 @@ function TableauArbre({
         colonne.display({
           id: "actions",
           header: () => <TexteTronque texte={t("colonnes.actions")} variante="colonne" />,
-          cell: ({ row }) => (
-            <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-              <BoutonActionTableau
-                icone={<Pencil />}
-                libelle={t("ouvrirElement")}
-                onClick={() => onOuvrir(row.original.id)}
-              />
-            </div>
-          ),
+          cell: ({ row }) => {
+            const une = row.original;
+            const estVerrouillee =
+              une.estFeuille &&
+              une.estActif &&
+              !une.cloture &&
+              une.nature === "TRAVAUX" &&
+              (bloqueGlobal || idsBloquesVerrou.has(une.id));
+            const peutMesurerLigne =
+              peutMesurer && une.estFeuille && une.estActif && !une.cloture && une.acces === "COMPLET";
+            const actions: ActionMenuTableau[] = [];
+            if (peutMesurerLigne) {
+              actions.push({
+                id: "mesurer",
+                icone: estVerrouillee ? <Lock /> : <Ruler />,
+                libelle: estVerrouillee ? t("mesureVerrouilleeEtude") : t("mesurerElement"),
+                ton: estVerrouillee ? "avertissement" : "primaire",
+                onClick: () => onOuvrirMesure(une.id),
+              });
+            }
+            actions.push({
+              id: "ouvrir",
+              icone: <Pencil />,
+              libelle: t("ouvrirElement"),
+              onClick: () => onOuvrir(une.id),
+            });
+            return (
+              <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                <GroupeActionsTableau actions={actions} />
+              </div>
+            );
+          },
         }),
       ] as ColumnDef<typeof FONCTIONNALITES, CaseArbre>[],
-    [onOuvrir, t, voitMontants],
+    [bloqueGlobal, idsBloquesVerrou, onOuvrir, onOuvrirMesure, peutMesurer, t, voitMontants],
   );
 
   const table = useTable(
@@ -565,7 +639,7 @@ function TableauArbre({
     temporel: "w-[96px]",
     ecart: "w-[92px]",
     statut: "w-[68px]",
-    actions: "w-[68px]",
+    actions: "w-[96px]",
   };
 
   const lignesDepliees = table.getExpandedRowModel().rows;
@@ -573,7 +647,7 @@ function TableauArbre({
   return (
     <div ref={conteneurRef}>
       <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 bg-neutral-0 md:block">
-        <Table className={cn("w-full table-fixed", voitMontants ? "min-w-[1209px]" : "min-w-[1079px]")}>
+        <Table className={cn("w-full table-fixed", voitMontants ? "min-w-[1237px]" : "min-w-[1107px]")}>
           <TableHeader>
             {table.getHeaderGroups().map((groupe) => (
               <TableRow key={groupe.id} className="hover:bg-transparent">
@@ -622,6 +696,14 @@ function TableauArbre({
         {lignesDepliees.map((ligne) => {
           const une = ligne.original;
           const surlignee = elementSurligneId === une.id;
+          const estVerrouillee =
+            une.estFeuille &&
+            une.estActif &&
+            !une.cloture &&
+            une.nature === "TRAVAUX" &&
+            (bloqueGlobal || idsBloquesVerrou.has(une.id));
+          const peutMesurerLigne =
+            peutMesurer && une.estFeuille && une.estActif && !une.cloture && une.acces === "COMPLET";
           return (
             <div
               key={ligne.id}
@@ -662,6 +744,12 @@ function TableauArbre({
                     <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                       {une.numero && <span className="font-mono">{une.numero}</span>}
                       <span>{une.niveau.libelle ?? ABSENT}</span>
+                      {estVerrouillee && (
+                        <Lock
+                          className="size-3.5 shrink-0 text-avertissement"
+                          aria-label={t("mesureVerrouilleeEtude")}
+                        />
+                      )}
                     </div>
                     <p
                       className={cn(
@@ -674,7 +762,17 @@ function TableauArbre({
                     </p>
                   </div>
                 </div>
-                <Statut une={une} variante="icone" />
+                <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  {peutMesurerLigne && (
+                    <BoutonActionTableau
+                      icone={estVerrouillee ? <Lock /> : <Ruler />}
+                      libelle={estVerrouillee ? t("mesureVerrouilleeEtude") : t("mesurerElement")}
+                      ton={estVerrouillee ? "avertissement" : "primaire"}
+                      onClick={() => onOuvrirMesure(une.id)}
+                    />
+                  )}
+                  <Statut une={une} variante="icone" />
+                </div>
               </div>
 
               {une.acces === "COMPLET" && (

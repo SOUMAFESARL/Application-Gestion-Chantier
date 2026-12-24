@@ -6,12 +6,16 @@ export type EtapeEtude = (typeof ETAPES_ETUDE)[number];
 export const ETAPES_VISA = ["NORMALISATION", "MOE"] as const;
 export type EtapeVisa = (typeof ETAPES_VISA)[number];
 
-export const AVIS_VISA = ["VSO", "VAO", "REFUSE"] as const;
+export const AVIS_VISA_DECISION = ["VSO", "VAO", "REFUSE"] as const;
+export type AvisVisaDecision = (typeof AVIS_VISA_DECISION)[number];
+
+export const AVIS_VISA = ["VSO", "VAO", "REFUSE", "LEVEE_RESERVES"] as const;
 export type AvisVisaEtude = (typeof AVIS_VISA)[number];
 
 export const STATUTS_DOSSIER_ETUDE = [
   "BROUILLON",
   "EN_COURS_VISAS",
+  "RESERVES_A_LEVER",
   "A_REPRENDRE",
   "VALIDEE_BPE",
   "FOURNIE_MOA",
@@ -26,11 +30,22 @@ export interface ElementEtudeLie {
   libelle: string;
 }
 
+export interface SuiviDelaiEtude {
+  delaiInstructionJours: number;
+  etapeEntreeLe: string | null;
+  dateEcheanceInstruction: string | null;
+  joursEcoulesInstruction: number | null;
+  joursRetardInstruction: number;
+  estEnRetardInstruction: boolean;
+}
+
 export interface VersionEtude {
   id: string;
+  documentId: string | null;
   numero: number;
   libelle: string;
   nomFichier: string;
+  mimeType: string | null;
   taille: number;
   commentaire: string;
   deposeLe: string | null;
@@ -40,7 +55,9 @@ export interface VersionEtude {
 export interface VersionCouranteEtude {
   numero: number;
   documentId: string | null;
+  versionId: string | null;
   nomFichier: string | null;
+  mimeType: string | null;
   deposeLe: string | null;
 }
 
@@ -54,7 +71,9 @@ export interface VisaEtude {
   commentaire: string;
   justificatifDocumentId: string | null;
   justificatifNom: string | null;
+  justificatifMimeType: string | null;
   auteurNom: string;
+  estVisaTiers: boolean;
 }
 
 export interface DerogationEtude {
@@ -62,9 +81,14 @@ export interface DerogationEtude {
   motif: string;
   accordMoaDocumentId: string;
   accordMoaNom: string;
+  accordMoaMimeType: string | null;
   accordeParNom: string;
   accordeLe: string;
   estActive: boolean;
+  estRevoquee: boolean;
+  clotureeLe: string | null;
+  clotureeParNom: string;
+  motifCloture: string;
 }
 
 export interface DossierEtude {
@@ -74,13 +98,21 @@ export interface DossierEtude {
   titre: string;
   elementsIds: string[];
   elements: ElementEtudeLie[];
+  elementsTravauxVerrouillesIds: string[];
+  elementsTravauxVerrouilles: ElementEtudeLie[];
+  elementsTravauxBloques: ElementEtudeLie[];
+  avertissementVerrouSansCible: boolean;
   porteeVerrou: PorteeVerrouEtude;
   fournieParMoa: boolean;
   justificatifMoaDocumentId: string | null;
+  justificatifMoaNom: string | null;
+  justificatifMoaMimeType: string | null;
   tiersBetId: string | null;
   tiersBetNom: string | null;
   /** Honoraires prestataire en centimes ; absent/null sans `projets.voir_montants`. */
   coutPrestataireCentimes: number | null;
+  delaiInstructionJours: number;
+  suiviDelai: SuiviDelaiEtude;
   versionCourante: VersionCouranteEtude | null;
   versions: VersionEtude[];
   etapeCourante: EtapeEtude;
@@ -89,6 +121,8 @@ export interface DossierEtude {
   estVerrouilleTravaux: boolean;
   demarreSousDerogation: boolean;
   documentBpeId: string | null;
+  documentBpeNom: string | null;
+  documentBpeMimeType: string | null;
   visas: VisaEtude[];
   derogations: DerogationEtude[];
   creeLe: string;
@@ -129,13 +163,26 @@ export interface SaisieCreationDossierEtude {
   reference?: string;
   titre: string;
   elementsIds: string[];
+  elementsTravauxVerrouillesIds?: string[];
   porteeVerrou: PorteeVerrouEtude;
   fournieParMoa: boolean;
   justificatifMoaFichier?: File | null;
   dateValidationMoa?: string | null;
+  tiersBetId?: string | null;
   coutPrestataireCentimes?: number | null;
+  delaiInstructionJours?: number;
   fichier?: File | null;
   commentaireDepot?: string;
+}
+
+export interface SaisieModificationDossierEtude {
+  titre?: string;
+  porteeVerrou?: PorteeVerrouEtude;
+  elementsIds?: string[];
+  elementsTravauxVerrouillesIds?: string[];
+  tiersBetId?: string | null;
+  coutPrestataireCentimes?: number | null;
+  delaiInstructionJours?: number;
 }
 
 export interface SaisieDepotVersionEtude {
@@ -145,7 +192,15 @@ export interface SaisieDepotVersionEtude {
 
 export interface SaisieVisaEtude {
   etape: EtapeVisa;
-  avis: AvisVisaEtude;
+  avis: AvisVisaDecision;
+  dateDecision: string;
+  commentaire: string;
+  justificatifFichier?: File | null;
+  auteurNom?: string;
+  estVisaTiers?: boolean;
+}
+
+export interface SaisieLeveeReservesEtude {
   dateDecision: string;
   commentaire: string;
   justificatifFichier?: File | null;

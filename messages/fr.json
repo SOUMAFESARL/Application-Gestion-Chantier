@@ -7838,6 +7838,8 @@
         "actions": "Actions"
       },
       "ouvrirElement": "Ouvrir l’élément",
+      "mesurerElement": "Saisir l’avancement",
+      "mesureVerrouilleeEtude": "Avancement verrouillé sur marché public (visa BPE ou dérogation requis)",
       "etats": {
         "desactivee": "Désactivée",
         "cloturee": "Clôturée",
@@ -7869,6 +7871,18 @@
       "sectionProprietes": "Propriétés et budget",
       "sectionCycleVie": "Actions sur l’élément",
       "nature": "Classement (Travaux / Étude)",
+      "natureHeriteeParentEtude": "Hérité automatiquement de la case parente classée en Étude.",
+      "natureVerrouilleeParParentEtude": "Rattaché à une case parente en Étude : basculez la case parente pour repasser en Travaux.",
+      "alerteCascadeVersEtude": "{nombre, plural, one {Attention : basculer cet élément en Étude basculera également son sous-élément en Étude et le retirera du journal de chantier.} other {Attention : basculer cet élément en Étude basculera également ses # sous-éléments en Étude et les retirera du journal de chantier.}}",
+      "alerteCascadeVersTravaux": "{nombre, plural, one {Attention : repasser cet élément en Travaux repassera également son sous-élément en Travaux.} other {Attention : repasser cet élément en Travaux repassera également ses # sous-éléments en Travaux.}}",
+      "confirmCascadeNatureTitre": "Appliquer le changement à toute la branche ?",
+      "confirmCascadeVersEtude": "{nombre, plural, one {« {libelle} » et son sous-élément passeront en Études & Visas et ne seront plus suivis au journal de chantier.} other {« {libelle} » et ses # sous-éléments passeront en Études & Visas et ne seront plus suivis au journal de chantier.}}",
+      "confirmCascadeVersTravaux": "{nombre, plural, one {« {libelle} » et son sous-élément repasseront dans le Devis des travaux.} other {« {libelle} » et ses # sous-éléments repasseront dans le Devis des travaux.}}",
+      "confirmCascadeAction": "Appliquer à toute la branche",
+      "verrouEtudeMesure": "Marché public : la saisie d’avancement est verrouillée tant que les dossiers d’études ({references}) ne sont pas validés « Bon pour exécution » ou couverts par une dérogation Direction.",
+      "verrouEtudeCloture": "Marché public : la clôture manuelle est bloquée tant que les dossiers d’études ({references}) ne sont pas validés « Bon pour exécution » ou couverts par une dérogation Direction.",
+      "verrouEtudeDossiers": "dossiers en attente",
+      "voirEtudesVisas": "Ouvrir le suivi des études & visas",
       "retourFiche": "Revenir à l’élément",
       "lectureSeule": "Lecture seule sur cet élément.",
       "fermer": "Fermer",
@@ -9009,38 +9023,48 @@
   "etudes": {
     "livrablesDecoupage": {
       "titre": "Tâches d’études du découpage",
-      "description": "Livrables rattachés au découpage du chantier, modifiables et mesurables directement ici.",
+      "description": "Source unique des études du chantier : chaque tâche classée en Études est mesurable ici et reliée à son dossier de visa.",
       "ajouter": "Ajouter une tâche d’étude",
       "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
       "vide": "Aucune tâche classée en Études pour le moment.",
       "colonneElement": "Tâche d’étude",
+      "colonneDossierVisa": "Dossier de visa",
       "colonneDates": "Dates prévues",
       "colonnePhysique": "Physique",
       "colonneEcart": "Écart",
       "colonneStatut": "Statut",
       "colonneActions": "Actions",
-      "actionOuvrir": "Ouvrir le panneau"
+      "actionOuvrir": "Ouvrir le panneau",
+      "actionMesurer": "Saisir l’avancement",
+      "creerDossierLie": "Créer un dossier",
+      "aucunDossierLie": "Aucun dossier"
     },
     "foncier": {
-      "titre": "Foncier, autorisations & études préalables",
-      "description": "Données officielles enregistrées sur la fiche du chantier (emprise, permis de construire et études préalables).",
+      "titre": "Foncier & autorisations",
+      "description": "Données foncières, permis de construire et suivi des purges enregistrés sur la fiche du chantier.",
       "enregistrer": "Enregistrer le dossier",
-      "enregistre": "Foncier, autorisations et études préalables enregistrés.",
-      "erreurEnregistrement": "Impossible d’enregistrer les informations d’études et de foncier.",
-      "ajouterEtude": "Ajouter une étude préalable",
-      "retirerEtude": "Retirer cette étude",
-      "confirmerSuppressionTitre": "Retirer l’étude préalable ?",
-      "confirmerSuppressionDescription": "Cette ligne sera retirée de la liste après validation."
+      "enregistre": "Données foncières et autorisations enregistrées.",
+      "erreurEnregistrement": "Impossible d’enregistrer les données foncières et autorisations."
     },
     "visas": {
       "titre": "Circuit de visas techniques (BET → Normalisation → MOE)",
       "description": "Contrôle en trois étapes avant exécution : Bureau d’études (BET), Normalisation technique et Maître d’œuvre (MOE).",
       "bandeauSimulation": "Aperçu fonctionnel : le circuit de visas BET / Normalisation / MOE est conservé localement sur cet appareil en attendant son activation serveur.",
-      "bandeauMarchePublic": "Marché public : chaque visa exige une pièce justificative, et les travaux restent verrouillés jusqu'au Bon pour exécution ou dérogation tracée de la Direction.",
+      "bandeauMarchePublic": "Marché public : chaque visa ou levée de réserves exige une pièce justificative, et les travaux restent verrouillés jusqu’au Bon pour exécution ou dérogation tracée de la Direction.",
       "deposer": "Créer un dossier d’étude",
       "videTitre": "Aucun dossier d’étude enregistré",
       "videAide": "Créez un dossier et déposez un plan (.pdf ou .dwg) afin de lancer le circuit Bureau d’études → Normalisation → Maîtrise d’œuvre.",
-      "filtreRecherchePlaceholder": "Rechercher un dossier (référence, titre)…",
+      "filtreRecherchePlaceholder": "Rechercher un dossier (référence, titre, BET)…",
+      "filtresStatut": {
+        "TOUS": "Tous les statuts",
+        "EN_COURS_VISAS": "En cours de visas",
+        "RESERVES_A_LEVER": "Réserves à lever (VAO)",
+        "A_REPRENDRE": "À reprendre",
+        "VALIDEE_BPE": "Validés BPE",
+        "FOURNIE_MOA": "Fournies MOA",
+        "BROUILLON": "Brouillons",
+        "EN_RETARD": "Délai dépassé"
+      },
       "colonnes": {
         "code": "Référence",
         "titre": "Dossier & portée",
@@ -9062,6 +9086,7 @@
       "statuts": {
         "BROUILLON": "Brouillon",
         "EN_COURS_VISAS": "En cours de visas",
+        "RESERVES_A_LEVER": "Réserves à lever (VAO)",
         "A_REPRENDRE": "À reprendre",
         "VALIDEE_BPE": "Validé BPE",
         "FOURNIE_MOA": "Fournie MOA"
@@ -9072,36 +9097,50 @@
       "verdicts": {
         "EN_ATTENTE": "En attente",
         "VSO": "VSO — Validé sans observation",
-        "VAO": "VAO — Validé avec observations",
-        "REFUSE": "Refusé"
+        "VAO": "VAO — Validé avec observations (bloquant)",
+        "REFUSE": "Refusé",
+        "LEVEE_RESERVES": "Levée de réserves confirmée"
       },
       "verdictsCourts": {
         "EN_ATTENTE": "En attente",
         "VSO": "VSO",
         "VAO": "VAO",
-        "REFUSE": "Refusé"
+        "REFUSE": "Refusé",
+        "LEVEE_RESERVES": "Levée"
       },
       "portees": {
         "GLOBAL": "Global chantier",
         "GLOBALE": "Tout le chantier",
         "CIBLE": "Ciblé sur une tâche",
-        "CIBLEE": "Tâches liées"
+        "CIBLEE": "Tâches ciblées"
       },
       "actions": {
         "examiner": "Examiner / Viser",
+        "modifier": "Modifier le dossier",
         "nouvelleRevision": "Nouvelle version",
         "supprimer": "Supprimer"
       },
       "depot": {
         "titre": "Créer un dossier d’étude technique",
-        "description": "Renseignez les informations du dossier à soumettre au circuit en trois étapes.",
+        "description": "Renseignez les informations du dossier à soumettre au circuit de visas.",
         "code": "Référence (auto si vide)",
         "codePlaceholder": "Ex. : ETU-001",
         "titreChamp": "Intitulé du dossier",
         "titrePlaceholder": "Ex. : Plans d’exécution béton armé",
         "portee": "Portée du verrou travaux",
+        "delaiInstruction": "Délai d’instruction (jours ouvrés)",
+        "bureauEtudes": "Bureau d’études (BET)",
+        "retirerBet": "Retirer le bureau d’études",
         "elementLie": "Tâche d’étude liée",
         "elementPlaceholder": "Choisir une tâche d’étude…",
+        "elementsEtudesLies": "Tâches d’études du découpage liées",
+        "elementsEtudesPlaceholder": "Sélectionner une ou plusieurs tâches d’études…",
+        "aucuneTacheEtude": "Aucune tâche n’est encore classée en Études dans le découpage.",
+        "creerTacheEtudeLien": "Créer une tâche d’étude maintenant",
+        "elementsTravauxVerrouilles": "Lots / tâches travaux verrouillés (marché public)",
+        "elementsTravauxVerrouillesAide": "Ciblez explicitement les lots ou tâches travaux bloqués tant que ce dossier n’est pas validé BPE (en complément des dépendances planning).",
+        "elementsTravauxPlaceholder": "Sélectionner les lots ou tâches travaux à verrouiller…",
+        "aucuneTacheTravaux": "Aucun lot ou tâche travaux disponible dans le découpage.",
         "fournieParMoa": "Étude fournie et déjà validée par le maître d’ouvrage",
         "justificatifMoa": "Justificatif MOA (.pdf, .dwg ou image)",
         "honoraires": "Honoraires prestataire (FCFA)",
@@ -9112,13 +9151,63 @@
         "valider": "Enregistrer le dossier",
         "succes": "Dossier « {code} » créé."
       },
+      "edition": {
+        "titre": "Modifier le dossier {code}",
+        "description": "Mettez à jour l’intitulé, le bureau d’études, le délai d’instruction ou les tâches liées.",
+        "valider": "Enregistrer les modifications",
+        "succes": "Dossier « {code} » mis à jour."
+      },
+      "verrou": {
+        "titreSection": "Verrou travaux sur marché public",
+        "badgeSansCible": "Aucune cible travaux",
+        "avertissementSansCible": "Ce dossier ciblé ne bloque actuellement aucune tâche travaux : renseignez les lots/tâches travaux à verrouiller ou passez la portée sur « Tout le chantier ».",
+        "avertissementSansCibleCreation": "Sans ciblage travaux explicite ni dépendance planning vers une tâche travaux, ce dossier ciblé ne bloquera aucune saisie sur marché public.",
+        "definirCibles": "Définir les cibles travaux",
+        "globalActif": "Verrou global actif : toutes les tâches travaux du chantier restent bloquées jusqu’au visa BPE ou dérogation Direction.",
+        "globalLeve": "Verrou global levé : ce dossier est validé ou couvert par une dérogation active.",
+        "tachesVerrouillees": "{nombre, plural, one {# tâche travaux actuellement verrouillée :} other {# tâches travaux actuellement verrouillées :}}",
+        "tachesCouvertesLevees": "{nombre, plural, one {# tâche travaux couverte (verrou levé) :} other {# tâches travaux couvertes (verrou levé) :}}"
+      },
+      "delai": {
+        "badgeRetard": "Retard +{jours} j ouvrés",
+        "badgeEcheance": "Échéance : {date}"
+      },
+      "fichiers": {
+        "sectionTitre": "Pièces du dossier",
+        "versionCouranteMeta": "Version {indice} · déposée le {date}",
+        "aucunLivrable": "Aucun livrable technique déposé pour le moment.",
+        "pleinEcranPdf": "Consulter en plein écran",
+        "consulter": "Consulter",
+        "telecharger": "Télécharger",
+        "consigneLivrable": "Formats acceptés : .pdf, .dwg (200 Mo maximum)",
+        "consigneJustificatif": "Formats acceptés : .pdf, .dwg, .jpg, .png (200 Mo maximum)",
+        "erreurs": {
+          "extension": "Format non accepté. Formats autorisés : {extensions}.",
+          "taille": "Le fichier dépasse la taille maximale autorisée (200 Mo).",
+          "vide": "Le fichier sélectionné est vide."
+        }
+      },
+      "leveeReserves": {
+        "alerteTitre": "Réserves VAO bloquantes en attente de levée",
+        "alerteDescription": "Le visa BPE et le démarrage travaux restent bloqués jusqu’au dépôt d’une version corrigée ou à la confirmation tracée de levée des réserves.",
+        "observationsVao": "Réserves formulées : {texte}",
+        "formulaireTitre": "Confirmer la levée des réserves ({etape})",
+        "dateDecision": "Date de levée des réserves",
+        "justificatif": "Pièce justificative de levée",
+        "commentaire": "Confirmation de levée des réserves",
+        "commentairePlaceholder": "Précisez comment chaque réserve VAO a été vérifiée et levée…",
+        "commentaireRequis": "Saisissez le compte rendu confirmant la levée des réserves.",
+        "valider": "Confirmer la levée des réserves",
+        "succes": "Levée des réserves enregistrée."
+      },
       "examen": {
         "titre": "Circuit de visa — {code}",
-        "description": "Historique des versions et décisions de validation par étape.",
+        "description": "Pièces du dossier, versions déposées et décisions de validation par étape.",
         "historiqueRevisions": "Versions déposées",
-        "historiqueVisas": "Historique des visas",
+        "historiqueVisas": "Historique des visas & levées",
         "depotRevisionTitre": "Déposer une nouvelle version ({indice})",
-        "avertissementResetVisas": "Le dépôt d’une nouvelle version conserve l’historique précédent mais remet les visas en cours à zéro.",
+        "avertissementResetVisas": "Le dépôt d’une nouvelle version conserve l’historique précédent et relance le circuit à l’étape Normalisation.",
+        "avertissementResetPostBpe": "Attention : ce dossier était validé BPE. Déposer une nouvelle version désépinglera le plan BPE, relancera le circuit de visas et rouvrira les tâches d’études liées.",
         "fichier": "Nouveau fichier (.pdf ou .dwg)",
         "commentaire": "Motif de la révision",
         "validerRevision": "Publier la version",
@@ -9126,23 +9215,43 @@
         "etapeSelectionnee": "Étape visée",
         "verdict": "Décision du visa",
         "dateDecision": "Date officielle de décision",
-        "justificatif": "Pièce justificative (obligatoire en marché public)",
+        "justificatif": "Pièce justificative",
+        "justificatifCourt": "Justificatif",
         "observation": "Observations techniques",
         "observationPlaceholder": "Saisissez vos remarques, réserves VAO ou motifs de refus…",
+        "observationRequise": "Un motif ou une liste de réserves est obligatoire pour un VAO ou un Refus.",
+        "infoVaoBloquant": "Un avis VAO passe le dossier en « Réserves à lever » : le Bon pour exécution reste bloqué jusqu’à dépôt d’une version corrigée ou levée confirmée des réserves.",
+        "visaTiersCase": "Enregistrer un visa transmis par un tiers externe (ex. MOE / contrôleur hors plateforme)",
+        "signataireTiers": "Nom du signataire externe",
+        "signataireTiersPlaceholder": "Ex. : Cabinet Socotec — M. Konan",
+        "signataireTiersRequis": "Indiquez le nom du signataire externe.",
+        "badgeVisaTiers": "Visa tiers",
         "enregistrerVisa": "Enregistrer le visa",
         "visaEnregistre": "Visa « {etape} » enregistré.",
-        "ouvrirPlanBpe": "Ouvrir le plan validé BPE dans Documents",
+        "ouvrirPlanBpe": "Ouvrir dans Documents",
+        "planBpeLibelle": "Plan validé Bon pour exécution (BPE)",
         "indiceCourant": "Version {indice} · {fichier}",
         "verdictRequis": "Choisissez un verdict VSO, VAO ou Refusé."
       },
       "derogation": {
         "titre": "Dérogation Direction (marché public)",
+        "motifChamp": "Motif de la dérogation",
         "motifPlaceholder": "Expliquez le motif de la dérogation (30 caractères minimum)…",
-        "accordMoa": "Accord écrit du maître d’ouvrage (obligatoire)",
+        "accordMoa": "Accord écrit du maître d’ouvrage",
+        "accordMoaCourt": "Accord MOA",
         "action": "Accorder la dérogation",
         "motifCourt": "Le motif doit contenir au moins 30 caractères.",
         "accordRequis": "Joignez l’accord écrit du maître d’ouvrage.",
-        "succes": "Dérogation Direction enregistrée avec trace d’audit."
+        "succes": "Dérogation Direction enregistrée avec trace d’audit.",
+        "badgeRevoquee": "Révoquée",
+        "badgeClotureeBpe": "Clôturée (BPE)",
+        "clotureDetail": "Clôturée le {date} par {auteur} — {motif}",
+        "revoquer": "Révoquer la dérogation",
+        "motifRevocation": "Motif de révocation",
+        "motifRevocationPlaceholder": "Indiquez la raison de la révocation (10 caractères minimum)…",
+        "motifRevocationCourt": "Le motif de révocation doit contenir au moins 10 caractères.",
+        "confirmerRevocation": "Confirmer la révocation",
+        "revoqueeSucces": "Dérogation révoquée : le verrou marché public est réactivé."
       },
       "suppression": {
         "titre": "Supprimer le dossier « {code} » ?",
@@ -9153,6 +9262,7 @@
       "erreurs": {
         "generique": "Une erreur est survenue sur le dossier d’étude.",
         "champsRequis": "Renseignez l’intitulé du dossier d’étude.",
+        "delaiInvalide": "Le délai d’instruction doit être compris entre 1 et 365 jours ouvrés.",
         "elementRequis": "Sélectionnez la tâche d’étude ciblée.",
         "fichierRequis": "Sélectionnez un fichier .pdf ou .dwg.",
         "justificatifRequisPublic": "Sur un marché public, une pièce justificative est obligatoire."

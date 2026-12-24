@@ -1,12 +1,15 @@
 /**
  * Adaptateur API du domaine Études & Visas techniques (seul fichier connaissant HTTP).
  *
- *   GET/POST   /projets/{id}/etudes/
- *   GET        /projets/{id}/etudes/verrou/
+ *   GET/POST         /projets/{id}/etudes/
+ *   GET              /projets/{id}/etudes/verrou/
  *   GET/PATCH/DELETE /projets/{id}/etudes/{dossierId}/
- *   POST       /projets/{id}/etudes/{dossierId}/versions/
- *   POST       /projets/{id}/etudes/{dossierId}/visas/
- *   POST       /projets/{id}/etudes/{dossierId}/deroger/
+ *   POST             /projets/{id}/etudes/{dossierId}/versions/
+ *   POST             /projets/{id}/etudes/{dossierId}/visas/
+ *   POST             /projets/{id}/etudes/{dossierId}/lever-reserves/
+ *   POST             /projets/{id}/etudes/{dossierId}/deroger/
+ *   POST             /projets/{id}/etudes/{dossierId}/derogations/{derogationId}/revoquer/
+ *   GET              /projets/{id}/etudes/{dossierId}/fichiers/{documentId}/
  */
 
 import { api } from "@/lib/api";
@@ -23,12 +26,20 @@ import type {
   SaisieCreationDossierEtude,
   SaisieDepotVersionEtude,
   SaisieDerogationEtude,
+  SaisieLeveeReservesEtude,
+  SaisieModificationDossierEtude,
   SaisieVisaEtude,
   StatutDossierEtude,
   VerrouEtudesProjet,
   VersionEtude,
   VisaEtude,
 } from "./types";
+
+interface ChargeElementLie {
+  id: string;
+  code: string;
+  libelle: string;
+}
 
 interface ChargeVisa {
   id: string;
@@ -40,7 +51,9 @@ interface ChargeVisa {
   commentaire?: string;
   justificatif_document_id?: string | null;
   justificatif_nom?: string | null;
+  justificatif_mime_type?: string | null;
   auteur_nom?: string;
+  est_visa_tiers?: boolean;
 }
 
 interface ChargeDerogation {
@@ -48,20 +61,36 @@ interface ChargeDerogation {
   motif: string;
   accord_moa_document_id: string;
   accord_moa_nom?: string;
+  accord_moa_mime_type?: string | null;
   accorde_par_nom?: string;
   accorde_le: string;
   est_active: boolean;
+  est_revoquee?: boolean;
+  cloturee_le?: string | null;
+  cloturee_par_nom?: string;
+  motif_cloture?: string;
 }
 
 interface ChargeVersion {
   id: string;
+  document_id?: string | null;
   numero: number;
   libelle: string;
   nom_fichier: string;
+  mime_type?: string | null;
   taille: number;
   commentaire?: string;
   depose_le?: string | null;
   est_active: boolean;
+}
+
+interface ChargeSuiviDelai {
+  delai_instruction_jours?: number;
+  etape_entree_le?: string | null;
+  date_echeance_instruction?: string | null;
+  jours_ecoules_instruction?: number | null;
+  jours_retard_instruction?: number;
+  est_en_retard_instruction?: boolean;
 }
 
 interface ChargeDossierEtude {
@@ -70,17 +99,27 @@ interface ChargeDossierEtude {
   reference: string;
   titre: string;
   elements_ids?: string[];
-  elements?: { id: string; code: string; libelle: string }[];
+  elements?: ChargeElementLie[];
+  elements_travaux_verrouilles_ids?: string[];
+  elements_travaux_verrouilles?: ChargeElementLie[];
+  elements_travaux_bloques?: ChargeElementLie[];
+  avertissement_verrou_sans_cible?: boolean;
   portee_verrou: PorteeVerrouEtude;
   fournie_par_moa: boolean;
   justificatif_moa_document_id?: string | null;
+  justificatif_moa_nom?: string | null;
+  justificatif_moa_mime_type?: string | null;
   tiers_bet_id?: string | null;
   tiers_bet_nom?: string | null;
   cout_prestataire_centimes?: number | null;
+  delai_instruction_jours?: number;
+  suivi_delai?: ChargeSuiviDelai | null;
   version_courante?: {
     numero: number;
     document_id: string | null;
+    version_id?: string | null;
     nom_fichier?: string | null;
+    mime_type?: string | null;
     depose_le?: string | null;
   } | null;
   versions?: ChargeVersion[];
@@ -90,6 +129,8 @@ interface ChargeDossierEtude {
   est_verrouille_travaux: boolean;
   demarre_sous_derogation: boolean;
   document_bpe_id?: string | null;
+  document_bpe_nom?: string | null;
+  document_bpe_mime_type?: string | null;
   visas?: ChargeVisa[];
   derogations?: ChargeDerogation[];
   cree_le: string;
@@ -133,7 +174,9 @@ function versVisa(c: ChargeVisa): VisaEtude {
     commentaire: c.commentaire ?? "",
     justificatifDocumentId: c.justificatif_document_id ?? null,
     justificatifNom: c.justificatif_nom ?? null,
+    justificatifMimeType: c.justificatif_mime_type ?? null,
     auteurNom: c.auteur_nom ?? "",
+    estVisaTiers: Boolean(c.est_visa_tiers),
   };
 }
 
@@ -143,18 +186,25 @@ function versDerogation(c: ChargeDerogation): DerogationEtude {
     motif: c.motif,
     accordMoaDocumentId: c.accord_moa_document_id,
     accordMoaNom: c.accord_moa_nom ?? "",
+    accordMoaMimeType: c.accord_moa_mime_type ?? null,
     accordeParNom: c.accorde_par_nom ?? "",
     accordeLe: c.accorde_le,
     estActive: Boolean(c.est_active),
+    estRevoquee: Boolean(c.est_revoquee),
+    clotureeLe: c.cloturee_le ?? null,
+    clotureeParNom: c.cloturee_par_nom ?? "",
+    motifCloture: c.motif_cloture ?? "",
   };
 }
 
 function versVersion(c: ChargeVersion): VersionEtude {
   return {
     id: c.id,
+    documentId: c.document_id ?? null,
     numero: c.numero,
     libelle: c.libelle,
     nomFichier: c.nom_fichier,
+    mimeType: c.mime_type ?? null,
     taille: c.taille,
     commentaire: c.commentaire ?? "",
     deposeLe: c.depose_le ?? null,
@@ -163,6 +213,8 @@ function versVersion(c: ChargeVersion): VersionEtude {
 }
 
 function versDossier(c: ChargeDossierEtude): DossierEtude {
+  const delaiDefaut = c.delai_instruction_jours ?? 10;
+  const sd = c.suivi_delai;
   return {
     id: c.id,
     projetId: c.projet_id,
@@ -170,17 +222,34 @@ function versDossier(c: ChargeDossierEtude): DossierEtude {
     titre: c.titre,
     elementsIds: c.elements_ids ?? [],
     elements: c.elements ?? [],
+    elementsTravauxVerrouillesIds: c.elements_travaux_verrouilles_ids ?? [],
+    elementsTravauxVerrouilles: c.elements_travaux_verrouilles ?? [],
+    elementsTravauxBloques: c.elements_travaux_bloques ?? [],
+    avertissementVerrouSansCible: Boolean(c.avertissement_verrou_sans_cible),
     porteeVerrou: c.portee_verrou,
     fournieParMoa: Boolean(c.fournie_par_moa),
     justificatifMoaDocumentId: c.justificatif_moa_document_id ?? null,
+    justificatifMoaNom: c.justificatif_moa_nom ?? null,
+    justificatifMoaMimeType: c.justificatif_moa_mime_type ?? null,
     tiersBetId: c.tiers_bet_id ?? null,
     tiersBetNom: c.tiers_bet_nom ?? null,
     coutPrestataireCentimes: c.cout_prestataire_centimes ?? null,
+    delaiInstructionJours: delaiDefaut,
+    suiviDelai: {
+      delaiInstructionJours: sd?.delai_instruction_jours ?? delaiDefaut,
+      etapeEntreeLe: sd?.etape_entree_le ?? null,
+      dateEcheanceInstruction: sd?.date_echeance_instruction ?? null,
+      joursEcoulesInstruction: sd?.jours_ecoules_instruction ?? null,
+      joursRetardInstruction: sd?.jours_retard_instruction ?? 0,
+      estEnRetardInstruction: Boolean(sd?.est_en_retard_instruction),
+    },
     versionCourante: c.version_courante
       ? {
           numero: c.version_courante.numero,
           documentId: c.version_courante.document_id ?? null,
+          versionId: c.version_courante.version_id ?? null,
           nomFichier: c.version_courante.nom_fichier ?? null,
+          mimeType: c.version_courante.mime_type ?? null,
           deposeLe: c.version_courante.depose_le ?? null,
         }
       : null,
@@ -191,6 +260,8 @@ function versDossier(c: ChargeDossierEtude): DossierEtude {
     estVerrouilleTravaux: Boolean(c.est_verrouille_travaux),
     demarreSousDerogation: Boolean(c.demarre_sous_derogation),
     documentBpeId: c.document_bpe_id ?? null,
+    documentBpeNom: c.document_bpe_nom ?? null,
+    documentBpeMimeType: c.document_bpe_mime_type ?? null,
     visas: (c.visas ?? []).map(versVisa),
     derogations: (c.derogations ?? []).map(versDerogation),
     creeLe: c.cree_le,
@@ -265,6 +336,15 @@ export async function creerDossierEtude(
   for (const id of saisie.elementsIds) {
     corps.append("elements_ids", id);
   }
+  for (const id of saisie.elementsTravauxVerrouillesIds ?? []) {
+    corps.append("elements_travaux_verrouilles_ids", id);
+  }
+  if (saisie.tiersBetId) {
+    corps.append("tiers_bet_id", saisie.tiersBetId);
+  }
+  if (saisie.delaiInstructionJours !== undefined) {
+    corps.append("delai_instruction_jours", String(Math.max(1, Math.round(saisie.delaiInstructionJours))));
+  }
   if (saisie.justificatifMoaFichier) {
     corps.append(
       "justificatif_moa_fichier",
@@ -297,19 +377,21 @@ export async function creerDossierEtude(
 export async function modifierDossierEtude(
   projetId: string,
   dossierId: string,
-  saisie: Partial<{
-    titre: string;
-    porteeVerrou: PorteeVerrouEtude;
-    elementsIds: string[];
-    coutPrestataireCentimes: number | null;
-  }>,
+  saisie: SaisieModificationDossierEtude,
 ): Promise<DossierEtude> {
   const corps: Record<string, unknown> = {};
   if (saisie.titre !== undefined) corps.titre = saisie.titre.trim();
   if (saisie.porteeVerrou !== undefined) corps.portee_verrou = saisie.porteeVerrou;
   if (saisie.elementsIds !== undefined) corps.elements_ids = saisie.elementsIds;
+  if (saisie.elementsTravauxVerrouillesIds !== undefined) {
+    corps.elements_travaux_verrouilles_ids = saisie.elementsTravauxVerrouillesIds;
+  }
+  if (saisie.tiersBetId !== undefined) corps.tiers_bet_id = saisie.tiersBetId;
   if (saisie.coutPrestataireCentimes !== undefined) {
     corps.cout_prestataire_centimes = saisie.coutPrestataireCentimes;
+  }
+  if (saisie.delaiInstructionJours !== undefined) {
+    corps.delai_instruction_jours = Math.max(1, Math.round(saisie.delaiInstructionJours));
   }
   const charge = await api.modifier<ChargeDossierEtude>(
     `/projets/${projetId}/etudes/${dossierId}/`,
@@ -377,6 +459,37 @@ export async function enregistrerVisaEtude(
   };
 }
 
+export async function leverReservesEtude(
+  projetId: string,
+  dossierId: string,
+  saisie: SaisieLeveeReservesEtude,
+): Promise<{ visa: VisaEtude; dossier: DossierEtude }> {
+  const corps = new FormData();
+  corps.append("date_decision", saisie.dateDecision);
+  corps.append("commentaire", saisie.commentaire.trim());
+  if (saisie.justificatifFichier) {
+    corps.append(
+      "justificatif_fichier",
+      saisie.justificatifFichier,
+      saisie.justificatifFichier.name,
+    );
+  }
+  if (saisie.auteurNom?.trim()) {
+    corps.append("auteur_nom", saisie.auteurNom.trim());
+  }
+  if (saisie.estVisaTiers !== undefined) {
+    corps.append("est_visa_tiers", saisie.estVisaTiers ? "true" : "false");
+  }
+  const charge = await api.creer<{ visa: ChargeVisa; dossier: ChargeDossierEtude }>(
+    `/projets/${projetId}/etudes/${dossierId}/lever-reserves/`,
+    corps,
+  );
+  return {
+    visa: versVisa(charge.visa),
+    dossier: versDossier(charge.dossier),
+  };
+}
+
 export async function accorderDerogationEtude(
   projetId: string,
   dossierId: string,
@@ -398,4 +511,36 @@ export async function accorderDerogationEtude(
     derogation: versDerogation(charge.derogation),
     dossier: versDossier(charge.dossier),
   };
+}
+
+export async function revoquerDerogationEtude(
+  projetId: string,
+  dossierId: string,
+  derogationId: string,
+  motif: string,
+): Promise<{ derogation: DerogationEtude; dossier: DossierEtude }> {
+  const charge = await api.creer<{ derogation: ChargeDerogation; dossier: ChargeDossierEtude }>(
+    `/projets/${projetId}/etudes/${dossierId}/derogations/${derogationId}/revoquer/`,
+    { motif: motif.trim() },
+  );
+  return {
+    derogation: versDerogation(charge.derogation),
+    dossier: versDossier(charge.dossier),
+  };
+}
+
+export async function telechargerFichierEtude(
+  projetId: string,
+  dossierId: string,
+  documentId: string,
+  options?: { versionId?: string | null; inline?: boolean; signal?: AbortSignal },
+): Promise<Blob> {
+  const params: Record<string, string | number> = {};
+  if (options?.versionId) params.version_id = options.versionId;
+  if (options?.inline) params.inline = 1;
+  return api.telecharger(
+    `/projets/${projetId}/etudes/${dossierId}/fichiers/${documentId}/`,
+    Object.keys(params).length > 0 ? params : undefined,
+    options?.signal,
+  );
 }
