@@ -36,6 +36,196 @@ export const REGIMES_ROTATION_PROJET = [
   "PERSONNALISE",
 ] as const;
 
+export type RegimeRotationProjet = (typeof REGIMES_ROTATION_PROJET)[number];
+
+/** Clés de libellés des postes générés automatiquement par régime de rotation. */
+export type CleLibellePosteRegime =
+  | "jour"
+  | "matin"
+  | "apresMidi"
+  | "nuit"
+  | "continuJour"
+  | "continuNuit";
+
+interface ModelePosteRegime {
+  code: string;
+  cleLibelle: CleLibellePosteRegime;
+  debut: string;
+  fin: string;
+  chevaucheMinuit: boolean;
+}
+
+const MODELES_POSTES_PAR_REGIME: Record<
+  Exclude<RegimeRotationProjet, "PERSONNALISE">,
+  readonly ModelePosteRegime[]
+> = {
+  STANDARD: [
+    {
+      code: "JOUR",
+      cleLibelle: "jour",
+      debut: "07:30",
+      fin: "17:00",
+      chevaucheMinuit: false,
+    },
+  ],
+  "2X8": [
+    {
+      code: "MATIN",
+      cleLibelle: "matin",
+      debut: "06:00",
+      fin: "14:00",
+      chevaucheMinuit: false,
+    },
+    {
+      code: "APRES_MIDI",
+      cleLibelle: "apresMidi",
+      debut: "14:00",
+      fin: "22:00",
+      chevaucheMinuit: false,
+    },
+  ],
+  "3X8": [
+    {
+      code: "MATIN",
+      cleLibelle: "matin",
+      debut: "06:00",
+      fin: "14:00",
+      chevaucheMinuit: false,
+    },
+    {
+      code: "APRES_MIDI",
+      cleLibelle: "apresMidi",
+      debut: "14:00",
+      fin: "22:00",
+      chevaucheMinuit: false,
+    },
+    {
+      code: "NUIT",
+      cleLibelle: "nuit",
+      debut: "22:00",
+      fin: "06:00",
+      chevaucheMinuit: true,
+    },
+  ],
+  CONTINU: [
+    {
+      code: "CONTINU_JOUR",
+      cleLibelle: "continuJour",
+      debut: "06:00",
+      fin: "18:00",
+      chevaucheMinuit: false,
+    },
+    {
+      code: "CONTINU_NUIT",
+      cleLibelle: "continuNuit",
+      debut: "18:00",
+      fin: "06:00",
+      chevaucheMinuit: true,
+    },
+  ],
+};
+
+/**
+ * Construit automatiquement la liste des postes correspondant au régime choisi.
+ * Retourne `null` pour `PERSONNALISE` afin de conserver les postes actuels sans écrasement.
+ */
+export function postesPourRegime(
+  regime: string,
+  libelles: Record<CleLibellePosteRegime, string>,
+): PosteTravailProjet[] | null {
+  if (regime === "PERSONNALISE") return null;
+  const modeles = MODELES_POSTES_PAR_REGIME[regime as Exclude<RegimeRotationProjet, "PERSONNALISE">];
+  if (!modeles) return null;
+  return modeles.map((modele) => ({
+    code: modele.code,
+    libelle: libelles[modele.cleLibelle],
+    debut: modele.debut,
+    fin: modele.fin,
+    chevaucheMinuit: modele.chevaucheMinuit,
+  }));
+}
+
+/** Bornes prévisionnelles normalisées d'un chantier pour cadrer son calendrier. */
+export interface PeriodeProjetBornee {
+  debut: string | null;
+  fin: string | null;
+  etat: "COMPLETE" | "DEBUT_SEUL" | "FIN_SEULE" | "AUCUNE";
+}
+
+function isoCourtValide(valeur: string | null | undefined): string | null {
+  if (!valeur) return null;
+  const court = valeur.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(court) ? court : null;
+}
+
+/** Normalise les dates prévisionnelles de début et de fin d'un chantier. */
+export function normaliserPeriodeProjet(
+  dateDebutPrevue: string | null | undefined,
+  dateFinPrevue: string | null | undefined,
+): PeriodeProjetBornee {
+  const debut = isoCourtValide(dateDebutPrevue);
+  let fin = isoCourtValide(dateFinPrevue);
+  if (debut && fin && fin < debut) {
+    fin = debut;
+  }
+  if (debut && fin) return { debut, fin, etat: "COMPLETE" };
+  if (debut) return { debut, fin: null, etat: "DEBUT_SEUL" };
+  if (fin) return { debut: null, fin, etat: "FIN_SEULE" };
+  return { debut: null, fin: null, etat: "AUCUNE" };
+}
+
+/** Compare deux mois affichés (`< 0` si `a` précède `b`, `0` si égaux, `> 0` sinon). */
+export function comparerMois(a: MoisAffiche, b: MoisAffiche): number {
+  return a.annee * 12 + a.mois - (b.annee * 12 + b.mois);
+}
+
+/** Vrai si `date` (`AAAA-MM-JJ`) appartient aux bornes prévisionnelles du chantier. */
+export function dateDansPeriodeProjet(date: string, periode: PeriodeProjetBornee): boolean {
+  if (periode.debut && date < periode.debut) return false;
+  if (periode.fin && date > periode.fin) return false;
+  return true;
+}
+
+/** Choisit le mois initial le plus pertinent dans la période prévisionnelle du chantier. */
+export function moisInitialProjet(
+  aujourdhui: string,
+  periode: PeriodeProjetBornee,
+): MoisAffiche {
+  if (periode.debut && aujourdhui < periode.debut) {
+    return moisDeLaDate(periode.debut);
+  }
+  if (periode.fin && aujourdhui > periode.fin) {
+    return moisDeLaDate(periode.fin);
+  }
+  return moisDeLaDate(aujourdhui);
+}
+
+/** Vrai si l'utilisateur peut reculer au mois précédent sans sortir du début du chantier. */
+export function peutAllerMoisPrecedent(
+  affiche: MoisAffiche,
+  periode: PeriodeProjetBornee,
+): boolean {
+  if (!periode.debut) return true;
+  return comparerMois(affiche, moisDeLaDate(periode.debut)) > 0;
+}
+
+/** Vrai si l'utilisateur peut avancer au mois suivant sans dépasser la fin du chantier. */
+export function peutAllerMoisSuivant(
+  affiche: MoisAffiche,
+  periode: PeriodeProjetBornee,
+): boolean {
+  if (!periode.fin) return true;
+  return comparerMois(affiche, moisDeLaDate(periode.fin)) < 0;
+}
+
+/** Compte les jours ouvrés strictement compris dans la période prévisionnelle du chantier. */
+export function compterOuvresDansPeriode(
+  jours: StatutJour[],
+  periode: PeriodeProjetBornee,
+): number {
+  return jours.filter((jour) => jour.ouvre && dateDansPeriodeProjet(jour.date, periode)).length;
+}
+
 /** Longueur maximale du motif d'une exception (`ExceptionCalendrier.motif`). */
 export const MOTIF_EXCEPTION_MAX = 150;
 

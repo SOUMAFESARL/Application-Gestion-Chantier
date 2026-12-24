@@ -21,7 +21,13 @@ import {
   semainesIdentiques,
   semaineValide,
 } from "@/features/calendrier";
-import type { HorairesSemaine, JourSemaine, PlageHoraire, SemaineType } from "@/features/calendrier";
+import type {
+  Calendrier,
+  HorairesSemaine,
+  JourSemaine,
+  PlageHoraire,
+  SemaineType,
+} from "@/features/calendrier";
 import { ErreurApi } from "@/lib/api";
 
 interface Props {
@@ -30,6 +36,8 @@ interface Props {
   /** Les horaires de travail par jour enregistrés côté serveur. */
   horaires: HorairesSemaine;
   peutGerer: boolean;
+  /** Informe la grille mensuelle en temps réel lors d'une modification non enregistrée. */
+  onApercuChange?: (semaine: SemaineType | null) => void;
 }
 
 /**
@@ -39,7 +47,7 @@ interface Props {
  * porte ses horaires de début et de fin ; une semaine sans aucun jour ou avec une plage
  * horaire incohérente (fin <= début) est refusée avant l'appel.
  */
-export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
+export function SemaineTypeCarte({ semaine, horaires, peutGerer, onApercuChange }: Props) {
   const t = useTranslations("calendrier");
   const cache = useQueryClient();
   const idBase = useId();
@@ -58,9 +66,24 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
   const enregistrement = useMutation({
     mutationFn: (payload: { semaine: SemaineType; horaires: HorairesSemaine }) =>
       modifierSemaineType(payload.semaine, payload.horaires),
-    onSuccess: () => {
+    onSuccess: (sauvegarde) => {
+      cache.setQueriesData<Calendrier>(
+        {
+          queryKey: CLE_CALENDRIER,
+          predicate: (requete) => requete.queryKey[1] !== "projet",
+        },
+        (ancien) =>
+          ancien
+            ? {
+                ...ancien,
+                semaineType: sauvegarde.semaineType,
+                horairesTravail: sauvegarde.horairesTravail,
+              }
+            : ancien,
+      );
       setBrouillon(null);
       setBrouillonHoraires(null);
+      onApercuChange?.(null);
       void cache.invalidateQueries({ queryKey: CLE_CALENDRIER });
       toast.success(t("semaineType.succes"));
     },
@@ -70,7 +93,9 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
   });
 
   function basculer(jour: JourSemaine, coche: boolean) {
-    setBrouillon({ ...affichee, [jour]: coche });
+    const suivante: SemaineType = { ...affichee, [jour]: coche };
+    setBrouillon(suivante);
+    onApercuChange?.(semainesIdentiques(suivante, semaine) ? null : suivante);
     setErreur(null);
   }
 
@@ -264,6 +289,7 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer }: Props) {
               onClick={() => {
                 setBrouillon(null);
                 setBrouillonHoraires(null);
+                onApercuChange?.(null);
                 setErreur(null);
               }}
             >

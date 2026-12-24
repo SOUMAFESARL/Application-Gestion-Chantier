@@ -1614,8 +1614,18 @@
       "nonOuvre": "Jour non ouvré",
       "ferie": "Férié national",
       "exception": "Exception de l’entreprise",
-      "exceptionChantier": "Exception du chantier"
+      "exceptionChantier": "Exception du chantier",
+      "horsPeriode": "Hors période prévisionnelle du chantier"
     },
+    "selecteur": {
+      "libelle": "Calendrier affiché",
+      "entreprise": "Calendrier de l’entreprise (référence globale)",
+      "groupeChantiers": "Chantiers",
+      "optionProjet": "{reference} — {nom}",
+      "placeholder": "Choisir l’entreprise ou un chantier…",
+      "ouvrirChantier": "Ouvrir le chantier"
+    },
+    "apercuNonEnregistre": "Aperçu en direct (non enregistré)",
     "modale": {
       "titreNonOuvre": "Marquer le {date} comme non ouvré",
       "titreOuvre": "Marquer le {date} comme ouvré",
@@ -1674,6 +1684,27 @@
       "badgePosteJourCourt": "Jour",
       "badgePosteNuitCourt": "Nuit",
       "plageHoraire": "{debut} – {fin}",
+      "postesModeles": {
+        "jour": "Poste de jour",
+        "matin": "Poste du matin",
+        "apresMidi": "Poste d’après-midi",
+        "nuit": "Poste de nuit",
+        "continuJour": "Poste continu (jour)",
+        "continuNuit": "Poste continu (nuit)"
+      },
+      "periodeComplete": "Période prévisionnelle : du {debut} au {fin}",
+      "periodeDebutSeul": "Début prévisionnel fixé au {debut} — date de fin prévisionnelle non encore renseignée.",
+      "periodeFinSeule": "Fin prévisionnelle fixée au {fin} — date de début prévisionnelle non encore renseignée.",
+      "periodeAucune": "Aucune date prévisionnelle n’est encore renseignée sur ce chantier : le calendrier s’affiche sans limite de période. Renseignez les dates prévisionnelles pour le caler sur la durée du chantier.",
+      "allerDebutChantier": "Début du chantier",
+      "horsPeriode": "Hors période prévisionnelle du chantier",
+      "horsPeriodeCourt": "Hors chantier",
+      "horsPeriodeBadge": "Hors période",
+      "repereDebut": "Début",
+      "repereFin": "Fin",
+      "resumeOuvresChantier": "{n, plural, =0 {Aucun jour ouvré sur la période du chantier} one {# jour ouvré sur la période du chantier} other {# jours ouvrés sur la période du chantier}} ce mois-ci.",
+      "postesActifsResume": "Postes actifs ({regime}) :",
+      "posteResumeItem": "{libelle} · {debut} – {fin}",
       "enregistrerSemaine": "Enregistrer la semaine et les postes",
       "erreurPosteLibelle": "Indiquez un libellé pour le poste n°{numero}.",
       "erreurPosteHoraire": "Les horaires du poste « {poste} » doivent être au format HH:MM avec une fin différente du début.",

@@ -22,6 +22,7 @@ import {
 import {
   configSemainePostesIdentique,
   JOURS_SEMAINE,
+  postesPourRegime,
   premierPosteInvalide,
   REGIMES_ROTATION_PROJET,
   semaineDeConfigProjet,
@@ -36,6 +37,9 @@ import type {
 } from "@/features/calendrier";
 import { modifierCalendrierProjet } from "@/features/calendrier/adaptateur";
 import { cleCalendrierProjet } from "@/features/calendrier/cles";
+import { cleArbre } from "@/features/decoupage/cles";
+import { clePlanningGantt } from "@/features/planning/cles";
+import { cleProjet } from "@/features/projets/cles";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +48,8 @@ interface Props {
   config: CalendrierProjetConfig;
   calendrierEntreprise: Calendrier;
   peutGerer: boolean;
+  /** Informe la vue mensuelle en temps réel lors d'une modification non encore enregistrée. */
+  onApercuChange?: (brouillon: CalendrierProjetConfig | null) => void;
 }
 
 /**
@@ -60,6 +66,7 @@ export function SemaineChantierCarte({
   config,
   calendrierEntreprise,
   peutGerer,
+  onApercuChange,
 }: Props) {
   const t = useTranslations("calendrier");
   const tProjet = useTranslations("calendrier.projet");
@@ -89,7 +96,12 @@ export function SemaineChantierCarte({
       }),
     onSuccess: (sauvegarde) => {
       cache.setQueryData(cleCalendrierProjet(projetId), sauvegarde);
+      void cache.invalidateQueries({ queryKey: cleCalendrierProjet(projetId) });
+      void cache.invalidateQueries({ queryKey: cleProjet(projetId) });
+      void cache.invalidateQueries({ queryKey: cleArbre(projetId) });
+      void cache.invalidateQueries({ queryKey: clePlanningGantt(projetId) });
       setBrouillon(null);
+      onApercuChange?.(null);
       setErreur(null);
       toast.success(tProjet("succes"));
     },
@@ -99,8 +111,26 @@ export function SemaineChantierCarte({
   });
 
   function maj(partiel: Partial<CalendrierProjetConfig>) {
-    setBrouillon({ ...affichee, ...partiel });
+    const suivant: CalendrierProjetConfig = { ...affichee, ...partiel };
+    setBrouillon(suivant);
+    onApercuChange?.(configSemainePostesIdentique(suivant, config) ? null : suivant);
     setErreur(null);
+  }
+
+  function changerRegime(nouveauRegime: string) {
+    const postesGeneres = postesPourRegime(nouveauRegime, {
+      jour: tProjet("postesModeles.jour"),
+      matin: tProjet("postesModeles.matin"),
+      apresMidi: tProjet("postesModeles.apresMidi"),
+      nuit: tProjet("postesModeles.nuit"),
+      continuJour: tProjet("postesModeles.continuJour"),
+      continuNuit: tProjet("postesModeles.continuNuit"),
+    });
+    if (postesGeneres) {
+      maj({ regimeRotation: nouveauRegime, postesTravail: postesGeneres });
+      return;
+    }
+    maj({ regimeRotation: nouveauRegime });
   }
 
   function basculerHeritage(herite: boolean) {
@@ -145,12 +175,18 @@ export function SemaineChantierCarte({
       fin: "06:00",
       chevaucheMinuit: true,
     };
-    maj({ postesTravail: [...affichee.postesTravail, nouveau] });
+    maj({
+      regimeRotation: "PERSONNALISE",
+      postesTravail: [...affichee.postesTravail, nouveau],
+    });
   }
 
   function supprimerPoste(index: number) {
     if (affichee.postesTravail.length <= 1) return;
-    maj({ postesTravail: affichee.postesTravail.filter((_, i) => i !== index) });
+    maj({
+      regimeRotation: "PERSONNALISE",
+      postesTravail: affichee.postesTravail.filter((_, i) => i !== index),
+    });
   }
 
   function enregistrer() {
@@ -300,7 +336,7 @@ export function SemaineChantierCarte({
                 </Label>
                 <Select
                   value={affichee.regimeRotation}
-                  onValueChange={(v) => maj({ regimeRotation: v })}
+                  onValueChange={changerRegime}
                   disabled={enregistrement.isPending}
                 >
                   <SelectTrigger id={`${idBase}-regime`} className="h-8 w-44 text-xs">
@@ -417,6 +453,7 @@ export function SemaineChantierCarte({
               disabled={enregistrement.isPending}
               onClick={() => {
                 setBrouillon(null);
+                onApercuChange?.(null);
                 setErreur(null);
               }}
             >

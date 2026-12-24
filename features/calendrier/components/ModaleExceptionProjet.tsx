@@ -32,6 +32,9 @@ import type {
 } from "@/features/calendrier";
 import { modifierCalendrierProjet } from "@/features/calendrier/adaptateur";
 import { cleCalendrierProjet } from "@/features/calendrier/cles";
+import { cleArbre } from "@/features/decoupage/cles";
+import { clePlanningGantt } from "@/features/planning/cles";
+import { cleProjet } from "@/features/projets/cles";
 import { schemaException } from "@/features/calendrier/validations";
 import type { SaisieException } from "@/features/calendrier/validations";
 import { ErreurApi } from "@/lib/api";
@@ -87,6 +90,10 @@ export function ModaleExceptionProjet({
       modifierCalendrierProjet(projetId, { exceptionsLocales }),
     onSuccess: (sauvegarde) => {
       cache.setQueryData(cleCalendrierProjet(projetId), sauvegarde);
+      void cache.invalidateQueries({ queryKey: cleCalendrierProjet(projetId) });
+      void cache.invalidateQueries({ queryKey: cleProjet(projetId) });
+      void cache.invalidateQueries({ queryKey: cleArbre(projetId) });
+      void cache.invalidateQueries({ queryKey: clePlanningGantt(projetId) });
     },
   });
 
