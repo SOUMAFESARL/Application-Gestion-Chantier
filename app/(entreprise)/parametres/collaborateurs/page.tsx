@@ -51,6 +51,8 @@ import {
   listerCollaborateurs,
 } from "@/features/invitations/adaptateur";
 import {
+  chantiersPresents,
+  FILTRE_SANS_CHANTIER,
   filtrerCollaborateurs,
   initiales,
   reactivationPossible,
@@ -61,6 +63,8 @@ import {
   type FiltreCollaborateurs,
 } from "@/features/invitations/regles";
 import type { Collaborateur, StatutCollaborateur } from "@/features/invitations/types";
+import { listerProjets } from "@/features/projets/adaptateur";
+import { CLE_LISTE_PROJETS } from "@/features/projets/cles";
 import { listerRolesAttribuables } from "@/features/roles/api";
 import { CLE_ROLES_ATTRIBUABLES } from "@/features/roles/cles";
 import {
@@ -132,6 +136,8 @@ export default function PageCollaborateurs() {
   const [recherche, setRecherche] = useState("");
   /** Libellé du rôle retenu ; vide : tous les rôles. */
   const [filtreRole, setFiltreRole] = useState("");
+  /** Identifiant du chantier retenu (ou `FILTRE_SANS_CHANTIER`) ; vide : tous les chantiers. */
+  const [filtreChantier, setFiltreChantier] = useState("");
 
   // Modale d'ajout
   const [modaleOuverte, setModaleOuverte] = useState(false);
@@ -144,6 +150,12 @@ export default function PageCollaborateurs() {
   const requete = useQuery({
     queryKey: CLE_COLLABORATEURS,
     queryFn: listerCollaborateurs,
+  });
+
+  const requeteProjets = useQuery({
+    queryKey: CLE_LISTE_PROJETS,
+    queryFn: ({ signal }) => listerProjets(signal),
+    retry: false,
   });
 
   // Relue à chaque ouverture de la modale : la liste ne peut pas être périmée.
@@ -250,9 +262,33 @@ export default function PageCollaborateurs() {
     [collaborateurs],
   );
 
+  const projetsEntreprise = requeteProjets.data;
+  const optionsFiltreChantier = useMemo(() => {
+    const options: { valeur: string; libelle: string }[] = [];
+    const nbSansChantier = collaborateurs.filter((c) => c.projets.length === 0).length;
+    if (nbSansChantier > 0) {
+      options.push({
+        valeur: FILTRE_SANS_CHANTIER,
+        libelle: t("filtreAvecNombre", {
+          libelle: t("filtreChantierSans"),
+          nombre: nbSansChantier,
+        }),
+      });
+    }
+    for (const chantier of chantiersPresents(collaborateurs, projetsEntreprise)) {
+      options.push({
+        valeur: chantier.id,
+        libelle: chantier.reference
+          ? t("filtreChantierOption", { reference: chantier.reference, nom: chantier.nom })
+          : chantier.nom,
+      });
+    }
+    return options;
+  }, [collaborateurs, projetsEntreprise, t]);
+
   const collaborateursFiltres = useMemo(
-    () => filtrerCollaborateurs(collaborateurs, filtre, recherche, filtreRole),
-    [collaborateurs, filtre, recherche, filtreRole],
+    () => filtrerCollaborateurs(collaborateurs, filtre, recherche, filtreRole, filtreChantier),
+    [collaborateurs, filtre, recherche, filtreRole, filtreChantier],
   );
 
   const colonnes = useMemo(() => {
@@ -420,13 +456,19 @@ export default function PageCollaborateurs() {
         donnees={collaborateursFiltres}
         cleLigne={(c) => c.id}
         messageVide={t("aucunResultat")}
-        filtresActifs={filtre !== "TOUS" || recherche.trim() !== "" || filtreRole !== ""}
+        filtresActifs={
+          filtre !== "TOUS" ||
+          recherche.trim() !== "" ||
+          filtreRole !== "" ||
+          filtreChantier !== ""
+        }
         onReinitialiser={() => {
           setFiltre("TOUS");
           setRecherche("");
           setFiltreRole("");
+          setFiltreChantier("");
         }}
-        cleCriteres={`${filtre}|${recherche}|${filtreRole}`}
+        cleCriteres={`${filtre}|${recherche}|${filtreRole}|${filtreChantier}`}
         exporter={exporter}
         actions={
           <Button
@@ -465,6 +507,13 @@ export default function PageCollaborateurs() {
               libelle={t("filtreRole")}
               libelleTous={t("filtreRoleTous")}
               options={optionsFiltreRole}
+            />
+            <FiltreTableau
+              valeur={filtreChantier}
+              onChangement={setFiltreChantier}
+              libelle={t("filtreChantier")}
+              libelleTous={t("filtreChantierTous")}
+              options={optionsFiltreChantier}
             />
           </>
         }

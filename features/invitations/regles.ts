@@ -6,6 +6,15 @@ import type { Collaborateur } from "./types";
 
 export type FiltreCollaborateurs = "TOUS" | "ACTIFS" | "INVITES" | "SUSPENDUS";
 
+/** Valeur sentinelle du filtre chantier pour isoler les collaborateurs sans affectation active. */
+export const FILTRE_SANS_CHANTIER = "__sans_chantier__";
+
+export interface OptionChantierCollaborateur {
+  id: string;
+  reference: string;
+  nom: string;
+}
+
 /**
  * Libellés de rôle réellement présents dans l'annuaire, distincts et triés.
  *
@@ -22,22 +31,52 @@ export function rolesPresents(collaborateurs: Collaborateur[]): string[] {
 }
 
 /**
+ * Chantiers disponibles pour filtrer l'annuaire : union des chantiers de l'entreprise
+ * et de ceux déjà portés par les collaborateurs, dédoublonnés par identifiant et triés par nom.
+ */
+export function chantiersPresents(
+  collaborateurs: readonly Collaborateur[],
+  projetsEntreprise?: readonly OptionChantierCollaborateur[],
+): OptionChantierCollaborateur[] {
+  const parId = new Map<string, OptionChantierCollaborateur>();
+  for (const p of projetsEntreprise ?? []) {
+    if (p.id) {
+      parId.set(p.id, { id: p.id, reference: p.reference ?? "", nom: p.nom });
+    }
+  }
+  for (const c of collaborateurs) {
+    for (const p of c.projets) {
+      if (p.id && !parId.has(p.id)) {
+        parId.set(p.id, { id: p.id, reference: p.reference ?? "", nom: p.nom });
+      }
+    }
+  }
+  return [...parId.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+}
+
+/**
  * Recherche sur le nom ou l'email, insensible à la casse.
  *
  * `roleLibelle` restreint à un rôle, comparé au libellé affiché dans la
- * colonne « Rôle » (celui du rôle personnalisé, à défaut celui du rôle
- * global) ; vide : tous les rôles. Les valeurs possibles viennent de
- * `rolesPresents`.
+ * colonne « Rôle » ; vide : tous les rôles.
+ * `projetId` restreint à un chantier (ou `FILTRE_SANS_CHANTIER` pour les comptes
+ * sans chantier affecté) ; vide : tous les chantiers.
  */
 export function filtrerCollaborateurs(
   collaborateurs: Collaborateur[],
   filtre: FiltreCollaborateurs,
   recherche: string,
   roleLibelle = "",
+  projetId = "",
 ): Collaborateur[] {
   const requete = recherche.trim().toLowerCase();
   return collaborateurs.filter((c) => {
     if (roleLibelle && c.roleLibelle !== roleLibelle) return false;
+    if (projetId === FILTRE_SANS_CHANTIER) {
+      if (c.projets.length > 0) return false;
+    } else if (projetId && !c.projets.some((p) => p.id === projetId)) {
+      return false;
+    }
     if (filtre === "ACTIFS" && c.statut !== "ACTIF") return false;
     if (filtre === "INVITES" && c.statut !== "INVITE") return false;
     if (filtre === "SUSPENDUS" && c.statut !== "DESACTIVE") return false;

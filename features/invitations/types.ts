@@ -5,6 +5,16 @@
 /** Les statuts d'un compte (`StatutUtilisateur` côté Django). */
 export type StatutCollaborateur = "ACTIF" | "INVITE" | "DESACTIVE";
 
+/** Un chantier auquel le collaborateur est rattaché (chef de projet ou affectation active). */
+export interface ProjetAssocieCollaborateur {
+  id: string;
+  reference: string;
+  nom: string;
+  roleProjet: string;
+  roleProjetLibelle: string;
+  statutProjet: string;
+}
+
 /** Une ligne du tableau des collaborateurs : un compte actif ou invité. */
 export interface Collaborateur {
   id: string;
@@ -23,6 +33,8 @@ export interface Collaborateur {
   estProprietaire: boolean;
   /** Date ISO de création du compte ou de l'invitation. */
   creeLe: string;
+  /** Chantiers actifs rattachés au collaborateur. */
+  projets: ProjetAssocieCollaborateur[];
   /** URL absolue de la photo ; `null` : l'avatar prend les initiales. */
   avatarUrl: string | null;
   /** Date ISO ; `null` : jamais connecté (toujours le cas d'un invité). */

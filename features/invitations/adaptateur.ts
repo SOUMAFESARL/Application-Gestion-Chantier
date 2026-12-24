@@ -20,6 +20,15 @@ import type {
  * Les charges utiles du serveur — la seule zone en `snake_case`.
  * ------------------------------------------------------------------ */
 
+interface ChargeProjetAssocieCollaborateur {
+  id: string;
+  reference?: string;
+  nom: string;
+  role_projet?: string;
+  role_projet_libelle?: string;
+  statut_projet?: string;
+}
+
 interface ChargeCollaborateur {
   id: string;
   email: string;
@@ -33,6 +42,7 @@ interface ChargeCollaborateur {
   statut: string;
   is_owner: boolean;
   cree_le: string;
+  projets?: ChargeProjetAssocieCollaborateur[] | null;
   lien_activation: string | null;
   /** Absents des réponses les plus anciennes : ils se lisent `null`. */
   avatar_url?: string | null;
@@ -71,6 +81,14 @@ function versCollaborateur(charge: ChargeCollaborateur): Collaborateur {
     statut: versStatut(charge.statut),
     estProprietaire: Boolean(charge.is_owner),
     creeLe: charge.cree_le,
+    projets: (charge.projets ?? []).map((p) => ({
+      id: p.id,
+      reference: p.reference ?? "",
+      nom: p.nom ?? "",
+      roleProjet: p.role_projet ?? "",
+      roleProjetLibelle: p.role_projet_libelle ?? p.role_projet ?? "",
+      statutProjet: p.statut_projet ?? "",
+    })),
     avatarUrl: charge.avatar_url || null,
     derniereConnexion: charge.derniere_connexion ?? null,
   };
