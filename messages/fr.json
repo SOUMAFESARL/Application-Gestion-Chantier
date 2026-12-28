@@ -9274,6 +9274,7 @@
         "observationRequise": "Un motif ou une liste de réserves est obligatoire pour un VAO ou un Refus.",
         "infoVaoBloquant": "Un avis VAO passe le dossier en « Réserves à lever » : le Bon pour exécution reste bloqué jusqu’à dépôt d’une version corrigée ou levée confirmée des réserves.",
         "fournieMoaSansCircuit": "Étude fournie et déjà validée par le maître d’ouvrage : aucun circuit de visa Normalisation / MOE n’est requis.",
+        "justificatifMoaLibelle": "Justificatif MOA",
         "visaTiersCase": "Enregistrer un visa transmis par un tiers externe (ex. MOE / contrôleur hors plateforme)",
         "signataireTiers": "Nom du signataire externe",
         "signataireTiersPlaceholder": "Ex. : Cabinet Socotec — M. Konan",

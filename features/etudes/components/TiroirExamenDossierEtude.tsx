@@ -540,10 +540,10 @@ export function TiroirExamenDossierEtude({
                 <FileCheck2 className="size-4 shrink-0 text-neutral-600" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="m-0 text-[11px] font-medium text-neutral-500">
-                    {t("depot.justificatifMoa")}
+                    {t("examen.justificatifMoaLibelle")}
                   </p>
                   <p className="m-0 truncate text-xs font-medium text-neutral-800">
-                    {dossier.justificatifMoaNom || t("depot.justificatifMoa")}
+                    {dossier.justificatifMoaNom || t("examen.justificatifMoaLibelle")}
                   </p>
                 </div>
               </div>
