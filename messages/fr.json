@@ -9791,6 +9791,7 @@
     "natureParent": "Parents / lots",
     "natureJalon": "Jalons",
     "reinitialiserFiltres": "Réinitialiser les filtres",
+    "voirResultats": "Voir les résultats",
     "compteurResultats": "{affiches} affichés sur {total} résultats",
     "compteurTotal": "{total, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}}",
     "aucunResultat": "Aucun élément ne correspond à ces critères.",

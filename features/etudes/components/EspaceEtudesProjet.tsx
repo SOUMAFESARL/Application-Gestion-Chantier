@@ -27,8 +27,10 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+
+import { RechercheRapideElements } from "@/components/metier/RechercheRapideElements";
 
 import {
   Badge,
@@ -56,6 +58,15 @@ import {
 import { lireArbre } from "@/features/decoupage/adaptateur";
 import { cleArbre } from "@/features/decoupage/cles";
 import { Ecart, Periode, Physique, Statut } from "@/features/decoupage/components/CellulesCase";
+import {
+  aCriteresRechercheActifs,
+  aplatirArbreDecoupagePourRecherche,
+  CRITERES_RECHERCHE_ELEMENTS_VIDES,
+  filtrerArbreParIds,
+  rechercherElements,
+  type CriteresRechercheElements,
+  type ElementRecherchable,
+} from "@/features/decoupage/rechercheRapide";
 import {
   aplatirCases,
   arbreDepliable,
@@ -231,21 +242,6 @@ export function EspaceEtudesProjet({
  * 1. Tâches d'études du découpage réel (`nature = "ETUDE"`) en arbre dépliable.
  * ------------------------------------------------------------------ */
 
-/** Filtre récursivement l'arbre d'études sur le texte saisi en conservant les parents des correspondances. */
-function filtrerArbreEtudesParTexte(cases: readonly CaseArbre[], terme: string): CaseArbre[] {
-  const resultat: CaseArbre[] = [];
-  for (const une of cases) {
-    const correspond =
-      une.libelle.toLowerCase().includes(terme) ||
-      (une.numero ?? "").toLowerCase().includes(terme);
-    const enfantsFiltres = filtrerArbreEtudesParTexte(une.enfants, terme);
-    if (correspond || enfantsFiltres.length > 0) {
-      resultat.push({ ...une, enfants: correspond ? une.enfants : enfantsFiltres });
-    }
-  }
-  return resultat;
-}
-
 function SectionTachesEtudes({
   projet,
   enChargement,
@@ -262,16 +258,79 @@ function SectionTachesEtudes({
   onOuvrirElement: (id: string, options?: { focusMesure?: boolean }) => void;
 }) {
   const t = useTranslations("etudes.livrablesDecoupage");
+  const tRecherche = useTranslations("rechercheElements");
   const { peutSurProjet } = useDroits();
   const modifiable = projetModifiable(projet);
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && modifiable;
   const [deplie, setDeplie] = useState<ExpandedState>(true);
-  const [recherche, setRecherche] = useState("");
+  const [criteresRecherche, setCriteresRecherche] = useState<CriteresRechercheElements>(
+    CRITERES_RECHERCHE_ELEMENTS_VIDES,
+  );
+  const [elementSurligneId, setElementSurligneId] = useState<string | null>(null);
+  const [demandeScroll, setDemandeScroll] = useState<{ id: string; nonce: number } | null>(null);
+  const conteneurTableauRef = useRef<HTMLDivElement | null>(null);
+  const timeoutSurligneRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const terme = recherche.trim().toLowerCase();
+  useEffect(() => {
+    return () => {
+      if (timeoutSurligneRef.current) clearTimeout(timeoutSurligneRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!demandeScroll) return;
+    const conteneur = conteneurTableauRef.current;
+    if (!conteneur) return;
+    const cible = conteneur.querySelector<HTMLElement>(
+      `[data-element-etude-id="${CSS.escape(demandeScroll.id)}"]`,
+    );
+    if (cible) {
+      cible.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [demandeScroll]);
+
+  const elementsRecherchables = useMemo(
+    () => aplatirArbreDecoupagePourRecherche(arbre),
+    [arbre],
+  );
+
+  const resultatsRecherche = useMemo(
+    () => rechercherElements(elementsRecherchables, criteresRecherche, { voitMontants: false }),
+    [elementsRecherchables, criteresRecherche],
+  );
+
+  const idsCorrespondants = useMemo(
+    () => new Set(resultatsRecherche.map((el) => el.id)),
+    [resultatsRecherche],
+  );
+
+  const rechercheActive = useMemo(
+    () => aCriteresRechercheActifs(criteresRecherche, { voitMontants: false }),
+    [criteresRecherche],
+  );
+
+  const surAccederElement = useCallback((el: ElementRecherchable) => {
+    if (el.cheminAncetresIds.length > 0) {
+      setDeplie((precedent) => {
+        if (precedent === true) return true;
+        const suivant = { ...precedent };
+        for (const ancetreId of el.cheminAncetresIds) {
+          suivant[ancetreId] = true;
+        }
+        return suivant;
+      });
+    }
+    if (timeoutSurligneRef.current) clearTimeout(timeoutSurligneRef.current);
+    setElementSurligneId(el.id);
+    timeoutSurligneRef.current = setTimeout(() => {
+      setElementSurligneId(null);
+    }, 3000);
+    setDemandeScroll((precedent) => ({ id: el.id, nonce: (precedent?.nonce ?? 0) + 1 }));
+  }, []);
+
   const arbreFiltre = useMemo(
-    () => (terme ? filtrerArbreEtudesParTexte(arbre, terme) : arbre),
-    [arbre, terme],
+    () => (rechercheActive ? filtrerArbreParIds(arbre, idsCorrespondants) : arbre),
+    [arbre, rechercheActive, idsCorrespondants],
   );
 
   const colonnes = useMemo(
@@ -287,12 +346,14 @@ function SectionTachesEtudes({
     [],
   );
 
+  const deplieEffectif: ExpandedState = rechercheActive ? true : deplie;
+
   const tableau = useTable(
     {
       features: FONCTIONNALITES_ARBRE_ETUDES,
       data: arbreFiltre,
       columns: colonnes,
-      state: { expanded: terme ? true : deplie },
+      state: { expanded: deplieEffectif },
       onExpandedChange: setDeplie,
       getSubRows: (une) => une.enfants,
       getRowId: (une) => une.id,
@@ -302,7 +363,7 @@ function SectionTachesEtudes({
 
   const lignes = tableau.getExpandedRowModel().rows;
   const depliable = arbreDepliable(arbreFiltre);
-  const toutDeplie = arbreToutDeplie(arbreFiltre, terme ? true : deplie);
+  const toutDeplie = arbreToutDeplie(arbreFiltre, deplieEffectif);
 
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
@@ -311,11 +372,12 @@ function SectionTachesEtudes({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        {projet.decoupageCree && depliable && !terme && (
+        {projet.decoupageCree && depliable && (
           <Button
             type="button"
             variant="outline"
             size="sm"
+            disabled={rechercheActive}
             onClick={() => setDeplie(toutDeplie ? {} : true)}
           >
             {toutDeplie ? (
@@ -340,23 +402,30 @@ function SectionTachesEtudes({
       ) : arbre.length === 0 ? (
         <EtatVide titre={t("vide")} />
       ) : (
-        <>
-          <div className="relative min-w-60 max-w-sm">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
-              aria-hidden="true"
-            />
-            <Input
-              value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
-              placeholder={t("rechercherPlaceholder")}
-              aria-label={t("rechercherPlaceholder")}
-              className="pl-9"
-            />
-          </div>
+        <div ref={conteneurTableauRef} className="flex flex-col gap-4">
+          <RechercheRapideElements
+            elements={elementsRecherchables}
+            criteres={criteresRecherche}
+            onCriteresChange={setCriteresRecherche}
+            voitMontants={false}
+            onAccederElement={surAccederElement}
+            resultatsPrecalcules={resultatsRecherche}
+          />
 
           {lignes.length === 0 ? (
-            <EtatVide titre={t("aucunResultat")} />
+            <EtatVide
+              titre={tRecherche("aucunResultatVueFiltree")}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCriteresRecherche(CRITERES_RECHERCHE_ELEMENTS_VIDES)}
+                >
+                  {tRecherche("reinitialiserFiltres")}
+                </Button>
+              }
+            />
           ) : (
             <>
           <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
@@ -394,11 +463,14 @@ function SectionTachesEtudes({
                   return (
                     <TableRow
                       key={ligne.id}
+                      data-element-etude-id={une.id}
                       onClick={estChemin ? undefined : () => onOuvrirElement(une.id)}
                       className={
-                        estChemin
-                          ? "bg-neutral-50/70 text-neutral-500 hover:bg-neutral-50/70"
-                          : "cursor-pointer transition-colors"
+                        elementSurligneId === une.id
+                          ? "cursor-pointer bg-primary-50 transition-colors"
+                          : estChemin
+                            ? "bg-neutral-50/70 text-neutral-500 hover:bg-neutral-50/70"
+                            : "cursor-pointer transition-colors"
                       }
                     >
                       <TableCell className="overflow-hidden">
@@ -607,7 +679,7 @@ function SectionTachesEtudes({
           </div>
             </>
           )}
-        </>
+        </div>
       )}
     </section>
   );

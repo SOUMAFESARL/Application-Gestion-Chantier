@@ -34,7 +34,7 @@ import {
   type ElementRecherchable,
   type NatureElementRecherche,
 } from "@/features/decoupage/rechercheRapide";
-import { formaterDate, formaterMontant } from "@/lib/format";
+import { formaterDate, formaterMontant, formaterSaisieMontant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const MAX_RESULTATS_AFFICHES = 40;
@@ -426,8 +426,11 @@ export function RechercheRapideElements({
           </Button>
         </PopoverTrigger>
 
-        <PopoverContent align="start" className="w-80 p-4 sm:w-96">
-          <div className="flex flex-col gap-3">
+        <PopoverContent
+          align="start"
+          className="w-[min(calc(100vw-2rem),26rem)] border-neutral-200 p-4 shadow-lg"
+        >
+          <div className="flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-neutral-900">
                 {t("panneauFiltresTitre")}
@@ -449,23 +452,21 @@ export function RechercheRapideElements({
             {/* Période */}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-neutral-700">{t("periodeLabel")}</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 text-xs font-medium text-neutral-600">
-                    {t("dateDebutPlaceholder")}
-                  </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-xs text-neutral-500">{t("dateDebutPlaceholder")}</span>
                   <SelecteurDate
+                    largeur="pleine"
                     valeur={criteres.dateDebut}
                     onChange={(valeur) => mettreAJour({ dateDebut: valeur })}
                     placeholder={t("dateDebutPlaceholder")}
                     auPlusTard={criteres.dateFin || undefined}
                   />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 text-xs font-medium text-neutral-600">
-                    {t("dateFinPlaceholder")}
-                  </span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-xs text-neutral-500">{t("dateFinPlaceholder")}</span>
                   <SelecteurDate
+                    largeur="pleine"
                     valeur={criteres.dateFin}
                     onChange={(valeur) => mettreAJour({ dateFin: valeur })}
                     placeholder={t("dateFinPlaceholder")}
@@ -486,12 +487,12 @@ export function RechercheRapideElements({
                     value={criteres.montantMinFcfa}
                     onChange={(evenement) =>
                       mettreAJour({
-                        montantMinFcfa: evenement.target.value.replace(/[^\d\s]/g, ""),
+                        montantMinFcfa: formaterSaisieMontant(evenement.target.value),
                       })
                     }
                     placeholder={t("montantMinPlaceholder")}
                     aria-label={t("montantMinPlaceholder")}
-                    className="h-[var(--button-height-sm)] px-2.5 text-sm"
+                    className="h-[var(--button-height-sm)] w-full px-2.5 text-sm tabular-nums"
                   />
                   <Input
                     type="text"
@@ -499,12 +500,12 @@ export function RechercheRapideElements({
                     value={criteres.montantMaxFcfa}
                     onChange={(evenement) =>
                       mettreAJour({
-                        montantMaxFcfa: evenement.target.value.replace(/[^\d\s]/g, ""),
+                        montantMaxFcfa: formaterSaisieMontant(evenement.target.value),
                       })
                     }
                     placeholder={t("montantMaxPlaceholder")}
                     aria-label={t("montantMaxPlaceholder")}
-                    className="h-[var(--button-height-sm)] px-2.5 text-sm"
+                    className="h-[var(--button-height-sm)] w-full px-2.5 text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -512,7 +513,7 @@ export function RechercheRapideElements({
 
             {/* Statut & Niveau */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium text-neutral-700">{t("statutLabel")}</span>
                 <Select
                   value={criteres.statut || VALEUR_TOUS}
@@ -520,7 +521,12 @@ export function RechercheRapideElements({
                     mettreAJour({ statut: val === VALEUR_TOUS ? "" : val })
                   }
                 >
-                  <SelectTrigger size="sm" className="w-full" aria-label={t("statutLabel")}>
+                  <SelectTrigger
+                    size="sm"
+                    largeur="pleine"
+                    className="w-full"
+                    aria-label={t("statutLabel")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -534,7 +540,7 @@ export function RechercheRapideElements({
                 </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium text-neutral-700">{t("niveauLabel")}</span>
                 <Select
                   value={criteres.niveau || VALEUR_TOUS}
@@ -542,7 +548,12 @@ export function RechercheRapideElements({
                     mettreAJour({ niveau: val === VALEUR_TOUS ? "" : val })
                   }
                 >
-                  <SelectTrigger size="sm" className="w-full" aria-label={t("niveauLabel")}>
+                  <SelectTrigger
+                    size="sm"
+                    largeur="pleine"
+                    className="w-full"
+                    aria-label={t("niveauLabel")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -558,7 +569,7 @@ export function RechercheRapideElements({
             </div>
 
             {/* Nature */}
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-xs font-medium text-neutral-700">{t("natureLabel")}</span>
               <Select
                 value={criteres.nature || VALEUR_TOUS}
@@ -568,7 +579,12 @@ export function RechercheRapideElements({
                   })
                 }
               >
-                <SelectTrigger size="sm" className="w-full" aria-label={t("natureLabel")}>
+                <SelectTrigger
+                  size="sm"
+                  largeur="pleine"
+                  className="w-full"
+                  aria-label={t("natureLabel")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -586,6 +602,20 @@ export function RechercheRapideElements({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Pied : compteur en direct + bouton Fermer / Voir les résultats */}
+            <div className="flex items-center justify-between gap-2 border-t border-neutral-200 pt-3">
+              <span className="text-xs font-medium text-neutral-600 tabular-nums">
+                {t("compteurTotal", { total: resultats.length })}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setFiltresOuverts(false)}
+              >
+                {t("voirResultats")}
+              </Button>
             </div>
           </div>
         </PopoverContent>
