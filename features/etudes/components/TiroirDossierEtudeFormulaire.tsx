@@ -9,7 +9,6 @@ import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComboboxMultiple } from "@/components/ui/combobox-multiple";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,6 +21,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
+import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import type { CaseArbre } from "@/features/decoupage/types";
 import { useDroits } from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
@@ -138,35 +138,6 @@ function ContenuFormulaireDossier({
   const [fichiersJustifMoa, setFichiersJustifMoa] = useState<File[]>([]);
   const [commentaire, setCommentaire] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-
-  const optionsEtudes = useMemo(() => {
-    const parentParId = new Map(elementsEtudes.map((el) => [el.id, el.parentId]));
-    const profondeurDe = (id: string): number => {
-      let p = 0;
-      let courant = parentParId.get(id) ?? null;
-      while (courant && parentParId.has(courant) && p < 10) {
-        p += 1;
-        courant = parentParId.get(courant) ?? null;
-      }
-      return p;
-    };
-    return elementsEtudes.map((el) => {
-      const prefixe = "— ".repeat(profondeurDe(el.id));
-      return {
-        valeur: el.id,
-        libelle: `${prefixe}${el.numero ? `${el.numero} ` : ""}${el.libelle}`,
-      };
-    });
-  }, [elementsEtudes]);
-
-  const optionsTravaux = useMemo(
-    () =>
-      elementsTravaux.map((el) => ({
-        valeur: el.id,
-        libelle: `${el.numero ? `${el.numero} ` : ""}${el.libelle}`,
-      })),
-    [elementsTravaux],
-  );
 
   const parentsAvecTravaux = useMemo(() => {
     const ensemble = new Set<string>();
@@ -410,14 +381,14 @@ function ContenuFormulaireDossier({
       <div className="flex flex-col gap-1.5">
         <Label>{t("depot.elementsEtudesLies")}</Label>
         <p className="m-0 text-xs text-neutral-500">{t("depot.elementsEtudesAide")}</p>
-        {optionsEtudes.length > 0 ? (
-          <ComboboxMultiple
-            largeur="pleine"
-            options={optionsEtudes}
-            valeurs={elementsIds}
+        {elementsEtudes.length > 0 ? (
+          <SelecteurPerimetre
+            projetId={projet.id}
+            nature="ETUDE"
+            valeur={elementsIds}
             onChange={setElementsIds}
-            placeholder={t("depot.elementsEtudesPlaceholder")}
-            aria-label={t("depot.elementsEtudesLies")}
+            desactive={mutation.isPending}
+            texteVide={t("depot.aucuneSelectionEtude")}
           />
         ) : (
           <Alert variant="information">
@@ -434,14 +405,14 @@ function ContenuFormulaireDossier({
           <p className="m-0 text-xs text-neutral-500">
             {t("depot.elementsTravauxVerrouillesAide")}
           </p>
-          {optionsTravaux.length > 0 ? (
-            <ComboboxMultiple
-              largeur="pleine"
-              options={optionsTravaux}
-              valeurs={elementsTravauxIds}
+          {elementsTravaux.length > 0 ? (
+            <SelecteurPerimetre
+              projetId={projet.id}
+              nature="TRAVAUX"
+              valeur={elementsTravauxIds}
               onChange={setElementsTravauxIds}
-              placeholder={t("depot.elementsTravauxPlaceholder")}
-              aria-label={t("depot.elementsTravauxVerrouilles")}
+              desactive={mutation.isPending}
+              texteVide={t("depot.aucuneSelectionTravaux")}
             />
           ) : (
             <p className="m-0 text-xs text-neutral-500">{t("depot.aucuneTacheTravaux")}</p>

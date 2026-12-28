@@ -8093,9 +8093,14 @@
       "rechercher": "Rechercher une case…",
       "toutLeProjet": "Aucune case cochée : tout le projet.",
       "occupePar": "Occupé par {nom}",
+      "inclusViaParent": "Inclus via le parent",
       "aucuneCase": "Aucune case choisie.",
       "casesChoisies": "{nombre, plural, one {# case choisie} other {# cases choisies}}",
-      "aucunResultat": "Aucune case ne correspond."
+      "aucunResultat": "Aucune case ne correspond.",
+      "toutDeplier": "Tout déplier",
+      "toutReplier": "Tout replier",
+      "deplier": "Déplier",
+      "replier": "Replier"
     },
     "dates": {
       "surOrigine": "Dans les dates d’origine",
@@ -9172,10 +9177,12 @@
         "elementsEtudesLies": "Groupes ou tâches d’études liées",
         "elementsEtudesAide": "Rattachez un groupe parent d’études (propagé automatiquement à toutes ses sous-études) ou une tâche précise.",
         "elementsEtudesPlaceholder": "Sélectionner un groupe parent ou des tâches d’études…",
+        "aucuneSelectionEtude": "Aucun groupe ni tâche d’étude sélectionné.",
         "aucuneTacheEtude": "Aucune tâche n’est encore classée en Études dans le découpage (Devis des travaux).",
         "elementsTravauxVerrouilles": "Lots / tâches travaux verrouillés (marché public)",
         "elementsTravauxVerrouillesAide": "Ciblez explicitement les lots ou tâches travaux bloqués tant que ce dossier n’est pas validé BPE (en complément des dépendances planning).",
         "elementsTravauxPlaceholder": "Sélectionner les lots ou tâches travaux à verrouiller…",
+        "aucuneSelectionTravaux": "Aucun lot ni tâche travaux sélectionné.",
         "aucuneTacheTravaux": "Aucun lot ou tâche travaux disponible dans le découpage.",
         "fournieParMoa": "Étude fournie et déjà validée par le maître d’ouvrage",
         "justificatifMoa": "Justificatif MOA (.pdf, .dwg ou image)",
