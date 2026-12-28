@@ -231,6 +231,21 @@ export function EspaceEtudesProjet({
  * 1. Tâches d'études du découpage réel (`nature = "ETUDE"`) en arbre dépliable.
  * ------------------------------------------------------------------ */
 
+/** Filtre récursivement l'arbre d'études sur le texte saisi en conservant les parents des correspondances. */
+function filtrerArbreEtudesParTexte(cases: readonly CaseArbre[], terme: string): CaseArbre[] {
+  const resultat: CaseArbre[] = [];
+  for (const une of cases) {
+    const correspond =
+      une.libelle.toLowerCase().includes(terme) ||
+      (une.numero ?? "").toLowerCase().includes(terme);
+    const enfantsFiltres = filtrerArbreEtudesParTexte(une.enfants, terme);
+    if (correspond || enfantsFiltres.length > 0) {
+      resultat.push({ ...une, enfants: correspond ? une.enfants : enfantsFiltres });
+    }
+  }
+  return resultat;
+}
+
 function SectionTachesEtudes({
   projet,
   enChargement,
@@ -251,6 +266,13 @@ function SectionTachesEtudes({
   const modifiable = projetModifiable(projet);
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && modifiable;
   const [deplie, setDeplie] = useState<ExpandedState>(true);
+  const [recherche, setRecherche] = useState("");
+
+  const terme = recherche.trim().toLowerCase();
+  const arbreFiltre = useMemo(
+    () => (terme ? filtrerArbreEtudesParTexte(arbre, terme) : arbre),
+    [arbre, terme],
+  );
 
   const colonnes = useMemo(
     () =>
@@ -268,9 +290,9 @@ function SectionTachesEtudes({
   const tableau = useTable(
     {
       features: FONCTIONNALITES_ARBRE_ETUDES,
-      data: arbre,
+      data: arbreFiltre,
       columns: colonnes,
-      state: { expanded: deplie },
+      state: { expanded: terme ? true : deplie },
       onExpandedChange: setDeplie,
       getSubRows: (une) => une.enfants,
       getRowId: (une) => une.id,
@@ -279,8 +301,8 @@ function SectionTachesEtudes({
   );
 
   const lignes = tableau.getExpandedRowModel().rows;
-  const depliable = arbreDepliable(arbre);
-  const toutDeplie = arbreToutDeplie(arbre, deplie);
+  const depliable = arbreDepliable(arbreFiltre);
+  const toutDeplie = arbreToutDeplie(arbreFiltre, terme ? true : deplie);
 
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
@@ -289,7 +311,7 @@ function SectionTachesEtudes({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        {projet.decoupageCree && depliable && (
+        {projet.decoupageCree && depliable && !terme && (
           <Button
             type="button"
             variant="outline"
@@ -319,6 +341,24 @@ function SectionTachesEtudes({
         <EtatVide titre={t("vide")} />
       ) : (
         <>
+          <div className="relative min-w-60 max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
+              aria-hidden="true"
+            />
+            <Input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder={t("rechercherPlaceholder")}
+              aria-label={t("rechercherPlaceholder")}
+              className="pl-9"
+            />
+          </div>
+
+          {lignes.length === 0 ? (
+            <EtatVide titre={t("aucunResultat")} />
+          ) : (
+            <>
           <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
             <Table className="w-full min-w-[780px] table-fixed">
               <TableHeader>
@@ -565,6 +605,8 @@ function SectionTachesEtudes({
               );
             })}
           </div>
+            </>
+          )}
         </>
       )}
     </section>

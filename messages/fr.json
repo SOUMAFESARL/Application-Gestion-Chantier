@@ -9078,7 +9078,9 @@
       "toutDeplier": "Tout déplier",
       "toutReplier": "Tout replier",
       "deplier": "Déplier",
-      "replier": "Replier"
+      "replier": "Replier",
+      "rechercherPlaceholder": "Rechercher une tâche d’étude par code ou intitulé…",
+      "aucunResultat": "Aucune tâche d’étude ne correspond à votre recherche."
     },
     "foncier": {
       "titre": "Foncier & autorisations",
