@@ -1,14 +1,13 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { CircleAlert, TriangleAlert, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, ClipboardCheck, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
 import { TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,6 +26,7 @@ import type { Projet } from "@/features/projets/types";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ComboboxTiers } from "@/features/tiers/components/ComboboxTiers";
 import { ErreurApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 import { creerDossierEtude, modifierDossierEtude } from "../adaptateur";
 import { codeErreurFichierEtude } from "../regles";
@@ -170,7 +170,7 @@ function ContenuFormulaireDossier({
           porteeVerrou: portee,
           elementsIds,
           elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
-          tiersBetId: tiersBetId || null,
+          tiersBetId: fournieParMoa ? null : tiersBetId || null,
           delaiInstructionJours: delai,
         });
       }
@@ -182,8 +182,8 @@ function ContenuFormulaireDossier({
         elementsIds,
         elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
         fournieParMoa,
-        justificatifMoaFichier: fichiersJustifMoa[0] ?? null,
-        tiersBetId: tiersBetId || null,
+        justificatifMoaFichier: fournieParMoa ? (fichiersJustifMoa[0] ?? null) : null,
+        tiersBetId: fournieParMoa ? null : tiersBetId || null,
         delaiInstructionJours: delai,
         fichier: fichiersLivrable[0] ?? null,
         commentaireDepot: commentaire,
@@ -206,7 +206,7 @@ function ContenuFormulaireDossier({
       setErreur(t("depot.elementsEtudesRequis"));
       return;
     }
-    if (!delaiValide) {
+    if (!fournieParMoa && !delaiValide) {
       setErreur(t("erreurs.delaiInvalide"));
       return;
     }
@@ -270,7 +270,82 @@ function ContenuFormulaireDossier({
       libelleAnnuler={tGenerique("annuler")}
       libelleValider={estEdition ? t("edition.valider") : t("depot.valider")}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Choix d'origine dès la 1re ligne (en création) */}
+      {!estEdition && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{t("depot.origineLabel")}</Label>
+          <div
+            role="radiogroup"
+            aria-label={t("depot.origineLabel")}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!fournieParMoa}
+              onClick={() => setFournieParMoa(false)}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-cadre border border-solid p-3 text-left transition-colors",
+                !fournieParMoa
+                  ? "border-primary-500 bg-primary-50/70"
+                  : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+              )}
+            >
+              <ClipboardCheck
+                className={cn(
+                  "mt-0.5 size-4 shrink-0",
+                  !fournieParMoa ? "text-primary-600" : "text-neutral-400",
+                )}
+                aria-hidden="true"
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold text-neutral-900">
+                  {t("depot.origineCircuitTitre")}
+                </span>
+                <span className="text-xs text-neutral-600">{t("depot.origineCircuitDesc")}</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={fournieParMoa}
+              onClick={() => setFournieParMoa(true)}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-cadre border border-solid p-3 text-left transition-colors",
+                fournieParMoa
+                  ? "border-succes bg-succes-fond"
+                  : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+              )}
+            >
+              <CheckCircle2
+                className={cn(
+                  "mt-0.5 size-4 shrink-0",
+                  fournieParMoa ? "text-succes" : "text-neutral-400",
+                )}
+                aria-hidden="true"
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold text-neutral-900">
+                  {t("depot.origineMoaTitre")}
+                </span>
+                <span className="text-xs text-neutral-600">{t("depot.origineMoaDesc")}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3",
+          !estEdition && !fournieParMoa
+            ? "sm:grid-cols-3"
+            : !estEdition || !fournieParMoa
+              ? "sm:grid-cols-2"
+              : "sm:grid-cols-1",
+        )}
+      >
         {!estEdition && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="etude-ref">{t("depot.code")}</Label>
@@ -297,22 +372,24 @@ function ContenuFormulaireDossier({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="etude-delai">
-            {t("depot.delaiInstruction")}
-            <Ast />
-          </Label>
-          <Input
-            id="etude-delai"
-            type="number"
-            min={1}
-            max={365}
-            inputMode="numeric"
-            className="tabular-nums"
-            value={delaiJours}
-            onChange={(e) => setDelaiJours(e.target.value)}
-          />
-        </div>
+        {!fournieParMoa && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="etude-delai">
+              {t("depot.delaiInstruction")}
+              <Ast />
+            </Label>
+            <Input
+              id="etude-delai"
+              type="number"
+              min={1}
+              max={365}
+              inputMode="numeric"
+              className="tabular-nums"
+              value={delaiJours}
+              onChange={(e) => setDelaiJours(e.target.value)}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -328,34 +405,36 @@ function ContenuFormulaireDossier({
         />
       </div>
 
-      {/* Bureau d'études prestataire (Tiers) */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label>{t("depot.bureauEtudes")}</Label>
-          {tiersBetId && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto px-1.5 py-0.5 text-xs text-neutral-500"
-              onClick={() => setTiersBetId("")}
-            >
-              <X className="size-3" aria-hidden="true" />
-              {t("depot.retirerBet")}
-            </Button>
-          )}
+      {/* Bureau d'études prestataire (uniquement si l'étude suit le circuit de visas) */}
+      {!fournieParMoa && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label>{t("depot.bureauEtudes")}</Label>
+            {tiersBetId && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-auto px-1.5 py-0.5 text-xs text-neutral-500"
+                onClick={() => setTiersBetId("")}
+              >
+                <X className="size-3" aria-hidden="true" />
+                {t("depot.retirerBet")}
+              </Button>
+            )}
+          </div>
+          <ComboboxTiers
+            role="BUREAU_ETUDE"
+            mode="id"
+            largeur="pleine"
+            valeur={tiersBetId}
+            onChange={setTiersBetId}
+            paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
+            disabled={mutation.isPending}
+            aria-label={t("depot.bureauEtudes")}
+          />
         </div>
-        <ComboboxTiers
-          role="BUREAU_ETUDE"
-          mode="id"
-          largeur="pleine"
-          valeur={tiersBetId}
-          onChange={setTiersBetId}
-          paysDefaut={pays || PAYS_TELEPHONE_DEFAUT}
-          disabled={mutation.isPending}
-          aria-label={t("depot.bureauEtudes")}
-        />
-      </div>
+      )}
 
       {/* Groupes parents ou tâches d'études du découpage (nature = ETUDE, propagation parent -> enfants) */}
       <div className="flex flex-col gap-1.5">
@@ -411,20 +490,24 @@ function ContenuFormulaireDossier({
 
       {!estEdition && (
         <>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-800">
-            <Checkbox
-              checked={fournieParMoa}
-              onCheckedChange={(c) => setFournieParMoa(c === true)}
+          <div className="flex flex-col gap-1.5">
+            <Label>
+              {fournieParMoa ? t("depot.fichierMoa") : t("depot.fichier")}
+              {fournieParMoa && estPublic && fichiersJustifMoa.length === 0 && <Ast />}
+            </Label>
+            <ZoneDepotFichiers
+              fichiers={fichiersLivrable}
+              onChange={setFichiersLivrable}
+              accept=".pdf,.dwg"
+              refuser={refuserLivrable}
+              consigne={t("fichiers.consigneLivrable")}
+              disabled={mutation.isPending}
             />
-            <span>{t("depot.fournieParMoa")}</span>
-          </label>
+          </div>
 
           {fournieParMoa && (
             <div className="flex flex-col gap-1.5">
-              <Label>
-                {t("depot.justificatifMoa")}
-                {estPublic && <Ast />}
-              </Label>
+              <Label>{t("depot.justificatifMoaOptionnel")}</Label>
               <ZoneDepotFichiers
                 fichiers={fichiersJustifMoa}
                 onChange={setFichiersJustifMoa}
@@ -435,18 +518,6 @@ function ContenuFormulaireDossier({
               />
             </div>
           )}
-
-          <div className="flex flex-col gap-1.5">
-            <Label>{t("depot.fichier")}</Label>
-            <ZoneDepotFichiers
-              fichiers={fichiersLivrable}
-              onChange={setFichiersLivrable}
-              accept=".pdf,.dwg"
-              refuser={refuserLivrable}
-              consigne={t("fichiers.consigneLivrable")}
-              disabled={mutation.isPending}
-            />
-          </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="etude-commentaire">{t("depot.commentaire")}</Label>
