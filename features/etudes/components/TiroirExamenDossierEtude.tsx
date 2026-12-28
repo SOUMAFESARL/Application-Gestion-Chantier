@@ -50,7 +50,7 @@ import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, formaterDate, formaterMontant } from "@/lib/format";
+import { ABSENT, formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
@@ -154,7 +154,7 @@ export function TiroirExamenDossierEtude({
 }: Props) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
-  const { peutSurProjet, voitMontants } = useDroits();
+  const { peutSurProjet } = useDroits();
 
   const estPublic = projet.natureProjet === "PUBLIC";
   const [apercuActif, setApercuActif] = useState<CibleApercuEtude | null>(null);
@@ -419,11 +419,6 @@ export function TiroirExamenDossierEtude({
                 })}
               </Badge>
             ) : null}
-            {voitMontants && dossier.coutPrestataireCentimes !== null && (
-              <Badge variante="neutre">
-                {formaterMontant(dossier.coutPrestataireCentimes)}
-              </Badge>
-            )}
           </div>
           {peutGerer && (
             <Button type="button" variant="outline" size="sm" onClick={onModifier}>

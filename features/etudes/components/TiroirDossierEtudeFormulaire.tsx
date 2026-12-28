@@ -23,16 +23,10 @@ import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import type { CaseArbre } from "@/features/decoupage/types";
-import { useDroits } from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 import { PAYS_TELEPHONE_DEFAUT } from "@/features/referentiels/telephone";
 import { ComboboxTiers } from "@/features/tiers/components/ComboboxTiers";
 import { ErreurApi } from "@/lib/api";
-import {
-  centimesEnFrancs,
-  formaterSaisieMontant,
-  saisieEnCentimes,
-} from "@/lib/format";
 
 import { creerDossierEtude, modifierDossierEtude } from "../adaptateur";
 import { codeErreurFichierEtude } from "../regles";
@@ -95,7 +89,6 @@ function ContenuFormulaireDossier({
 }: Props) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
-  const { voitMontants } = useDroits();
 
   const estEdition = dossierEdition !== null;
   const estPublic = projet.natureProjet === "PUBLIC";
@@ -129,11 +122,6 @@ function ContenuFormulaireDossier({
     String(dossierEdition?.delaiInstructionJours ?? 10),
   );
   const [fournieParMoa, setFournieParMoa] = useState(dossierEdition?.fournieParMoa ?? false);
-  const [honoraires, setHonoraires] = useState(() => {
-    const c = dossierEdition?.coutPrestataireCentimes;
-    if (c === null || c === undefined) return "";
-    return formaterSaisieMontant(String(centimesEnFrancs(c)));
-  });
   const [fichiersLivrable, setFichiersLivrable] = useState<File[]>([]);
   const [fichiersJustifMoa, setFichiersJustifMoa] = useState<File[]>([]);
   const [commentaire, setCommentaire] = useState("");
@@ -174,8 +162,6 @@ function ContenuFormulaireDossier({
 
   const mutation = useMutation({
     mutationFn: () => {
-      const centimes =
-        voitMontants && honoraires.trim() !== "" ? saisieEnCentimes(honoraires) : null;
       const delai = delaiValide ? delaiNumerique : 10;
 
       if (estEdition && dossierEdition) {
@@ -185,7 +171,6 @@ function ContenuFormulaireDossier({
           elementsIds,
           elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
           tiersBetId: tiersBetId || null,
-          ...(voitMontants ? { coutPrestataireCentimes: centimes } : {}),
           delaiInstructionJours: delai,
         });
       }
@@ -199,7 +184,6 @@ function ContenuFormulaireDossier({
         fournieParMoa,
         justificatifMoaFichier: fichiersJustifMoa[0] ?? null,
         tiersBetId: tiersBetId || null,
-        coutPrestataireCentimes: centimes,
         delaiInstructionJours: delai,
         fichier: fichiersLivrable[0] ?? null,
         commentaireDepot: commentaire,
@@ -251,18 +235,11 @@ function ContenuFormulaireDossier({
       : null;
   }
 
-  const honorairesInitial =
-    dossierEdition?.coutPrestataireCentimes !== null &&
-    dossierEdition?.coutPrestataireCentimes !== undefined
-      ? formaterSaisieMontant(String(centimesEnFrancs(dossierEdition.coutPrestataireCentimes)))
-      : "";
-
   const modifie = estEdition
     ? titre.trim() !== dossierEdition.titre ||
       portee !== dossierEdition.porteeVerrou ||
       tiersBetId !== (dossierEdition.tiersBetId ?? "") ||
       delaiJours !== String(dossierEdition.delaiInstructionJours) ||
-      (voitMontants && honoraires !== honorairesInitial) ||
       [...elementsIds].sort().join(",") !== [...dossierEdition.elementsIds].sort().join(",") ||
       [...elementsTravauxIds].sort().join(",") !==
         [...dossierEdition.elementsTravauxVerrouillesIds].sort().join(",")
@@ -272,8 +249,7 @@ function ContenuFormulaireDossier({
           tiersBetId ||
           fichiersLivrable.length > 0 ||
           fichiersJustifMoa.length > 0 ||
-          commentaire ||
-          honoraires,
+          commentaire,
       );
 
   return (
@@ -430,20 +406,6 @@ function ContenuFormulaireDossier({
               <AlertDescription>{t("verrou.avertissementSansCibleCreation")}</AlertDescription>
             </Alert>
           )}
-        </div>
-      )}
-
-      {voitMontants && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="etude-honoraires">{t("depot.honoraires")}</Label>
-          <Input
-            id="etude-honoraires"
-            value={honoraires}
-            inputMode="numeric"
-            className="tabular-nums"
-            placeholder={t("depot.honorairesPlaceholder")}
-            onChange={(e) => setHonoraires(formaterSaisieMontant(e.target.value))}
-          />
         </div>
       )}
 

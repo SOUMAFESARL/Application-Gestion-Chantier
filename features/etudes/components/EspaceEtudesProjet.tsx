@@ -82,7 +82,7 @@ import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, centimesEnFrancs, formaterDate, formaterMontant } from "@/lib/format";
+import { ABSENT, formaterDate } from "@/lib/format";
 
 import { listerDossiersEtudes, supprimerDossierEtude } from "../adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "../cles";
@@ -777,7 +777,7 @@ function SectionCircuitVisas({
   const tGenerique = useTranslations("uiGenerique");
   const tDt = useTranslations("dataTable");
   const queryClient = useQueryClient();
-  const { peutSurProjet, voitMontants } = useDroits();
+  const { peutSurProjet } = useDroits();
 
   const modifiable = projetModifiable(projet);
   const peutCreer =
@@ -860,20 +860,9 @@ function SectionCircuitVisas({
         },
         { entete: t("colonnes.statut"), valeur: (d) => t(`statuts.${d.statut}`) },
         { entete: t("colonnes.portee"), valeur: (d) => t(`portees.${d.porteeVerrou}`) },
-        ...(voitMontants
-          ? [
-              {
-                entete: t("colonnes.honoraires"),
-                valeur: (d: DossierEtude) =>
-                  d.coutPrestataireCentimes !== null
-                    ? centimesEnFrancs(d.coutPrestataireCentimes)
-                    : "",
-              },
-            ]
-          : []),
       ],
     }),
-    [projet.id, projet.nom, projet.reference, t, voitMontants],
+    [projet.id, projet.nom, projet.reference, t],
   );
 
   return (
@@ -981,11 +970,6 @@ function SectionCircuitVisas({
                       <TableHead className="w-[185px]">
                         <TexteTronque texte={t("colonnes.statut")} variante="colonne" />
                       </TableHead>
-                      {voitMontants && (
-                        <TableHead className="w-[110px] text-right">
-                          <TexteTronque texte={t("colonnes.honoraires")} variante="colonne" />
-                        </TableHead>
-                      )}
                       <TableHead className="w-[116px] text-right">
                         <TexteTronque texte={t("colonnes.actions")} variante="colonne" />
                       </TableHead>
@@ -1083,13 +1067,6 @@ function SectionCircuitVisas({
                               {t(`statuts.${item.statut}`)}
                             </Badge>
                           </TableCell>
-                          {voitMontants && (
-                            <TableCell className="text-right tabular-nums text-xs">
-                              {item.coutPrestataireCentimes !== null
-                                ? formaterMontant(item.coutPrestataireCentimes)
-                                : ABSENT}
-                            </TableCell>
-                          )}
                           <TableCell
                             className="text-right"
                             onClick={(e) => e.stopPropagation()}
