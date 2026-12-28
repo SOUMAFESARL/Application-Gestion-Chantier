@@ -2,14 +2,24 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createExpandedRowModel,
+  rowExpandingFeature,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table";
+import type { ColumnDef, ExpandedState } from "@tanstack/react-table";
+import {
   Building2,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleAlert,
   ClipboardCheck,
   Clock,
   FilePlus2,
   Lock,
   Pencil,
-  Plus,
   Ruler,
   Search,
   Trash2,
@@ -48,12 +58,14 @@ import { cleArbre } from "@/features/decoupage/cles";
 import { Ecart, Periode, Physique, Statut } from "@/features/decoupage/components/CellulesCase";
 import {
   aplatirCases,
+  arbreDepliable,
+  arbreToutDeplie,
   filtrerCasesActives,
   filtrerCasesParNature,
 } from "@/features/decoupage/regles";
 import type { CaseArbre } from "@/features/decoupage/types";
 import { CLE_TOUTES_LISTES_DOCUMENTS_GED } from "@/features/ged/cles";
-import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
+import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
@@ -62,7 +74,6 @@ import { ABSENT, formaterMontant } from "@/lib/format";
 import { listerDossiersEtudes, supprimerDossierEtude } from "../adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "../cles";
 import {
-  dossiersParElementEtude,
   filtrerDossiersEtudes,
   verdictPourEtape,
   type FiltreStatutDossierEtude,
@@ -86,10 +97,14 @@ const FILTRES_STATUT_DOSSIER: readonly FiltreStatutDossierEtude[] = [
   "EN_RETARD",
 ];
 
+const FONCTIONNALITES_ARBRE_ETUDES = tableFeatures({
+  rowExpandingFeature,
+  expandedRowModel: createExpandedRowModel(),
+});
+
 export interface PropsEspaceEtudesProjet {
   projet: Projet;
   onOuvrirElement: (elementId: string, options?: { focusMesure?: boolean }) => void;
-  onCreerEtudeDecoupage: () => void;
 }
 
 function libelleCourtEtape(etape: EtapeVisa): string {
@@ -121,7 +136,6 @@ function extraireMessageErreurEtude(e: unknown, repli: string): string {
 export function EspaceEtudesProjet({
   projet,
   onOuvrirElement,
-  onCreerEtudeDecoupage,
 }: PropsEspaceEtudesProjet) {
   const params = useSearchParams();
   const dossierUrlId = params.get("dossier");
@@ -147,9 +161,6 @@ export function EspaceEtudesProjet({
       setDossierExamineSelectionId(dossierUrlId);
     }
   }
-  const [creationDossierPourElementId, setCreationDossierPourElementId] = useState<string | null>(
-    null,
-  );
   const [formulaireDossierOuvert, setFormulaireDossierOuvert] = useState(false);
 
   const casesActives = useMemo(
@@ -157,13 +168,20 @@ export function EspaceEtudesProjet({
     [requeteArbre.data],
   );
 
-  // Tâches d'études strictement de nature ETUDE (pour le tableau ET pour le sélecteur de liaison).
-  const casesEtudes = useMemo(() => {
-    const filtre = filtrerCasesParNature(casesActives, "ETUDE");
-    return aplatirCases(filtre).filter(
-      (une) => une.acces === "COMPLET" && une.nature === "ETUDE",
-    );
-  }, [casesActives]);
+  // Arbre hiérarchique des éléments d'études (parents + enfants conservés).
+  const arbreEtudes = useMemo(
+    () => filtrerCasesParNature(casesActives, "ETUDE"),
+    [casesActives],
+  );
+
+  // Liste ordonnée des éléments de nature ETUDE (parents et feuilles) pour le sélecteur de dossiers.
+  const casesEtudes = useMemo(
+    () =>
+      aplatirCases(arbreEtudes).filter(
+        (une) => une.acces === "COMPLET" && une.nature === "ETUDE",
+      ),
+    [arbreEtudes],
+  );
 
   // Lots et tâches de nature TRAVAUX (pour le ciblage explicite du verrou marché public).
   const elementsTravaux = useMemo(() => {
@@ -174,10 +192,6 @@ export function EspaceEtudesProjet({
   }, [casesActives]);
 
   const dossiers = useMemo(() => requeteDossiers.data ?? [], [requeteDossiers.data]);
-  const dossiersParElement = useMemo(
-    () => dossiersParElementEtude(dossiers, casesEtudes),
-    [dossiers, casesEtudes],
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,15 +200,8 @@ export function EspaceEtudesProjet({
         enChargement={projet.decoupageCree && requeteArbre.isPending}
         enErreur={projet.decoupageCree && requeteArbre.isError}
         onReessayer={() => void requeteArbre.refetch()}
-        taches={casesEtudes}
-        dossiersParElement={dossiersParElement}
+        arbre={arbreEtudes}
         onOuvrirElement={onOuvrirElement}
-        onCreerEtudeDecoupage={onCreerEtudeDecoupage}
-        onOuvrirDossier={(dossierId) => setDossierExamineSelectionId(dossierId)}
-        onCreerDossierPourElement={(elementId) => {
-          setCreationDossierPourElementId(elementId);
-          setFormulaireDossierOuvert(true);
-        }}
       />
 
       <SectionCircuitVisas
@@ -209,23 +216,19 @@ export function EspaceEtudesProjet({
         dossierExamineId={dossierExamineSelectionId}
         onDossierExamineIdChange={setDossierExamineSelectionId}
         formulaireCreationOuvert={formulaireDossierOuvert}
-        elementInitialCreationId={creationDossierPourElementId}
         onOuvrirCreation={() => {
-          setCreationDossierPourElementId(null);
           setFormulaireDossierOuvert(true);
         }}
         onFermerCreation={() => {
           setFormulaireDossierOuvert(false);
-          setCreationDossierPourElementId(null);
         }}
-        onCreerEtudeDecoupage={onCreerEtudeDecoupage}
       />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * 1. Livrables / Tâches d'études du découpage réel (`nature = "ETUDE"`).
+ * 1. Tâches d'études du découpage réel (`nature = "ETUDE"`) en arbre dépliable.
  * ------------------------------------------------------------------ */
 
 function SectionTachesEtudes({
@@ -233,35 +236,51 @@ function SectionTachesEtudes({
   enChargement,
   enErreur,
   onReessayer,
-  taches,
-  dossiersParElement,
+  arbre,
   onOuvrirElement,
-  onCreerEtudeDecoupage,
-  onOuvrirDossier,
-  onCreerDossierPourElement,
 }: {
   projet: Projet;
   enChargement: boolean;
   enErreur: boolean;
   onReessayer: () => void;
-  taches: CaseArbre[];
-  dossiersParElement: Map<string, DossierEtude[]>;
+  arbre: CaseArbre[];
   onOuvrirElement: (id: string, options?: { focusMesure?: boolean }) => void;
-  onCreerEtudeDecoupage: () => void;
-  onOuvrirDossier: (dossierId: string) => void;
-  onCreerDossierPourElement: (elementId: string) => void;
 }) {
   const t = useTranslations("etudes.livrablesDecoupage");
-  const tVisas = useTranslations("etudes.visas");
   const { peutSurProjet } = useDroits();
   const modifiable = projetModifiable(projet);
-  const peutDecouper =
-    projet.decoupageCree && peutSurProjet(PERMISSIONS.DECOUPER, projet) && modifiable;
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && modifiable;
-  const peutCreerDossier =
-    modifiable &&
-    (peutSurProjet(PERMISSIONS.ETUDES_GERER, projet) ||
-      peutSurProjet(PERMISSIONS.ETUDES_DEPOSER, projet));
+  const [deplie, setDeplie] = useState<ExpandedState>(true);
+
+  const colonnes = useMemo(
+    () =>
+      [
+        { id: "element" },
+        { id: "dates" },
+        { id: "physique" },
+        { id: "ecart" },
+        { id: "statut" },
+        { id: "actions" },
+      ] as ColumnDef<typeof FONCTIONNALITES_ARBRE_ETUDES, CaseArbre>[],
+    [],
+  );
+
+  const tableau = useTable(
+    {
+      features: FONCTIONNALITES_ARBRE_ETUDES,
+      data: arbre,
+      columns: colonnes,
+      state: { expanded: deplie },
+      onExpandedChange: setDeplie,
+      getSubRows: (une) => une.enfants,
+      getRowId: (une) => une.id,
+    },
+    (state) => ({ expanded: state.expanded }),
+  );
+
+  const lignes = tableau.getExpandedRowModel().rows;
+  const depliable = arbreDepliable(arbre);
+  const toutDeplie = arbreToutDeplie(arbre, deplie);
 
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
@@ -270,17 +289,20 @@ function SectionTachesEtudes({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        {projet.decoupageCree && (
-          <BoutonPermis
+        {projet.decoupageCree && depliable && (
+          <Button
             type="button"
+            variant="outline"
             size="sm"
-            permis={peutDecouper}
-            permission={PERMISSIONS.DECOUPER}
-            onClick={onCreerEtudeDecoupage}
+            onClick={() => setDeplie(toutDeplie ? {} : true)}
           >
-            <Plus className="size-4" aria-hidden="true" />
-            {t("ajouter")}
-          </BoutonPermis>
+            {toutDeplie ? (
+              <ChevronsDownUp className="size-4" aria-hidden="true" />
+            ) : (
+              <ChevronsUpDown className="size-4" aria-hidden="true" />
+            )}
+            {toutDeplie ? t("toutReplier") : t("toutDeplier")}
+          </Button>
         )}
       </div>
 
@@ -293,21 +315,18 @@ function SectionTachesEtudes({
         <EtatChargement />
       ) : enErreur ? (
         <EtatErreur onReessayer={onReessayer} />
-      ) : taches.length === 0 ? (
+      ) : arbre.length === 0 ? (
         <EtatVide titre={t("vide")} />
       ) : (
         <>
           <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
-            <Table className="w-full min-w-[960px] table-fixed">
+            <Table className="w-full min-w-[780px] table-fixed">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[270px]">
+                  <TableHead className="w-[340px]">
                     <TexteTronque texte={t("colonneElement")} variante="colonne" />
                   </TableHead>
-                  <TableHead className="w-[210px]">
-                    <TexteTronque texte={t("colonneDossierVisa")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[175px]">
+                  <TableHead className="w-[180px]">
                     <TexteTronque texte={t("colonneDates")} variante="colonne" />
                   </TableHead>
                   <TableHead className="w-[95px]">
@@ -325,103 +344,118 @@ function SectionTachesEtudes({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {taches.map((une) => {
-                  const dossiersLies = dossiersParElement.get(une.id) ?? [];
-                  const peutMesurerLigne = peutMesurer && une.estFeuille && une.estActif && !une.cloture;
+                {lignes.map((ligne) => {
+                  const une = ligne.original;
+                  const estChemin = une.acces !== "COMPLET";
+                  const estParent = ligne.getCanExpand();
+                  const peutMesurerLigne =
+                    !estChemin && peutMesurer && une.estFeuille && une.estActif && !une.cloture;
+
                   return (
                     <TableRow
-                      key={une.id}
-                      onClick={() => onOuvrirElement(une.id)}
-                      className="cursor-pointer transition-colors"
+                      key={ligne.id}
+                      onClick={estChemin ? undefined : () => onOuvrirElement(une.id)}
+                      className={
+                        estChemin
+                          ? "bg-neutral-50/70 text-neutral-500 hover:bg-neutral-50/70"
+                          : "cursor-pointer transition-colors"
+                      }
                     >
                       <TableCell className="overflow-hidden">
-                        <div className="flex items-center gap-2">
+                        <div
+                          className="flex min-w-0 items-center gap-1.5"
+                          style={{ paddingLeft: `${ligne.depth * 20}px` }}
+                        >
+                          {estParent ? (
+                            <button
+                              type="button"
+                              aria-label={ligne.getIsExpanded() ? t("replier") : t("deplier")}
+                              aria-expanded={ligne.getIsExpanded()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                ligne.toggleExpanded();
+                              }}
+                              className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                            >
+                              {ligne.getIsExpanded() ? (
+                                <ChevronDown className="size-4" aria-hidden="true" />
+                              ) : (
+                                <ChevronRight className="size-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          ) : (
+                            <span className="size-5 shrink-0" aria-hidden="true" />
+                          )}
                           {une.numero && (
                             <span className="shrink-0 font-mono text-xs text-neutral-500">
                               {une.numero}
                             </span>
                           )}
-                          <TexteTronque texte={une.libelle} />
+                          <TexteTronque
+                            texte={une.libelle}
+                            className={estParent ? "font-semibold text-neutral-900" : undefined}
+                          />
                         </div>
                       </TableCell>
-                      <TableCell
-                        className="overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {dossiersLies.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {dossiersLies.slice(0, 2).map((d) => (
-                              <button
-                                key={d.id}
-                                type="button"
-                                onClick={() => onOuvrirDossier(d.id)}
-                                className="cursor-pointer border-0 bg-transparent p-0 text-left"
-                              >
-                                <Badge variante={varianteStatutDossier(d.statut)}>
-                                  {`${d.reference} · ${tVisas(`statuts.${d.statut}`)}`}
-                                </Badge>
-                              </button>
-                            ))}
-                            {dossiersLies.length > 2 && (
-                              <Badge variante="neutre">{`+${dossiersLies.length - 2}`}</Badge>
-                            )}
-                          </div>
-                        ) : peutCreerDossier ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs text-primary-700"
-                            onClick={() => onCreerDossierPourElement(une.id)}
-                          >
-                            <FilePlus2 className="size-3.5" aria-hidden="true" />
-                            {t("creerDossierLie")}
-                          </Button>
+                      <TableCell className="overflow-hidden">
+                        {estChemin ? (
+                          <span className="text-xs text-neutral-400">{ABSENT}</span>
                         ) : (
-                          <span className="text-xs text-neutral-400">{t("aucunDossierLie")}</span>
+                          <Periode
+                            debut={une.dateDebutPrevue}
+                            fin={une.dateFinPrevue}
+                            calculees={une.datesCalculees}
+                          />
                         )}
                       </TableCell>
                       <TableCell className="overflow-hidden">
-                        <Periode
-                          debut={une.dateDebutPrevue}
-                          fin={une.dateFinPrevue}
-                          calculees={une.datesCalculees}
-                        />
+                        {estChemin ? (
+                          <span className="text-xs text-neutral-400">{ABSENT}</span>
+                        ) : (
+                          <Physique une={une} />
+                        )}
                       </TableCell>
                       <TableCell className="overflow-hidden">
-                        <Physique une={une} />
-                      </TableCell>
-                      <TableCell className="overflow-hidden">
-                        <Ecart valeur={une.ecart} />
+                        {estChemin ? (
+                          <span className="text-xs text-neutral-400">{ABSENT}</span>
+                        ) : (
+                          <Ecart valeur={une.ecart} />
+                        )}
                       </TableCell>
                       <TableCell>
-                        <Statut une={une} variante="icone" />
+                        {estChemin ? (
+                          <span className="text-xs text-neutral-400">{ABSENT}</span>
+                        ) : (
+                          <Statut une={une} variante="icone" />
+                        )}
                       </TableCell>
                       <TableCell
                         className="text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <GroupeActionsTableau
-                          actions={[
-                            ...(peutMesurerLigne
-                              ? [
-                                  {
-                                    id: "mesurer",
-                                    icone: <Ruler />,
-                                    libelle: t("actionMesurer"),
-                                    onClick: () =>
-                                      onOuvrirElement(une.id, { focusMesure: true }),
-                                  },
-                                ]
-                              : []),
-                            {
-                              id: "ouvrir",
-                              icone: <Pencil />,
-                              libelle: t("actionOuvrir"),
-                              onClick: () => onOuvrirElement(une.id),
-                            },
-                          ]}
-                        />
+                        {!estChemin && (
+                          <GroupeActionsTableau
+                            actions={[
+                              ...(peutMesurerLigne
+                                ? [
+                                    {
+                                      id: "mesurer",
+                                      icone: <Ruler />,
+                                      libelle: t("actionMesurer"),
+                                      onClick: () =>
+                                        onOuvrirElement(une.id, { focusMesure: true }),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                id: "ouvrir",
+                                icone: <Pencil />,
+                                libelle: t("actionOuvrir"),
+                                onClick: () => onOuvrirElement(une.id),
+                              },
+                            ]}
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -431,88 +465,102 @@ function SectionTachesEtudes({
           </div>
 
           <div className="flex flex-col gap-2.5 md:hidden">
-            {taches.map((une) => {
-              const dossiersLies = dossiersParElement.get(une.id) ?? [];
+            {lignes.map((ligne) => {
+              const une = ligne.original;
+              const estChemin = une.acces !== "COMPLET";
+              const estParent = ligne.getCanExpand();
               const peutMesurerLigne =
-                peutMesurer && une.estFeuille && une.estActif && !une.cloture;
+                !estChemin && peutMesurer && une.estFeuille && une.estActif && !une.cloture;
+
               return (
                 <div
-                  key={une.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onOuvrirElement(une.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onOuvrirElement(une.id);
-                    }
-                  }}
-                  className="flex cursor-pointer flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5 text-left"
+                  key={ligne.id}
+                  role={estChemin ? undefined : "button"}
+                  tabIndex={estChemin ? undefined : 0}
+                  onClick={estChemin ? undefined : () => onOuvrirElement(une.id)}
+                  onKeyDown={
+                    estChemin
+                      ? undefined
+                      : (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onOuvrirElement(une.id);
+                          }
+                        }
+                  }
+                  style={{ marginLeft: `${ligne.depth * 14}px` }}
+                  className={
+                    estChemin
+                      ? "flex flex-col gap-1.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/70 p-3 text-left text-neutral-500"
+                      : "flex cursor-pointer flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5 text-left"
+                  }
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      {une.numero && (
-                        <span className="mr-1.5 font-mono text-xs text-neutral-500">
-                          {une.numero}
-                        </span>
-                      )}
-                      <span className="font-medium text-neutral-900">{une.libelle}</span>
-                    </div>
-                    <div
-                      className="flex shrink-0 items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {peutMesurerLigne && (
-                        <BoutonActionTableau
-                          icone={<Ruler />}
-                          libelle={t("actionMesurer")}
-                          onClick={() => onOuvrirElement(une.id, { focusMesure: true })}
-                        />
-                      )}
-                      <Statut une={une} variante="icone" />
-                    </div>
-                  </div>
-                  <div
-                    className="flex flex-wrap items-center gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {dossiersLies.length > 0 ? (
-                      dossiersLies.map((d) => (
+                    <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                      {estParent && (
                         <button
-                          key={d.id}
                           type="button"
-                          onClick={() => onOuvrirDossier(d.id)}
-                          className="cursor-pointer border-0 bg-transparent p-0"
+                          aria-label={ligne.getIsExpanded() ? t("replier") : t("deplier")}
+                          aria-expanded={ligne.getIsExpanded()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            ligne.toggleExpanded();
+                          }}
+                          className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-neutral-500"
                         >
-                          <Badge variante={varianteStatutDossier(d.statut)}>
-                            {`${d.reference} · ${tVisas(`statuts.${d.statut}`)}`}
-                          </Badge>
+                          {ligne.getIsExpanded() ? (
+                            <ChevronDown className="size-4" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="size-4" aria-hidden="true" />
+                          )}
                         </button>
-                      ))
-                    ) : peutCreerDossier ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-primary-700"
-                        onClick={() => onCreerDossierPourElement(une.id)}
-                      >
-                        <FilePlus2 className="size-3.5" aria-hidden="true" />
-                        {t("creerDossierLie")}
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
-                    <Periode
-                      debut={une.dateDebutPrevue}
-                      fin={une.dateFinPrevue}
-                      calculees={une.datesCalculees}
-                    />
-                    <div className="flex items-center gap-2">
-                      <Physique une={une} />
-                      <Ecart valeur={une.ecart} />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        {une.numero && (
+                          <span className="mr-1.5 font-mono text-xs text-neutral-500">
+                            {une.numero}
+                          </span>
+                        )}
+                        <span
+                          className={
+                            estParent
+                              ? "font-semibold text-neutral-900"
+                              : "font-medium text-neutral-900"
+                          }
+                        >
+                          {une.libelle}
+                        </span>
+                      </div>
                     </div>
+                    {!estChemin && (
+                      <div
+                        className="flex shrink-0 items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {peutMesurerLigne && (
+                          <BoutonActionTableau
+                            icone={<Ruler />}
+                            libelle={t("actionMesurer")}
+                            onClick={() => onOuvrirElement(une.id, { focusMesure: true })}
+                          />
+                        )}
+                        <Statut une={une} variante="icone" />
+                      </div>
+                    )}
                   </div>
+                  {!estChemin && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+                      <Periode
+                        debut={une.dateDebutPrevue}
+                        fin={une.dateFinPrevue}
+                        calculees={une.datesCalculees}
+                      />
+                      <div className="flex items-center gap-2">
+                        <Physique une={une} />
+                        <Ecart valeur={une.ecart} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -538,10 +586,8 @@ function SectionCircuitVisas({
   dossierExamineId,
   onDossierExamineIdChange,
   formulaireCreationOuvert,
-  elementInitialCreationId,
   onOuvrirCreation,
   onFermerCreation,
-  onCreerEtudeDecoupage,
 }: {
   projet: Projet;
   dossiers: DossierEtude[];
@@ -553,10 +599,8 @@ function SectionCircuitVisas({
   dossierExamineId: string | null;
   onDossierExamineIdChange: (id: string | null) => void;
   formulaireCreationOuvert: boolean;
-  elementInitialCreationId: string | null;
   onOuvrirCreation: () => void;
   onFermerCreation: () => void;
-  onCreerEtudeDecoupage: () => void;
 }) {
   const t = useTranslations("etudes.visas");
   const tGenerique = useTranslations("uiGenerique");
@@ -937,10 +981,8 @@ function SectionCircuitVisas({
         ouverte={formulaireCreationOuvert || dossierEdition !== null}
         projet={projet}
         dossierEdition={dossierEdition}
-        elementInitialId={elementInitialCreationId}
         elementsEtudes={elementsEtudes}
         elementsTravaux={elementsTravaux}
-        onCreerEtudeDecoupage={onCreerEtudeDecoupage}
         onFermer={() => {
           setDossierEdition(null);
           onFermerCreation();

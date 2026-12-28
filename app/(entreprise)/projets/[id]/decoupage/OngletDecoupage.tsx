@@ -43,7 +43,6 @@ function ContenuEtudesDevis({ projetId }: { projetId: string }) {
     id: string;
     focusMesure?: boolean;
   } | null>(null);
-  const [creationEtudeOuverte, setCreationEtudeOuverte] = useState(false);
 
   const requeteProjet = useQuery({
     queryKey: cleProjet(projetId),
@@ -109,23 +108,16 @@ function ContenuEtudesDevis({ projetId }: { projetId: string }) {
           <EspaceEtudesProjet
             projet={projet}
             onOuvrirElement={(id, options) => {
-              setCreationEtudeOuverte(false);
               setElementEtudeOuvert({ id, focusMesure: options?.focusMesure });
-            }}
-            onCreerEtudeDecoupage={() => {
-              setElementEtudeOuvert(null);
-              setCreationEtudeOuverte(true);
             }}
           />
           <TiroirElement
             projet={projet}
-            elementId={creationEtudeOuverte ? null : (elementEtudeOuvert?.id ?? null)}
-            creationSousParent={creationEtudeOuverte ? { id: null, natureDefaut: "ETUDE" } : null}
+            elementId={elementEtudeOuvert?.id ?? null}
             ongletInitial="general"
             focusMesure={Boolean(elementEtudeOuvert?.focusMesure)}
             onFermer={() => {
               setElementEtudeOuvert(null);
-              setCreationEtudeOuverte(false);
             }}
           />
         </>

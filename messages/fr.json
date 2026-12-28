@@ -9059,12 +9059,10 @@
   "etudes": {
     "livrablesDecoupage": {
       "titre": "Tâches d’études du découpage",
-      "description": "Source unique des études du chantier : chaque tâche classée en Études est mesurable ici et reliée à son dossier de visa.",
-      "ajouter": "Ajouter une tâche d’étude",
-      "sansDecoupage": "Initialisez d’abord les niveaux dans Devis des travaux pour structurer des tâches d’études ici. Le suivi foncier, les autorisations et le circuit de visas restent disponibles ci-dessous.",
-      "vide": "Aucune tâche classée en Études pour le moment.",
+      "description": "Vue arborescente des éléments classés en Études depuis le découpage : dates et avancement consolidés des enfants vers les parents.",
+      "sansDecoupage": "Initialisez d’abord le découpage dans Devis des travaux puis classez vos lots ou tâches en Études. Le circuit de visas reste disponible ci-dessous.",
+      "vide": "Aucune tâche classée en Études pour le moment. Créez vos éléments dans Devis des travaux puis basculez leur nature en Études.",
       "colonneElement": "Tâche d’étude",
-      "colonneDossierVisa": "Dossier de visa",
       "colonneDates": "Dates prévues",
       "colonnePhysique": "Physique",
       "colonneEcart": "Écart",
@@ -9072,8 +9070,10 @@
       "colonneActions": "Actions",
       "actionOuvrir": "Ouvrir le panneau",
       "actionMesurer": "Saisir l’avancement",
-      "creerDossierLie": "Créer un dossier",
-      "aucunDossierLie": "Aucun dossier"
+      "toutDeplier": "Tout déplier",
+      "toutReplier": "Tout replier",
+      "deplier": "Déplier",
+      "replier": "Replier"
     },
     "foncier": {
       "titre": "Foncier & autorisations",
@@ -9169,10 +9169,10 @@
         "retirerBet": "Retirer le bureau d’études",
         "elementLie": "Tâche d’étude liée",
         "elementPlaceholder": "Choisir une tâche d’étude…",
-        "elementsEtudesLies": "Tâches d’études du découpage liées",
-        "elementsEtudesPlaceholder": "Sélectionner une ou plusieurs tâches d’études…",
-        "aucuneTacheEtude": "Aucune tâche n’est encore classée en Études dans le découpage.",
-        "creerTacheEtudeLien": "Créer une tâche d’étude maintenant",
+        "elementsEtudesLies": "Groupes ou tâches d’études liées",
+        "elementsEtudesAide": "Rattachez un groupe parent d’études (propagé automatiquement à toutes ses sous-études) ou une tâche précise.",
+        "elementsEtudesPlaceholder": "Sélectionner un groupe parent ou des tâches d’études…",
+        "aucuneTacheEtude": "Aucune tâche n’est encore classée en Études dans le découpage (Devis des travaux).",
         "elementsTravauxVerrouilles": "Lots / tâches travaux verrouillés (marché public)",
         "elementsTravauxVerrouillesAide": "Ciblez explicitement les lots ou tâches travaux bloqués tant que ce dossier n’est pas validé BPE (en complément des dépendances planning).",
         "elementsTravauxPlaceholder": "Sélectionner les lots ou tâches travaux à verrouiller…",

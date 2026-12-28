@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { CircleAlert, Plus, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -66,13 +66,10 @@ interface Props {
   projet: Projet;
   /** Renseigné en mode modification, `null` en mode création. */
   dossierEdition?: DossierEtude | null;
-  /** Tâche d'étude pré-sélectionnée à la création (ex. clic depuis une ligne du découpage). */
-  elementInitialId?: string | null;
-  /** Uniquement les éléments de nature `ETUDE` du découpage. */
+  /** Éléments de nature `ETUDE` du découpage (parents et feuilles, dans l'ordre de l'arbre). */
   elementsEtudes: CaseArbre[];
   /** Éléments/lots de nature `TRAVAUX` pour ciblage explicite du verrou marché public. */
   elementsTravaux: CaseArbre[];
-  onCreerEtudeDecoupage?: () => void;
   onFermer: () => void;
   onEnregistre: (dossier: DossierEtude, mode: "creation" | "edition") => Promise<void>;
 }
@@ -83,9 +80,7 @@ interface Props {
  */
 export function TiroirDossierEtudeFormulaire(props: Props) {
   if (!props.ouverte) return null;
-  const cle = props.dossierEdition
-    ? `edit-${props.dossierEdition.id}`
-    : `create-${props.elementInitialId ?? "vide"}`;
+  const cle = props.dossierEdition ? `edit-${props.dossierEdition.id}` : "create";
   return <ContenuFormulaireDossier key={cle} {...props} />;
 }
 
@@ -93,10 +88,8 @@ function ContenuFormulaireDossier({
   ouverte,
   projet,
   dossierEdition = null,
-  elementInitialId = null,
   elementsEtudes,
   elementsTravaux,
-  onCreerEtudeDecoupage,
   onFermer,
   onEnregistre,
 }: Props) {
@@ -125,10 +118,9 @@ function ContenuFormulaireDossier({
   const [portee, setPortee] = useState<PorteeVerrouEtude>(
     dossierEdition?.porteeVerrou ?? "CIBLEE",
   );
-  const [elementsIds, setElementsIds] = useState<string[]>(() => {
-    if (dossierEdition) return [...dossierEdition.elementsIds];
-    return elementInitialId ? [elementInitialId] : [];
-  });
+  const [elementsIds, setElementsIds] = useState<string[]>(() =>
+    dossierEdition ? [...dossierEdition.elementsIds] : [],
+  );
   const [elementsTravauxIds, setElementsTravauxIds] = useState<string[]>(
     () => (dossierEdition ? [...dossierEdition.elementsTravauxVerrouillesIds] : []),
   );
@@ -147,14 +139,25 @@ function ContenuFormulaireDossier({
   const [commentaire, setCommentaire] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const optionsEtudes = useMemo(
-    () =>
-      elementsEtudes.map((el) => ({
+  const optionsEtudes = useMemo(() => {
+    const parentParId = new Map(elementsEtudes.map((el) => [el.id, el.parentId]));
+    const profondeurDe = (id: string): number => {
+      let p = 0;
+      let courant = parentParId.get(id) ?? null;
+      while (courant && parentParId.has(courant) && p < 10) {
+        p += 1;
+        courant = parentParId.get(courant) ?? null;
+      }
+      return p;
+    };
+    return elementsEtudes.map((el) => {
+      const prefixe = "— ".repeat(profondeurDe(el.id));
+      return {
         valeur: el.id,
-        libelle: `${el.numero ? `${el.numero} ` : ""}${el.libelle}`,
-      })),
-    [elementsEtudes],
-  );
+        libelle: `${prefixe}${el.numero ? `${el.numero} ` : ""}${el.libelle}`,
+      };
+    });
+  }, [elementsEtudes]);
 
   const optionsTravaux = useMemo(
     () =>
@@ -403,9 +406,10 @@ function ContenuFormulaireDossier({
         />
       </div>
 
-      {/* Tâches d'études du découpage (strictement filtrées sur nature = ETUDE, multi-sélection) */}
+      {/* Groupes parents ou tâches d'études du découpage (nature = ETUDE, propagation parent -> enfants) */}
       <div className="flex flex-col gap-1.5">
         <Label>{t("depot.elementsEtudesLies")}</Label>
+        <p className="m-0 text-xs text-neutral-500">{t("depot.elementsEtudesAide")}</p>
         {optionsEtudes.length > 0 ? (
           <ComboboxMultiple
             largeur="pleine"
@@ -418,23 +422,7 @@ function ContenuFormulaireDossier({
         ) : (
           <Alert variant="information">
             <CircleAlert className="size-4" aria-hidden="true" />
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>{t("depot.aucuneTacheEtude")}</span>
-              {onCreerEtudeDecoupage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    onFermer();
-                    onCreerEtudeDecoupage();
-                  }}
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  {t("depot.creerTacheEtudeLien")}
-                </Button>
-              )}
-            </AlertDescription>
+            <AlertDescription>{t("depot.aucuneTacheEtude")}</AlertDescription>
           </Alert>
         )}
       </div>
