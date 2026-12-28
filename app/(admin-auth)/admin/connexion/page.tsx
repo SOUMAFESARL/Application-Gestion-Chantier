@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { MarqueurChargementPage } from "@/components/ui/spinner-chargement-page";
+
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 
@@ -64,7 +66,13 @@ export default function PageConnexionAdmin() {
           </CardHeader>
 
           <CardContent className="px-6 py-8 sm:px-8">
-            <Suspense fallback={<div className="h-80" aria-hidden="true" />}>
+            <Suspense
+              fallback={
+                <div className="h-80" aria-hidden="true">
+                  <MarqueurChargementPage />
+                </div>
+              }
+            >
               <FormulaireConnexionAdmin />
             </Suspense>
           </CardContent>

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { MarqueurChargementPage } from "@/components/ui/spinner-chargement-page";
 import { ONGLETS_STOCK } from "@/features/stocks";
 import type { OngletStock } from "@/features/stocks";
 
@@ -28,6 +29,7 @@ export default async function StocksPage({
     <Suspense
       fallback={
         <div className="flex flex-col gap-4">
+          <MarqueurChargementPage />
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-40 w-full" />
         </div>

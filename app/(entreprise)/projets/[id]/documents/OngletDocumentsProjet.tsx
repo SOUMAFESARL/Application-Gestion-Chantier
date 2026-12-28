@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Suspense, useState } from "react";
 
+import { SquelettePageStandard } from "@/components/ui/spinner-chargement-page";
+
 import { Button } from "@/components/ui/button";
 import { EspaceDocumentsGed } from "@/features/ged/components/EspaceDocumentsGed";
 import { useDroits } from "@/features/habilitations";
@@ -67,7 +69,7 @@ export function OngletDocumentsProjet({ projetId }: { projetId: string }) {
         </div>
       )}
 
-      <Suspense>
+      <Suspense fallback={<SquelettePageStandard />}>
         <EspaceDocumentsGed projetIdFixe={projetId} />
       </Suspense>
 

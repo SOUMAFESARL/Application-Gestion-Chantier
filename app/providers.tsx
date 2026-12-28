@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { IndicateurChargementPage } from "@/components/ui/spinner-chargement-page";
 import { ErreurApi } from "@/lib/api";
 import { SurveillantSession } from "@/lib/auth/SurveillantSession";
 
@@ -53,6 +54,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SurveillantSession />
+      <IndicateurChargementPage />
       {children}
       <Toaster />
     </QueryClientProvider>

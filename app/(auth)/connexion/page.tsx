@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { MarqueurChargementPage } from "@/components/ui/spinner-chargement-page";
+
 import { CadreAuthDouble } from "@/components/layout/CadreAuthDouble";
 import { ReinitialiserThemeDefaut } from "@/components/layout/ReinitialiserThemeDefaut";
 import {
@@ -79,7 +81,11 @@ export default function Page() {
 
         <CardContent className="px-6 py-8 sm:px-8">
           <Suspense
-            fallback={<div className="h-96" aria-hidden="true" />}
+            fallback={
+              <div className="h-96" aria-hidden="true">
+                <MarqueurChargementPage />
+              </div>
+            }
           >
             <FormulaireConnexion />
           </Suspense>

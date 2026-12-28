@@ -9,6 +9,7 @@ import { Badge, EtatErreur } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MarqueurChargementPage } from "@/components/ui/spinner-chargement-page";
 import { listerAlertes } from "@/features/alertes/adaptateur";
 import { CLE_LISTE_ALERTES } from "@/features/alertes/cles";
 import { routeAutorisee, useDroits, useProjetsVisibles } from "@/features/habilitations";
@@ -28,6 +29,7 @@ const CLE_LISTE_PROJETS = ["projets", "liste"] as const;
 function SqueletteTableauDeBord() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
+      <MarqueurChargementPage />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-8 w-56" />

@@ -32,6 +32,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MarqueurChargementPage } from "@/components/ui/spinner-chargement-page";
 import {
   Sidebar,
   SidebarContent,
@@ -231,6 +232,7 @@ export default function LayoutAdministration({
   const profil: ProfilAdministrateur | null = requeteProfil.data ?? null;
   const identite = useIdentitePlateforme().data;
 
+  if (estAuthentifie === null) return <MarqueurChargementPage />;
   if (estAuthentifie !== true) return null;
 
   const initiales =

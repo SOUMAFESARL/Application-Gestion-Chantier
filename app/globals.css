@@ -308,6 +308,10 @@
   }
 }
 
+@utility z-chargement-page {
+  z-index: var(--z-chargement-page);
+}
+
 /* Un champ dont la valeur vient de la base se distingue par son fond : en
    lecture seule, ou pré-rempli dans un formulaire de modification tant que
    l'utilisateur n'y a pas touché (`<Form preRempli>`, ou `data-pre-rempli`

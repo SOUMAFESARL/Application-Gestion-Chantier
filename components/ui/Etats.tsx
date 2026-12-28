@@ -3,6 +3,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Button } from "./button";
+import { Skeleton } from "./skeleton";
+import { MarqueurChargementPage } from "./spinner-chargement-page";
 
 /**
  * Les états d'écran — convention transverse.
@@ -35,14 +37,21 @@ export function EtatChargement({ message }: PropsChargement) {
   const t = useTranslations("etats");
 
   return (
-    <div className={CADRE} role="status" aria-live="polite">
-      {/* `motion-reduce` fige l'anneau et lui rend sa teinte neutre : une
-          rotation perpetuelle est precisement ce que cette preference ecarte. */}
-      <span
-        className="size-7 animate-spin rounded-full border-[3px] border-neutral-200 border-t-primary-500 [animation-duration:0.7s] motion-reduce:animate-none motion-reduce:border-t-neutral-200"
-        aria-hidden="true"
-      />
-      <p className={MESSAGE}>{message ?? t("chargement")}</p>
+    <div
+      className="flex w-full flex-col gap-4 py-2"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <MarqueurChargementPage />
+      <Skeleton className="h-9 w-64 max-w-full" />
+      <Skeleton className="h-12 w-full rounded-cadre" />
+      <Skeleton className="h-64 w-full rounded-cadre" />
+      {message ? (
+        <p className="text-center text-sm text-neutral-600">{message}</p>
+      ) : (
+        <span className="sr-only">{t("chargement")}</span>
+      )}
     </div>
   );
 }

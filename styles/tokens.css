@@ -121,6 +121,11 @@
   --shadow-collant: 0 4px 8px -4px rgb(0 0 0 / 0.08);
   --shadow-collant-haut: 0 -4px 8px -4px rgb(0 0 0 / 0.08);
 
+  /* --- Couches (z-index) --- */
+  /* Au-dessus de toute modale, tiroir, calendrier ou notification : le cercle
+     de chargement avant l'apparition d'une page ne doit jamais être masqué. */
+  --z-chargement-page: 9999;
+
   /* --- Icônes --- */
   --icon-xs: 12px;
   --icon-sm: 16px;

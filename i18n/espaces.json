@@ -3,6 +3,7 @@
     "activation",
     "connexion",
     "erreurs",
+    "etats",
     "invitation",
     "marque",
     "meta",
@@ -67,6 +68,7 @@
   ],
   "administrationConnexion": [
     "administration",
+    "etats",
     "marque",
     "meta",
     "motDePasse",

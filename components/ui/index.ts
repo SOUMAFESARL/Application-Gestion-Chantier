@@ -32,6 +32,12 @@ export { DialogueConfirmation } from "./dialogue-confirmation";
 
 export { EtatChargement, EtatErreur, EtatVide } from "./Etats";
 
+export {
+  IndicateurChargementPage,
+  MarqueurChargementPage,
+  SquelettePageStandard,
+} from "./spinner-chargement-page";
+
 export { IconeStatutTableau } from "./icone-statut-tableau";
 
 export { Pagination } from "./pagination";
