@@ -46,6 +46,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -80,7 +81,7 @@ import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, formaterMontant } from "@/lib/format";
+import { ABSENT, centimesEnFrancs, formaterDate, formaterMontant } from "@/lib/format";
 
 import { listerDossiersEtudes, supprimerDossierEtude } from "../adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "../cles";
@@ -259,6 +260,7 @@ function SectionTachesEtudes({
 }) {
   const t = useTranslations("etudes.livrablesDecoupage");
   const tRecherche = useTranslations("rechercheElements");
+  const tStatuts = useTranslations("decoupage.statuts");
   const { peutSurProjet } = useDroits();
   const modifiable = projetModifiable(projet);
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && modifiable;
@@ -365,6 +367,55 @@ function SectionTachesEtudes({
   const depliable = arbreDepliable(arbreFiltre);
   const toutDeplie = arbreToutDeplie(arbreFiltre, deplieEffectif);
 
+  const lignesExportables = useMemo(
+    () =>
+      lignes
+        .filter((l) => l.original.acces === "COMPLET")
+        .map((l) => ({
+          une: l.original,
+          profondeur: l.depth,
+        })),
+    [lignes],
+  );
+
+  const exportTachesEtudes = useMemo<ExportTableau<{ une: CaseArbre; profondeur: number }>>(
+    () => ({
+      titre: t("exportTitre", { projet: projet.reference || projet.nom }),
+      nomFichier: `etudes-decoupage-${projet.reference || projet.id}`,
+      colonnes: [
+        {
+          entete: t("exportColCode"),
+          valeur: ({ une }) => une.numero ?? "",
+        },
+        {
+          entete: t("colonneElement"),
+          valeur: ({ une, profondeur }) => `${"  ".repeat(profondeur)}${une.libelle}`,
+        },
+        {
+          entete: t("exportColDebut"),
+          valeur: ({ une }) => (une.dateDebutPrevue ? formaterDate(une.dateDebutPrevue) : ""),
+        },
+        {
+          entete: t("exportColFin"),
+          valeur: ({ une }) => (une.dateFinPrevue ? formaterDate(une.dateFinPrevue) : ""),
+        },
+        {
+          entete: t("colonnePhysique"),
+          valeur: ({ une }) => (une.avancement !== null ? Math.round(une.avancement) : ""),
+        },
+        {
+          entete: t("colonneEcart"),
+          valeur: ({ une }) => (une.ecart !== null ? Math.round(une.ecart) : ""),
+        },
+        {
+          entete: t("colonneStatut"),
+          valeur: ({ une }) => tStatuts(une.statut),
+        },
+      ],
+    }),
+    [projet.id, projet.nom, projet.reference, t, tStatuts],
+  );
+
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -372,21 +423,26 @@ function SectionTachesEtudes({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        {projet.decoupageCree && depliable && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={rechercheActive}
-            onClick={() => setDeplie(toutDeplie ? {} : true)}
-          >
-            {toutDeplie ? (
-              <ChevronsDownUp className="size-4" aria-hidden="true" />
-            ) : (
-              <ChevronsUpDown className="size-4" aria-hidden="true" />
+        {projet.decoupageCree && arbre.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {depliable && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={rechercheActive}
+                onClick={() => setDeplie(toutDeplie ? {} : true)}
+              >
+                {toutDeplie ? (
+                  <ChevronsDownUp className="size-4" aria-hidden="true" />
+                ) : (
+                  <ChevronsUpDown className="size-4" aria-hidden="true" />
+                )}
+                {toutDeplie ? t("toutReplier") : t("toutDeplier")}
+              </Button>
             )}
-            {toutDeplie ? t("toutReplier") : t("toutDeplier")}
-          </Button>
+            <MenuExport exporter={exportTachesEtudes} lignes={lignesExportables} />
+          </div>
         )}
       </div>
 
@@ -780,6 +836,45 @@ function SectionCircuitVisas({
 
   const filtresActifs = recherche.trim() !== "" || filtreStatut !== "TOUS";
 
+  const exportDossiersVisas = useMemo<ExportTableau<DossierEtude>>(
+    () => ({
+      titre: t("colonnes.exportTitre", { projet: projet.reference || projet.nom }),
+      nomFichier: `etudes-visas-${projet.reference || projet.id}`,
+      colonnes: [
+        { entete: t("colonnes.code"), valeur: (d) => d.reference },
+        { entete: t("colonnes.titre"), valeur: (d) => d.titre },
+        { entete: t("colonnes.betExport"), valeur: (d) => d.tiersBetNom ?? "" },
+        {
+          entete: t("colonnes.indice"),
+          valeur: (d) => (d.versionCourante ? `v${d.versionCourante.numero}` : ""),
+        },
+        {
+          entete: t("colonnes.normalisation"),
+          valeur: (d) =>
+            d.fournieParMoa ? "" : t(`verdicts.${verdictPourEtape(d, "NORMALISATION")}`),
+        },
+        {
+          entete: t("colonnes.moe"),
+          valeur: (d) => (d.fournieParMoa ? "" : t(`verdicts.${verdictPourEtape(d, "MOE")}`)),
+        },
+        { entete: t("colonnes.statut"), valeur: (d) => t(`statuts.${d.statut}`) },
+        { entete: t("colonnes.portee"), valeur: (d) => t(`portees.${d.porteeVerrou}`) },
+        ...(voitMontants
+          ? [
+              {
+                entete: t("colonnes.honoraires"),
+                valeur: (d: DossierEtude) =>
+                  d.coutPrestataireCentimes !== null
+                    ? centimesEnFrancs(d.coutPrestataireCentimes)
+                    : "",
+              },
+            ]
+          : []),
+      ],
+    }),
+    [projet.id, projet.nom, projet.reference, t, voitMontants],
+  );
+
   return (
     <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -787,19 +882,24 @@ function SectionCircuitVisas({
           <h2 className="m-0 text-base font-semibold text-neutral-900">{t("titre")}</h2>
           <p className="m-0 text-sm text-neutral-600">{t("description")}</p>
         </div>
-        {peutCreer && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setDossierEdition(null);
-              onOuvrirCreation();
-            }}
-          >
-            <FilePlus2 className="size-4" aria-hidden="true" />
-            {t("deposer")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {dossiers.length > 0 && (
+            <MenuExport exporter={exportDossiersVisas} lignes={dossiersFiltres} />
+          )}
+          {peutCreer && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setDossierEdition(null);
+                onOuvrirCreation();
+              }}
+            >
+              <FilePlus2 className="size-4" aria-hidden="true" />
+              {t("deposer")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {projet.natureProjet === "PUBLIC" && (

@@ -9080,7 +9080,11 @@
       "deplier": "Déplier",
       "replier": "Replier",
       "rechercherPlaceholder": "Rechercher une tâche d’étude par code ou intitulé…",
-      "aucunResultat": "Aucune tâche d’étude ne correspond à votre recherche."
+      "aucunResultat": "Aucune tâche d’étude ne correspond à votre recherche.",
+      "exportTitre": "Tâches d’études du découpage — {projet}",
+      "exportColCode": "Code",
+      "exportColDebut": "Date début prévue",
+      "exportColFin": "Date fin prévue"
     },
     "foncier": {
       "titre": "Foncier & autorisations",
@@ -9113,6 +9117,9 @@
         "titre": "Dossier & portée",
         "indice": "Version",
         "bet": "1. BET",
+        "betExport": "Bureau d’études (BET)",
+        "portee": "Portée",
+        "exportTitre": "Circuit de visas techniques — {projet}",
         "normalisation": "2. Normalisation",
         "moe": "3. MOE",
         "statut": "Statut",
