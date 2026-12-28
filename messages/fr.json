@@ -9107,8 +9107,8 @@
         "EN_COURS_VISAS": "En cours de visas",
         "RESERVES_A_LEVER": "Réserves à lever (VAO)",
         "A_REPRENDRE": "À reprendre",
-        "VALIDEE_BPE": "Validés BPE",
-        "FOURNIE_MOA": "Fournies MOA",
+        "VALIDEE_BPE": "Validés (BPE)",
+        "FOURNIE_MOA": "Validés (Fournie MOA)",
         "BROUILLON": "Brouillons",
         "EN_RETARD": "Délai dépassé"
       },
@@ -9120,8 +9120,8 @@
         "betExport": "Bureau d’études (BET)",
         "portee": "Portée",
         "exportTitre": "Circuit de visas techniques — {projet}",
-        "normalisation": "2. Normalisation",
-        "moe": "3. MOE",
+        "normalisation": "Normalisation",
+        "moe": "MOE",
         "statut": "Statut",
         "honoraires": "Honoraires",
         "actions": "Actions"
@@ -9138,8 +9138,8 @@
         "EN_COURS_VISAS": "En cours de visas",
         "RESERVES_A_LEVER": "Réserves à lever (VAO)",
         "A_REPRENDRE": "À reprendre",
-        "VALIDEE_BPE": "Validé BPE",
-        "FOURNIE_MOA": "Fournie MOA"
+        "VALIDEE_BPE": "Validé (BPE)",
+        "FOURNIE_MOA": "Validé (Fournie MOA)"
       },
       "badges": {
         "sousDerogation": "Démarré sous dérogation"
@@ -9187,6 +9187,7 @@
         "elementsEtudesAide": "Rattachez un groupe parent d’études (propagé automatiquement à toutes ses sous-études) ou une tâche précise.",
         "elementsEtudesPlaceholder": "Sélectionner un groupe parent ou des tâches d’études…",
         "aucuneSelectionEtude": "Aucun groupe ni tâche d’étude sélectionné.",
+        "elementsEtudesRequis": "Sélectionnez au moins un groupe ou une tâche d’étude du découpage.",
         "aucuneTacheEtude": "Aucune tâche n’est encore classée en Études dans le découpage (Devis des travaux).",
         "elementsTravauxVerrouilles": "Lots / tâches travaux verrouillés (marché public)",
         "elementsTravauxVerrouillesAide": "Ciblez explicitement les lots ou tâches travaux bloqués tant que ce dossier n’est pas validé BPE (en complément des dépendances planning).",

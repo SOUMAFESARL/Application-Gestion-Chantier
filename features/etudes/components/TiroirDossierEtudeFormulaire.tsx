@@ -218,6 +218,10 @@ function ContenuFormulaireDossier({
       setErreur(t("erreurs.champsRequis"));
       return;
     }
+    if (elementsIds.length === 0) {
+      setErreur(t("depot.elementsEtudesRequis"));
+      return;
+    }
     if (!delaiValide) {
       setErreur(t("erreurs.delaiInvalide"));
       return;
@@ -379,7 +383,10 @@ function ContenuFormulaireDossier({
 
       {/* Groupes parents ou tâches d'études du découpage (nature = ETUDE, propagation parent -> enfants) */}
       <div className="flex flex-col gap-1.5">
-        <Label>{t("depot.elementsEtudesLies")}</Label>
+        <Label>
+          {t("depot.elementsEtudesLies")}
+          <Ast />
+        </Label>
         <p className="m-0 text-xs text-neutral-500">{t("depot.elementsEtudesAide")}</p>
         {elementsEtudes.length > 0 ? (
           <SelecteurPerimetre

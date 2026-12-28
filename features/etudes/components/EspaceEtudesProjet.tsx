@@ -10,6 +10,7 @@ import {
 import type { ColumnDef, ExpandedState } from "@tanstack/react-table";
 import {
   Building2,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -971,13 +972,13 @@ function SectionCircuitVisas({
                       <TableHead className="w-[62px]">
                         <TexteTronque texte={t("colonnes.indice")} variante="colonne" />
                       </TableHead>
-                      <TableHead className="w-[88px]">
+                      <TableHead className="w-[118px]">
                         <TexteTronque texte={t("colonnes.normalisation")} variante="colonne" />
                       </TableHead>
-                      <TableHead className="w-[70px]">
+                      <TableHead className="w-[72px]">
                         <TexteTronque texte={t("colonnes.moe")} variante="colonne" />
                       </TableHead>
-                      <TableHead className="w-[155px]">
+                      <TableHead className="w-[185px]">
                         <TexteTronque texte={t("colonnes.statut")} variante="colonne" />
                       </TableHead>
                       {voitMontants && (
@@ -1071,7 +1072,14 @@ function SectionCircuitVisas({
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge variante={varianteStatutDossier(item.statut)}>
+                            <Badge
+                              variante={varianteStatutDossier(item.statut)}
+                              icone={
+                                item.statut === "VALIDEE_BPE" || item.statut === "FOURNIE_MOA" ? (
+                                  <CheckCircle2 aria-hidden="true" />
+                                ) : undefined
+                              }
+                            >
                               {t(`statuts.${item.statut}`)}
                             </Badge>
                           </TableCell>
@@ -1148,7 +1156,14 @@ function SectionCircuitVisas({
                           <p className="m-0 mt-0.5 text-xs text-neutral-500">{item.tiersBetNom}</p>
                         )}
                       </div>
-                      <Badge variante={varianteStatutDossier(item.statut)}>
+                      <Badge
+                        variante={varianteStatutDossier(item.statut)}
+                        icone={
+                          item.statut === "VALIDEE_BPE" || item.statut === "FOURNIE_MOA" ? (
+                            <CheckCircle2 aria-hidden="true" />
+                          ) : undefined
+                        }
+                      >
                         {t(`statuts.${item.statut}`)}
                       </Badge>
                     </div>
