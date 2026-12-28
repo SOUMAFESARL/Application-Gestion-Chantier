@@ -835,18 +835,26 @@ function SectionCircuitVisas({
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <IconeStatutTableau
-                              icone={cfgNorm.icone}
-                              ton={cfgNorm.ton}
-                              libelle={`${t("etapes.NORMALISATION")} : ${t(`verdicts.${vNorm}`)}`}
-                            />
+                            {item.fournieParMoa ? (
+                              <span className="text-xs text-neutral-400">{ABSENT}</span>
+                            ) : (
+                              <IconeStatutTableau
+                                icone={cfgNorm.icone}
+                                ton={cfgNorm.ton}
+                                libelle={`${t("etapes.NORMALISATION")} : ${t(`verdicts.${vNorm}`)}`}
+                              />
+                            )}
                           </TableCell>
                           <TableCell>
-                            <IconeStatutTableau
-                              icone={cfgMoe.icone}
-                              ton={cfgMoe.ton}
-                              libelle={`${t("etapes.MOE")} : ${t(`verdicts.${vMoe}`)}`}
-                            />
+                            {item.fournieParMoa ? (
+                              <span className="text-xs text-neutral-400">{ABSENT}</span>
+                            ) : (
+                              <IconeStatutTableau
+                                icone={cfgMoe.icone}
+                                ton={cfgMoe.ton}
+                                libelle={`${t("etapes.MOE")} : ${t(`verdicts.${vMoe}`)}`}
+                              />
+                            )}
                           </TableCell>
                           <TableCell>
                             <Badge variante={varianteStatutDossier(item.statut)}>
@@ -932,23 +940,24 @@ function SectionCircuitVisas({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        {ETAPES_VISA.map((etape) => {
-                          const v = verdictPourEtape(item, etape);
-                          const cfg = iconeVerdictVisa(v);
-                          return (
-                            <div
-                              key={etape}
-                              className="flex items-center gap-1 text-xs text-neutral-600"
-                            >
-                              <span>{libelleCourtEtape(etape)}</span>
-                              <IconeStatutTableau
-                                icone={cfg.icone}
-                                ton={cfg.ton}
-                                libelle={t(`verdicts.${v}`)}
-                              />
-                            </div>
-                          );
-                        })}
+                        {!item.fournieParMoa &&
+                          ETAPES_VISA.map((etape) => {
+                            const v = verdictPourEtape(item, etape);
+                            const cfg = iconeVerdictVisa(v);
+                            return (
+                              <div
+                                key={etape}
+                                className="flex items-center gap-1 text-xs text-neutral-600"
+                              >
+                                <span>{libelleCourtEtape(etape)}</span>
+                                <IconeStatutTableau
+                                  icone={cfg.icone}
+                                  ton={cfg.ton}
+                                  libelle={t(`verdicts.${v}`)}
+                                />
+                              </div>
+                            );
+                          })}
                         {item.demarreSousDerogation && (
                           <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
                         )}

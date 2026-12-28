@@ -576,42 +576,49 @@ export function TiroirExamenDossierEtude({
           </div>
         )}
 
-        {/* Chaîne des 2 étapes de visa après dépôt BET */}
-        <div className="grid grid-cols-2 gap-2">
-          {ETAPES_VISA.map((itemEtape) => {
-            const verdict = verdictPourEtape(dossier, itemEtape);
-            const cfg = iconeVerdictVisa(verdict);
-            const actif = etapeVisaActive === itemEtape;
-            const enReserves = etapeReservesActive === itemEtape;
-            return (
-              <div
-                key={itemEtape}
-                className={cn(
-                  "flex flex-col gap-1.5 rounded-cadre border border-solid p-2.5",
-                  enReserves
-                    ? "border-avertissement bg-avertissement/10"
-                    : actif
-                      ? "border-primary-500 bg-primary-50/70"
-                      : "border-neutral-200 bg-neutral-0",
-                )}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-semibold text-neutral-900">
-                    {t(`etapes.${itemEtape}`)}
+        {/* Chaîne des 2 étapes de visa après dépôt BET (non applicable si étude fournie MOA) */}
+        {dossier.fournieParMoa ? (
+          <Alert variant="succes">
+            <FileCheck2 className="size-4" aria-hidden="true" />
+            <AlertDescription>{t("examen.fournieMoaSansCircuit")}</AlertDescription>
+          </Alert>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {ETAPES_VISA.map((itemEtape) => {
+              const verdict = verdictPourEtape(dossier, itemEtape);
+              const cfg = iconeVerdictVisa(verdict);
+              const actif = etapeVisaActive === itemEtape;
+              const enReserves = etapeReservesActive === itemEtape;
+              return (
+                <div
+                  key={itemEtape}
+                  className={cn(
+                    "flex flex-col gap-1.5 rounded-cadre border border-solid p-2.5",
+                    enReserves
+                      ? "border-avertissement bg-avertissement/10"
+                      : actif
+                        ? "border-primary-500 bg-primary-50/70"
+                        : "border-neutral-200 bg-neutral-0",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-neutral-900">
+                      {t(`etapes.${itemEtape}`)}
+                    </span>
+                    <IconeStatutTableau
+                      icone={cfg.icone}
+                      ton={cfg.ton}
+                      libelle={t(`verdicts.${verdict}`)}
+                    />
+                  </div>
+                  <span className="text-[11px] text-neutral-600">
+                    {enReserves ? t("statuts.RESERVES_A_LEVER") : t(`verdictsCourts.${verdict}`)}
                   </span>
-                  <IconeStatutTableau
-                    icone={cfg.icone}
-                    ton={cfg.ton}
-                    libelle={t(`verdicts.${verdict}`)}
-                  />
                 </div>
-                <span className="text-[11px] text-neutral-600">
-                  {enReserves ? t("statuts.RESERVES_A_LEVER") : t(`verdictsCourts.${verdict}`)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
 
         {erreur && (
           <Alert variant="erreur">
