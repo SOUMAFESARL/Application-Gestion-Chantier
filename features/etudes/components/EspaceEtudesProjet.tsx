@@ -21,7 +21,6 @@ import {
   FilePlus2,
   Lock,
   Pencil,
-  Ruler,
   Search,
   Trash2,
   TriangleAlert,
@@ -262,9 +261,6 @@ function SectionTachesEtudes({
   const t = useTranslations("etudes.livrablesDecoupage");
   const tRecherche = useTranslations("rechercheElements");
   const tStatuts = useTranslations("decoupage.statuts");
-  const { peutSurProjet } = useDroits();
-  const modifiable = projetModifiable(projet);
-  const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet) && modifiable;
   const [deplie, setDeplie] = useState<ExpandedState>(true);
   const [criteresRecherche, setCriteresRecherche] = useState<CriteresRechercheElements>(
     CRITERES_RECHERCHE_ELEMENTS_VIDES,
@@ -514,8 +510,6 @@ function SectionTachesEtudes({
                   const une = ligne.original;
                   const estChemin = une.acces !== "COMPLET";
                   const estParent = ligne.getCanExpand();
-                  const peutMesurerLigne =
-                    !estChemin && peutMesurer && une.estFeuille && une.estActif && !une.cloture;
 
                   return (
                     <TableRow
@@ -605,17 +599,6 @@ function SectionTachesEtudes({
                         {!estChemin && (
                           <GroupeActionsTableau
                             actions={[
-                              ...(peutMesurerLigne
-                                ? [
-                                    {
-                                      id: "mesurer",
-                                      icone: <Ruler />,
-                                      libelle: t("actionMesurer"),
-                                      onClick: () =>
-                                        onOuvrirElement(une.id, { focusMesure: true }),
-                                    },
-                                  ]
-                                : []),
                               {
                                 id: "ouvrir",
                                 icone: <Pencil />,
@@ -638,8 +621,6 @@ function SectionTachesEtudes({
               const une = ligne.original;
               const estChemin = une.acces !== "COMPLET";
               const estParent = ligne.getCanExpand();
-              const peutMesurerLigne =
-                !estChemin && peutMesurer && une.estFeuille && une.estActif && !une.cloture;
 
               return (
                 <div
@@ -706,13 +687,6 @@ function SectionTachesEtudes({
                         className="flex shrink-0 items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {peutMesurerLigne && (
-                          <BoutonActionTableau
-                            icone={<Ruler />}
-                            libelle={t("actionMesurer")}
-                            onClick={() => onOuvrirElement(une.id, { focusMesure: true })}
-                          />
-                        )}
                         <Statut une={une} variante="icone" />
                       </div>
                     )}

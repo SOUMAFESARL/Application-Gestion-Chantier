@@ -1029,8 +1029,23 @@ function OngletGeneralEtMesure({
         </Ligne>
       </Section>
 
-      {/* Mesure directe sur une tâche feuille active */}
-      {cible.estActif && cible.estFeuille && !cible.cloture && peutMesurer && (
+      {/* Sur une tâche d'étude active non clôturée : pas de saisie manuelle (passage direct à 100 % au visa) */}
+      {cible.estActif && cible.estFeuille && !cible.cloture && cible.nature === "ETUDE" && (
+        <>
+          <Separator />
+          <div className="flex items-start gap-2.5 rounded-cadre border border-information/25 bg-information-fond px-3.5 py-2.5 text-sm text-information">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{t("tiroir.avancementAutoEtude")}</span>
+          </div>
+        </>
+      )}
+
+      {/* Mesure directe sur une tâche feuille active de travaux */}
+      {cible.estActif &&
+        cible.estFeuille &&
+        !cible.cloture &&
+        cible.nature !== "ETUDE" &&
+        peutMesurer && (
         <>
           <Separator />
           <form
@@ -1252,6 +1267,20 @@ function OngletGeneralEtMesure({
                 </AlertDescription>
               </Alert>
             )}
+
+            {cible.nature === "TRAVAUX" &&
+              nature === "ETUDE" &&
+              ((cible.avancement !== null && cible.avancement > 0) || cible.commence) && (
+                <Alert variant="avertissement">
+                  <TriangleAlert className="size-4" aria-hidden="true" />
+                  <AlertDescription>
+                    {t("tiroir.alerteBasculeEtudeAvecAvancement", {
+                      avancement:
+                        cible.avancement !== null ? formaterPourcentage(cible.avancement) : "0 %",
+                    })}
+                  </AlertDescription>
+                </Alert>
+              )}
 
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <Champ
