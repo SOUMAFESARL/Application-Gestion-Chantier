@@ -7,7 +7,6 @@ import {
   ClipboardCheck,
   Clock,
   FilePlus2,
-  LoaderCircle,
   Lock,
   Pencil,
   Plus,
@@ -36,14 +35,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -63,12 +54,10 @@ import {
 import type { CaseArbre } from "@/features/decoupage/types";
 import { CLE_TOUTES_LISTES_DOCUMENTS_GED } from "@/features/ged/cles";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
-import { modifierProjet } from "@/features/projets/adaptateur";
-import { cleProjet } from "@/features/projets/cles";
 import { projetModifiable } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, formaterMontant, formaterSaisieMontant } from "@/lib/format";
+import { ABSENT, formaterMontant } from "@/lib/format";
 
 import { listerDossiersEtudes, supprimerDossierEtude } from "../adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "../cles";
@@ -85,11 +74,6 @@ import {
   TiroirExamenDossierEtude,
   varianteStatutDossier,
 } from "./TiroirExamenDossierEtude";
-
-const CLES_DISPONIBILITES = ["disponible", "partielle", "en_acquisition", "litige"] as const;
-const CLES_DELIMITATIONS = ["borne", "en_cours", "non_borne"] as const;
-const CLES_PERMIS_STATUTS = ["obtenu", "instruction", "non_depose", "non_applicable"] as const;
-const VALEUR_VIDE = "__vide__";
 
 const FILTRES_STATUT_DOSSIER: readonly FiltreStatutDossierEtude[] = [
   "TOUS",
@@ -132,8 +116,7 @@ function extraireMessageErreurEtude(e: unknown, repli: string): string {
 /**
  * Espace Études & Visas d'un projet (source de vérité unique : découpage + circuit de visas) :
  * 1. Tâches d'études du découpage réel (`Element.nature = "ETUDE"`) avec statut de leur dossier.
- * 2. Foncier & autorisations (emprise, permis de construire et purge des droits).
- * 3. Circuit de visas techniques (BET → Normalisation → MOE) branché sur l'API réelle.
+ * 2. Circuit de visas techniques (BET → Normalisation → MOE) branché sur l'API réelle.
  */
 export function EspaceEtudesProjet({
   projet,
@@ -213,8 +196,6 @@ export function EspaceEtudesProjet({
           setFormulaireDossierOuvert(true);
         }}
       />
-
-      <SectionFoncierEtAutorisations key={projet.id} projet={projet} />
 
       <SectionCircuitVisas
         key={`visas-${projet.id}`}
@@ -543,221 +524,7 @@ function SectionTachesEtudes({
 }
 
 /* ------------------------------------------------------------------ *
- * 2. Foncier & autorisations uniquement (emprise, permis, purge).
- *    Le tableau libre « Études préalables » est retiré (source de vérité unique = découpage + visas).
- * ------------------------------------------------------------------ */
-
-function SectionFoncierEtAutorisations({ projet }: { projet: Projet }) {
-  const tFoncier = useTranslations("etudes.foncier");
-  const t = useTranslations("ficheProjet.configuration");
-  const titreSection = tFoncier("titre");
-  const descriptionSection = tFoncier("description");
-  const libelleEnregistrer = tFoncier("enregistrer");
-  const client = useQueryClient();
-  const { peutSurProjet, voitMontants } = useDroits();
-  const peutModifier =
-    peutSurProjet("projets.ecrire", projet) && projetModifiable(projet);
-
-  const infos = projet.informationsComplementaires;
-  const [disponibilite, setDisponibilite] = useState(infos.disponibilite ?? "");
-  const [delimitation, setDelimitation] = useState(infos.delimitation ?? "");
-  const [titreFoncier, setTitreFoncier] = useState(infos.titre_foncier ?? "");
-  const [permisStatut, setPermisStatut] = useState(infos.permis_statut ?? "");
-  const [permisNum, setPermisNum] = useState(infos.permis_num ?? "");
-  const [purgeTotal, setPurgeTotal] = useState(infos.purge_total ?? "");
-  const [purgeEngage, setPurgeEngage] = useState(infos.purge_engage ?? "");
-  const [purgePaye, setPurgePaye] = useState(infos.purge_paye ?? "");
-  const [erreur, setErreur] = useState<string | null>(null);
-
-  const sauvegarde = useMutation({
-    mutationFn: () =>
-      modifierProjet(projet.id, {
-        informationsComplementaires: {
-          ...projet.informationsComplementaires,
-          disponibilite,
-          delimitation,
-          titre_foncier: titreFoncier.trim(),
-          permis_statut: permisStatut,
-          permis_num: permisNum.trim(),
-          ...(voitMontants
-            ? {
-                purge_total: purgeTotal,
-                purge_engage: purgeEngage,
-                purge_paye: purgePaye,
-              }
-            : {}),
-        },
-      }),
-    onSuccess: async () => {
-      toast.success(tFoncier("enregistre"));
-      setErreur(null);
-      await client.invalidateQueries({ queryKey: cleProjet(projet.id) });
-    },
-    onError: (e) => {
-      const msg = e instanceof ErreurApi && e.message ? e.message : tFoncier("erreurEnregistrement");
-      setErreur(msg);
-      toast.error(msg);
-    },
-  });
-
-  return (
-    <section className="flex flex-col gap-4 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="m-0 text-base font-semibold text-neutral-900">{titreSection}</h2>
-        <p className="m-0 text-sm text-neutral-600">{descriptionSection}</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("champs.disponibilite")}</Label>
-          <Select
-            value={disponibilite || VALEUR_VIDE}
-            disabled={!peutModifier}
-            onValueChange={(v) => setDisponibilite(v === VALEUR_VIDE ? "" : v)}
-          >
-            <SelectTrigger size="champ" largeur="pleine" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
-              {CLES_DISPONIBILITES.map((cle) => (
-                <SelectItem key={cle} value={cle}>
-                  {t(`options.disponibilites.${cle}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("champs.delimitation")}</Label>
-          <Select
-            value={delimitation || VALEUR_VIDE}
-            disabled={!peutModifier}
-            onValueChange={(v) => setDelimitation(v === VALEUR_VIDE ? "" : v)}
-          >
-            <SelectTrigger size="champ" largeur="pleine" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
-              {CLES_DELIMITATIONS.map((cle) => (
-                <SelectItem key={cle} value={cle}>
-                  {t(`options.delimitations.${cle}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("champs.titreFoncier")}</Label>
-          <Input
-            value={titreFoncier}
-            disabled={!peutModifier}
-            placeholder={t("champs.titreFoncierPlaceholder")}
-            onChange={(e) => setTitreFoncier(e.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("champs.permisStatut")}</Label>
-          <Select
-            value={permisStatut || VALEUR_VIDE}
-            disabled={!peutModifier}
-            onValueChange={(v) => setPermisStatut(v === VALEUR_VIDE ? "" : v)}
-          >
-            <SelectTrigger size="champ" largeur="pleine" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
-              {CLES_PERMIS_STATUTS.map((cle) => (
-                <SelectItem key={cle} value={cle}>
-                  {t(`options.permisStatuts.${cle}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("champs.permisNum")}</Label>
-          <Input
-            value={permisNum}
-            disabled={!peutModifier}
-            placeholder={t("champs.permisNumPlaceholder")}
-            onChange={(e) => setPermisNum(e.target.value)}
-          />
-        </div>
-
-        {voitMontants && (
-          <>
-            <div className="flex flex-col gap-1.5">
-              <Label>{t("champs.purgeTotal")}</Label>
-              <Input
-                inputMode="numeric"
-                value={purgeTotal}
-                disabled={!peutModifier}
-                placeholder={t("champs.purgeTotalPlaceholder")}
-                className="tabular-nums"
-                onChange={(e) => setPurgeTotal(formaterSaisieMontant(e.target.value))}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>{t("champs.purgeEngage")}</Label>
-              <Input
-                inputMode="numeric"
-                value={purgeEngage}
-                disabled={!peutModifier}
-                placeholder={t("champs.purgeEngagePlaceholder")}
-                className="tabular-nums"
-                onChange={(e) => setPurgeEngage(formaterSaisieMontant(e.target.value))}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>{t("champs.purgePaye")}</Label>
-              <Input
-                inputMode="numeric"
-                value={purgePaye}
-                disabled={!peutModifier}
-                placeholder={t("champs.purgePayePlaceholder")}
-                className="tabular-nums"
-                onChange={(e) => setPurgePaye(formaterSaisieMontant(e.target.value))}
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      {erreur && (
-        <Alert variant="erreur">
-          <CircleAlert className="size-4" aria-hidden="true" />
-          <AlertDescription>{erreur}</AlertDescription>
-        </Alert>
-      )}
-
-      {peutModifier && (
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            disabled={sauvegarde.isPending}
-            onClick={() => sauvegarde.mutate()}
-          >
-            {sauvegarde.isPending && (
-              <LoaderCircle className="animate-spin" aria-hidden="true" />
-            )}
-            {libelleEnregistrer}
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * 3. Circuit de Visas Techniques (`BET → Normalisation → MOE`, API réelle).
+ * 2. Circuit de Visas Techniques (`BET → Normalisation → MOE`, API réelle).
  * ------------------------------------------------------------------ */
 
 function SectionCircuitVisas({

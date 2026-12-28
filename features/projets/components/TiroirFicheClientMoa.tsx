@@ -60,9 +60,13 @@ import type { ErreurApi } from "@/lib/api";
 import { formaterSaisieMontant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type OngletMoa = "s1" | "s2" | "s4" | "s7" | "s8";
+type OngletMoa = "s1" | "s2" | "s4" | "s5" | "s7" | "s8";
 
-const ONGLETS_MOA: readonly OngletMoa[] = ["s1", "s2", "s4", "s7", "s8"];
+const ONGLETS_MOA: readonly OngletMoa[] = ["s1", "s2", "s4", "s5", "s7", "s8"];
+
+const CLES_DISPONIBILITES = ["disponible", "partielle", "en_acquisition", "litige"] as const;
+const CLES_DELIMITATIONS = ["borne", "en_cours", "non_borne"] as const;
+const CLES_PERMIS_STATUTS = ["obtenu", "instruction", "non_depose", "non_applicable"] as const;
 
 const CLES_SECTEURS = [
   "batiment",
@@ -470,11 +474,12 @@ function ContenuTiroirMoa({
         .map((l) => l.trim())
         .filter(Boolean);
 
-      // Préserve strictement les sections foncier/autorisations/études et lots réels.
       const baseInfos = projet.informationsComplementaires ?? {};
       const infosComposees: InformationsComplementairesProjet = {
         ...baseInfos,
         ...etat.infos,
+        titre_foncier: (etat.infos.titre_foncier ?? "").trim(),
+        permis_num: (etat.infos.permis_num ?? "").trim(),
         phase: etat.infos.phase || projet.phaseActuelle || "",
         contact: contactMoaDynamique || baseInfos.contact,
         objectifs,
@@ -1304,6 +1309,126 @@ function ContenuTiroirMoa({
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {onglet === "s5" && (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+            <ChampSelect
+              id="moa-disponibilite"
+              label={t("champs.disponibilite")}
+              valeur={etat.infos.disponibilite ?? ""}
+              placeholder={t("selectionner")}
+              disabled={!peutModifier || enCours}
+              options={CLES_DISPONIBILITES.map((cle) => ({
+                cle,
+                libelle: t(`options.disponibilites.${cle}`),
+              }))}
+              onChange={(val) => majInfo("disponibilite", val)}
+            />
+
+            <ChampSelect
+              id="moa-delimitation"
+              label={t("champs.delimitation")}
+              valeur={etat.infos.delimitation ?? ""}
+              placeholder={t("selectionner")}
+              disabled={!peutModifier || enCours}
+              options={CLES_DELIMITATIONS.map((cle) => ({
+                cle,
+                libelle: t(`options.delimitations.${cle}`),
+              }))}
+              onChange={(val) => majInfo("delimitation", val)}
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="moa-titre-foncier" className="text-xs font-semibold text-neutral-700">
+                {t("champs.titreFoncier")}
+              </Label>
+              <Input
+                id="moa-titre-foncier"
+                value={etat.infos.titre_foncier ?? ""}
+                placeholder={t("champs.titreFoncierPlaceholder")}
+                onChange={(e) => majInfo("titre_foncier", e.target.value)}
+                disabled={!peutModifier || enCours}
+              />
+            </div>
+
+            <ChampSelect
+              id="moa-permis-statut"
+              label={t("champs.permisStatut")}
+              valeur={etat.infos.permis_statut ?? ""}
+              placeholder={t("selectionner")}
+              disabled={!peutModifier || enCours}
+              options={CLES_PERMIS_STATUTS.map((cle) => ({
+                cle,
+                libelle: t(`options.permisStatuts.${cle}`),
+              }))}
+              onChange={(val) => majInfo("permis_statut", val)}
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="moa-permis-num" className="text-xs font-semibold text-neutral-700">
+                {t("champs.permisNum")}
+              </Label>
+              <Input
+                id="moa-permis-num"
+                value={etat.infos.permis_num ?? ""}
+                placeholder={t("champs.permisNumPlaceholder")}
+                onChange={(e) => majInfo("permis_num", e.target.value)}
+                disabled={!peutModifier || enCours}
+              />
+            </div>
+
+            {voitMontants && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="moa-purge-total" className="text-xs font-semibold text-neutral-700">
+                    {t("champs.purgeTotal")}
+                  </Label>
+                  <Input
+                    id="moa-purge-total"
+                    inputMode="numeric"
+                    value={etat.infos.purge_total ?? ""}
+                    placeholder={t("champs.purgeTotalPlaceholder")}
+                    className="tabular-nums"
+                    onChange={(e) => majInfo("purge_total", formaterSaisieMontant(e.target.value))}
+                    disabled={!peutModifier || enCours}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="moa-purge-engage" className="text-xs font-semibold text-neutral-700">
+                    {t("champs.purgeEngage")}
+                  </Label>
+                  <Input
+                    id="moa-purge-engage"
+                    inputMode="numeric"
+                    value={etat.infos.purge_engage ?? ""}
+                    placeholder={t("champs.purgeEngagePlaceholder")}
+                    className="tabular-nums"
+                    onChange={(e) => majInfo("purge_engage", formaterSaisieMontant(e.target.value))}
+                    disabled={!peutModifier || enCours}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="moa-purge-paye" className="text-xs font-semibold text-neutral-700">
+                    {t("champs.purgePaye")}
+                  </Label>
+                  <Input
+                    id="moa-purge-paye"
+                    inputMode="numeric"
+                    value={etat.infos.purge_paye ?? ""}
+                    placeholder={t("champs.purgePayePlaceholder")}
+                    className="tabular-nums"
+                    onChange={(e) => majInfo("purge_paye", formaterSaisieMontant(e.target.value))}
+                    disabled={!peutModifier || enCours}
+                  />
+                </div>
+              </>
             )}
           </div>
         </div>
