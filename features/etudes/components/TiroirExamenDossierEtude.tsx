@@ -5,6 +5,8 @@ import {
   Ban,
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   Clock,
   ExternalLink,
@@ -37,13 +39,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -83,9 +78,29 @@ import {
   type CibleApercuEtude,
 } from "./VisionneuseFichierEtude";
 
-const VALEUR_VIDE = "__vide__";
 const EXTENSIONS_LIVRABLE = [".pdf", ".dwg"] as const;
 const EXTENSIONS_JUSTIFICATIF = [".pdf", ".dwg", ".jpg", ".jpeg", ".png", ".webp"] as const;
+
+const CARTES_VERDICT_VISA = [
+  {
+    code: "VSO" as const,
+    icone: CheckCircle2,
+    classeActif: "border-succes bg-succes-fond",
+    classeIcone: "text-succes",
+  },
+  {
+    code: "VAO" as const,
+    icone: CircleAlert,
+    classeActif: "border-avertissement bg-avertissement-fond",
+    classeIcone: "text-avertissement",
+  },
+  {
+    code: "REFUSE" as const,
+    icone: XCircle,
+    classeActif: "border-erreur bg-erreur-fond",
+    classeIcone: "text-erreur",
+  },
+] as const;
 
 function Ast() {
   return (
@@ -196,17 +211,24 @@ export function TiroirExamenDossierEtude({
   const [estLeveeTiers, setEstLeveeTiers] = useState(false);
   const [auteurNomLeveeTiers, setAuteurNomLeveeTiers] = useState("");
 
-  // Formulaire nouvelle révision
+  // Formulaire nouvelle révision (ouvert d'emblée uniquement quand le dossier est à reprendre)
+  const [revisionOuverte, setRevisionOuverte] = useState(dossier.statut === "A_REPRENDRE");
   const [fichiersRevision, setFichiersRevision] = useState<File[]>([]);
   const [noteRevision, setNoteRevision] = useState("");
 
   // Formulaire dérogation & révocation
+  const [derogationFormOuvert, setDerogationFormOuvert] = useState(false);
   const [motifDerogation, setMotifDerogation] = useState("");
   const [fichiersAccordMoa, setFichiersAccordMoa] = useState<File[]>([]);
   const [revocationId, setRevocationId] = useState<string | null>(null);
   const [motifRevocation, setMotifRevocation] = useState("");
 
-  const [erreur, setErreur] = useState<string | null>(null);
+  // Erreurs affichées au pied de chaque bloc d'action concerné
+  const [erreurVisa, setErreurVisa] = useState<string | null>(null);
+  const [erreurLevee, setErreurLevee] = useState<string | null>(null);
+  const [erreurRevision, setErreurRevision] = useState<string | null>(null);
+  const [erreurDerogation, setErreurDerogation] = useState<string | null>(null);
+  const [erreurRevocation, setErreurRevocation] = useState<string | null>(null);
 
   const peutEnregistrerVisaTiers = peutSurProjet(
     PERMISSIONS.ETUDES_ENREGISTRER_VISA_TIERS,
@@ -267,6 +289,7 @@ export function TiroirExamenDossierEtude({
 
   const mutationVisa = useMutation({
     mutationFn: () => {
+      setErreurVisa(null);
       if (!etapeVisaActive || !avis) throw new Error(t("examen.verdictRequis"));
       if ((avis === "VAO" || avis === "REFUSE") && !commentaireVisa.trim()) {
         throw new Error(t("examen.observationRequise"));
@@ -293,7 +316,7 @@ export function TiroirExamenDossierEtude({
       setFichiersJustifVisa([]);
       setEstVisaTiers(false);
       setAuteurNomTiers("");
-      setErreur(null);
+      setErreurVisa(null);
       toast.success(
         t("examen.visaEnregistre", {
           etape: etapeVisaActive ? t(`etapes.${etapeVisaActive}`) : "",
@@ -301,11 +324,12 @@ export function TiroirExamenDossierEtude({
       );
       await onMaj();
     },
-    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+    onError: (e) => setErreurVisa(extraireMessageErreur(e, t("erreurs.generique"))),
   });
 
   const mutationLevee = useMutation({
     mutationFn: () => {
+      setErreurLevee(null);
       if (!commentaireLevee.trim()) {
         throw new Error(t("leveeReserves.commentaireRequis"));
       }
@@ -328,15 +352,16 @@ export function TiroirExamenDossierEtude({
       setFichiersJustifLevee([]);
       setEstLeveeTiers(false);
       setAuteurNomLeveeTiers("");
-      setErreur(null);
+      setErreurLevee(null);
       toast.success(t("leveeReserves.succes"));
       await onMaj();
     },
-    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+    onError: (e) => setErreurLevee(extraireMessageErreur(e, t("erreurs.generique"))),
   });
 
   const mutationRevision = useMutation({
     mutationFn: () => {
+      setErreurRevision(null);
       if (fichiersRevision.length === 0) throw new Error(t("erreurs.fichierRequis"));
       return deposerVersionEtude(projet.id, dossier.id, {
         fichiers: fichiersRevision,
@@ -346,7 +371,8 @@ export function TiroirExamenDossierEtude({
     onSuccess: async (maj) => {
       setFichiersRevision([]);
       setNoteRevision("");
-      setErreur(null);
+      setRevisionOuverte(false);
+      setErreurRevision(null);
       toast.success(
         t("examen.revisionAjoutee", {
           indice: `v${maj.versionCourante?.numero ?? 1}`,
@@ -354,11 +380,12 @@ export function TiroirExamenDossierEtude({
       );
       await onMaj();
     },
-    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+    onError: (e) => setErreurRevision(extraireMessageErreur(e, t("erreurs.generique"))),
   });
 
   const mutationDerogation = useMutation({
     mutationFn: () => {
+      setErreurDerogation(null);
       if (motifDerogation.trim().length < LONGUEUR_MIN_MOTIF_DEROGATION) {
         throw new Error(t("derogation.motifCourt"));
       }
@@ -373,15 +400,17 @@ export function TiroirExamenDossierEtude({
     onSuccess: async () => {
       setMotifDerogation("");
       setFichiersAccordMoa([]);
-      setErreur(null);
+      setDerogationFormOuvert(false);
+      setErreurDerogation(null);
       toast.success(t("derogation.succes"));
       await onMaj();
     },
-    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+    onError: (e) => setErreurDerogation(extraireMessageErreur(e, t("erreurs.generique"))),
   });
 
   const mutationRevocation = useMutation({
     mutationFn: (derogationId: string) => {
+      setErreurRevocation(null);
       if (motifRevocation.trim().length < LONGUEUR_MIN_MOTIF_REVOCATION) {
         throw new Error(t("derogation.motifRevocationCourt"));
       }
@@ -390,14 +419,16 @@ export function TiroirExamenDossierEtude({
     onSuccess: async () => {
       setRevocationId(null);
       setMotifRevocation("");
-      setErreur(null);
+      setErreurRevocation(null);
       toast.success(t("derogation.revoqueeSucces"));
       await onMaj();
     },
-    onError: (e) => setErreur(extraireMessageErreur(e, t("erreurs.generique"))),
+    onError: (e) => setErreurRevocation(extraireMessageErreur(e, t("erreurs.generique"))),
   });
 
   const suivi = dossier.suiviDelai;
+  const cfgStatutDossier = iconeStatutDossier(dossier.statut);
+  const IconeStatutDossier = cfgStatutDossier.icone;
 
   return (
     <>
@@ -407,7 +438,11 @@ export function TiroirExamenDossierEtude({
         taille="xl"
         afficherValidation={false}
         afficherMentionObligatoire={
-          peutViserEtape || peutLeverReserves || peutDeposerRevision || peutAccorderDerogation
+          peutViserEtape ||
+          peutLeverReserves ||
+          (peutDeposerRevision && revisionOuverte) ||
+          (peutAccorderDerogation && derogationFormOuvert) ||
+          revocationId !== null
         }
         libelleAnnuler={tGenerique("fermer")}
         titre={t("examen.titre", { code: dossier.reference })}
@@ -416,7 +451,10 @@ export function TiroirExamenDossierEtude({
         {/* Bandeau de synthèse & bouton Modifier */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variante={varianteStatutDossier(dossier.statut)}>
+            <Badge
+              variante={varianteStatutDossier(dossier.statut)}
+              icone={<IconeStatutDossier aria-hidden="true" />}
+            >
               {t(`statuts.${dossier.statut}`)}
             </Badge>
             {dossier.versionCourante && (
@@ -452,7 +490,7 @@ export function TiroirExamenDossierEtude({
 
         {/* Pièces principales consultables (version courante / plans BPE fusionnés si identiques, justificatifs MOA) */}
         <div className="flex flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/70 p-3.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+          <span className="text-sm font-semibold text-neutral-900">
             {t("fichiers.sectionTitre")}
           </span>
 
@@ -655,12 +693,12 @@ export function TiroirExamenDossierEtude({
           )}
         </div>
 
-        {/* Portée du verrou marché public & tâches travaux effectivement bloquées */}
-        {estPublic && (
+        {/* Portée du verrou marché public & tâches travaux effectivement bloquées (masqué si étude fournie MOA) */}
+        {estPublic && !dossier.fournieParMoa && (
           <div className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
-                <Lock className="size-3.5 text-neutral-600" aria-hidden="true" />
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+                <Lock className="size-4 text-neutral-600" aria-hidden="true" />
                 {t("verrou.titreSection")}
               </span>
               <Badge variante="neutre">{t(`portees.${dossier.porteeVerrou}`)}</Badge>
@@ -749,13 +787,6 @@ export function TiroirExamenDossierEtude({
               );
             })}
           </div>
-        )}
-
-        {erreur && (
-          <Alert variant="erreur">
-            <CircleAlert className="size-4" aria-hidden="true" />
-            <AlertDescription>{erreur}</AlertDescription>
-          </Alert>
         )}
 
         {/* Bloc VAO — Réserves à lever (bloquant jusqu'à v+1 ou confirmation explicite) */}
@@ -852,6 +883,13 @@ export function TiroirExamenDossierEtude({
                   />
                 </div>
 
+                {erreurLevee && (
+                  <Alert variant="erreur">
+                    <CircleAlert className="size-4" aria-hidden="true" />
+                    <AlertDescription>{erreurLevee}</AlertDescription>
+                  </Alert>
+                )}
+
                 <div className="flex justify-end">
                   <Button
                     type="button"
@@ -872,44 +910,71 @@ export function TiroirExamenDossierEtude({
 
         {/* Formulaire de visa de l'étape active */}
         {peutViserEtape && etapeVisaActive && (
-          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50 p-3.5">
+          <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/70 p-3.5">
             <span className="text-sm font-semibold text-neutral-900">
               {t(`etapes.${etapeVisaActive}`)}
             </span>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label>
-                  {t("examen.verdict")}
-                  <Ast />
-                </Label>
-                <Select
-                  value={avis || VALEUR_VIDE}
-                  onValueChange={(v) =>
-                    setAvis(v === VALEUR_VIDE ? "" : (v as AvisVisaDecision))
-                  }
-                >
-                  <SelectTrigger size="champ" largeur="pleine" className="w-full bg-neutral-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={VALEUR_VIDE}>{ABSENT}</SelectItem>
-                    <SelectItem value="VSO">{t("verdicts.VSO")}</SelectItem>
-                    <SelectItem value="VAO">{t("verdicts.VAO")}</SelectItem>
-                    <SelectItem value="REFUSE">{t("verdicts.REFUSE")}</SelectItem>
-                  </SelectContent>
-                </Select>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                {t("examen.verdict")}
+                <Ast />
+              </Label>
+              <div
+                role="radiogroup"
+                aria-label={t("examen.verdict")}
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              >
+                {CARTES_VERDICT_VISA.map(({ code, icone: IconeVerdict, classeActif, classeIcone }) => {
+                  const actif = avis === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      role="radio"
+                      aria-checked={actif}
+                      onClick={() => {
+                        setAvis(code);
+                        setErreurVisa(null);
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2 rounded-cadre border border-solid p-2.5 text-left transition-colors",
+                        actif
+                          ? classeActif
+                          : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+                      )}
+                    >
+                      <IconeVerdict
+                        className={cn(
+                          "mt-0.5 size-4 shrink-0",
+                          actif ? classeIcone : "text-neutral-400",
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-sm font-semibold text-neutral-900">
+                          {t(`verdictsCourts.${code}`)}
+                        </span>
+                        <span className="text-xs text-neutral-600">
+                          {t(`verdictsDescriptions.${code}`)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>
-                  {t("examen.dateDecision")}
-                  <Ast />
-                </Label>
-                <SelecteurDate
-                  valeur={dateDecision}
-                  onChange={setDateDecision}
-                  disabled={mutationVisa.isPending}
-                />
-              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 sm:max-w-xs">
+              <Label>
+                {t("examen.dateDecision")}
+                <Ast />
+              </Label>
+              <SelecteurDate
+                valeur={dateDecision}
+                onChange={setDateDecision}
+                disabled={mutationVisa.isPending}
+              />
             </div>
 
             {avis === "VAO" && (
@@ -975,6 +1040,13 @@ export function TiroirExamenDossierEtude({
               />
             </div>
 
+            {erreurVisa && (
+              <Alert variant="erreur">
+                <CircleAlert className="size-4" aria-hidden="true" />
+                <AlertDescription>{erreurVisa}</AlertDescription>
+              </Alert>
+            )}
+
             <div className="flex justify-end">
               <Button
                 type="button"
@@ -991,59 +1063,98 @@ export function TiroirExamenDossierEtude({
           </div>
         )}
 
-        {/* Nouvelle révision */}
+        {/* Nouvelle révision (dépliée d'emblée si À reprendre, repliable sinon) */}
         {peutDeposerRevision && (
           <>
             <Separator />
             <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
-              <span className="text-sm font-semibold text-neutral-900">
-                {t("examen.depotRevisionTitre", {
-                  indice: `v${(dossier.versionCourante?.numero ?? 0) + 1}`,
-                })}
-              </span>
-              <p className="m-0 text-xs text-neutral-600">
-                {dossier.statut === "VALIDEE_BPE"
-                  ? t("examen.avertissementResetPostBpe")
-                  : t("examen.avertissementResetVisas")}
-              </p>
-              <div className="flex flex-col gap-1.5">
-                <Label>
-                  {t("examen.fichier")}
-                  <Ast />
-                </Label>
-                <ZoneDepotFichiers
-                  fichiers={fichiersRevision}
-                  onChange={setFichiersRevision}
-                  multiple
-                  maximum={MAX_FICHIERS_ETUDE}
-                  accept=".pdf,.dwg"
-                  refuser={refuserLivrable}
-                  consigne={t("fichiers.consigneLivrable")}
-                  disabled={mutationRevision.isPending}
-                />
-              </div>
-              <Textarea
-                rows={2}
-                value={noteRevision}
-                placeholder={t("examen.commentaire")}
-                onChange={(e) => setNoteRevision(e.target.value)}
-              />
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
+                  <Upload className="size-4 text-neutral-600" aria-hidden="true" />
+                  {t("examen.depotRevisionTitre", {
+                    indice: `v${(dossier.versionCourante?.numero ?? 0) + 1}`,
+                  })}
+                </span>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
-                  disabled={mutationRevision.isPending}
-                  onClick={() => mutationRevision.mutate()}
+                  size="sm"
+                  onClick={() => {
+                    setRevisionOuverte((o) => !o);
+                    setErreurRevision(null);
+                  }}
                 >
-                  {mutationRevision.isPending ? (
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  {revisionOuverte ? (
+                    <>
+                      <ChevronUp className="size-3.5" aria-hidden="true" />
+                      {t("examen.replierFormulaire")}
+                    </>
                   ) : (
-                    <Upload className="size-4" aria-hidden="true" />
+                    <>
+                      <ChevronDown className="size-3.5" aria-hidden="true" />
+                      {t("examen.deplierRevision")}
+                    </>
                   )}
-                  {t("examen.validerRevision")}
                 </Button>
               </div>
+
+              {revisionOuverte && (
+                <>
+                  <p className="m-0 text-xs text-neutral-600">
+                    {dossier.statut === "VALIDEE_BPE"
+                      ? t("examen.avertissementResetPostBpe")
+                      : t("examen.avertissementResetVisas")}
+                  </p>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>
+                      {t("examen.fichier")}
+                      <Ast />
+                    </Label>
+                    <ZoneDepotFichiers
+                      fichiers={fichiersRevision}
+                      onChange={setFichiersRevision}
+                      multiple
+                      maximum={MAX_FICHIERS_ETUDE}
+                      accept=".pdf,.dwg"
+                      refuser={refuserLivrable}
+                      consigne={t("fichiers.consigneLivrable")}
+                      disabled={mutationRevision.isPending}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="etude-note-revision">{t("examen.commentaire")}</Label>
+                    <Textarea
+                      id="etude-note-revision"
+                      rows={2}
+                      value={noteRevision}
+                      placeholder={t("examen.commentairePlaceholder")}
+                      onChange={(e) => setNoteRevision(e.target.value)}
+                    />
+                  </div>
+                  {erreurRevision && (
+                    <Alert variant="erreur">
+                      <CircleAlert className="size-4" aria-hidden="true" />
+                      <AlertDescription>{erreurRevision}</AlertDescription>
+                    </Alert>
+                  )}
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={dossier.statut === "A_REPRENDRE" ? "default" : "outline"}
+                      disabled={mutationRevision.isPending}
+                      onClick={() => mutationRevision.mutate()}
+                    >
+                      {mutationRevision.isPending ? (
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Upload className="size-4" aria-hidden="true" />
+                      )}
+                      {t("examen.validerRevision")}
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}
@@ -1053,11 +1164,36 @@ export function TiroirExamenDossierEtude({
           <>
             <Separator />
             <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 p-3.5">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="size-4 text-avertissement" aria-hidden="true" />
-                <span className="text-sm font-semibold text-neutral-900">
-                  {t("derogation.titre")}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="size-4 text-avertissement" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-neutral-900">
+                    {t("derogation.titre")}
+                  </span>
+                </div>
+                {peutAccorderDerogation && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDerogationFormOuvert((o) => !o);
+                      setErreurDerogation(null);
+                    }}
+                  >
+                    {derogationFormOuvert ? (
+                      <>
+                        <ChevronUp className="size-3.5" aria-hidden="true" />
+                        {t("examen.replierFormulaire")}
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="size-3.5" aria-hidden="true" />
+                        {t("derogation.ouvrirFormulaire")}
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
               {dossier.derogations.map((der) => (
                 <div
@@ -1126,7 +1262,7 @@ export function TiroirExamenDossierEtude({
                           onClick={() => {
                             setRevocationId(der.id);
                             setMotifRevocation("");
-                            setErreur(null);
+                            setErreurRevocation(null);
                           }}
                         >
                           <Ban className="size-3.5" aria-hidden="true" />
@@ -1147,12 +1283,21 @@ export function TiroirExamenDossierEtude({
                         placeholder={t("derogation.motifRevocationPlaceholder")}
                         onChange={(e) => setMotifRevocation(e.target.value)}
                       />
+                      {erreurRevocation && (
+                        <Alert variant="erreur">
+                          <CircleAlert className="size-4" aria-hidden="true" />
+                          <AlertDescription>{erreurRevocation}</AlertDescription>
+                        </Alert>
+                      )}
                       <div className="flex justify-end gap-2">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => setRevocationId(null)}
+                          onClick={() => {
+                            setRevocationId(null);
+                            setErreurRevocation(null);
+                          }}
                         >
                           {tGenerique("annuler")}
                         </Button>
@@ -1173,7 +1318,7 @@ export function TiroirExamenDossierEtude({
                   )}
                 </div>
               ))}
-              {peutAccorderDerogation && (
+              {peutAccorderDerogation && derogationFormOuvert && (
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-col gap-1.5">
                     <Label>
@@ -1203,6 +1348,12 @@ export function TiroirExamenDossierEtude({
                       disabled={mutationDerogation.isPending}
                     />
                   </div>
+                  {erreurDerogation && (
+                    <Alert variant="erreur">
+                      <CircleAlert className="size-4" aria-hidden="true" />
+                      <AlertDescription>{erreurDerogation}</AlertDescription>
+                    </Alert>
+                  )}
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -1226,7 +1377,7 @@ export function TiroirExamenDossierEtude({
         {/* Historique des visas & levées de réserves */}
         {dossier.visas.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-neutral-700">
+            <span className="text-sm font-semibold text-neutral-900">
               {t("examen.historiqueVisas")}
             </span>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -1299,7 +1450,7 @@ export function TiroirExamenDossierEtude({
           if (groupesVersions.length <= 1) return null;
           return (
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-neutral-700">
+              <span className="text-sm font-semibold text-neutral-900">
                 {t("examen.historiqueRevisions")}
               </span>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">

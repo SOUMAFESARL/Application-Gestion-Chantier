@@ -9181,6 +9181,11 @@
         "REFUSE": "Refusé",
         "LEVEE_RESERVES": "Levée"
       },
+      "verdictsDescriptions": {
+        "VSO": "Validé sans observation",
+        "VAO": "Avec réserves bloquantes",
+        "REFUSE": "À corriger et redéposer"
+      },
       "portees": {
         "GLOBAL": "Global chantier",
         "GLOBALE": "Tout le chantier",
@@ -9297,7 +9302,10 @@
         "avertissementResetPostBpe": "Attention : ce dossier était validé BPE. Déposer une nouvelle version désépinglera le plan BPE, relancera le circuit de visas et rouvrira les tâches d’études liées.",
         "fichier": "Nouveaux fichiers (.pdf ou .dwg)",
         "commentaire": "Motif de la révision",
+        "commentairePlaceholder": "Précisez les corrections apportées dans cette nouvelle version…",
         "validerRevision": "Publier la version",
+        "deplierRevision": "Déposer une version",
+        "replierFormulaire": "Masquer",
         "revisionAjoutee": "Version « {indice} » publiée : le circuit repart au contrôle de normalisation.",
         "etapeSelectionnee": "Étape visée",
         "verdict": "Décision du visa",
@@ -9331,6 +9339,7 @@
         "accordMoa": "Accords écrits du maître d’ouvrage",
         "accordMoaCourt": "Accord MOA",
         "action": "Accorder la dérogation",
+        "ouvrirFormulaire": "Nouvelle dérogation",
         "motifCourt": "Le motif doit contenir au moins 30 caractères.",
         "accordRequis": "Joignez l’accord écrit du maître d’ouvrage.",
         "succes": "Dérogation Direction enregistrée avec trace d’audit.",
