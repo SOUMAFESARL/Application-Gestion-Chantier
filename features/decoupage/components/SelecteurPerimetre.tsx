@@ -1,20 +1,29 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { EtatChargement, EtatErreur } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { afficherRechercheListe } from "@/components/ui/champ-variantes";
+import { afficherRechercheListe, classesSelection } from "@/components/ui/champ-variantes";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useMesureDebordement } from "@/components/ui/infobulle-debordement";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import { lireArbre } from "../adaptateur";
 import { cleArbre } from "../cles";
-import { aplatirCases, filtrerCasesActives, filtrerCasesParNature } from "../regles";
+import { aplatirCases, filtrerCasesActives, filtrerCasesParNature, trouverCase } from "../regles";
 import type { CaseArbre, NatureElement } from "../types";
 
 interface LigneArbreSelection {
@@ -375,4 +384,287 @@ export function SelecteurPerimetre({
 
 function occupeDirect(id: string, occupations: Record<string, string>): boolean {
   return Object.prototype.hasOwnProperty.call(occupations, id);
+}
+
+/**
+ * Conserve la hiérarchie des nœuds éligibles à la courbe en S :
+ * racines actives (même feuilles) et nœuds parents actifs des niveaux inférieurs.
+ */
+function filtrerArbreCourbe(cases: readonly CaseArbre[], profondeur = 0): CaseArbre[] {
+  const resultat: CaseArbre[] = [];
+  for (const une of cases) {
+    if (!une.estActif) continue;
+    const enfantsEligibles = filtrerArbreCourbe(une.enfants, profondeur + 1);
+    const eligible = une.acces === "COMPLET" && (profondeur === 0 || !une.estFeuille);
+    if (eligible || enfantsEligibles.length > 0) {
+      resultat.push({ ...une, enfants: enfantsEligibles });
+    }
+  }
+  return resultat;
+}
+
+/**
+ * Sélecteur déroulant hiérarchique en arbre à choix unique (modèle `SelecteurPerimetre`
+ * utilisé dans Études & Visas, replié derrière un bouton compact pour la Courbe en S) :
+ * - première entrée « Projet entier » ;
+ * - arbre des lots et sous-lots avec indentation, plier/déplier par branche, Tout déplier / Tout replier ;
+ * - barre de recherche automatique au-delà du seuil unique (`> 7`).
+ */
+export function SelecteurArbreCourbe({
+  cases,
+  valeur,
+  onChange,
+  libelleTout,
+  ariaLabel,
+  desactive = false,
+}: {
+  cases: readonly CaseArbre[];
+  valeur: string | null;
+  onChange: (id: string | null) => void;
+  libelleTout: string;
+  ariaLabel: string;
+  desactive?: boolean;
+}) {
+  const t = useTranslations("decoupage.perimetre");
+  const [ouvert, setOuvert] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const [replies, setReplies] = useState<Set<string>>(() => new Set());
+
+  const arbreCourbe = useMemo(() => filtrerArbreCourbe(cases), [cases]);
+  const toutesCases = useMemo(() => aplatirCases(arbreCourbe), [arbreCourbe]);
+  const parentsIds = useMemo(() => collecterParentsIds(arbreCourbe), [arbreCourbe]);
+
+  const rechercheVisible = afficherRechercheListe(toutesCases.length + 1);
+  const filtre = rechercheVisible ? recherche.trim().toLowerCase() : "";
+
+  const arbreAffiche = useMemo(
+    () => (filtre ? filtrerArbreParTexte(arbreCourbe, filtre) : arbreCourbe),
+    [arbreCourbe, filtre],
+  );
+  const lignesVisibles = useMemo(
+    () => aplatirArbreVisible(arbreAffiche, replies, Boolean(filtre)),
+    [arbreAffiche, replies, filtre],
+  );
+  const toutCorrespond = !filtre || libelleTout.toLowerCase().includes(filtre);
+
+  const caseSelectionnee = useMemo(
+    () => (valeur ? trouverCase(arbreCourbe, valeur) : null),
+    [arbreCourbe, valeur],
+  );
+  const texteDeclencheur = caseSelectionnee
+    ? caseSelectionnee.numero
+      ? `${caseSelectionnee.numero} ${caseSelectionnee.libelle}`
+      : caseSelectionnee.libelle
+    : libelleTout;
+
+  const { refTexte, estTronque, infobulleOuverte, surChangementOuverture } =
+    useMesureDebordement(texteDeclencheur, ouvert);
+
+  const aDesParents = parentsIds.size > 0;
+  const toutReplie = aDesParents && Array.from(parentsIds).every((id) => replies.has(id));
+
+  function changerOuverture(prochain: boolean) {
+    setOuvert(prochain);
+    if (!prochain) setRecherche("");
+  }
+
+  function choisir(id: string | null) {
+    onChange(id);
+    setRecherche("");
+    setOuvert(false);
+  }
+
+  function basculerBranche(id: string) {
+    setReplies((precedent) => {
+      const suivant = new Set(precedent);
+      if (suivant.has(id)) suivant.delete(id);
+      else suivant.add(id);
+      return suivant;
+    });
+  }
+
+  function basculerTout() {
+    setReplies(toutReplie ? new Set() : new Set(parentsIds));
+  }
+
+  return (
+    <Tooltip open={infobulleOuverte} onOpenChange={surChangementOuverture}>
+      <Popover open={ouvert} onOpenChange={changerOuverture} modal>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              data-champ=""
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={ouvert}
+              aria-label={ariaLabel}
+              disabled={desactive}
+              className={cn(
+                classesSelection({ taille: "md", largeur: "selecteur" }),
+                "justify-between overflow-hidden rounded-md border-input bg-card px-[var(--input-padding-x)] text-base font-normal shadow-none hover:bg-card",
+              )}
+            >
+              <span ref={refTexte} className="min-w-0 flex-1 truncate text-left">
+                {texteDeclencheur}
+              </span>
+              <ChevronsUpDown className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        {estTronque && !ouvert && (
+          <TooltipContent className="max-w-sm whitespace-normal break-words">
+            {texteDeclencheur}
+          </TooltipContent>
+        )}
+
+        <PopoverContent
+          align="end"
+          className="flex w-[min(calc(100vw-2rem),460px)] flex-col gap-2 p-2.5"
+        >
+          {rechercheVisible && (
+            <Input
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder={t("rechercher")}
+              aria-label={t("rechercher")}
+              autoFocus
+            />
+          )}
+
+          {aDesParents && !filtre && (
+            <div className="flex items-center justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-neutral-600"
+                onClick={basculerTout}
+              >
+                {toutReplie ? (
+                  <ChevronsUpDown className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronsDownUp className="size-3.5" aria-hidden="true" />
+                )}
+                {toutReplie ? t("toutDeplier") : t("toutReplier")}
+              </Button>
+            </div>
+          )}
+
+          <ul
+            role="listbox"
+            aria-label={ariaLabel}
+            className="m-0 flex max-h-72 list-none flex-col gap-0.5 overflow-y-auto rounded-md border border-solid border-neutral-200 p-1"
+          >
+            {toutCorrespond && (
+              <li
+                role="option"
+                aria-selected={valeur === null}
+                className="border-0 border-b border-solid border-neutral-100 pb-1 mb-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => choisir(null)}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-sm transition-colors hover:bg-neutral-50",
+                    valeur === null && "bg-primary-50 font-medium text-primary-700",
+                  )}
+                >
+                  <Check
+                    className={cn(
+                      "size-4 shrink-0 text-primary-600",
+                      valeur === null ? "opacity-100" : "opacity-0",
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{libelleTout}</span>
+                </button>
+              </li>
+            )}
+
+            {!toutCorrespond && lignesVisibles.length === 0 && (
+              <li className="p-2 text-sm text-neutral-500">{t("aucunResultat")}</li>
+            )}
+
+            {lignesVisibles.map(({ une, profondeur, aDesEnfants }) => {
+              const estReplie = !filtre && replies.has(une.id);
+              const selectionnable = une.acces === "COMPLET" && (profondeur === 0 || !une.estFeuille);
+              const actif = valeur === une.id;
+
+              return (
+                <li key={une.id} role="option" aria-selected={actif}>
+                  <div
+                    className={cn(
+                      "flex items-center gap-1 rounded px-2 py-1 text-sm transition-colors",
+                      selectionnable ? "hover:bg-neutral-50" : "opacity-60",
+                      actif && "bg-primary-50",
+                    )}
+                    style={{ paddingLeft: `calc(var(--spacing) * ${2 + profondeur * 4})` }}
+                  >
+                    {aDesEnfants ? (
+                      <button
+                        type="button"
+                        aria-label={estReplie ? t("deplier") : t("replier")}
+                        aria-expanded={!estReplie}
+                        onClick={() => basculerBranche(une.id)}
+                        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900"
+                      >
+                        {estReplie ? (
+                          <ChevronRight className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="size-5 shrink-0" aria-hidden="true" />
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={!selectionnable}
+                      onClick={() => selectionnable && choisir(une.id)}
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center gap-2 border-0 bg-transparent py-0.5 text-left text-sm",
+                        selectionnable ? "cursor-pointer" : "cursor-not-allowed",
+                      )}
+                    >
+                      <Check
+                        className={cn(
+                          "size-3.5 shrink-0 text-primary-600",
+                          actif ? "opacity-100" : "opacity-0",
+                        )}
+                        aria-hidden="true"
+                      />
+                      {une.numero && (
+                        <span className="shrink-0 font-mono text-xs text-neutral-500">
+                          {une.numero}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "truncate",
+                          actif
+                            ? "font-semibold text-primary-700"
+                            : une.estFeuille
+                              ? "text-neutral-700"
+                              : "font-medium text-neutral-900",
+                        )}
+                      >
+                        {une.libelle}
+                      </span>
+                      {une.niveau.libelle && (
+                        <span className="ml-auto shrink-0 text-xs text-neutral-400">
+                          {une.niveau.libelle}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </Tooltip>
+  );
 }

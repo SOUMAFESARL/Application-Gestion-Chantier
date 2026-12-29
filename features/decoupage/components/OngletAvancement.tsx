@@ -10,11 +10,9 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "rec
 
 import {
   Badge,
-  BoutonActionTableau,
   EtatChargement,
   EtatErreur,
   EtatVide,
-  TexteTronque,
 } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -24,22 +22,10 @@ import {
   ChartTooltip,
 } from "@/components/ui/chart";
 import type { ChartConfig } from "@/components/ui/chart";
-import { Combobox } from "@/components/ui/combobox";
-import { MenuExport, type ExportTableau } from "@/components/ui/export-tableau";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useDroits } from "@/features/habilitations";
 import { budgetEnVigueur } from "@/features/projets/regles";
 import type { Projet } from "@/features/projets/types";
 import {
-  ABSENT,
-  ecartDepuisRetard,
   formaterDate,
   formaterEcartAvancement,
   formaterMontant,
@@ -61,9 +47,8 @@ import {
   trouverCase,
 } from "../regles";
 import type { CaseArbre, CourbeAvancement } from "../types";
-import { Ecart, Montant, Periode, Physique, Statut } from "./CellulesCase";
+import { SelecteurArbreCourbe } from "./SelecteurPerimetre";
 
-const PROJET_ENTIER = "projet";
 const JOUR_MS = 86_400_000;
 
 /** Contraste >= 3:1 sur blanc (charte §10) : prévu en charbon, réel en terre cuite. */
@@ -106,7 +91,8 @@ function sommeBudgetElement(une: CaseArbre): number | null {
 /**
  * Onglet Avancement de la fiche projet :
  * 4 KPIs (Physique, Taux de délai consommé, Fin estimée, Rythme), Courbe en S durcie
- * (`?lot=`, bascule `% / Montant` sous permission), Tableau cliquable par lot et Dépassements.
+ * (`?lot=`, sélecteur arborescent hiérarchique, bascule `% / Montant` sous permission)
+ * et éventuelles tâches en dépassement.
  */
 export function OngletAvancement({ projet }: { projet: Projet }) {
   return (
@@ -323,22 +309,12 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
               </div>
             )}
 
-            <Combobox
-              largeur="selecteur"
-              options={[
-                { valeur: PROJET_ENTIER, libelle: t("projetEntier") },
-                ...casesCourbe.map((une) => ({
-                  valeur: une.id,
-                  libelle: t("caseNumerotee", {
-                    numero: une.numero ?? "",
-                    libelle: une.libelle,
-                  }),
-                })),
-              ]}
-              valeur={caseSelectionneeId ?? PROJET_ENTIER}
-              onChange={(v) => selectionnerLot(v === PROJET_ENTIER ? null : v)}
-              placeholder={t("projetEntier")}
-              aria-label={t("choisirCase")}
+            <SelecteurArbreCourbe
+              cases={cases}
+              valeur={caseSelectionneeId}
+              onChange={selectionnerLot}
+              libelleTout={t("projetEntier")}
+              ariaLabel={t("choisirCase")}
             />
           </div>
         </header>
@@ -354,22 +330,15 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
         )}
       </section>
 
-      {/* Tableau récapitulatif cliquable et exportable par lot */}
-      <TableauAvancementLots
-        nomProjet={projet.nom}
-        lots={casesCourbe}
-        lotActifId={caseSelectionneeId}
-        voitMontants={voitMontants}
-        onBasculerLot={(id) => selectionnerLot(caseSelectionneeId === id ? null : id)}
-      />
-
-      {/* Tâches en dépassement */}
-      <ListeTaches
-        titre={t("depassements", { nombre: depassements.length })}
-        vide={t("aucunDepassement")}
-        taches={depassements}
-        detail={(une) => t("depassement", { valeur: une.depassement ?? 0 })}
-      />
+      {/* Tâches en dépassement (affiché uniquement lorsqu'au moins une tâche dépasse son prévu) */}
+      {depassements.length > 0 && (
+        <ListeTaches
+          titre={t("depassements", { nombre: depassements.length })}
+          vide={t("aucunDepassement")}
+          taches={depassements}
+          detail={(une) => t("depassement", { valeur: une.depassement ?? 0 })}
+        />
+      )}
     </div>
   );
 }
@@ -716,210 +685,6 @@ function TooltipCourbeS({
         )}
       </div>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Tableau récapitulatif cliquable & exportable par lot.
- * ------------------------------------------------------------------ */
-
-function TableauAvancementLots({
-  nomProjet,
-  lots,
-  lotActifId,
-  voitMontants,
-  onBasculerLot,
-}: {
-  nomProjet: string;
-  lots: CaseArbre[];
-  lotActifId: string | null;
-  voitMontants: boolean;
-  onBasculerLot: (id: string) => void;
-}) {
-  const t = useTranslations("decoupage.avancement");
-
-  const configExport = useMemo<ExportTableau<CaseArbre>>(
-    () => ({
-      titre: `${t("exportLotsTitre")} — ${nomProjet}`,
-      nomFichier: t("exportLotsFichier"),
-      colonnes: [
-        { entete: t("lotColonneElement"), valeur: (u) => `${u.numero ? `${u.numero} ` : ""}${u.libelle}` },
-        {
-          entete: t("lotColonneDates"),
-          valeur: (u) => `${formaterDate(u.dateDebutPrevue)} → ${formaterDate(u.dateFinPrevue)}`,
-        },
-        ...(voitMontants
-          ? [
-              {
-                entete: t("lotColonneMontant"),
-                valeur: (u: CaseArbre) => formaterMontant(sommeBudgetElement(u)),
-              },
-            ]
-          : []),
-        { entete: t("lotColonnePhysique"), valeur: (u) => formaterPourcentage(u.avancement) },
-        {
-          entete: t("lotColonneTemporel"),
-          valeur: (u) => formaterPourcentage(u.avancementTemporel),
-        },
-        {
-          entete: t("lotColonneEcart"),
-          valeur: (u) => formaterEcartAvancement(ecartDepuisRetard(u.ecart)),
-        },
-      ],
-    }),
-    [nomProjet, t, voitMontants],
-  );
-
-  return (
-    <section className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-base font-semibold text-neutral-900">{t("tableauLotsTitre")}</h3>
-        {lots.length > 0 && <MenuExport exporter={configExport} lignes={lots} />}
-      </div>
-
-      {lots.length === 0 ? (
-        <p className="m-0 text-sm text-neutral-500">{t("tableauLotsVide")}</p>
-      ) : (
-        <>
-          <div className="hidden overflow-x-auto rounded-cadre border border-solid border-neutral-200 md:block">
-            <Table className={cn("w-full table-fixed", voitMontants ? "min-w-[920px]" : "min-w-[800px]")}>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[270px]">
-                    <TexteTronque texte={t("lotColonneElement")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[185px]">
-                    <TexteTronque texte={t("lotColonneDates")} variante="colonne" />
-                  </TableHead>
-                  {voitMontants && (
-                    <TableHead className="w-[130px]">
-                      <TexteTronque texte={t("lotColonneMontant")} variante="colonne" />
-                    </TableHead>
-                  )}
-                  <TableHead className="w-[95px]">
-                    <TexteTronque texte={t("lotColonnePhysique")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[95px]">
-                    <TexteTronque texte={t("lotColonneTemporel")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[90px]">
-                    <TexteTronque texte={t("lotColonneEcart")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[68px]">
-                    <TexteTronque texte={t("lotColonneStatut")} variante="colonne" />
-                  </TableHead>
-                  <TableHead className="w-[68px] text-right">
-                    <TexteTronque texte={t("lotColonneActions")} variante="colonne" />
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {lots.map((une) => {
-                  const selectionne = lotActifId === une.id;
-                  return (
-                    <TableRow
-                      key={une.id}
-                      onClick={() => onBasculerLot(une.id)}
-                      className={cn(
-                        "cursor-pointer transition-colors",
-                        selectionne && "bg-primary-50/80 ring-1 ring-inset ring-primary-300",
-                      )}
-                    >
-                      <TableCell className="overflow-hidden">
-                        <div className="flex items-center gap-1.5">
-                          {une.numero && (
-                            <span className="shrink-0 font-mono text-xs text-neutral-500">
-                              {une.numero}
-                            </span>
-                          )}
-                          <TexteTronque texte={une.libelle} />
-                        </div>
-                      </TableCell>
-                      <TableCell className="overflow-hidden">
-                        <Periode
-                          debut={une.dateDebutPrevue}
-                          fin={une.dateFinPrevue}
-                          calculees={une.datesCalculees}
-                        />
-                      </TableCell>
-                      {voitMontants && (
-                        <TableCell className="overflow-hidden">
-                          <Montant une={une} voitMontants={voitMontants} format="court" />
-                        </TableCell>
-                      )}
-                      <TableCell className="overflow-hidden">
-                        <Physique une={une} />
-                      </TableCell>
-                      <TableCell className="overflow-hidden tabular-nums">
-                        {une.avancementTemporel === null
-                          ? ABSENT
-                          : formaterPourcentage(une.avancementTemporel)}
-                      </TableCell>
-                      <TableCell className="overflow-hidden">
-                        <Ecart valeur={une.ecart} />
-                      </TableCell>
-                      <TableCell>
-                        <Statut une={une} variante="icone" />
-                      </TableCell>
-                      <TableCell
-                        className="text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <BoutonActionTableau
-                          icone={<TrendingUp />}
-                          libelle={selectionne ? t("masquerLotCourbe") : t("voirLotCourbe")}
-                          onClick={() => onBasculerLot(une.id)}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex flex-col gap-2 md:hidden">
-            {lots.map((une) => {
-              const selectionne = lotActifId === une.id;
-              return (
-                <button
-                  key={une.id}
-                  type="button"
-                  onClick={() => onBasculerLot(une.id)}
-                  className={cn(
-                    "flex w-full cursor-pointer flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3 text-left transition-colors",
-                    selectionne && "border-primary-500 bg-primary-50/70",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      {une.numero && (
-                        <span className="mr-1.5 font-mono text-xs text-neutral-500">
-                          {une.numero}
-                        </span>
-                      )}
-                      <span className="text-sm font-medium text-neutral-900">{une.libelle}</span>
-                    </div>
-                    <Statut une={une} variante="icone" />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs tabular-nums">
-                    <Periode
-                      debut={une.dateDebutPrevue}
-                      fin={une.dateFinPrevue}
-                      calculees={une.datesCalculees}
-                    />
-                    <div className="flex items-center gap-2">
-                      <Physique une={une} />
-                      <Ecart valeur={une.ecart} />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </section>
   );
 }
 
