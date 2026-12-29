@@ -10,7 +10,6 @@ import {
 import type { ColumnDef, ExpandedState } from "@tanstack/react-table";
 import {
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -93,9 +92,9 @@ import {
 import { ETAPES_VISA, type DossierEtude, type EtapeVisa } from "../types";
 import { TiroirDossierEtudeFormulaire } from "./TiroirDossierEtudeFormulaire";
 import {
+  iconeStatutDossier,
   iconeVerdictVisa,
   TiroirExamenDossierEtude,
-  varianteStatutDossier,
 } from "./TiroirExamenDossierEtude";
 
 const FILTRES_STATUT_DOSSIER: readonly FiltreStatutDossierEtude[] = [
@@ -929,7 +928,7 @@ function SectionCircuitVisas({
                       <TableHead className="w-[100px]">
                         <TexteTronque texte={t("colonnes.code")} variante="colonne" />
                       </TableHead>
-                      <TableHead className="w-[270px]">
+                      <TableHead className="w-[379px]">
                         <TexteTronque texte={t("colonnes.titre")} variante="colonne" />
                       </TableHead>
                       <TableHead className="w-[62px]">
@@ -941,7 +940,7 @@ function SectionCircuitVisas({
                       <TableHead className="w-[72px]">
                         <TexteTronque texte={t("colonnes.moe")} variante="colonne" />
                       </TableHead>
-                      <TableHead className="w-[185px]">
+                      <TableHead className="w-[76px]">
                         <TexteTronque texte={t("colonnes.statut")} variante="colonne" />
                       </TableHead>
                       <TableHead className="w-[116px] text-right">
@@ -955,6 +954,11 @@ function SectionCircuitVisas({
                       const vMoe = verdictPourEtape(item, "MOE");
                       const cfgNorm = iconeVerdictVisa(vNorm);
                       const cfgMoe = iconeVerdictVisa(vMoe);
+                      const cfgStatut = iconeStatutDossier(item.statut);
+                      const detailStatut =
+                        item.statut === "EN_COURS_VISAS" || item.statut === "RESERVES_A_LEVER"
+                          ? t(`etapes.${item.etapeCourante}`)
+                          : undefined;
                       return (
                         <TableRow
                           key={item.id}
@@ -1030,16 +1034,12 @@ function SectionCircuitVisas({
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge
-                              variante={varianteStatutDossier(item.statut)}
-                              icone={
-                                item.statut === "VALIDEE_BPE" || item.statut === "FOURNIE_MOA" ? (
-                                  <CheckCircle2 aria-hidden="true" />
-                                ) : undefined
-                              }
-                            >
-                              {t(`statuts.${item.statut}`)}
-                            </Badge>
+                            <IconeStatutTableau
+                              icone={cfgStatut.icone}
+                              ton={cfgStatut.ton}
+                              libelle={t(`statuts.${item.statut}`)}
+                              detail={detailStatut}
+                            />
                           </TableCell>
                           <TableCell
                             className="text-right"
@@ -1081,85 +1081,88 @@ function SectionCircuitVisas({
               </div>
 
               <div className="flex flex-col gap-2.5 md:hidden">
-                {dossiersFiltres.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onDossierExamineIdChange(item.id)}
-                    className="flex cursor-pointer flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
-                          <span className="font-mono">{item.reference}</span>
-                          <Badge variante="neutre">
-                            {item.versionCourante ? `v${item.versionCourante.numero}` : ABSENT}
-                          </Badge>
-                          {item.suiviDelai.estEnRetardInstruction && (
-                            <Badge variante="erreur">
-                              {t("delai.badgeRetard", {
-                                jours: item.suiviDelai.joursRetardInstruction,
-                              })}
+                {dossiersFiltres.map((item) => {
+                  const cfgStatut = iconeStatutDossier(item.statut);
+                  const detailStatut =
+                    item.statut === "EN_COURS_VISAS" || item.statut === "RESERVES_A_LEVER"
+                      ? t(`etapes.${item.etapeCourante}`)
+                      : undefined;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => onDossierExamineIdChange(item.id)}
+                      className="flex cursor-pointer flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                            <span className="font-mono">{item.reference}</span>
+                            <Badge variante="neutre">
+                              {item.versionCourante ? `v${item.versionCourante.numero}` : ABSENT}
                             </Badge>
+                            {item.suiviDelai.estEnRetardInstruction && (
+                              <Badge variante="erreur">
+                                {t("delai.badgeRetard", {
+                                  jours: item.suiviDelai.joursRetardInstruction,
+                                })}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="m-0 mt-0.5 font-medium text-neutral-900">{item.titre}</p>
+                          {item.tiersBetNom && (
+                            <p className="m-0 mt-0.5 text-xs text-neutral-500">{item.tiersBetNom}</p>
                           )}
                         </div>
-                        <p className="m-0 mt-0.5 font-medium text-neutral-900">{item.titre}</p>
-                        {item.tiersBetNom && (
-                          <p className="m-0 mt-0.5 text-xs text-neutral-500">{item.tiersBetNom}</p>
-                        )}
+                        <IconeStatutTableau
+                          icone={cfgStatut.icone}
+                          ton={cfgStatut.ton}
+                          libelle={t(`statuts.${item.statut}`)}
+                          detail={detailStatut}
+                        />
                       </div>
-                      <Badge
-                        variante={varianteStatutDossier(item.statut)}
-                        icone={
-                          item.statut === "VALIDEE_BPE" || item.statut === "FOURNIE_MOA" ? (
-                            <CheckCircle2 aria-hidden="true" />
-                          ) : undefined
-                        }
-                      >
-                        {t(`statuts.${item.statut}`)}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!item.fournieParMoa &&
-                          ETAPES_VISA.map((etape) => {
-                            const v = verdictPourEtape(item, etape);
-                            const cfg = iconeVerdictVisa(v);
-                            return (
-                              <div
-                                key={etape}
-                                className="flex items-center gap-1 text-xs text-neutral-600"
-                              >
-                                <span>{libelleCourtEtape(etape)}</span>
-                                <IconeStatutTableau
-                                  icone={cfg.icone}
-                                  ton={cfg.ton}
-                                  libelle={t(`verdicts.${v}`)}
-                                />
-                              </div>
-                            );
-                          })}
-                        {item.demarreSousDerogation && (
-                          <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
-                        )}
-                      </div>
-                      {peutGerer && (
-                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                          <BoutonActionTableau
-                            icone={<Pencil />}
-                            libelle={t("actions.modifier")}
-                            onClick={() => setDossierEdition(item)}
-                          />
-                          <BoutonActionTableau
-                            icone={<Trash2 />}
-                            libelle={t("actions.supprimer")}
-                            ton="erreur"
-                            onClick={() => setDossierASupprimer(item)}
-                          />
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!item.fournieParMoa &&
+                            ETAPES_VISA.map((etape) => {
+                              const v = verdictPourEtape(item, etape);
+                              const cfg = iconeVerdictVisa(v);
+                              return (
+                                <div
+                                  key={etape}
+                                  className="flex items-center gap-1 text-xs text-neutral-600"
+                                >
+                                  <span>{libelleCourtEtape(etape)}</span>
+                                  <IconeStatutTableau
+                                    icone={cfg.icone}
+                                    ton={cfg.ton}
+                                    libelle={t(`verdicts.${v}`)}
+                                  />
+                                </div>
+                              );
+                            })}
+                          {item.demarreSousDerogation && (
+                            <Badge variante="avertissement">{t("badges.sousDerogation")}</Badge>
+                          )}
                         </div>
-                      )}
+                        {peutGerer && (
+                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <BoutonActionTableau
+                              icone={<Pencil />}
+                              libelle={t("actions.modifier")}
+                              onClick={() => setDossierEdition(item)}
+                            />
+                            <BoutonActionTableau
+                              icone={<Trash2 />}
+                              libelle={t("actions.supprimer")}
+                              ton="erreur"
+                              onClick={() => setDossierASupprimer(item)}
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}

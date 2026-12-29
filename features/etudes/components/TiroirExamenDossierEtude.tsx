@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   FileCheck2,
+  FilePen,
   FileText,
   LoaderCircle,
   Lock,
@@ -120,6 +121,24 @@ export function iconeVerdictVisa(verdict: AvisVisaEtude | "EN_ATTENTE") {
   }
 }
 
+export function iconeStatutDossier(statut: DossierEtude["statut"]) {
+  switch (statut) {
+    case "VALIDEE_BPE":
+      return { icone: ShieldCheck, ton: "succes" as VarianteBadge };
+    case "FOURNIE_MOA":
+      return { icone: CheckCircle2, ton: "succes" as VarianteBadge };
+    case "RESERVES_A_LEVER":
+      return { icone: CircleAlert, ton: "avertissement" as VarianteBadge };
+    case "A_REPRENDRE":
+      return { icone: XCircle, ton: "erreur" as VarianteBadge };
+    case "EN_COURS_VISAS":
+      return { icone: Clock, ton: "information" as VarianteBadge };
+    case "BROUILLON":
+    default:
+      return { icone: FilePen, ton: "neutre" as VarianteBadge };
+  }
+}
+
 export function varianteStatutDossier(statut: DossierEtude["statut"]): VarianteBadge {
   switch (statut) {
     case "VALIDEE_BPE":
@@ -127,9 +146,10 @@ export function varianteStatutDossier(statut: DossierEtude["statut"]): VarianteB
       return "succes";
     case "A_REPRENDRE":
       return "erreur";
-    case "EN_COURS_VISAS":
     case "RESERVES_A_LEVER":
       return "avertissement";
+    case "EN_COURS_VISAS":
+      return "information";
     default:
       return "neutre";
   }
