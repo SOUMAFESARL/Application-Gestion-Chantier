@@ -43,8 +43,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
-import { lireRotationEquipe, modifierRotationEquipe } from "@/features/calendrier/adaptateur";
+import {
+  lireCalendrierProjet,
+  lireRotationEquipe,
+  modifierRotationEquipe,
+} from "@/features/calendrier/adaptateur";
+import { cleCalendrierProjet } from "@/features/calendrier/cles";
 import { cleDecoupage } from "@/features/decoupage/cles";
 import { SelecteurPerimetre } from "@/features/decoupage/components/SelecteurPerimetre";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
@@ -1786,6 +1798,10 @@ function SectionRotationEquipe({
     queryKey: ["calendrier", "rotation", projet.id, equipe.id],
     queryFn: ({ signal }) => lireRotationEquipe(projet.id, equipe.id, signal),
   });
+  const requeteCalendrier = useQuery({
+    queryKey: cleCalendrierProjet(projet.id),
+    queryFn: ({ signal }) => lireCalendrierProjet(projet.id, signal),
+  });
 
   const [brouillon, setBrouillon] = useState<{
     actif: boolean;
@@ -1796,6 +1812,12 @@ function SectionRotationEquipe({
     joursOff: number;
     dateReference: string;
   } | null>(null);
+  const [erreurRotation, setErreurRotation] = useState<string | null>(null);
+
+  const postesProjet = useMemo(
+    () => requeteCalendrier.data?.postesTravail ?? [],
+    [requeteCalendrier.data],
+  );
 
   const donnees =
     brouillon ??
@@ -1825,15 +1847,59 @@ function SectionRotationEquipe({
       }),
     onSuccess: async () => {
       setBrouillon(null);
+      setErreurRotation(null);
       toast.success(t("succes"));
       await cache.invalidateQueries({ queryKey: ["calendrier", "rotation", projet.id, equipe.id] });
     },
-    onError: (e) => toast.error(messageErreur(e, t("erreur"))),
+    onError: (e) => {
+      const msg = messageErreur(e, t("erreur"));
+      setErreurRotation(msg);
+      toast.error(msg);
+    },
   });
 
   if (!donnees) return null;
 
-  const maj = (partiel: Partial<typeof donnees>) => setBrouillon({ ...donnees, ...partiel });
+  const maj = (partiel: Partial<typeof donnees>) => {
+    setErreurRotation(null);
+    setBrouillon({ ...donnees, ...partiel });
+  };
+
+  function basculerActif(actif: boolean) {
+    if (actif && !donnees?.dateReference) {
+      const premierPoste = postesProjet[0];
+      maj({
+        actif: true,
+        dateReference: aujourdhuiIso(),
+        ...(premierPoste && donnees?.posteTravail === "JOUR"
+          ? {
+              posteTravail: premierPoste.code,
+              heureDebut: premierPoste.debut,
+              heureFin: premierPoste.fin,
+            }
+          : {}),
+      });
+      return;
+    }
+    maj({ actif });
+  }
+
+  function choisirPosteProjet(code: string) {
+    const trouve = postesProjet.find((p) => p.code === code);
+    if (trouve) {
+      maj({
+        posteTravail: trouve.code,
+        heureDebut: trouve.debut,
+        heureFin: trouve.fin,
+      });
+    } else {
+      maj({ posteTravail: code });
+    }
+  }
+
+  const dateReferenceRequise = donnees.actif && donnees.joursOff > 0;
+  const dateReferenceManquante = dateReferenceRequise && !donnees.dateReference;
+  const posteDansListe = postesProjet.some((p) => p.code === donnees.posteTravail);
 
   return (
     <Section titre={t("titre")}>
@@ -1841,7 +1907,7 @@ function SectionRotationEquipe({
       <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
         <Checkbox
           checked={donnees.actif}
-          onCheckedChange={(c) => maj({ actif: c === true })}
+          onCheckedChange={(c) => basculerActif(c === true)}
           disabled={!permis}
         />
         <span>{t("activer")}</span>
@@ -1850,14 +1916,39 @@ function SectionRotationEquipe({
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <div className="flex flex-col gap-1">
             <Label>{t("poste")}</Label>
-            <Input
-              value={donnees.posteTravail}
-              onChange={(e) => maj({ posteTravail: e.target.value })}
-              disabled={!permis}
-            />
+            {postesProjet.length > 0 ? (
+              <Select
+                value={donnees.posteTravail}
+                onValueChange={choisirPosteProjet}
+                disabled={!permis}
+              >
+                <SelectTrigger className="w-full text-sm">
+                  <SelectValue placeholder={t("choisirPoste")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {postesProjet.map((p) => (
+                    <SelectItem key={p.code} value={p.code}>
+                      {t("optionPoste", { libelle: p.libelle, debut: p.debut, fin: p.fin })}
+                    </SelectItem>
+                  ))}
+                  {!posteDansListe && donnees.posteTravail && (
+                    <SelectItem value={donnees.posteTravail}>{donnees.posteTravail}</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                value={donnees.posteTravail}
+                onChange={(e) => maj({ posteTravail: e.target.value })}
+                disabled={!permis}
+              />
+            )}
           </div>
           <div className="flex flex-col gap-1">
-            <Label>{t("dateReference")}</Label>
+            <Label>
+              {t("dateReference")}
+              {dateReferenceRequise && <Ast />}
+            </Label>
             <SelecteurDate
               valeur={donnees.dateReference}
               onChange={(v) => maj({ dateReference: v ?? "" })}
@@ -1909,16 +2000,34 @@ function SectionRotationEquipe({
       {donnees.actif && donnees.heureFin < donnees.heureDebut && (
         <Badge variante="information">{t("posteNuit")}</Badge>
       )}
+      {dateReferenceManquante && (
+        <p role="alert" className="m-0 text-xs font-medium text-erreur">
+          {t("dateReferenceObligatoire")}
+        </p>
+      )}
+      {erreurRotation && (
+        <Alert variant="erreur">
+          <AlertDescription>{erreurRotation}</AlertDescription>
+        </Alert>
+      )}
       {permis && brouillon && (
         <div className="flex justify-end gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => setBrouillon(null)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setBrouillon(null);
+              setErreurRotation(null);
+            }}
+          >
             {t("annuler")}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => enregistrement.mutate()}
-            disabled={enregistrement.isPending}
+            disabled={enregistrement.isPending || dateReferenceManquante}
           >
             {enregistrement.isPending && <LoaderCircle className="animate-spin" />}
             {t("enregistrer")}

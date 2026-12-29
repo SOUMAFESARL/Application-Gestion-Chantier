@@ -618,6 +618,15 @@ export interface MembreDuJour {
   estChef: boolean;
 }
 
+export interface PosteTravailJournal {
+  code: string;
+  posteJournal: PosteJournal;
+  libelle: string;
+  debut: string;
+  fin: string;
+  chevaucheMinuit: boolean;
+}
+
 export interface EquipeDuJour {
   equipeId: string;
   nom: string;
@@ -628,6 +637,11 @@ export interface EquipeDuJour {
   presence: boolean;
   attendue: boolean;
   qualite: boolean;
+  enJourOff?: boolean;
+  posteTravail?: string;
+  heureDebut?: string;
+  heureFin?: string;
+  chevaucheMinuit?: boolean;
   membres: MembreDuJour[];
 }
 
@@ -789,6 +803,8 @@ export interface PreparationSaisie {
   aujourdhui: string;
   poste: PosteJournal;
   estJourOuvre: boolean;
+  regimeRotation?: string;
+  postesTravail?: PosteTravailJournal[];
   horairesDefaut?: {
     heureDebut: string;
     heureFin: string;
@@ -826,6 +842,8 @@ export interface RapportDuJour {
 export interface RapportsProjet {
   aujourdhui: string;
   estJourOuvre: boolean;
+  regimeRotation?: string;
+  postesTravail?: PosteTravailJournal[];
   joursSaisissables: string[];
   rapports: RapportDuJour[];
 }

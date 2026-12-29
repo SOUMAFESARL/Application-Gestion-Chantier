@@ -803,6 +803,54 @@ export const INTERVALLE_SAUVEGARDE_MS = 30_000;
 export const HEURES_MAX_JOUR = 24;
 export const POSTES_JOURNAL: readonly PosteJournal[] = ["JOURNEE", "MATIN", "SOIR", "NUIT"];
 
+export interface OptionPosteJournal {
+  poste: PosteJournal;
+  libelle?: string;
+  debut?: string;
+  fin?: string;
+}
+
+/**
+ * Retourne les postes disponibles au journal selon la configuration du calendrier du chantier
+ * (ex. 1 seul poste en Horaire standard, 2 en 2x8, 3 en 3x8, 2 en Continu).
+ * Préserve toujours `posteCourant` s'il existe déjà sur le rapport en cours.
+ */
+export function postesJournalConfigures(
+  postesTravail?: {
+    posteJournal: PosteJournal;
+    libelle: string;
+    debut: string;
+    fin: string;
+  }[],
+  posteCourant?: PosteJournal,
+): OptionPosteJournal[] {
+  const resultat: OptionPosteJournal[] = [];
+  const vus = new Set<PosteJournal>();
+
+  if (postesTravail && postesTravail.length > 0) {
+    for (const p of postesTravail) {
+      if (vus.has(p.posteJournal)) continue;
+      vus.add(p.posteJournal);
+      resultat.push({
+        poste: p.posteJournal,
+        libelle: p.libelle || undefined,
+        debut: p.debut,
+        fin: p.fin,
+      });
+    }
+  } else {
+    for (const p of POSTES_JOURNAL) {
+      vus.add(p);
+      resultat.push({ poste: p });
+    }
+  }
+
+  if (posteCourant && !vus.has(posteCourant)) {
+    resultat.push({ poste: posteCourant });
+  }
+  return resultat;
+}
+
 /** Valide la plage horaire ; un poste de nuit peut franchir minuit (ex. 20:00 → 05:00). */
 export function horairesValides(
   heureDebut: string,

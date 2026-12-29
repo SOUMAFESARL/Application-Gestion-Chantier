@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Info, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -61,6 +62,21 @@ interface Props {
  *   (toujours visibles même en mode hérité), grille de cartes de postes de travail
  *   et barre d'enregistrement dédiée au pied de la carte.
  */
+function ajouterHeures(hhmm: string, deltaHeures: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return "06:00";
+  const total = ((h * 60 + m + deltaHeures * 60) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function horaireReferenceEntreprise(calendrier: Calendrier): { debut: string; fin: string } | null {
+  const jourOuvert = JOURS_SEMAINE.find((j) => calendrier.semaineType[j]);
+  if (!jourOuvert) return null;
+  const plage = calendrier.horairesTravail[jourOuvert];
+  if (!plage?.debut || !plage?.fin) return null;
+  return { debut: plage.debut, fin: plage.fin };
+}
+
 export function SemaineChantierCarte({
   projetId,
   config,
@@ -127,10 +143,34 @@ export function SemaineChantierCarte({
       continuNuit: tProjet("postesModeles.continuNuit"),
     });
     if (postesGeneres) {
+      if (nouveauRegime === "STANDARD" && affichee.heriteEntreprise && postesGeneres[0]) {
+        const refEnt = horaireReferenceEntreprise(calendrierEntreprise);
+        if (refEnt) {
+          postesGeneres[0] = {
+            ...postesGeneres[0],
+            debut: refEnt.debut,
+            fin: refEnt.fin,
+            chevaucheMinuit: refEnt.fin < refEnt.debut,
+          };
+        }
+      }
       maj({ regimeRotation: nouveauRegime, postesTravail: postesGeneres });
       return;
     }
     maj({ regimeRotation: nouveauRegime });
+  }
+
+  function ouvrirSeptJoursSurSept() {
+    maj({
+      heriteEntreprise: false,
+      lundi: true,
+      mardi: true,
+      mercredi: true,
+      jeudi: true,
+      vendredi: true,
+      samedi: true,
+      dimanche: true,
+    });
   }
 
   function basculerHeritage(herite: boolean) {
@@ -167,13 +207,20 @@ export function SemaineChantierCarte({
   }
 
   function ajouterPoste() {
-    const numero = affichee.postesTravail.length + 1;
+    const codesExistants = new Set(affichee.postesTravail.map((p) => p.code.toUpperCase()));
+    let numero = affichee.postesTravail.length + 1;
+    while (codesExistants.has(`POSTE_${numero}`)) {
+      numero += 1;
+    }
+    const dernier = affichee.postesTravail[affichee.postesTravail.length - 1];
+    const debut = dernier?.fin ?? "14:00";
+    const fin = ajouterHeures(debut, 8);
     const nouveau: PosteTravailProjet = {
       code: `POSTE_${numero}`,
       libelle: tProjet("nouveauPoste", { numero }),
-      debut: "22:00",
-      fin: "06:00",
-      chevaucheMinuit: true,
+      debut,
+      fin,
+      chevaucheMinuit: fin < debut,
     };
     maj({
       regimeRotation: "PERSONNALISE",
@@ -209,9 +256,27 @@ export function SemaineChantierCarte({
     enregistrement.mutate(affichee);
   }
 
+  const postesPersonnalises =
+    affichee.regimeRotation !== "STANDARD" || affichee.postesTravail.length !== 1;
+  const continuAvecWeekendFerme =
+    affichee.regimeRotation === "CONTINU" &&
+    (!semaineEffective.samedi || !semaineEffective.dimanche);
+
   const badgeMode = (
-    <Badge variante={affichee.heriteEntreprise ? "neutre" : "primaire"}>
-      {affichee.heriteEntreprise ? tProjet("badgeHerite") : tProjet("badgePersonnalise")}
+    <Badge
+      variante={
+        !affichee.heriteEntreprise
+          ? "primaire"
+          : postesPersonnalises
+            ? "information"
+            : "neutre"
+      }
+    >
+      {!affichee.heriteEntreprise
+        ? tProjet("badgePersonnalise")
+        : postesPersonnalises
+          ? tProjet("badgeSemaineHeriteePostesPropres")
+          : tProjet("badgeHerite")}
     </Badge>
   );
 
@@ -339,7 +404,7 @@ export function SemaineChantierCarte({
                   onValueChange={changerRegime}
                   disabled={enregistrement.isPending}
                 >
-                  <SelectTrigger id={`${idBase}-regime`} className="h-8 w-44 text-xs">
+                  <SelectTrigger id={`${idBase}-regime`} className="h-8 w-56 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -364,6 +429,24 @@ export function SemaineChantierCarte({
               </Button>
             </div>
           </div>
+
+          {continuAvecWeekendFerme && (
+            <Alert variant="information" className="mb-3" fermable={false}>
+              <Info aria-hidden="true" />
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{tProjet("continuWeekendAide")}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={enregistrement.isPending}
+                  onClick={ouvrirSeptJoursSurSept}
+                >
+                  {tProjet("ouvrirWeekend")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {affichee.postesTravail.map((poste, index) => {

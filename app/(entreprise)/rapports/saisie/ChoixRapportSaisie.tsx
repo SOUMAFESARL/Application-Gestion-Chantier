@@ -14,7 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { SelecteurDate } from "@/components/ui/SelecteurDate";
 import { lireProfilLocal } from "@/features/auth/api";
-import { brouillonsEnCours, jourSaisissable, joursSaisissables, POSTES_JOURNAL, rapportsEnAttente } from "@/features/chantier";
+import {
+  brouillonsEnCours,
+  jourSaisissable,
+  joursSaisissables,
+  postesJournalConfigures,
+  rapportsEnAttente,
+} from "@/features/chantier";
 import type { PosteJournal, RapportDuJour, StatutRapport } from "@/features/chantier";
 import { lireRapportsProjet } from "@/features/chantier/adaptateur";
 import { cleRapportsProjet } from "@/features/chantier/cles";
@@ -122,8 +128,10 @@ export function ChoixRapportSaisie({
     jour === aujourdhui &&
     rapports.data?.estJourOuvre === false &&
     rapportsDuJour.length === 0;
+  const postesConfigures = postesJournalConfigures(rapports.data?.postesTravail);
+  const posteParDefautJour: PosteJournal = postesConfigures[0]?.poste ?? "JOURNEE";
   const postesOuvertsJour = jour
-    ? POSTES_JOURNAL.filter((p) => !rapportsDuJour.some((r) => r.poste === p))
+    ? postesConfigures.filter((option) => !rapportsDuJour.some((r) => r.poste === option.poste))
     : [];
 
   const naviguer = (changement: { date?: string; projet?: string }) => {
@@ -219,7 +227,7 @@ export function ChoixRapportSaisie({
                       date={jour}
                       etat="A_REDIGER"
                       enregistreLe={null}
-                      lien={lienSaisie(jour)}
+                      lien={lienSaisie(jour, posteParDefautJour)}
                       enAvant
                     />
                   ) : (
@@ -245,9 +253,11 @@ export function ChoixRapportSaisie({
                       <span className="text-xs font-medium text-neutral-600">
                         {t("choix.ajouterAutrePoste")}
                       </span>
-                      {postesOuvertsJour.map((poste) => (
-                        <Button key={poste} type="button" size="sm" variant="outline" asChild>
-                          <Link href={lienSaisie(jour, poste)}>{t(`postes.${poste}`)}</Link>
+                      {postesOuvertsJour.map((option) => (
+                        <Button key={option.poste} type="button" size="sm" variant="outline" asChild>
+                          <Link href={lienSaisie(jour, option.poste)}>
+                            {option.libelle || t(`postes.${option.poste}`)}
+                          </Link>
                         </Button>
                       ))}
                     </div>

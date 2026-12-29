@@ -144,7 +144,16 @@ function CarteEquipe({
         <Users size={16} className="text-neutral-500" aria-hidden="true" />
         <span className="flex-1 font-semibold text-neutral-900">{equipe.nom}</span>
         {equipe.entreprise && <Badge variante="neutre">{equipe.entreprise}</Badge>}
-        {equipe.attendue && <Badge variante="information">{t("attendue")}</Badge>}
+        {equipe.enJourOff ? (
+          <Badge variante="avertissement">{t("enReposRotation")}</Badge>
+        ) : (
+          equipe.attendue && <Badge variante="information">{t("attendue")}</Badge>
+        )}
+        {equipe.heureDebut && equipe.heureFin && (
+          <Badge variante="neutre" className="tabular-nums">
+            {t("horaireEquipe", { debut: equipe.heureDebut, fin: equipe.heureFin })}
+          </Badge>
+        )}
         <span className="text-xs text-neutral-600 tabular-nums">
           {t("compte", { presents: presents.length, total: equipe.membres.length })}
         </span>

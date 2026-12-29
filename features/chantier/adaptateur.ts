@@ -1164,10 +1164,55 @@ interface ChargeRapportExistant {
   arbitrage_conflit?: ChargeArbitrageConflit | null;
 }
 
+interface ChargePosteTravailJournal {
+  code: string;
+  poste_journal?: PosteJournal;
+  libelle: string;
+  debut: string;
+  fin: string;
+  chevauche_minuit?: boolean;
+}
+
+function normaliserPosteJournal(brut: ChargePosteTravailJournal): PosteJournal {
+  if (
+    brut.poste_journal === "JOURNEE" ||
+    brut.poste_journal === "MATIN" ||
+    brut.poste_journal === "SOIR" ||
+    brut.poste_journal === "NUIT"
+  ) {
+    return brut.poste_journal;
+  }
+  const code = (brut.code || "").trim().toUpperCase();
+  if (code === "MATIN") return "MATIN";
+  if (code === "SOIR" || code === "APRES_MIDI") return "SOIR";
+  if (code === "NUIT" || code === "CONTINU_NUIT") return "NUIT";
+  if (code === "JOUR" || code === "JOURNEE" || code === "CONTINU_JOUR") return "JOURNEE";
+  const chevauche = Boolean(brut.chevauche_minuit) || brut.fin < brut.debut;
+  if (chevauche || brut.debut >= "20:00" || brut.debut < "04:00") return "NUIT";
+  if (brut.debut >= "13:00") return "SOIR";
+  if (brut.fin <= "15:00") return "MATIN";
+  return "JOURNEE";
+}
+
+function versPostesTravailJournal(
+  liste?: ChargePosteTravailJournal[],
+): NonNullable<PreparationSaisie["postesTravail"]> {
+  return (liste ?? []).map((p) => ({
+    code: (p.code || "JOUR").trim().toUpperCase(),
+    posteJournal: normaliserPosteJournal(p),
+    libelle: (p.libelle || "").trim(),
+    debut: p.debut,
+    fin: p.fin,
+    chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+  }));
+}
+
 interface ChargePreparation {
   aujourdhui: string;
   est_jour_ouvre: boolean;
   poste?: PosteJournal;
+  regime_rotation?: string;
+  postes_travail?: ChargePosteTravailJournal[];
   horaires_defaut?: {
     heure_debut?: string;
     heure_fin?: string;
@@ -1296,6 +1341,11 @@ interface ChargePreparation {
     presence: boolean;
     attendue: boolean;
     qualite: boolean;
+    en_jour_off?: boolean;
+    poste_travail?: string;
+    heure_debut?: string;
+    heure_fin?: string;
+    chevauche_minuit?: boolean;
     membres: { personne_id: string; nom: string; fonction: string; fonction_libelle?: string; est_chef: boolean }[];
   }[];
   rapport: ChargeRapportExistant | null;
@@ -1593,6 +1643,8 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,
     poste: charge.poste ?? "JOURNEE",
+    regimeRotation: charge.regime_rotation,
+    postesTravail: versPostesTravailJournal(charge.postes_travail),
     horairesDefaut:
       charge.horaires_defaut?.heure_debut && charge.horaires_defaut?.heure_fin
         ? {
@@ -1716,6 +1768,11 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       presence: equipe.presence,
       attendue: equipe.attendue,
       qualite: equipe.qualite,
+      enJourOff: Boolean(equipe.en_jour_off),
+      posteTravail: equipe.poste_travail,
+      heureDebut: equipe.heure_debut,
+      heureFin: equipe.heure_fin,
+      chevaucheMinuit: equipe.chevauche_minuit,
       membres: equipe.membres.map((membre) => ({
         personneId: membre.personne_id,
         nom: membre.nom,
@@ -1731,6 +1788,8 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
 interface ChargeRapportsProjet {
   aujourdhui: string;
   est_jour_ouvre?: boolean;
+  regime_rotation?: string;
+  postes_travail?: ChargePosteTravailJournal[];
   jours_saisissables?: string[];
   resultats: {
     id: string;
@@ -1753,6 +1812,8 @@ export async function lireRapportsProjet(
   return {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,
+    regimeRotation: charge.regime_rotation,
+    postesTravail: versPostesTravailJournal(charge.postes_travail),
     joursSaisissables: charge.jours_saisissables ?? [],
     rapports: charge.resultats.map((rapport) => ({
       id: rapport.id,

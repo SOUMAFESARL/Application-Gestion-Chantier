@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { lireProfilLocal } from "@/features/auth/api";
-import { jourDe, jourSaisissable, POSTES_JOURNAL, rapportModifiable } from "@/features/chantier";
+import { jourDe, jourSaisissable, postesJournalConfigures, rapportModifiable } from "@/features/chantier";
 import type { PosteJournal, PreparationSaisie } from "@/features/chantier";
 import { preparerHorsLigne, preparerSaisie } from "@/features/chantier/adaptateur";
 import { clePreparation } from "@/features/chantier/cles";
@@ -251,19 +251,29 @@ export function EcranSaisie({
               <Button asChild>
                 <Link href={`/rapports/${rapport.id}`}>{t("dejaSoumis.action")}</Link>
               </Button>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {POSTES_JOURNAL.filter((p) => p !== poste).map((autre) => (
-                  <Button
-                    key={autre}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => changerPoste(autre)}
-                  >
-                    {t("dejaSoumis.autrePoste", { poste: tPostes(autre) })}
-                  </Button>
-                ))}
-              </div>
+              {(() => {
+                const autresPostes = postesJournalConfigures(donnees.postesTravail, poste).filter(
+                  (o) => o.poste !== poste,
+                );
+                if (autresPostes.length === 0) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {autresPostes.map((autre) => (
+                      <Button
+                        key={autre.poste}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => changerPoste(autre.poste)}
+                      >
+                        {t("dejaSoumis.autrePoste", {
+                          poste: autre.libelle || tPostes(autre.poste),
+                        })}
+                      </Button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           }
         />

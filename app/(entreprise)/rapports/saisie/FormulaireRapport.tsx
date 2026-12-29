@@ -714,6 +714,7 @@ export function FormulaireRapport({
         >
           <CartePostePassation
             poste={poste}
+            postesTravail={preparation.postesTravail}
             peutChangerPoste={!preparation.rapport}
             passationEntrante={preparation.passationEntrante}
             onChangerPoste={onChangerPoste}
