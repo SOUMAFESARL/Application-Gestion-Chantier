@@ -260,7 +260,7 @@ export function VueArbre({ projet }: { projet: Projet }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 text-sm text-neutral-600">
           {arbre.avancementDisponible
-            ? t(arbre.avancementPartiel ? "avancementPartiel" : "avancementProjet", {
+            ? t("avancementProjet", {
                 valeur: formaterPourcentage(arbre.avancement),
               })
             : t("avancementIndisponible")}

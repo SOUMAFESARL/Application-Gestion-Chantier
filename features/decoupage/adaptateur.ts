@@ -1064,6 +1064,7 @@ interface ChargeCourbe {
   rythme_par_semaine: number | null;
   fin_estimee: string | null;
   avancement_physique_pct?: number | null;
+  avancement_partiel?: boolean;
   taux_delai_previsionnel_pct?: number | null;
   taux_delai_contractuel_pct?: number | null;
   ecart_physique_delai_pts?: number | null;
@@ -1104,6 +1105,7 @@ export async function lireCourbe(
       charge.avancement_physique_pct != null && Number.isFinite(charge.avancement_physique_pct)
         ? charge.avancement_physique_pct
         : null,
+    avancementPartiel: Boolean(charge.avancement_partiel),
     tauxDelaiPrevisionnelPct:
       charge.taux_delai_previsionnel_pct != null &&
       Number.isFinite(charge.taux_delai_previsionnel_pct)

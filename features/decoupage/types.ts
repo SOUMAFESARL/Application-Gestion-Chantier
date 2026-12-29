@@ -396,6 +396,7 @@ export interface CourbeAvancement {
   finEstimee: string | null;
   /** Indicateurs serveur fiabilisés de délai (taux plafonné à 100 %). */
   avancementPhysiquePct: number | null;
+  avancementPartiel: boolean;
   tauxDelaiPrevisionnelPct: number | null;
   tauxDelaiContractuelPct: number | null;
   ecartPhysiqueDelaiPts: number | null;

@@ -9,7 +9,6 @@ import type { ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import {
-  Badge,
   EtatChargement,
   EtatErreur,
   EtatVide,
@@ -39,7 +38,8 @@ import { lireArbre, lireCourbe } from "../adaptateur";
 import { cleArbre, cleCourbe } from "../cles";
 import {
   casesAvecCourbe,
-  etatAvancement,
+  filtrerCasesActives,
+  filtrerCasesParNature,
   pointsCourbe,
   sommeMontantsTravaux,
   tachesEnDepassement,
@@ -79,13 +79,6 @@ function enTimestamp(iso: string | null | undefined): number {
 function formaterAxeDate(timestamp: number): string {
   if (!Number.isFinite(timestamp)) return "";
   return FORMATEUR_DATE_COURTE_ANNEE.format(new Date(timestamp));
-}
-
-function sommeBudgetElement(une: CaseArbre): number | null {
-  if (une.montant !== null) return une.montant;
-  if (une.enveloppe !== null) return une.enveloppe;
-  if (une.sommeEnfants !== null) return une.sommeEnfants;
-  return null;
 }
 
 /**
@@ -143,15 +136,24 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
   }
 
   const cases = useMemo(() => arbre.data?.cases ?? [], [arbre.data?.cases]);
-  const caseSelectionnee = trouverCase(cases, caseSelectionneeId);
+  const casesTravaux = useMemo(
+    () => filtrerCasesParNature(filtrerCasesActives(cases), "TRAVAUX"),
+    [cases],
+  );
+  const caseSelectionnee = trouverCase(casesTravaux, caseSelectionneeId);
 
   const budgetReference = useMemo(() => {
     if (!voitMontants) return null;
-    if (caseSelectionnee) return sommeBudgetElement(caseSelectionnee);
+    if (caseSelectionnee) {
+      return sommeMontantsTravaux([caseSelectionnee]) ?? caseSelectionnee.enveloppe ?? null;
+    }
     return (
-      sommeMontantsTravaux(cases) ?? projet.budgetDecoupage ?? budgetEnVigueur(projet) ?? null
+      sommeMontantsTravaux(casesTravaux) ??
+      projet.budgetDecoupage ??
+      budgetEnVigueur(projet) ??
+      null
     );
-  }, [voitMontants, caseSelectionnee, cases, projet]);
+  }, [voitMontants, caseSelectionnee, casesTravaux, projet]);
 
   const modeEffectif: "pourcentage" | "montant" =
     voitMontants && modeCourbe === "montant" && budgetReference !== null && budgetReference > 0
@@ -197,24 +199,24 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
   if (arbre.isPending) return <EtatChargement />;
   if (arbre.isError) return <EtatErreur onReessayer={() => void arbre.refetch()} />;
 
-  const perimetreCases = caseSelectionnee ? [caseSelectionnee] : cases;
+  const perimetreCases = caseSelectionnee ? [caseSelectionnee] : casesTravaux;
   const depassements = tachesEnDepassement(perimetreCases);
   const indisponibles = tachesIndisponibles(perimetreCases);
-  const cibleAvancement = caseSelectionnee ?? arbre.data;
-  const etat = etatAvancement(cibleAvancement);
+  const avancementPhysique = courbe.isSuccess
+    ? courbe.data.avancementPhysiquePct
+    : casesTravaux.length === 0
+      ? null
+      : (caseSelectionnee?.avancement ?? arbre.data.avancement);
 
   return (
     <div className="flex flex-col gap-6">
       {/* 4 KPIs de pilotage */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tuile titre={t("physique")}>
-          {etat === "indisponible" ? (
+          {avancementPhysique === null ? (
             <span className="text-base text-neutral-500">{t("indisponible")}</span>
           ) : (
-            <span className="flex items-center gap-2">
-              {formaterPourcentage(cibleAvancement.avancement)}
-              {etat === "partiel" && <Badge variante="avertissement">{t("partiel")}</Badge>}
-            </span>
+            formaterPourcentage(avancementPhysique)
           )}
         </Tuile>
 
@@ -257,7 +259,7 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
         </Tuile>
       </section>
 
-      {etat === "partiel" && indisponibles.length > 0 && (
+      {avancementPhysique !== null && indisponibles.length > 0 && (
         <Alert variant="avertissement">
           <AlertDescription>
             {t("partielExplication", { nombre: indisponibles.length })}
@@ -310,7 +312,7 @@ function ContenuOngletAvancement({ projet }: { projet: Projet }) {
             )}
 
             <SelecteurArbreCourbe
-              cases={cases}
+              cases={casesTravaux}
               valeur={caseSelectionneeId}
               onChange={selectionnerLot}
               libelleTout={t("projetEntier")}

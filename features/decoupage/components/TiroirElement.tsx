@@ -639,9 +639,6 @@ function ContenuEditionElement({
               </AlertDescription>
             </Alert>
           )}
-          {cible.acces === "COMPLET" && !cible.estFeuille && cible.avancementPartiel && (
-            <p className="m-0 text-xs text-neutral-500">{t("arbre.partiel")}</p>
-          )}
         </TabsContent>
       </Tabs>
     </TiroirFormulaire>

@@ -386,21 +386,27 @@ function occupeDirect(id: string, occupations: Record<string, string>): boolean 
   return Object.prototype.hasOwnProperty.call(occupations, id);
 }
 
-/**
- * Conserve la hiérarchie des nœuds éligibles à la courbe en S :
- * racines actives (même feuilles) et nœuds parents actifs des niveaux inférieurs.
- */
-function filtrerArbreCourbe(cases: readonly CaseArbre[], profondeur = 0): CaseArbre[] {
+function filtrerArbreCourbeNoeuds(cases: readonly CaseArbre[]): CaseArbre[] {
   const resultat: CaseArbre[] = [];
   for (const une of cases) {
     if (!une.estActif) continue;
-    const enfantsEligibles = filtrerArbreCourbe(une.enfants, profondeur + 1);
-    const eligible = une.acces === "COMPLET" && (profondeur === 0 || !une.estFeuille);
+    const enfantsEligibles = filtrerArbreCourbeNoeuds(une.enfants);
+    const eligible = une.acces === "COMPLET";
     if (eligible || enfantsEligibles.length > 0) {
       resultat.push({ ...une, enfants: enfantsEligibles });
     }
   }
   return resultat;
+}
+
+/**
+ * Conserve la hiérarchie complète des nœuds de travaux éligibles à la courbe en S :
+ * racines, regroupements intermédiaires et tâches feuilles actives de travaux.
+ * Les branches d'études sont exclues (suivies dans l'espace Études & Visas).
+ */
+function filtrerArbreCourbe(cases: readonly CaseArbre[]): CaseArbre[] {
+  const travauxActifs = filtrerCasesParNature(filtrerCasesActives(cases), "TRAVAUX");
+  return filtrerArbreCourbeNoeuds(travauxActifs);
 }
 
 /**
@@ -588,7 +594,7 @@ export function SelecteurArbreCourbe({
 
             {lignesVisibles.map(({ une, profondeur, aDesEnfants }) => {
               const estReplie = !filtre && replies.has(une.id);
-              const selectionnable = une.acces === "COMPLET" && (profondeur === 0 || !une.estFeuille);
+              const selectionnable = une.acces === "COMPLET";
               const actif = valeur === une.id;
 
               return (

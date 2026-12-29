@@ -430,13 +430,13 @@ export function tachesIndisponibles(cases: CaseArbre[]): CaseArbre[] {
 }
 
 /**
- * Les cases dont on peut demander la courbe : toutes les cases actives de niveau 1
- * (même feuilles sans enfant) et les cases parentes actives des autres niveaux.
+ * Les cases de travaux dont on peut demander la courbe en S : toutes les cases actives de travaux
+ * accessibles (racines, regroupements intermédiaires et tâches feuilles), à l'exclusion des
+ * études (suivies dans l'espace Études & Visas).
  */
 export function casesAvecCourbe(cases: CaseArbre[]): CaseArbre[] {
-  return aplatirCases(cases).filter(
-    (une) => une.acces === "COMPLET" && une.estActif && (une.parentId === null || !une.estFeuille),
-  );
+  const travauxActifs = filtrerCasesParNature(filtrerCasesActives(cases), "TRAVAUX");
+  return aplatirCases(travauxActifs).filter((une) => une.acces === "COMPLET");
 }
 
 /* ------------------------------------------------------------------ *

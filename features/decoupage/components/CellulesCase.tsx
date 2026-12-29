@@ -97,7 +97,7 @@ export function Montant({
   );
 }
 
-/** L'avancement physique : « indisponible » ou « partiel » plutôt qu'un faux 0 % (lot 12). */
+/** L'avancement physique : « indisponible » plutôt qu'un faux 0 % (lot 12). */
 export function Physique({ une }: { une: CaseArbre }) {
   const t = useTranslations("decoupage.arbre");
   if (une.acces !== "COMPLET") return <>{ABSENT}</>;
@@ -106,7 +106,6 @@ export function Physique({ une }: { une: CaseArbre }) {
   return (
     <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
       {formaterPourcentage(une.avancement)}
-      {etat === "partiel" && <Badge variante="avertissement">{t("partiel")}</Badge>}
       {une.depassement !== null && (
         <Badge variante="information">{t("depassement", { valeur: une.depassement })}</Badge>
       )}
