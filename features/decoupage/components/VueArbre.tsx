@@ -539,7 +539,7 @@ function TableauArbre({
                 id: "montant",
                 header: () => <TexteTronque texte={t("colonnes.montant")} variante="colonne" />,
                 cell: ({ row }) => (
-                  <Montant une={row.original} voitMontants={voitMontants} format="milliers" />
+                  <Montant une={row.original} voitMontants={voitMontants} format="court" />
                 ),
               }),
             ]
@@ -775,7 +775,7 @@ function TableauArbre({
                     calculees={une.datesCalculees}
                   />
                   <div className="flex items-center gap-2 tabular-nums">
-                    {voitMontants && <Montant une={une} voitMontants={voitMontants} format="milliers" />}
+                    {voitMontants && <Montant une={une} voitMontants={voitMontants} format="court" />}
                     <Physique une={une} />
                     <Ecart valeur={une.ecart} />
                   </div>

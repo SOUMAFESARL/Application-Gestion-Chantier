@@ -792,7 +792,7 @@ function TableauAvancementLots({
                     <TexteTronque texte={t("lotColonneDates")} variante="colonne" />
                   </TableHead>
                   {voitMontants && (
-                    <TableHead className="w-[125px]">
+                    <TableHead className="w-[130px]">
                       <TexteTronque texte={t("lotColonneMontant")} variante="colonne" />
                     </TableHead>
                   )}
@@ -844,7 +844,7 @@ function TableauAvancementLots({
                       </TableCell>
                       {voitMontants && (
                         <TableCell className="overflow-hidden">
-                          <Montant une={une} voitMontants={voitMontants} format="milliers" />
+                          <Montant une={une} voitMontants={voitMontants} format="court" />
                         </TableCell>
                       )}
                       <TableCell className="overflow-hidden">

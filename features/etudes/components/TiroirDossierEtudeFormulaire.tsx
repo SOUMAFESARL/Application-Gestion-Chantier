@@ -1,7 +1,15 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, ClipboardCheck, TriangleAlert, X } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  ClipboardCheck,
+  ShieldAlert,
+  Target,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -10,13 +18,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { paysEntreprise } from "@/features/configuration/api";
@@ -167,9 +168,10 @@ function ContenuFormulaireDossier({
       if (estEdition && dossierEdition) {
         return modifierDossierEtude(projet.id, dossierEdition.id, {
           titre,
-          porteeVerrou: portee,
+          porteeVerrou: fournieParMoa ? "CIBLEE" : portee,
           elementsIds,
-          elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
+          elementsTravauxVerrouillesIds:
+            !fournieParMoa && portee === "CIBLEE" ? elementsTravauxIds : [],
           tiersBetId: fournieParMoa ? null : tiersBetId || null,
           delaiInstructionJours: delai,
         });
@@ -178,9 +180,10 @@ function ContenuFormulaireDossier({
       return creerDossierEtude(projet.id, {
         reference,
         titre,
-        porteeVerrou: portee,
+        porteeVerrou: fournieParMoa ? "CIBLEE" : portee,
         elementsIds,
-        elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
+        elementsTravauxVerrouillesIds:
+          !fournieParMoa && portee === "CIBLEE" ? elementsTravauxIds : [],
         fournieParMoa,
         justificatifsMoaFichiers: fournieParMoa ? fichiersJustifMoa : [],
         tiersBetId: fournieParMoa ? null : tiersBetId || null,
@@ -336,61 +339,44 @@ function ContenuFormulaireDossier({
         </div>
       )}
 
-      <div
-        className={cn(
-          "grid grid-cols-1 gap-3",
-          !estEdition && !fournieParMoa
-            ? "sm:grid-cols-3"
-            : !estEdition || !fournieParMoa
-              ? "sm:grid-cols-2"
-              : "sm:grid-cols-1",
-        )}
-      >
-        {!estEdition && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="etude-ref">{t("depot.code")}</Label>
-            <Input
-              id="etude-ref"
-              value={reference}
-              placeholder={t("depot.codePlaceholder")}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="etude-portee">
-            {t("depot.portee")}
-            <Ast />
-          </Label>
-          <Select value={portee} onValueChange={(v) => setPortee(v as PorteeVerrouEtude)}>
-            <SelectTrigger id="etude-portee" size="champ" largeur="pleine" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="CIBLEE">{t("portees.CIBLEE")}</SelectItem>
-              <SelectItem value="GLOBALE">{t("portees.GLOBALE")}</SelectItem>
-            </SelectContent>
-          </Select>
+      {(!estEdition || !fournieParMoa) && (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-3",
+            !estEdition && !fournieParMoa ? "sm:grid-cols-2" : "sm:grid-cols-1",
+          )}
+        >
+          {!estEdition && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="etude-ref">{t("depot.code")}</Label>
+              <Input
+                id="etude-ref"
+                value={reference}
+                placeholder={t("depot.codePlaceholder")}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </div>
+          )}
+          {!fournieParMoa && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="etude-delai">
+                {t("depot.delaiInstruction")}
+                <Ast />
+              </Label>
+              <Input
+                id="etude-delai"
+                type="number"
+                min={1}
+                max={365}
+                inputMode="numeric"
+                className="tabular-nums"
+                value={delaiJours}
+                onChange={(e) => setDelaiJours(e.target.value)}
+              />
+            </div>
+          )}
         </div>
-        {!fournieParMoa && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="etude-delai">
-              {t("depot.delaiInstruction")}
-              <Ast />
-            </Label>
-            <Input
-              id="etude-delai"
-              type="number"
-              min={1}
-              max={365}
-              inputMode="numeric"
-              className="tabular-nums"
-              value={delaiJours}
-              onChange={(e) => setDelaiJours(e.target.value)}
-            />
-          </div>
-        )}
-      </div>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="etude-titre">
@@ -460,30 +446,100 @@ function ContenuFormulaireDossier({
         )}
       </div>
 
-      {/* Ciblage explicite des lots/tâches travaux verrouillés en portée CIBLEE */}
-      {portee === "CIBLEE" && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{t("depot.elementsTravauxVerrouilles")}</Label>
-          <p className="m-0 text-xs text-neutral-500">
-            {t("depot.elementsTravauxVerrouillesAide")}
-          </p>
-          {elementsTravaux.length > 0 ? (
-            <SelecteurPerimetre
-              projetId={projet.id}
-              nature="TRAVAUX"
-              valeur={elementsTravauxIds}
-              onChange={setElementsTravauxIds}
-              desactive={mutation.isPending}
-              texteVide={t("depot.aucuneSelectionTravaux")}
-            />
-          ) : (
-            <p className="m-0 text-xs text-neutral-500">{t("depot.aucuneTacheTravaux")}</p>
-          )}
-          {avertissementSansCibleTravaux && (
-            <Alert variant="avertissement">
-              <TriangleAlert className="size-4" aria-hidden="true" />
-              <AlertDescription>{t("verrou.avertissementSansCibleCreation")}</AlertDescription>
-            </Alert>
+      {/* Portée du verrou et ciblage des travaux (masqué pour les études déjà validées par le MOA) */}
+      {!fournieParMoa && (
+        <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/60 p-3.5">
+          <div className="flex flex-col gap-1.5">
+            <Label>
+              {t("depot.portee")}
+              <Ast />
+            </Label>
+            <div
+              role="radiogroup"
+              aria-label={t("depot.portee")}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={portee === "CIBLEE"}
+                onClick={() => setPortee("CIBLEE")}
+                className={cn(
+                  "flex cursor-pointer items-start gap-2.5 rounded-cadre border border-solid p-3 text-left transition-colors",
+                  portee === "CIBLEE"
+                    ? "border-primary-500 bg-primary-50/70"
+                    : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+                )}
+              >
+                <Target
+                  className={cn(
+                    "mt-0.5 size-4 shrink-0",
+                    portee === "CIBLEE" ? "text-primary-600" : "text-neutral-400",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-semibold text-neutral-900">
+                    {t("portees.CIBLEE")}
+                  </span>
+                  <span className="text-xs text-neutral-600">{t("depot.porteeCibleeDesc")}</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={portee === "GLOBALE"}
+                onClick={() => setPortee("GLOBALE")}
+                className={cn(
+                  "flex cursor-pointer items-start gap-2.5 rounded-cadre border border-solid p-3 text-left transition-colors",
+                  portee === "GLOBALE"
+                    ? "border-avertissement bg-avertissement-fond"
+                    : "border-neutral-200 bg-neutral-0 hover:bg-neutral-50",
+                )}
+              >
+                <ShieldAlert
+                  className={cn(
+                    "mt-0.5 size-4 shrink-0",
+                    portee === "GLOBALE" ? "text-avertissement" : "text-neutral-400",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-semibold text-neutral-900">
+                    {t("portees.GLOBALE")}
+                  </span>
+                  <span className="text-xs text-neutral-600">{t("depot.porteeGlobaleDesc")}</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {portee === "CIBLEE" && (
+            <div className="flex flex-col gap-1.5">
+              <Label>{t("depot.elementsTravauxVerrouilles")}</Label>
+              <p className="m-0 text-xs text-neutral-500">
+                {t("depot.elementsTravauxVerrouillesAide")}
+              </p>
+              {elementsTravaux.length > 0 ? (
+                <SelecteurPerimetre
+                  projetId={projet.id}
+                  nature="TRAVAUX"
+                  valeur={elementsTravauxIds}
+                  onChange={setElementsTravauxIds}
+                  desactive={mutation.isPending}
+                  texteVide={t("depot.aucuneSelectionTravaux")}
+                />
+              ) : (
+                <p className="m-0 text-xs text-neutral-500">{t("depot.aucuneTacheTravaux")}</p>
+              )}
+              {avertissementSansCibleTravaux && (
+                <Alert variant="avertissement">
+                  <TriangleAlert className="size-4" aria-hidden="true" />
+                  <AlertDescription>{t("verrou.avertissementSansCibleCreation")}</AlertDescription>
+                </Alert>
+              )}
+            </div>
           )}
         </div>
       )}

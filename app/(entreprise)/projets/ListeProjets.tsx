@@ -86,8 +86,8 @@ import {
   ABSENT,
   couleurIndiceSante,
   formaterDate,
-  formaterMillions,
   formaterMontant,
+  formaterMontantCourt,
   formaterPourcentage,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -537,8 +537,8 @@ export function ListeProjets() {
                   ) : (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span tabIndex={0} className="cursor-help font-semibold tabular-nums text-neutral-900">
-                          {formaterMillions(budget)}
+                        <span tabIndex={0} className="cursor-help whitespace-nowrap font-semibold tabular-nums text-neutral-900">
+                          {formaterMontantCourt(budget)}
                         </span>
                       </TooltipTrigger>
                       <TooltipContent className="tabular-nums">{formaterMontant(budget)}</TooltipContent>
@@ -727,8 +727,8 @@ export function ListeProjets() {
                           </span>
                         </div>
                         {voitMontants && projetLigne.budgetInitial !== null && (
-                          <span className="font-semibold text-neutral-800">
-                            {formaterMillions(projetLigne.budgetInitial)}
+                          <span className="whitespace-nowrap font-semibold text-neutral-800">
+                            {formaterMontantCourt(projetLigne.budgetInitial)}
                           </span>
                         )}
                       </div>

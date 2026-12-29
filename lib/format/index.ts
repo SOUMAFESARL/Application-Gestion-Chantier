@@ -90,8 +90,12 @@ export function formaterMontantCourt(
       : `${signe}${texte}${unite}`;
   };
 
-  if (absolu >= 1_000_000_000) return abreger(absolu / 1_000_000_000, "Md");
-  if (absolu >= 1_000_000) return abreger(absolu / 1_000_000, "M");
+  if (absolu >= 1_000_000_000 || Math.round((absolu / 1_000_000) * 10) >= 10_000) {
+    return abreger(absolu / 1_000_000_000, "Md");
+  }
+  if (absolu >= 1_000_000 || Math.round((absolu / 1_000) * 10) >= 10_000) {
+    return abreger(absolu / 1_000_000, "M");
+  }
   if (absolu >= 1_000) return abreger(absolu / 1_000, "k");
   return formaterMontant(centimes, { avecDevise });
 }

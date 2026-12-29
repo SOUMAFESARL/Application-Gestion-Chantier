@@ -19,8 +19,8 @@ import {
   ecartDepuisRetard,
   formaterDate,
   formaterEcartAvancement,
-  formaterMilliers,
   formaterMontant,
+  formaterMontantCourt,
   formaterPourcentage,
   tonEcartAvancement,
 } from "@/lib/format";
@@ -47,7 +47,7 @@ export function Montant({
 }: {
   une: CaseArbre;
   voitMontants: boolean;
-  format?: "complet" | "milliers";
+  format?: "complet" | "court";
 }) {
   const tPoids = useTranslations("decoupage.poidsNul");
   if (une.acces !== "COMPLET") return <>{ABSENT}</>;
@@ -58,7 +58,7 @@ export function Montant({
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
         {valeur !== null && (
           <span className="text-neutral-400 line-through">
-            {format === "milliers" ? formaterMilliers(valeur) : formaterMontant(valeur)}
+            {format === "court" ? formaterMontantCourt(valeur) : formaterMontant(valeur)}
           </span>
         )}
         <Badge variante="neutre">{tPoids("badge")}</Badge>
@@ -72,7 +72,7 @@ export function Montant({
       </span>
     );
   }
-  if (format === "milliers") {
+  if (format === "court") {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -83,7 +83,7 @@ export function Montant({
               une.depasseEnveloppe ? "text-erreur" : "text-neutral-900",
             )}
           >
-            {formaterMilliers(valeur)}
+            {formaterMontantCourt(valeur)}
           </span>
         </TooltipTrigger>
         <TooltipContent className="tabular-nums">{formaterMontant(valeur)}</TooltipContent>
