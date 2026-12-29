@@ -5,6 +5,7 @@ import {
   CircleCheck,
   CircleDashed,
   Clock,
+  Lock,
   Pause,
   Play,
   TriangleAlert,
@@ -135,47 +136,66 @@ export function Ecart({ valeur }: { valeur: number | null }) {
 export function Statut({
   une,
   variante = "badge",
+  verrouilleeEtude = false,
+  detailVerrouEtude,
 }: {
   une: CaseArbre;
   variante?: "badge" | "icone";
+  verrouilleeEtude?: boolean;
+  detailVerrouEtude?: string;
 }) {
-  const t = useTranslations("decoupage.arbre.etats");
+  const t = useTranslations("decoupage.arbre");
   if (une.acces !== "COMPLET") return null;
 
   let ton: VarianteBadge = "neutre";
-  let libelle = t("aVenir");
+  let libelle = t("etats.aVenir");
   let icone = Clock;
+  let detail: string | undefined;
+  let estStatutVerrouille = false;
 
   if (!une.estActif) {
     ton = "neutre";
-    libelle = t("desactivee");
+    libelle = t("etats.desactivee");
     icone = CircleDashed;
   } else if (une.cloture || une.statut === STATUT_CLOTURE) {
     ton = "succes";
-    libelle = t("cloturee");
+    libelle = t("etats.cloturee");
     icone = CircleCheck;
   } else if (une.suspendu) {
     ton = "avertissement";
-    libelle = t("suspendue");
+    libelle = t("etats.suspendue");
     icone = Pause;
+  } else if (verrouilleeEtude) {
+    ton = "avertissement";
+    libelle = t("etats.verrouillee");
+    icone = Lock;
+    detail = detailVerrouEtude ?? t("mesureVerrouilleeEtude");
+    estStatutVerrouille = true;
   } else if (une.aCloturer) {
     ton = "information";
-    libelle = t("aCloturer");
+    libelle = t("etats.aCloturer");
     icone = CheckCheck;
   } else if (une.aCompleter) {
     ton = "avertissement";
-    libelle = t("aCompleter");
+    libelle = t("etats.aCompleter");
     icone = TriangleAlert;
   } else if (une.commence) {
     ton = "information";
-    libelle = t("commencee");
+    libelle = t("etats.commencee");
     icone = Play;
   }
 
   if (variante === "icone") {
-    return <IconeStatutTableau icone={icone} ton={ton} libelle={libelle} />;
+    return <IconeStatutTableau icone={icone} ton={ton} libelle={libelle} detail={detail} />;
   }
-  return <Badge variante={ton}>{libelle}</Badge>;
+  return (
+    <Badge
+      variante={ton}
+      icone={estStatutVerrouille ? <Lock className="size-3.5" aria-hidden="true" /> : undefined}
+    >
+      {libelle}
+    </Badge>
+  );
 }
 
 /**

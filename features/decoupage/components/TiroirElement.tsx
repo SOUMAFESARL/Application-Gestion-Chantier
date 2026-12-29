@@ -70,6 +70,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
 import { lireVerrouEtudes } from "@/features/etudes/adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "@/features/etudes/cles";
+import type { VerrouEtudesProjet } from "@/features/etudes/types";
 import { BoutonPermis, PERMISSIONS, useDroits } from "@/features/habilitations";
 import {
   ajouterDependanceElement,
@@ -131,6 +132,7 @@ import {
   compterDescendants,
   compterDescendantsDesactives,
   deriveSurOrigine,
+  estCaseVerrouilleeEtude,
   gestesPossibles,
   LONGUEUR_MIN_MOTIF,
   niveauCibleAjout,
@@ -504,6 +506,22 @@ function ContenuEditionElement({
   const ecartSigne = ecartDepuisRetard(cible.ecart);
   const tonEcart = tonEcartAvancement(ecartSigne);
 
+  const requeteVerrou = useQuery({
+    queryKey: cleVerrouEtudes(projet.id),
+    queryFn: ({ signal }) => lireVerrouEtudes(projet.id, signal),
+    enabled: projet.natureProjet === "PUBLIC" && cible.estFeuille && cible.nature === "TRAVAUX",
+  });
+  const verrouEtudes = requeteVerrou.data ?? null;
+  const estVerrouilleeEtude = useMemo(
+    () =>
+      estCaseVerrouilleeEtude(
+        cible,
+        Boolean(verrouEtudes?.bloqueGlobal),
+        new Set(verrouEtudes?.elementsBloquesIds ?? []),
+      ),
+    [cible, verrouEtudes],
+  );
+
   return (
     <TiroirFormulaire
       ouverte
@@ -526,7 +544,7 @@ function ContenuEditionElement({
         <div className="flex flex-col gap-3 border-b border-neutral-200 bg-neutral-50/70 px-6 py-3">
           {cible.acces === "COMPLET" && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <Statut une={cible} variante="badge" />
+              <Statut une={cible} variante="badge" verrouilleeEtude={estVerrouilleeEtude} />
               <Badge variante={cible.nature === "ETUDE" ? "information" : "neutre"}>
                 {cible.nature === "ETUDE" ? t("nature.badgeEtude") : t("nature.badgeTravaux")}
               </Badge>
@@ -579,6 +597,8 @@ function ContenuEditionElement({
             arbre={arbre}
             cible={cible}
             focusMesure={focusMesure}
+            verrouEtudes={verrouEtudes}
+            estVerrouilleeEtude={estVerrouilleeEtude}
             onSaleChange={setModifieLocal}
             onOuvrirCreationSous={onOuvrirCreationSous}
             onFermer={onFermer}
@@ -637,6 +657,8 @@ function OngletGeneralEtMesure({
   arbre,
   cible,
   focusMesure,
+  verrouEtudes,
+  estVerrouilleeEtude,
   onSaleChange,
   onOuvrirCreationSous,
   onFermer,
@@ -645,6 +667,8 @@ function OngletGeneralEtMesure({
   arbre: ArbreProjet;
   cible: CaseArbre;
   focusMesure: boolean;
+  verrouEtudes: VerrouEtudesProjet | null;
+  estVerrouilleeEtude: boolean;
   onSaleChange: (dirty: boolean) => void;
   onOuvrirCreationSous: (parent: ParentCreationElement) => void;
   onFermer: () => void;
@@ -667,16 +691,6 @@ function OngletGeneralEtMesure({
   const refFormMesure = useRef<HTMLFormElement | null>(null);
   const refChampMesure = useRef<HTMLInputElement | null>(null);
 
-  const requeteVerrou = useQuery({
-    queryKey: cleVerrouEtudes(projet.id),
-    queryFn: ({ signal }) => lireVerrouEtudes(projet.id, signal),
-    enabled: projet.natureProjet === "PUBLIC" && cible.estFeuille && cible.nature === "TRAVAUX",
-  });
-  const verrouEtudes = requeteVerrou.data ?? null;
-  const estVerrouilleeEtude = Boolean(
-    verrouEtudes &&
-      (verrouEtudes.bloqueGlobal || verrouEtudes.elementsBloquesIds.includes(cible.id)),
-  );
   const dossiersBloquantsCase = useMemo(() => {
     if (!verrouEtudes) return [];
     if (verrouEtudes.bloqueGlobal) return verrouEtudes.dossiersBloquants;

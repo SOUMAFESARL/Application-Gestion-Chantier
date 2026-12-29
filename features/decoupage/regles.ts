@@ -537,3 +537,21 @@ export function compterTachesParNature(cases: readonly CaseArbre[]): {
   }
   return { travaux, etudes };
 }
+
+/**
+ * Vrai si une tâche active non clôturée de nature TRAVAUX est verrouillée par un dossier d'étude
+ * en attente de visa BPE (ou dérogation Direction) sur marché public.
+ */
+export function estCaseVerrouilleeEtude(
+  une: Pick<CaseArbre, "id" | "estFeuille" | "estActif" | "cloture" | "nature">,
+  bloqueGlobal: boolean,
+  idsBloquesVerrou: ReadonlySet<string>,
+): boolean {
+  return (
+    une.estFeuille &&
+    une.estActif &&
+    !une.cloture &&
+    une.nature === "TRAVAUX" &&
+    (bloqueGlobal || idsBloquesVerrou.has(une.id))
+  );
+}

@@ -17,7 +17,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  Lock,
   Pencil,
   Plus,
   Ruler,
@@ -79,6 +78,7 @@ import {
   arbreToutDeplie,
   codeDistinctDuNumero,
   compterCasesDesactivees,
+  estCaseVerrouilleeEtude,
   filtrerCasesActives,
   filtrerCasesParNature,
   sommeMontantsTravaux,
@@ -459,12 +459,6 @@ function TableauArbre({
           header: () => <TexteTronque texte={t("colonnes.element")} variante="colonne" />,
           cell: ({ row }) => {
             const une = row.original;
-            const estVerrouillee =
-              une.estFeuille &&
-              une.estActif &&
-              !une.cloture &&
-              une.nature === "TRAVAUX" &&
-              (bloqueGlobal || idsBloquesVerrou.has(une.id));
             return (
               <div
                 className="flex w-full min-w-0 items-center gap-1.5"
@@ -505,12 +499,6 @@ function TableauArbre({
                     !une.estActif && "font-normal text-neutral-500 line-through",
                   )}
                 />
-                {estVerrouillee && (
-                  <Lock
-                    className="size-3.5 shrink-0 text-avertissement"
-                    aria-label={t("mesureVerrouilleeEtude")}
-                  />
-                )}
                 {!une.estActif && (
                   <Badge variante="neutre" className="max-w-28 shrink-0" dansElementInteractif>
                     {t("etats.desactivee")}
@@ -575,28 +563,38 @@ function TableauArbre({
         colonne.display({
           id: "statut",
           header: () => <TexteTronque texte={t("colonnes.statut")} variante="colonne" />,
-          cell: ({ row }) => <Statut une={row.original} variante="icone" />,
+          cell: ({ row }) => (
+            <Statut
+              une={row.original}
+              variante="icone"
+              verrouilleeEtude={estCaseVerrouilleeEtude(
+                row.original,
+                bloqueGlobal,
+                idsBloquesVerrou,
+              )}
+            />
+          ),
         }),
         colonne.display({
           id: "actions",
           header: () => <TexteTronque texte={t("colonnes.actions")} variante="colonne" />,
           cell: ({ row }) => {
             const une = row.original;
-            const estVerrouillee =
+            const estVerrouillee = estCaseVerrouilleeEtude(une, bloqueGlobal, idsBloquesVerrou);
+            const peutMesurerLigne =
+              peutMesurer &&
+              !estVerrouillee &&
               une.estFeuille &&
               une.estActif &&
               !une.cloture &&
-              une.nature === "TRAVAUX" &&
-              (bloqueGlobal || idsBloquesVerrou.has(une.id));
-            const peutMesurerLigne =
-              peutMesurer && une.estFeuille && une.estActif && !une.cloture && une.acces === "COMPLET";
+              une.acces === "COMPLET";
             const actions: ActionMenuTableau[] = [];
             if (peutMesurerLigne) {
               actions.push({
                 id: "mesurer",
-                icone: estVerrouillee ? <Lock /> : <Ruler />,
-                libelle: estVerrouillee ? t("mesureVerrouilleeEtude") : t("mesurerElement"),
-                ton: estVerrouillee ? "avertissement" : "primaire",
+                icone: <Ruler />,
+                libelle: t("mesurerElement"),
+                ton: "primaire",
                 onClick: () => onOuvrirMesure(une.id),
               });
             }
@@ -696,14 +694,14 @@ function TableauArbre({
         {lignesDepliees.map((ligne) => {
           const une = ligne.original;
           const surlignee = elementSurligneId === une.id;
-          const estVerrouillee =
+          const estVerrouillee = estCaseVerrouilleeEtude(une, bloqueGlobal, idsBloquesVerrou);
+          const peutMesurerLigne =
+            peutMesurer &&
+            !estVerrouillee &&
             une.estFeuille &&
             une.estActif &&
             !une.cloture &&
-            une.nature === "TRAVAUX" &&
-            (bloqueGlobal || idsBloquesVerrou.has(une.id));
-          const peutMesurerLigne =
-            peutMesurer && une.estFeuille && une.estActif && !une.cloture && une.acces === "COMPLET";
+            une.acces === "COMPLET";
           return (
             <div
               key={ligne.id}
@@ -744,12 +742,6 @@ function TableauArbre({
                     <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                       {une.numero && <span className="font-mono">{une.numero}</span>}
                       <span>{une.niveau.libelle ?? ABSENT}</span>
-                      {estVerrouillee && (
-                        <Lock
-                          className="size-3.5 shrink-0 text-avertissement"
-                          aria-label={t("mesureVerrouilleeEtude")}
-                        />
-                      )}
                     </div>
                     <p
                       className={cn(
@@ -765,13 +757,13 @@ function TableauArbre({
                 <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
                   {peutMesurerLigne && (
                     <BoutonActionTableau
-                      icone={estVerrouillee ? <Lock /> : <Ruler />}
-                      libelle={estVerrouillee ? t("mesureVerrouilleeEtude") : t("mesurerElement")}
-                      ton={estVerrouillee ? "avertissement" : "primaire"}
+                      icone={<Ruler />}
+                      libelle={t("mesurerElement")}
+                      ton="primaire"
                       onClick={() => onOuvrirMesure(une.id)}
                     />
                   )}
-                  <Statut une={une} variante="icone" />
+                  <Statut une={une} variante="icone" verrouilleeEtude={estVerrouillee} />
                 </div>
               </div>
 
