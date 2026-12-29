@@ -6,6 +6,7 @@ import {
   Building2,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   FolderKanban,
   Mail,
@@ -25,6 +26,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, ChampMontant, EtatChargement, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -87,6 +92,7 @@ export function TiroirDetailTiers({
   onFermer: () => void;
 }) {
   const t = useTranslations("tiers.detail");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const tTypes = useTranslations("tiers.types");
   const tRoles = useTranslations("tiers.roles");
   const tStatuts = useTranslations("tiers.statuts");
@@ -98,6 +104,7 @@ export function TiroirDetailTiers({
   const [confirmationSuppression, setConfirmationSuppression] = useState(false);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const [telechargementContrat, setTelechargementContrat] = useState(false);
+  const [apercuContrat, setApercuContrat] = useState<CibleApercuDocument | null>(null);
 
   async function gererTelechargementContrat(tiersId: string, nom: string) {
     setTelechargementContrat(true);
@@ -252,7 +259,7 @@ export function TiroirDetailTiers({
   return (
     <>
       <TiroirFormulaire
-        ouverte
+        ouverte={!apercuContrat}
         onFermer={onFermer}
         taille="lg"
         titre={
@@ -476,7 +483,25 @@ export function TiroirDetailTiers({
                           {tiers.contratNom || t("contratSansNom")}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setApercuContrat({
+                              id: `tiers-contrat:${tiers.id}`,
+                              nom: tiers.contratNom || t("contratSansNom"),
+                              nomFichier: tiers.contratNom || "contrat",
+                              chargerApercu: () => telechargerContratTiers(tiers.id),
+                              onTelecharger: () =>
+                                void gererTelechargementContrat(tiers.id, tiers.contratNom),
+                            })
+                          }
+                        >
+                          <Eye aria-hidden="true" />
+                          <span>{tApercu("apercu")}</span>
+                        </Button>
                         <Button
                           type="button"
                           variant="outline"
@@ -820,6 +845,11 @@ export function TiroirDetailTiers({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <VisionneuseDocumentModal
+        cible={apercuContrat}
+        onFermer={() => setApercuContrat(null)}
+      />
     </>
   );
 }

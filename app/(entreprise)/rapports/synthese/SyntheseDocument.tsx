@@ -4,7 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import {
   CIBLE_PRESENCE,
@@ -20,11 +26,10 @@ import {
   tauxPresence,
 } from "@/features/chantier";
 import type { DemandeSynthese, SynthesePeriodique, TypePeriode } from "@/features/chantier";
-import { useState } from "react";
-import { toast } from "sonner";
 import { lireSynthese, telechargerPdfSyntheseServeur } from "@/features/chantier/adaptateur";
 import { cleSynthese } from "@/features/chantier/cles";
 import { jourDe } from "@/features/chantier/regles";
+import { imprimerBlobPdf, telechargerBlobPdf } from "@/lib/export/documentPdf";
 import { ABSENT, formaterDate, formaterDateHeure, formaterJourMoisNumerique, formaterQuantite } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -148,23 +153,17 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
     horsStock: tRapport("materiaux.horsStock"),
   };
   const [pdfEnCours, setPdfEnCours] = useState(false);
+  const [apercuPdfCible, setApercuPdfCible] = useState<CibleApercuDocument | null>(null);
 
-  async function ouvrirOuTelechargerPdf(inline: boolean) {
+  async function ouvrirOuTelechargerPdf(imprimerDirect: boolean) {
     setPdfEnCours(true);
     try {
-      const blob = await telechargerPdfSyntheseServeur(demande, inline);
-      const url = URL.createObjectURL(blob);
-      if (inline) {
-        window.open(url, "_blank", "noopener,noreferrer");
+      const blob = await telechargerPdfSyntheseServeur(demande, imprimerDirect);
+      if (imprimerDirect) {
+        await imprimerBlobPdf(blob);
       } else {
-        const lien = document.createElement("a");
-        lien.href = url;
-        lien.download = `${synthese.reference || "synthese"}.pdf`;
-        document.body.appendChild(lien);
-        lien.click();
-        lien.remove();
+        telechargerBlobPdf(blob, `${synthese.reference || "synthese"}.pdf`);
       }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       toast.error(t("erreurChargement"));
     } finally {
@@ -172,7 +171,21 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
     }
   }
 
+  function apercevoirPdf() {
+    const nomFichier = `${synthese.reference || "synthese"}.pdf`;
+    setApercuPdfCible({
+      id: `synthese-pdf:${demande.projetId}:${demande.type}:${demande.debut}:${demande.fin}`,
+      nom: `${t(`type.${synthese.type}`)} — ${synthese.projetNom}`,
+      nomFichier,
+      mimeType: "application/pdf",
+      chargerApercu: () => telechargerPdfSyntheseServeur(demande, true),
+      onTelecharger: () => void ouvrirOuTelechargerPdf(false),
+      autoriserImpression: true,
+    });
+  }
+
   const pdf = {
+    apercevoir: apercevoirPdf,
     telecharger: () => void ouvrirOuTelechargerPdf(false),
     imprimer: () => void ouvrirOuTelechargerPdf(true),
     enCours: pdfEnCours,
@@ -717,6 +730,11 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
 
         <PiedDocument />
       </article>
+
+      <VisionneuseDocumentModal
+        cible={apercuPdfCible}
+        onFermer={() => setApercuPdfCible(null)}
+      />
     </div>
   );
 }

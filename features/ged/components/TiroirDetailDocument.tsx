@@ -6,12 +6,12 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   FolderTree,
   History,
   Layers,
   Lock,
-  Maximize2,
   Pencil,
   Share2,
   ShieldCheck,
@@ -25,7 +25,11 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { VisionneusePhotos } from "@/components/metier/VisionneusePhotos";
+import {
+  ApercuDocumentIntegre,
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatVide } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -116,6 +120,7 @@ function ContenuTiroirDetail({
   epingleEnCours = false,
 }: Omit<Props, "document"> & { document: DocumentGed }) {
   const t = useTranslations("ged");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const clientRequetes = useQueryClient();
   const { droits } = useDroits();
 
@@ -125,17 +130,8 @@ function ContenuTiroirDetail({
 
   const [etatUrlApercu, setEtatUrlApercu] = useState<{ blob: Blob; url: string } | null>(null);
   const [clePdfPret, setClePdfPret] = useState<string | null>(null);
-  const [visionneuseOuverte, setVisionneuseOuverte] = useState(false);
   const [pdfPleinEcran, setPdfPleinEcran] = useState(false);
-
-  useEffect(() => {
-    if (!pdfPleinEcran) return;
-    const surTouche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPdfPleinEcran(false);
-    };
-    window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
-  }, [pdfPleinEcran]);
+  const [apercuVersionCible, setApercuVersionCible] = useState<CibleApercuDocument | null>(null);
 
   const [editionOuverte, setEditionOuverte] = useState(false);
   const [nomEdition, setNomEdition] = useState(document.nom);
@@ -280,7 +276,10 @@ function ContenuTiroirDetail({
 
   return (
     <>
-      <Sheet open={ouverte && !pdfPleinEcran} onOpenChange={(etat) => !etat && onFermer()}>
+      <Sheet
+        open={ouverte && !pdfPleinEcran && !apercuVersionCible}
+        onOpenChange={(etat) => !etat && onFermer()}
+      >
         <SheetContent
           side="right"
           className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
@@ -398,92 +397,20 @@ function ContenuTiroirDetail({
                 )}
 
                 {autoriseTelechargement && (
-                  <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50/70 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
-                        {t("detail.apercuTitre")}
-                      </span>
-                      {formatApercu === "image" && apercuUrl && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setVisionneuseOuverte(true)}
-                        >
-                          <Maximize2 aria-hidden="true" />
-                          {t("detail.ouvrirPleinEcran")}
-                        </Button>
-                      )}
-                    </div>
-
-                    {formatApercu === null ? (
-                      <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-neutral-300 bg-white p-4">
-                        <p className="m-0 text-sm font-medium text-neutral-900">
-                          {t("detail.apercuIndisponibleTitre")}
-                        </p>
-                        <p className="m-0 text-xs text-neutral-600">
-                          {t("detail.apercuIndisponibleDescription", {
-                            extension: extension || "BIN",
-                          })}
-                        </p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={telechargementId === "actif"}
-                          onClick={() => void telechargerActif()}
-                        >
-                          <Download aria-hidden="true" />
-                          {t("actions.telecharger")}
-                        </Button>
-                      </div>
-                    ) : apercuChargement ? (
-                      <div className="flex h-48 items-center justify-center rounded-md bg-white text-xs text-neutral-500">
-                        {t("detail.chargementApercu")}
-                      </div>
-                    ) : apercuErreur || !apercuUrl ? (
-                      <div className="flex h-36 items-center justify-center rounded-md bg-white text-xs text-erreur">
-                        {t("detail.erreurApercu")}
-                      </div>
-                    ) : formatApercu === "image" ? (
-                      <button
-                        type="button"
-                        onClick={() => setVisionneuseOuverte(true)}
-                        aria-label={t("detail.ouvrirPleinEcran")}
-                        className="group relative flex max-h-72 cursor-zoom-in items-center justify-center overflow-hidden rounded-md bg-white p-1"
-                      >
-                        <img
-                          src={apercuUrl}
-                          alt={docEffectif.nom}
-                          className="max-h-72 w-auto rounded object-contain"
-                        />
-                      </button>
-                    ) : suspendreApercu || visionneuseOuverte || !tiroirPretPourPdf ? (
-                      <div className="flex h-[420px] items-center justify-center rounded-md border border-neutral-200 bg-white text-xs text-neutral-500">
-                        {t("detail.chargementApercu")}
-                      </div>
-                    ) : (
-                      <div className="relative overflow-hidden rounded-md border border-neutral-200 bg-white">
-                        <div className="flex items-center justify-end gap-1.5 border-b border-neutral-200 bg-neutral-50 px-2.5 py-1.5">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setPdfPleinEcran(true)}
-                            aria-label={t("detail.ouvrirPleinEcran")}
-                          >
-                            <Maximize2 className="size-3.5" aria-hidden="true" />
-                            <span>{t("detail.ouvrirPleinEcran")}</span>
-                          </Button>
-                        </div>
-                        <iframe
-                          src={`${apercuUrl}#toolbar=1&navpanes=0`}
-                          title={docEffectif.nom}
-                          className="h-[420px] w-full border-0 bg-white"
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <ApercuDocumentIntegre
+                    nom={docEffectif.nom}
+                    nomFichier={versionActive?.nomFichier}
+                    mimeType={versionActive?.mimeType}
+                    url={apercuUrl}
+                    enChargement={apercuChargement}
+                    erreur={apercuErreur}
+                    suspendrePdf={suspendreApercu || !tiroirPretPourPdf}
+                    telechargementEnCours={telechargementId === "actif"}
+                    onTelecharger={() => void telechargerActif()}
+                    onPleinEcranChange={setPdfPleinEcran}
+                    categoriePhoto={docEffectif.categoriePhoto || undefined}
+                    elementLibelle={docEffectif.elementLibelle || undefined}
+                  />
                 )}
 
                 {editionOuverte ? (
@@ -757,16 +684,43 @@ function ContenuTiroirDetail({
                         </div>
 
                         {autoriseTelechargement && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={telechargementId === ver.id}
-                            onClick={() => void telechargerVersion(ver)}
-                          >
-                            <Download aria-hidden="true" />
-                            {t("detail.telechargerVersion", { version: ver.numero })}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setApercuVersionCible({
+                                  id: `${docEffectif.id}:${ver.id}`,
+                                  nom: `${docEffectif.nom} (${ver.numero})`,
+                                  nomFichier:
+                                    ver.nomFichier || `${docEffectif.nom}-${ver.numero}`,
+                                  mimeType: ver.mimeType,
+                                  chargerApercu: (signal) =>
+                                    telechargerVersionDocumentGed(
+                                      docEffectif.id,
+                                      ver.id,
+                                      signal,
+                                      true,
+                                    ),
+                                  onTelecharger: () => void telechargerVersion(ver),
+                                })
+                              }
+                            >
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              {tApercu("apercu")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={telechargementId === ver.id}
+                              onClick={() => void telechargerVersion(ver)}
+                            >
+                              <Download aria-hidden="true" />
+                              {t("detail.telechargerVersion", { version: ver.numero })}
+                            </Button>
+                          </div>
                         )}
                       </div>
                     ))}
@@ -892,74 +846,10 @@ function ContenuTiroirDetail({
         </SheetContent>
       </Sheet>
 
-      {formatApercu === "pdf" && apercuUrl && pdfPleinEcran && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={docEffectif.nom}
-          className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
-            <p className="m-0 min-w-0 truncate text-sm font-semibold text-neutral-900">
-              {docEffectif.nom}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                asChild
-              >
-                <a href={apercuUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  <span>{t("detail.ouvrirOnglet")}</span>
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={telechargementId === "actif"}
-                onClick={() => void telechargerActif()}
-              >
-                <Download className="size-4" aria-hidden="true" />
-                <span>{t("actions.telecharger")}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setPdfPleinEcran(false)}
-              >
-                {t("detail.fermerPleinEcran")}
-              </Button>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto rounded-md bg-white shadow-lg">
-            <iframe
-              src={`${apercuUrl}#toolbar=1&navpanes=1`}
-              title={docEffectif.nom}
-              className="pointer-events-auto block h-full w-full border-0 bg-white"
-            />
-          </div>
-        </div>
-      )}
-
-      {formatApercu === "image" && apercuUrl && (
-        <VisionneusePhotos
-          photos={[
-            {
-              id: docEffectif.id,
-              url: apercuUrl,
-              legende: docEffectif.nom,
-              categoriePhoto: docEffectif.categoriePhoto || undefined,
-              elementLibelle: docEffectif.elementLibelle || undefined,
-            },
-          ]}
-          indexInitial={0}
-          ouverte={visionneuseOuverte}
-          onFermer={() => setVisionneuseOuverte(false)}
-        />
-      )}
+      <VisionneuseDocumentModal
+        cible={apercuVersionCible}
+        onFermer={() => setApercuVersionCible(null)}
+      />
     </>
   );
 }

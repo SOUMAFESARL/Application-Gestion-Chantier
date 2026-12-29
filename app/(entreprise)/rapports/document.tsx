@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronDown, Clock, FileDown, PenLine, Printer, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Clock, Eye, FileDown, PenLine, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -61,9 +61,10 @@ export function BarreDocument({
    * il se télécharge, et c'est lui qui s'imprime ; absent, « Imprimer »
    * imprime l'écran.
    */
-  pdf?: { telecharger: () => void; imprimer: () => void; enCours: boolean };
+  pdf?: { apercevoir?: () => void; telecharger: () => void; imprimer: () => void; enCours: boolean };
 }) {
   const t = useTranslations("journal.document");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const [entete, setEntete] = useState<HTMLDivElement | null>(null);
   const colle = useEstColle(entete);
 
@@ -99,6 +100,12 @@ export function BarreDocument({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" className="min-w-48">
+                {pdf?.apercevoir && (
+                  <DropdownMenuItem disabled={pdf.enCours} onSelect={pdf.apercevoir}>
+                    <Eye aria-hidden="true" />
+                    {tApercu("apercu")}
+                  </DropdownMenuItem>
+                )}
                 {pdf && (
                   <DropdownMenuItem disabled={pdf.enCours} onSelect={pdf.telecharger}>
                     <FileDown aria-hidden="true" />

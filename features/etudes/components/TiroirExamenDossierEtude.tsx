@@ -50,7 +50,7 @@ import { ZoneDepotFichiers } from "@/components/ui/zone-depot-fichiers";
 import { PERMISSIONS, useDroits } from "@/features/habilitations";
 import type { Projet } from "@/features/projets/types";
 import { ErreurApi } from "@/lib/api";
-import { ABSENT, formaterDate } from "@/lib/format";
+import { ABSENT, formaterDate, formaterTailleFichier } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
@@ -65,6 +65,8 @@ import {
   dernierVaoActif,
   LONGUEUR_MIN_MOTIF_DEROGATION,
   LONGUEUR_MIN_MOTIF_REVOCATION,
+  MAX_FICHIERS_ETUDE,
+  regrouperVersionsParNumero,
   verdictPourEtape,
 } from "../regles";
 import {
@@ -260,7 +262,7 @@ export function TiroirExamenDossierEtude({
         avis,
         dateDecision,
         commentaire: commentaireVisa,
-        justificatifFichier: fichiersJustifVisa[0] ?? null,
+        justificatifsFichiers: fichiersJustifVisa,
         estVisaTiers,
         auteurNom: estVisaTiers ? auteurNomTiers : undefined,
       });
@@ -296,7 +298,7 @@ export function TiroirExamenDossierEtude({
       return leverReservesEtude(projet.id, dossier.id, {
         dateDecision: dateLevee,
         commentaire: commentaireLevee,
-        justificatifFichier: fichiersJustifLevee[0] ?? null,
+        justificatifsFichiers: fichiersJustifLevee,
         estVisaTiers: estLeveeTiers,
         auteurNom: estLeveeTiers ? auteurNomLeveeTiers : undefined,
       });
@@ -317,7 +319,7 @@ export function TiroirExamenDossierEtude({
     mutationFn: () => {
       if (fichiersRevision.length === 0) throw new Error(t("erreurs.fichierRequis"));
       return deposerVersionEtude(projet.id, dossier.id, {
-        fichier: fichiersRevision[0],
+        fichiers: fichiersRevision,
         commentaire: noteRevision,
       });
     },
@@ -345,7 +347,7 @@ export function TiroirExamenDossierEtude({
       }
       return accorderDerogationEtude(projet.id, dossier.id, {
         motif: motifDerogation,
-        accordMoaFichier: fichiersAccordMoa[0],
+        accordsMoaFichiers: fichiersAccordMoa,
       });
     },
     onSuccess: async () => {
@@ -428,129 +430,207 @@ export function TiroirExamenDossierEtude({
           )}
         </div>
 
-        {/* Pièces principales consultables (version courante / plan BPE fusionnés si identiques, justificatif MOA) */}
+        {/* Pièces principales consultables (version courante / plans BPE fusionnés si identiques, justificatifs MOA) */}
         <div className="flex flex-col gap-2.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-50/70 p-3.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             {t("fichiers.sectionTitre")}
           </span>
 
           {(() => {
-            const memeDocumentBpe = Boolean(
-              dossier.documentBpeId &&
-                dossier.versionCourante?.documentId &&
-                (dossier.documentBpeId === dossier.versionCourante.documentId ||
-                  (dossier.documentBpeNom &&
-                    dossier.documentBpeNom === dossier.versionCourante.nomFichier)),
-            );
+            const fichiersCourants = dossier.versionCourante?.fichiers ?? [];
+            const docsBpe = dossier.documentsBpe;
+            const bpeCouvreCourants =
+              docsBpe.length > 0 &&
+              fichiersCourants.length > 0 &&
+              fichiersCourants.every((fc) =>
+                docsBpe.some(
+                  (bpe) =>
+                    bpe.documentId === fc.documentId ||
+                    (Boolean(bpe.nomFichier) && bpe.nomFichier === fc.nomFichier),
+                ),
+              );
 
             return (
               <>
-                {dossier.versionCourante?.documentId && !memeDocumentBpe ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <FileText className="size-4 shrink-0 text-primary-600" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="m-0 truncate text-sm font-medium text-neutral-900">
-                          {dossier.versionCourante.nomFichier ||
-                            `v${dossier.versionCourante.numero}`}
-                        </p>
-                        <p className="m-0 text-xs text-neutral-500">
+                {fichiersCourants.length > 0 && !bpeCouvreCourants ? (
+                  <div className="flex flex-col gap-2">
+                    {dossier.versionCourante && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+                        <span>
                           {t("fichiers.versionCouranteMeta", {
                             indice: `v${dossier.versionCourante.numero}`,
                             date: dossier.versionCourante.deposeLe
                               ? formaterDate(dossier.versionCourante.deposeLe)
                               : ABSENT,
                           })}
-                        </p>
+                        </span>
+                        {fichiersCourants.length > 1 && (
+                          <Badge variante="neutre">
+                            {t("fichiers.compteurPieces", { nombre: fichiersCourants.length })}
+                          </Badge>
+                        )}
                       </div>
-                    </div>
-                    <ActionsFichierEtude
-                      projetId={projet.id}
-                      dossierId={dossier.id}
-                      documentId={dossier.versionCourante.documentId}
-                      versionId={dossier.versionCourante.versionId}
-                      nom={`${dossier.reference} (v${dossier.versionCourante.numero})`}
-                      nomFichier={
-                        dossier.versionCourante.nomFichier ||
-                        `${dossier.reference}_v${dossier.versionCourante.numero}.pdf`
-                      }
-                      mimeType={dossier.versionCourante.mimeType}
-                      onConsulter={setApercuActif}
-                    />
+                    )}
+                    {fichiersCourants.map((piece) => (
+                      <div
+                        key={piece.documentId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <FileText
+                            className="size-4 shrink-0 text-primary-600"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="m-0 truncate text-sm font-medium text-neutral-900">
+                              {piece.nomFichier ||
+                                `v${dossier.versionCourante?.numero ?? 1}`}
+                            </p>
+                            {piece.taille > 0 && (
+                              <p className="m-0 text-xs text-neutral-500 tabular-nums">
+                                {formaterTailleFichier(piece.taille)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <ActionsFichierEtude
+                          projetId={projet.id}
+                          dossierId={dossier.id}
+                          documentId={piece.documentId}
+                          versionId={piece.versionId}
+                          nom={`${dossier.reference} (v${dossier.versionCourante?.numero ?? 1}) — ${piece.nomFichier}`}
+                          nomFichier={
+                            piece.nomFichier ||
+                            `${dossier.reference}_v${dossier.versionCourante?.numero ?? 1}.pdf`
+                          }
+                          mimeType={piece.mimeType}
+                          onConsulter={setApercuActif}
+                        />
+                      </div>
+                    ))}
                   </div>
-                ) : !dossier.versionCourante?.documentId && !dossier.documentBpeId ? (
+                ) : fichiersCourants.length === 0 && docsBpe.length === 0 ? (
                   <p className="m-0 text-xs text-neutral-500">{t("fichiers.aucunLivrable")}</p>
                 ) : null}
 
-                {dossier.documentBpeId && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-succes/30 bg-succes/5 px-3 py-2">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <ShieldCheck className="size-4 shrink-0 text-succes" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="m-0 text-[11px] font-semibold text-succes">
-                          {t("examen.planBpeLibelle")}
-                        </p>
-                        <p className="m-0 truncate text-sm font-medium text-neutral-900">
-                          {dossier.documentBpeNom || t("examen.planBpeLibelle")}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          {memeDocumentBpe && dossier.versionCourante && (
-                            <span className="text-xs text-neutral-500">
-                              {t("fichiers.versionCouranteMeta", {
-                                indice: `v${dossier.versionCourante.numero}`,
-                                date: dossier.versionCourante.deposeLe
-                                  ? formaterDate(dossier.versionCourante.deposeLe)
-                                  : ABSENT,
-                              })}
-                            </span>
-                          )}
-                          <Link
-                            href={`/projets/${projet.id}/documents?doc=${dossier.documentBpeId}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 underline-offset-2 hover:underline"
-                          >
-                            <ExternalLink className="size-3" aria-hidden="true" />
-                            {t("examen.ouvrirPlanBpe")}
-                          </Link>
-                        </div>
+                {docsBpe.length > 0 && (
+                  <div className="flex flex-col gap-2 rounded-md border border-succes/30 bg-succes/5 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <ShieldCheck className="size-4 shrink-0 text-succes" aria-hidden="true" />
+                        <span className="text-xs font-semibold text-succes">
+                          {docsBpe.length > 1
+                            ? t("examen.plansBpeLibelle")
+                            : t("examen.planBpeLibelle")}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {bpeCouvreCourants && dossier.versionCourante && (
+                          <span className="text-xs text-neutral-500">
+                            {t("fichiers.versionCouranteMeta", {
+                              indice: `v${dossier.versionCourante.numero}`,
+                              date: dossier.versionCourante.deposeLe
+                                ? formaterDate(dossier.versionCourante.deposeLe)
+                                : ABSENT,
+                            })}
+                          </span>
+                        )}
+                        {docsBpe.length > 1 && (
+                          <Badge variante="succes">
+                            {t("fichiers.compteurPieces", { nombre: docsBpe.length })}
+                          </Badge>
+                        )}
                       </div>
                     </div>
-                    <ActionsFichierEtude
-                      projetId={projet.id}
-                      dossierId={dossier.id}
-                      documentId={dossier.documentBpeId}
-                      nom={`${dossier.reference} (BPE)`}
-                      nomFichier={dossier.documentBpeNom || `${dossier.reference}_BPE.pdf`}
-                      mimeType={dossier.documentBpeMimeType}
-                      onConsulter={setApercuActif}
-                    />
+                    <div className="flex flex-col gap-1.5">
+                      {docsBpe.map((bpe) => (
+                        <div
+                          key={bpe.documentId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-succes/20 bg-neutral-0 px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="m-0 truncate text-sm font-medium text-neutral-900">
+                              {bpe.nomFichier || t("examen.planBpeLibelle")}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              {bpe.taille > 0 && (
+                                <span className="text-xs text-neutral-500 tabular-nums">
+                                  {formaterTailleFichier(bpe.taille)}
+                                </span>
+                              )}
+                              <Link
+                                href={`/projets/${projet.id}/documents?doc=${bpe.documentId}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 underline-offset-2 hover:underline"
+                              >
+                                <ExternalLink className="size-3" aria-hidden="true" />
+                                {t("examen.ouvrirPlanBpe")}
+                              </Link>
+                            </div>
+                          </div>
+                          <ActionsFichierEtude
+                            projetId={projet.id}
+                            dossierId={dossier.id}
+                            documentId={bpe.documentId}
+                            nom={`${dossier.reference} (BPE) — ${bpe.nomFichier}`}
+                            nomFichier={bpe.nomFichier || `${dossier.reference}_BPE.pdf`}
+                            mimeType={bpe.mimeType}
+                            onConsulter={setApercuActif}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </>
             );
           })()}
 
-          {dossier.justificatifMoaDocumentId && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <FileCheck2 className="size-4 shrink-0 text-neutral-600" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="m-0 text-[11px] font-medium text-neutral-500">
-                    {t("examen.justificatifMoaLibelle")}
-                  </p>
-                  <p className="m-0 truncate text-xs font-medium text-neutral-800">
-                    {dossier.justificatifMoaNom || t("examen.justificatifMoaLibelle")}
-                  </p>
-                </div>
+          {dossier.justificatifsMoa.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-neutral-500">
+                  {t("examen.justificatifMoaLibelle")}
+                </span>
+                {dossier.justificatifsMoa.length > 1 && (
+                  <Badge variante="neutre">
+                    {t("fichiers.compteurPieces", {
+                      nombre: dossier.justificatifsMoa.length,
+                    })}
+                  </Badge>
+                )}
               </div>
-              <ActionsFichierEtude
-                projetId={projet.id}
-                dossierId={dossier.id}
-                documentId={dossier.justificatifMoaDocumentId}
-                nom={`${dossier.reference} — ${t("depot.justificatifMoa")}`}
-                nomFichier={dossier.justificatifMoaNom || `${dossier.reference}_MOA.pdf`}
-                mimeType={dossier.justificatifMoaMimeType}
-                onConsulter={setApercuActif}
-              />
+              {dossier.justificatifsMoa.map((justif) => (
+                <div
+                  key={justif.documentId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-3 py-2"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <FileCheck2
+                      className="size-4 shrink-0 text-neutral-600"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="m-0 truncate text-xs font-medium text-neutral-800">
+                        {justif.nomFichier || t("examen.justificatifMoaLibelle")}
+                      </p>
+                      {justif.taille > 0 && (
+                        <p className="m-0 text-[11px] text-neutral-500 tabular-nums">
+                          {formaterTailleFichier(justif.taille)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <ActionsFichierEtude
+                    projetId={projet.id}
+                    dossierId={dossier.id}
+                    documentId={justif.documentId}
+                    nom={`${dossier.reference} — ${justif.nomFichier || t("depot.justificatifMoa")}`}
+                    nomFichier={justif.nomFichier || `${dossier.reference}_MOA.pdf`}
+                    mimeType={justif.mimeType}
+                    onConsulter={setApercuActif}
+                  />
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -729,6 +809,8 @@ export function TiroirExamenDossierEtude({
                   <ZoneDepotFichiers
                     fichiers={fichiersJustifLevee}
                     onChange={setFichiersJustifLevee}
+                    multiple
+                    maximum={MAX_FICHIERS_ETUDE}
                     accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
                     refuser={refuserJustificatif}
                     consigne={t("fichiers.consigneJustificatif")}
@@ -850,6 +932,8 @@ export function TiroirExamenDossierEtude({
               <ZoneDepotFichiers
                 fichiers={fichiersJustifVisa}
                 onChange={setFichiersJustifVisa}
+                multiple
+                maximum={MAX_FICHIERS_ETUDE}
                 accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
                 refuser={refuserJustificatif}
                 consigne={t("fichiers.consigneJustificatif")}
@@ -910,6 +994,8 @@ export function TiroirExamenDossierEtude({
                 <ZoneDepotFichiers
                   fichiers={fichiersRevision}
                   onChange={setFichiersRevision}
+                  multiple
+                  maximum={MAX_FICHIERS_ETUDE}
                   accept=".pdf,.dwg"
                   refuser={refuserLivrable}
                   consigne={t("fichiers.consigneLivrable")}
@@ -989,32 +1075,44 @@ export function TiroirExamenDossierEtude({
                       })}
                     </p>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    {der.accordMoaDocumentId && (
-                      <ActionsFichierEtude
-                        projetId={projet.id}
-                        dossierId={dossier.id}
-                        documentId={der.accordMoaDocumentId}
-                        nom={`${dossier.reference} — ${t("derogation.accordMoaCourt")}`}
-                        nomFichier={der.accordMoaNom || `${dossier.reference}_accord_MOA.pdf`}
-                        mimeType={der.accordMoaMimeType}
-                        onConsulter={setApercuActif}
-                      />
-                    )}
-                    {der.estActive && peutGererDerogation && revocationId !== der.id && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          setRevocationId(der.id);
-                          setMotifRevocation("");
-                          setErreur(null);
-                        }}
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    {der.accordsMoa.map((accord) => (
+                      <div
+                        key={accord.documentId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-0 px-2.5 py-1.5"
                       >
-                        <Ban className="size-3.5" aria-hidden="true" />
-                        {t("derogation.revoquer")}
-                      </Button>
+                        <span className="min-w-0 flex-1 truncate text-neutral-700">
+                          {accord.nomFichier || t("derogation.accordMoaCourt")}
+                        </span>
+                        <ActionsFichierEtude
+                          projetId={projet.id}
+                          dossierId={dossier.id}
+                          documentId={accord.documentId}
+                          nom={`${dossier.reference} — ${accord.nomFichier || t("derogation.accordMoaCourt")}`}
+                          nomFichier={
+                            accord.nomFichier || `${dossier.reference}_accord_MOA.pdf`
+                          }
+                          mimeType={accord.mimeType}
+                          onConsulter={setApercuActif}
+                        />
+                      </div>
+                    ))}
+                    {der.estActive && peutGererDerogation && revocationId !== der.id && (
+                      <div className="flex justify-end pt-0.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => {
+                            setRevocationId(der.id);
+                            setMotifRevocation("");
+                            setErreur(null);
+                          }}
+                        >
+                          <Ban className="size-3.5" aria-hidden="true" />
+                          {t("derogation.revoquer")}
+                        </Button>
+                      </div>
                     )}
                   </div>
                   {revocationId === der.id && (
@@ -1077,9 +1175,11 @@ export function TiroirExamenDossierEtude({
                     <ZoneDepotFichiers
                       fichiers={fichiersAccordMoa}
                       onChange={setFichiersAccordMoa}
+                      multiple
+                      maximum={MAX_FICHIERS_ETUDE}
                       accept=".pdf,.jpg,.jpeg,.png,.webp"
                       refuser={refuserJustificatif}
-                      consigne={t("fichiers.consigneJustificatif")}
+                      consigne={t("fichiers.consigneAccordMoa")}
                       disabled={mutationDerogation.isPending}
                     />
                   </div>
@@ -1141,20 +1241,29 @@ export function TiroirExamenDossierEtude({
                       )}
                     </div>
                     {v.commentaire && <p className="m-0 text-neutral-700">{v.commentaire}</p>}
-                    {v.justificatifDocumentId && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-1.5">
-                        <span className="truncate text-neutral-600">
-                          {v.justificatifNom || t("examen.justificatifCourt")}
-                        </span>
-                        <ActionsFichierEtude
-                          projetId={projet.id}
-                          dossierId={dossier.id}
-                          documentId={v.justificatifDocumentId}
-                          nom={`${dossier.reference} v${v.numeroVersion} — ${t(`etapes.${v.etape}`)}`}
-                          nomFichier={v.justificatifNom || `${dossier.reference}_justificatif.pdf`}
-                          mimeType={v.justificatifMimeType}
-                          onConsulter={setApercuActif}
-                        />
+                    {v.justificatifs.length > 0 && (
+                      <div className="flex flex-col gap-1.5 border-t border-neutral-100 pt-1.5">
+                        {v.justificatifs.map((justif) => (
+                          <div
+                            key={justif.documentId}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="min-w-0 flex-1 truncate text-neutral-600">
+                              {justif.nomFichier || t("examen.justificatifCourt")}
+                            </span>
+                            <ActionsFichierEtude
+                              projetId={projet.id}
+                              dossierId={dossier.id}
+                              documentId={justif.documentId}
+                              nom={`${dossier.reference} v${v.numeroVersion} — ${justif.nomFichier || t(`etapes.${v.etape}`)}`}
+                              nomFichier={
+                                justif.nomFichier || `${dossier.reference}_justificatif.pdf`
+                              }
+                              mimeType={justif.mimeType}
+                              onConsulter={setApercuActif}
+                            />
+                          </div>
+                        ))}
                       </div>
                     )}
                   </li>
@@ -1164,49 +1273,75 @@ export function TiroirExamenDossierEtude({
           </div>
         )}
 
-        {/* Historique des versions (affiché uniquement à partir de 2 versions pour éviter le doublon avec la version courante) */}
-        {dossier.versions.length > 1 && (
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-neutral-700">
-              {t("examen.historiqueRevisions")}
-            </span>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {dossier.versions.map((rev) => (
-                <li
-                  key={rev.id}
-                  className="flex flex-col gap-1.5 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-neutral-900">
-                      {t("examen.indiceCourant", {
-                        indice: `v${rev.numero}`,
-                        fichier: rev.nomFichier,
-                      })}
-                    </span>
-                    <span className="text-neutral-500 tabular-nums">
-                      {rev.deposeLe ? formaterDate(rev.deposeLe) : ABSENT}
-                    </span>
-                  </div>
-                  {rev.commentaire && <p className="m-0 text-neutral-600">{rev.commentaire}</p>}
-                  {(rev.documentId || dossier.versionCourante?.documentId) && (
-                    <div className="flex justify-end border-t border-neutral-100 pt-1.5">
-                      <ActionsFichierEtude
-                        projetId={projet.id}
-                        dossierId={dossier.id}
-                        documentId={rev.documentId || dossier.versionCourante?.documentId || ""}
-                        versionId={rev.id}
-                        nom={`${dossier.reference} (v${rev.numero}) — ${rev.nomFichier}`}
-                        nomFichier={rev.nomFichier}
-                        mimeType={rev.mimeType}
-                        onConsulter={setApercuActif}
-                      />
+        {/* Historique des versions (affiché uniquement à partir de 2 versions distinctes) */}
+        {(() => {
+          const groupesVersions = regrouperVersionsParNumero(dossier.versions);
+          if (groupesVersions.length <= 1) return null;
+          return (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-neutral-700">
+                {t("examen.historiqueRevisions")}
+              </span>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {groupesVersions.map((groupe) => (
+                  <li
+                    key={groupe.numero}
+                    className="flex flex-col gap-2 rounded-cadre border border-solid border-neutral-200 bg-neutral-0 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium text-neutral-900">
+                        <Badge variante="neutre">{`v${groupe.numero}`}</Badge>
+                        {t("examen.versionGroupeTitre", { indice: `v${groupe.numero}` })}
+                        {groupe.fichiers.length > 1 && (
+                          <Badge variante="neutre">
+                            {t("fichiers.compteurPieces", { nombre: groupe.fichiers.length })}
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="text-neutral-500 tabular-nums">
+                        {groupe.deposeLe ? formaterDate(groupe.deposeLe) : ABSENT}
+                      </span>
                     </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+                    {groupe.commentaire && (
+                      <p className="m-0 text-neutral-600">{groupe.commentaire}</p>
+                    )}
+                    <div className="flex flex-col gap-1.5 border-t border-neutral-100 pt-1.5">
+                      {groupe.fichiers.map((rev) => (
+                        <div
+                          key={`${rev.documentId ?? rev.id}-${rev.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-neutral-800">
+                              {rev.nomFichier}
+                            </span>
+                            {rev.taille > 0 && (
+                              <span className="text-[11px] text-neutral-500 tabular-nums">
+                                {formaterTailleFichier(rev.taille)}
+                              </span>
+                            )}
+                          </div>
+                          {(rev.documentId || dossier.versionCourante?.documentId) && (
+                            <ActionsFichierEtude
+                              projetId={projet.id}
+                              dossierId={dossier.id}
+                              documentId={rev.documentId || dossier.versionCourante?.documentId || ""}
+                              versionId={rev.id}
+                              nom={`${dossier.reference} (v${rev.numero}) — ${rev.nomFichier}`}
+                              nomFichier={rev.nomFichier}
+                              mimeType={rev.mimeType}
+                              onConsulter={setApercuActif}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
       </TiroirFormulaire>
 
       <VisionneuseFichierEtude

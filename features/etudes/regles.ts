@@ -2,15 +2,20 @@
  * Règles pures du domaine Études & Visas techniques (couche 2, zéro React).
  */
 
+import { typeApercuDocumentGenerique } from "@/lib/format/apercuDocument";
+
 import type {
   AvisVisaEtude,
   DossierEtude,
   EtapeVisa,
   StatutDossierEtude,
+  VersionEtude,
   VisaEtude,
 } from "./types";
 
 export const TAILLE_MAX_FICHIER_ETUDE_OCTETS = 200 * 1024 * 1024;
+/** Plafond d'un dépôt multi-fichiers en Études (aligné sur le lot GED : 20 fichiers). */
+export const MAX_FICHIERS_ETUDE = 20;
 export const LONGUEUR_MIN_MOTIF_DEROGATION = 30;
 export const LONGUEUR_MIN_MOTIF_REVOCATION = 10;
 
@@ -23,18 +28,7 @@ export function typeApercuFichierEtude(
   mimeType: string | null | undefined,
   nomFichier: string | null | undefined,
 ): TypeApercuFichierEtude {
-  const mime = (mimeType ?? "").toLowerCase();
-  const nom = (nomFichier ?? "").trim().toLowerCase();
-  if (mime === "application/pdf" || nom.endsWith(".pdf")) {
-    return "pdf";
-  }
-  if (
-    mime.startsWith("image/") ||
-    [".jpg", ".jpeg", ".png", ".webp"].some((ext) => nom.endsWith(ext))
-  ) {
-    return "image";
-  }
-  return null;
+  return typeApercuDocumentGenerique(mimeType, nomFichier);
 }
 
 /** Valide un fichier déposé selon les extensions autorisées et le plafond 200 Mo. */
@@ -143,4 +137,37 @@ export function filtrerDossiersEtudes(
       item.elementsTravauxBloques.some((el) => el.libelle.toLowerCase().includes(q))
     );
   });
+}
+
+export interface GroupeVersionEtude {
+  numero: number;
+  deposeLe: string | null;
+  commentaire: string;
+  estActive: boolean;
+  fichiers: VersionEtude[];
+}
+
+/** Regroupe la liste à plat des pièces de versions par numéro d'indice décroissant (`v2`, `v1`…). */
+export function regrouperVersionsParNumero(
+  versions: readonly VersionEtude[],
+): GroupeVersionEtude[] {
+  const parNumero = new Map<number, GroupeVersionEtude>();
+  for (const rev of versions) {
+    const existant = parNumero.get(rev.numero);
+    if (existant) {
+      existant.fichiers.push(rev);
+      if (!existant.commentaire && rev.commentaire) existant.commentaire = rev.commentaire;
+      if (!existant.deposeLe && rev.deposeLe) existant.deposeLe = rev.deposeLe;
+      if (rev.estActive) existant.estActive = true;
+    } else {
+      parNumero.set(rev.numero, {
+        numero: rev.numero,
+        deposeLe: rev.deposeLe,
+        commentaire: rev.commentaire,
+        estActive: rev.estActive,
+        fichiers: [rev],
+      });
+    }
+  }
+  return [...parNumero.values()].sort((a, b) => b.numero - a.numero);
 }

@@ -22,6 +22,7 @@ import type {
   DossierEtude,
   EtapeEtude,
   EtapeVisa,
+  PieceFichierEtude,
   PorteeVerrouEtude,
   SaisieCreationDossierEtude,
   SaisieDepotVersionEtude,
@@ -41,6 +42,17 @@ interface ChargeElementLie {
   libelle: string;
 }
 
+interface ChargePieceFichier {
+  id: string;
+  document_id?: string | null;
+  version_id?: string | null;
+  nom?: string | null;
+  nom_fichier?: string | null;
+  mime_type?: string | null;
+  taille?: number | null;
+  depose_le?: string | null;
+}
+
 interface ChargeVisa {
   id: string;
   numero_version: number;
@@ -52,6 +64,7 @@ interface ChargeVisa {
   justificatif_document_id?: string | null;
   justificatif_nom?: string | null;
   justificatif_mime_type?: string | null;
+  justificatifs?: ChargePieceFichier[];
   auteur_nom?: string;
   est_visa_tiers?: boolean;
 }
@@ -62,6 +75,7 @@ interface ChargeDerogation {
   accord_moa_document_id: string;
   accord_moa_nom?: string;
   accord_moa_mime_type?: string | null;
+  accords_moa?: ChargePieceFichier[];
   accorde_par_nom?: string;
   accorde_le: string;
   est_active: boolean;
@@ -109,6 +123,7 @@ interface ChargeDossierEtude {
   justificatif_moa_document_id?: string | null;
   justificatif_moa_nom?: string | null;
   justificatif_moa_mime_type?: string | null;
+  justificatifs_moa?: ChargePieceFichier[];
   tiers_bet_id?: string | null;
   tiers_bet_nom?: string | null;
   cout_prestataire_centimes?: number | null;
@@ -121,6 +136,7 @@ interface ChargeDossierEtude {
     nom_fichier?: string | null;
     mime_type?: string | null;
     depose_le?: string | null;
+    fichiers?: ChargePieceFichier[];
   } | null;
   versions?: ChargeVersion[];
   etape_courante: EtapeEtude;
@@ -131,6 +147,7 @@ interface ChargeDossierEtude {
   document_bpe_id?: string | null;
   document_bpe_nom?: string | null;
   document_bpe_mime_type?: string | null;
+  documents_bpe?: ChargePieceFichier[];
   visas?: ChargeVisa[];
   derogations?: ChargeDerogation[];
   cree_le: string;
@@ -163,7 +180,39 @@ interface ChargeVerrouEtudes {
   }[];
 }
 
+function versPieceFichier(c: ChargePieceFichier): PieceFichierEtude {
+  const documentId = c.document_id ?? c.id;
+  const nomFichier = c.nom_fichier || c.nom || "";
+  return {
+    id: c.id,
+    documentId,
+    versionId: c.version_id ?? null,
+    nom: c.nom || nomFichier,
+    nomFichier,
+    mimeType: c.mime_type ?? null,
+    taille: c.taille ?? 0,
+    deposeLe: c.depose_le ?? null,
+  };
+}
+
 function versVisa(c: ChargeVisa): VisaEtude {
+  const justificatifs =
+    c.justificatifs && c.justificatifs.length > 0
+      ? c.justificatifs.map(versPieceFichier)
+      : c.justificatif_document_id
+        ? [
+            {
+              id: c.justificatif_document_id,
+              documentId: c.justificatif_document_id,
+              versionId: null,
+              nom: c.justificatif_nom ?? "",
+              nomFichier: c.justificatif_nom ?? "",
+              mimeType: c.justificatif_mime_type ?? null,
+              taille: 0,
+              deposeLe: c.enregistre_le ?? null,
+            },
+          ]
+        : [];
   return {
     id: c.id,
     numeroVersion: c.numero_version,
@@ -175,18 +224,37 @@ function versVisa(c: ChargeVisa): VisaEtude {
     justificatifDocumentId: c.justificatif_document_id ?? null,
     justificatifNom: c.justificatif_nom ?? null,
     justificatifMimeType: c.justificatif_mime_type ?? null,
+    justificatifs,
     auteurNom: c.auteur_nom ?? "",
     estVisaTiers: Boolean(c.est_visa_tiers),
   };
 }
 
 function versDerogation(c: ChargeDerogation): DerogationEtude {
+  const accordsMoa =
+    c.accords_moa && c.accords_moa.length > 0
+      ? c.accords_moa.map(versPieceFichier)
+      : c.accord_moa_document_id
+        ? [
+            {
+              id: c.accord_moa_document_id,
+              documentId: c.accord_moa_document_id,
+              versionId: null,
+              nom: c.accord_moa_nom ?? "",
+              nomFichier: c.accord_moa_nom ?? "",
+              mimeType: c.accord_moa_mime_type ?? null,
+              taille: 0,
+              deposeLe: c.accorde_le ?? null,
+            },
+          ]
+        : [];
   return {
     id: c.id,
     motif: c.motif,
     accordMoaDocumentId: c.accord_moa_document_id,
     accordMoaNom: c.accord_moa_nom ?? "",
     accordMoaMimeType: c.accord_moa_mime_type ?? null,
+    accordsMoa,
     accordeParNom: c.accorde_par_nom ?? "",
     accordeLe: c.accorde_le,
     estActive: Boolean(c.est_active),
@@ -215,6 +283,58 @@ function versVersion(c: ChargeVersion): VersionEtude {
 function versDossier(c: ChargeDossierEtude): DossierEtude {
   const delaiDefaut = c.delai_instruction_jours ?? 10;
   const sd = c.suivi_delai;
+  const justificatifsMoa =
+    c.justificatifs_moa && c.justificatifs_moa.length > 0
+      ? c.justificatifs_moa.map(versPieceFichier)
+      : c.justificatif_moa_document_id
+        ? [
+            {
+              id: c.justificatif_moa_document_id,
+              documentId: c.justificatif_moa_document_id,
+              versionId: null,
+              nom: c.justificatif_moa_nom ?? "",
+              nomFichier: c.justificatif_moa_nom ?? "",
+              mimeType: c.justificatif_moa_mime_type ?? null,
+              taille: 0,
+              deposeLe: c.cree_le ?? null,
+            },
+          ]
+        : [];
+  const documentsBpe =
+    c.documents_bpe && c.documents_bpe.length > 0
+      ? c.documents_bpe.map(versPieceFichier)
+      : c.document_bpe_id
+        ? [
+            {
+              id: c.document_bpe_id,
+              documentId: c.document_bpe_id,
+              versionId: null,
+              nom: c.document_bpe_nom ?? "",
+              nomFichier: c.document_bpe_nom ?? "",
+              mimeType: c.document_bpe_mime_type ?? null,
+              taille: 0,
+              deposeLe: c.date_validation_finale ?? null,
+            },
+          ]
+        : [];
+  const fichiersVersionCourante = c.version_courante
+    ? c.version_courante.fichiers && c.version_courante.fichiers.length > 0
+      ? c.version_courante.fichiers.map(versPieceFichier)
+      : c.version_courante.document_id
+        ? [
+            {
+              id: c.version_courante.document_id,
+              documentId: c.version_courante.document_id,
+              versionId: c.version_courante.version_id ?? null,
+              nom: c.version_courante.nom_fichier ?? "",
+              nomFichier: c.version_courante.nom_fichier ?? "",
+              mimeType: c.version_courante.mime_type ?? null,
+              taille: 0,
+              deposeLe: c.version_courante.depose_le ?? null,
+            },
+          ]
+        : []
+    : [];
   return {
     id: c.id,
     projetId: c.projet_id,
@@ -231,6 +351,7 @@ function versDossier(c: ChargeDossierEtude): DossierEtude {
     justificatifMoaDocumentId: c.justificatif_moa_document_id ?? null,
     justificatifMoaNom: c.justificatif_moa_nom ?? null,
     justificatifMoaMimeType: c.justificatif_moa_mime_type ?? null,
+    justificatifsMoa,
     tiersBetId: c.tiers_bet_id ?? null,
     tiersBetNom: c.tiers_bet_nom ?? null,
     coutPrestataireCentimes: c.cout_prestataire_centimes ?? null,
@@ -251,6 +372,7 @@ function versDossier(c: ChargeDossierEtude): DossierEtude {
           nomFichier: c.version_courante.nom_fichier ?? null,
           mimeType: c.version_courante.mime_type ?? null,
           deposeLe: c.version_courante.depose_le ?? null,
+          fichiers: fichiersVersionCourante,
         }
       : null,
     versions: (c.versions ?? []).map(versVersion),
@@ -262,6 +384,7 @@ function versDossier(c: ChargeDossierEtude): DossierEtude {
     documentBpeId: c.document_bpe_id ?? null,
     documentBpeNom: c.document_bpe_nom ?? null,
     documentBpeMimeType: c.document_bpe_mime_type ?? null,
+    documentsBpe,
     visas: (c.visas ?? []).map(versVisa),
     derogations: (c.derogations ?? []).map(versDerogation),
     creeLe: c.cree_le,
@@ -345,12 +468,12 @@ export async function creerDossierEtude(
   if (saisie.delaiInstructionJours !== undefined) {
     corps.append("delai_instruction_jours", String(Math.max(1, Math.round(saisie.delaiInstructionJours))));
   }
-  if (saisie.justificatifMoaFichier) {
-    corps.append(
-      "justificatif_moa_fichier",
-      saisie.justificatifMoaFichier,
-      saisie.justificatifMoaFichier.name,
-    );
+  const fichiersMoa = [
+    ...(saisie.justificatifsMoaFichiers ?? []),
+    ...(saisie.justificatifMoaFichier ? [saisie.justificatifMoaFichier] : []),
+  ];
+  for (const f of fichiersMoa) {
+    corps.append("justificatifs_moa_fichiers", f, f.name);
   }
   if (saisie.dateValidationMoa) {
     corps.append("date_validation_moa", saisie.dateValidationMoa);
@@ -364,8 +487,12 @@ export async function creerDossierEtude(
       String(Math.max(0, Math.round(saisie.coutPrestataireCentimes))),
     );
   }
-  if (saisie.fichier) {
-    corps.append("fichier", saisie.fichier, saisie.fichier.name);
+  const fichiersLivrables = [
+    ...(saisie.fichiers ?? []),
+    ...(saisie.fichier ? [saisie.fichier] : []),
+  ];
+  for (const f of fichiersLivrables) {
+    corps.append("fichiers", f, f.name);
   }
   if (saisie.commentaireDepot?.trim()) {
     corps.append("commentaire_depot", saisie.commentaireDepot.trim());
@@ -413,7 +540,13 @@ export async function deposerVersionEtude(
   saisie: SaisieDepotVersionEtude,
 ): Promise<DossierEtude> {
   const corps = new FormData();
-  corps.append("fichier", saisie.fichier, saisie.fichier.name);
+  const fichiers = [
+    ...(saisie.fichiers ?? []),
+    ...(saisie.fichier ? [saisie.fichier] : []),
+  ];
+  for (const f of fichiers) {
+    corps.append("fichiers", f, f.name);
+  }
   if (saisie.commentaire.trim()) {
     corps.append("commentaire", saisie.commentaire.trim());
   }
@@ -436,12 +569,12 @@ export async function enregistrerVisaEtude(
   if (saisie.commentaire.trim()) {
     corps.append("commentaire", saisie.commentaire.trim());
   }
-  if (saisie.justificatifFichier) {
-    corps.append(
-      "justificatif_fichier",
-      saisie.justificatifFichier,
-      saisie.justificatifFichier.name,
-    );
+  const justificatifs = [
+    ...(saisie.justificatifsFichiers ?? []),
+    ...(saisie.justificatifFichier ? [saisie.justificatifFichier] : []),
+  ];
+  for (const f of justificatifs) {
+    corps.append("justificatifs_fichiers", f, f.name);
   }
   if (saisie.auteurNom?.trim()) {
     corps.append("auteur_nom", saisie.auteurNom.trim());
@@ -467,12 +600,12 @@ export async function leverReservesEtude(
   const corps = new FormData();
   corps.append("date_decision", saisie.dateDecision);
   corps.append("commentaire", saisie.commentaire.trim());
-  if (saisie.justificatifFichier) {
-    corps.append(
-      "justificatif_fichier",
-      saisie.justificatifFichier,
-      saisie.justificatifFichier.name,
-    );
+  const justificatifs = [
+    ...(saisie.justificatifsFichiers ?? []),
+    ...(saisie.justificatifFichier ? [saisie.justificatifFichier] : []),
+  ];
+  for (const f of justificatifs) {
+    corps.append("justificatifs_fichiers", f, f.name);
   }
   if (saisie.auteurNom?.trim()) {
     corps.append("auteur_nom", saisie.auteurNom.trim());
@@ -497,8 +630,12 @@ export async function accorderDerogationEtude(
 ): Promise<{ derogation: DerogationEtude; dossier: DossierEtude }> {
   const corps = new FormData();
   corps.append("motif", saisie.motif.trim());
-  if (saisie.accordMoaFichier) {
-    corps.append("accord_moa_fichier", saisie.accordMoaFichier, saisie.accordMoaFichier.name);
+  const accords = [
+    ...(saisie.accordsMoaFichiers ?? []),
+    ...(saisie.accordMoaFichier ? [saisie.accordMoaFichier] : []),
+  ];
+  for (const f of accords) {
+    corps.append("accords_moa_fichiers", f, f.name);
   }
   if (saisie.accordMoaDocumentId) {
     corps.append("accord_moa_document_id", saisie.accordMoaDocumentId);

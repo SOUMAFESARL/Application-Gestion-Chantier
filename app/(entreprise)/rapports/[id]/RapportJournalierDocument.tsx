@@ -1,10 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, MapPin, Maximize2, MessageSquareText, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, FileDown, MapPin, Maximize2, MessageSquareText, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import {
   activitesActives,
@@ -91,8 +95,10 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
   const tCircuit = useTranslations("journal.circuit");
   const tMode = useTranslations("projets.tiroirCreation.modeExecution");
   const tEnum = useTranslations("journal.enumerations");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const format = useFormatter();
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
 
   const jour = format.dateTime(new Date(`${rapport.date}T00:00:00Z`), {
     weekday: "long",
@@ -1029,14 +1035,32 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
                 cle: `${piece.nom}-${rang}`,
                 cellules: [
                   piece.url ? (
-                    <a
-                      key="n"
-                      href={piece.url}
-                      download={piece.nom}
-                      className="font-medium text-primary underline"
-                    >
-                      {piece.nom}
-                    </a>
+                    <span key="n" className="inline-flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setApercuPiece({
+                            id: `rapport-doc:${rapport.id}:${rang}`,
+                            nom: piece.nom,
+                            nomFichier: piece.nom,
+                            urlDirecte: piece.url,
+                          })
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left font-medium text-primary hover:underline"
+                      >
+                        <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{piece.nom}</span>
+                      </button>
+                      <a
+                        href={piece.url}
+                        download={piece.nom}
+                        aria-label={tApercu("telecharger")}
+                        title={tApercu("telecharger")}
+                        className="inline-flex items-center text-neutral-500 hover:text-primary print:hidden"
+                      >
+                        <FileDown className="size-3.5" aria-hidden="true" />
+                      </a>
+                    </span>
                   ) : (
                     <span key="n" className="font-medium">
                       {piece.nom}
@@ -1123,6 +1147,10 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
         indexInitial={zoomIndex ?? 0}
         ouverte={zoomIndex !== null}
         onFermer={() => setZoomIndex(null)}
+      />
+      <VisionneuseDocumentModal
+        cible={apercuPiece}
+        onFermer={() => setApercuPiece(null)}
       />
       {indicateur}
     </div>

@@ -8,7 +8,6 @@ import {
   EyeOff,
   FileText,
   Lock,
-  Maximize2,
   ShieldCheck,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -16,7 +15,7 @@ import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { VisionneusePhotos } from "@/components/metier/VisionneusePhotos";
+import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -56,7 +55,6 @@ export function PageDocumentPartage({ jeton }: Props) {
     url: string | null;
     erreur: boolean;
   } | null>(null);
-  const [visionneuseOuverte, setVisionneuseOuverte] = useState(false);
 
   const requete = useQuery({
     queryKey: clePartagePublicGed(jeton),
@@ -256,60 +254,19 @@ export function PageDocumentPartage({ jeton }: Props) {
             </Alert>
           )}
 
-          {formatApercu ? (
-            apercuVisible && (
-              <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
-                    {t("partagePublic.apercuTitre")}
-                  </span>
-                  {formatApercu === "image" && apercuUrl && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setVisionneuseOuverte(true)}
-                    >
-                      <Maximize2 aria-hidden="true" />
-                      {t("detail.ouvrirPleinEcran")}
-                    </Button>
-                  )}
-                </div>
-
-                {apercuChargement ? (
-                  <div className="flex h-64 items-center justify-center rounded-md bg-white text-xs text-neutral-500">
-                    {t("partagePublic.apercuChargement")}
-                  </div>
-                ) : apercuErreur || !apercuUrl ? (
-                  <div className="flex h-40 items-center justify-center rounded-md bg-white text-xs text-erreur">
-                    {t("partagePublic.apercuErreur")}
-                  </div>
-                ) : formatApercu === "image" ? (
-                  <button
-                    type="button"
-                    onClick={() => setVisionneuseOuverte(true)}
-                    aria-label={t("detail.ouvrirPleinEcran")}
-                    className="flex max-h-[540px] cursor-zoom-in items-center justify-center overflow-hidden rounded-md bg-white p-2"
-                  >
-                    <img
-                      src={apercuUrl}
-                      alt={partage.document.nom}
-                      className="max-h-[520px] w-auto rounded object-contain"
-                    />
-                  </button>
-                ) : (
-                  <iframe
-                    src={apercuUrl}
-                    title={partage.document.nom}
-                    className="h-[580px] w-full rounded-md border border-neutral-200 bg-white"
-                  />
-                )}
-              </div>
-            )
-          ) : (
-            <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-700">
-              {t("partagePublic.apercuNonSupporte", { extension: extension || "BIN" })}
-            </div>
+          {(apercuVisible || !formatApercu) && (
+            <ApercuDocumentIntegre
+              nom={partage.document.nom}
+              nomFichier={partage.document.nomFichier}
+              mimeType={partage.document.mimeType}
+              url={apercuUrl}
+              enChargement={apercuChargement}
+              erreur={apercuErreur}
+              classeCorps="h-[580px]"
+              libelleEnTete={t("partagePublic.apercuTitre")}
+              telechargementEnCours={telechargement}
+              onTelecharger={() => void telecharger()}
+            />
           )}
 
           <dl className="m-0 grid grid-cols-1 gap-3 border-t border-neutral-100 pt-4 text-sm sm:grid-cols-2 md:grid-cols-3">
@@ -351,21 +308,6 @@ export function PageDocumentPartage({ jeton }: Props) {
           </p>
         </section>
       </div>
-
-      {formatApercu === "image" && apercuUrl && (
-        <VisionneusePhotos
-          photos={[
-            {
-              id: partage.jeton,
-              url: apercuUrl,
-              legende: partage.document.nom,
-            },
-          ]}
-          indexInitial={0}
-          ouverte={visionneuseOuverte}
-          onFermer={() => setVisionneuseOuverte(false)}
-        />
-      )}
     </div>
   );
 }

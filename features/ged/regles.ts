@@ -7,6 +7,10 @@
 
 import { peutCode } from "@/features/habilitations/regles";
 import type { Droits } from "@/features/habilitations/types";
+import {
+  extraireExtensionDocument,
+  typeApercuDocumentGenerique,
+} from "@/lib/format/apercuDocument";
 import { ErreurApi } from "@/lib/api";
 
 import type {
@@ -163,11 +167,7 @@ export function validerFichierGed(
 
 /** Extrait l'extension en majuscules sans point (« PDF », « DOCX »), ou `""`. */
 export function extraireExtensionFichier(nomFichier: string | null | undefined): string {
-  if (!nomFichier) return "";
-  const propre = nomFichier.trim();
-  const index = propre.lastIndexOf(".");
-  if (index <= 0 || index === propre.length - 1) return "";
-  return propre.slice(index + 1).toUpperCase();
+  return extraireExtensionDocument(nomFichier);
 }
 
 /** Propose un titre lisible depuis un nom de fichier (sans extension, `_`/`-` → espaces). */
@@ -433,16 +433,7 @@ export function typeApercuDocument(
   mimeType: string | null | undefined,
   nomFichier: string | null | undefined,
 ): "pdf" | "image" | null {
-  const mime = (mimeType ?? "").toLowerCase();
-  const nom = (nomFichier ?? "").toLowerCase();
-  if (mime === "application/pdf" || nom.endsWith(".pdf")) return "pdf";
-  if (
-    mime.startsWith("image/") ||
-    [".png", ".jpg", ".jpeg", ".webp"].some((ext) => nom.endsWith(ext))
-  ) {
-    return "image";
-  }
-  return null;
+  return typeApercuDocumentGenerique(mimeType, nomFichier);
 }
 
 /* ------------------------------------------------------------------ *

@@ -99,11 +99,18 @@ export async function listerFactures(): Promise<FactureAbonnement[]> {
   return reponse.resultats ?? reponse.results ?? [];
 }
 
+export async function chargerFacturePdfBlob(
+  factureId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return api.telecharger(`/factures/${encodeURIComponent(factureId)}/pdf/`, undefined, signal);
+}
+
 export async function telechargerFacturePdf(
   factureId: string,
   numero: string,
 ): Promise<void> {
-  const blob = await api.telecharger(`/factures/${encodeURIComponent(factureId)}/pdf/`);
+  const blob = await chargerFacturePdfBlob(factureId);
   const url = URL.createObjectURL(blob);
   const lien = document.createElement("a");
   lien.href = url;

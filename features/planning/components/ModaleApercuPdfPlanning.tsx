@@ -5,16 +5,14 @@ import {
   AlertTriangle,
   CircleX,
   Download,
-  ExternalLink,
   LoaderCircle,
-  Maximize2,
   Printer,
   RefreshCw,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
+import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -104,7 +102,6 @@ export function ModaleApercuPdfPlanning({
   const idFin = useId();
 
   const cadre = useRef<HTMLIFrameElement>(null);
-  const cadrePleinEcran = useRef<HTMLIFrameElement>(null);
 
   const [etatInitial] = useState(() => {
     const periode = calculerPeriodeInitialePdf({
@@ -216,19 +213,6 @@ export function ModaleApercuPdfPlanning({
     return () => URL.revokeObjectURL(url);
   }, [url]);
 
-  // Touche Échap pour quitter le mode plein écran PDF (en phase de capture pour ne pas fermer le Gantt plein écran)
-  useEffect(() => {
-    if (!pdfPleinEcran) return;
-    const surTouche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setPdfPleinEcran(false);
-      }
-    };
-    window.addEventListener("keydown", surTouche, true);
-    return () => window.removeEventListener("keydown", surTouche, true);
-  }, [pdfPleinEcran]);
-
   const changerFormat = useCallback(
     (nouveauFormat: FormatPdfPlanning) => {
       setFormatPapier(nouveauFormat);
@@ -285,9 +269,9 @@ export function ModaleApercuPdfPlanning({
   }, [generation.data]);
 
   const imprimer = useCallback(
-    (cible: "modale" | "pleinEcran") => {
+    (iframeCible?: HTMLIFrameElement | null) => {
       if (!generation.data) return;
-      const iframe = cible === "pleinEcran" ? cadrePleinEcran.current : cadre.current;
+      const iframe = iframeCible ?? cadre.current;
       try {
         iframe?.contentWindow?.focus();
         iframe?.contentWindow?.print();
@@ -544,51 +528,44 @@ export function ModaleApercuPdfPlanning({
             </Alert>
           )}
 
-          {/* Zone d'aperçu PDF (conforme au module Documents avec barre Plein écran) */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-solid border-neutral-200 bg-neutral-100">
-            {generation.isPending ? (
-              <div
-                className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-xs text-neutral-500"
-                role="status"
-                aria-live="polite"
-              >
-                <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
-                <span>{t("descriptionEnCours")}</span>
-              </div>
-            ) : generation.isError ? (
-              <div className="flex flex-1 items-center justify-center p-4">
-                <Alert variant="erreur" fermable={false} className="max-w-lg">
-                  <CircleX aria-hidden="true" />
-                  <AlertDescription>{messageErreur}</AlertDescription>
-                </Alert>
-              </div>
-            ) : generation.data ? (
-              <>
-                <div className="flex items-center justify-between gap-2 border-0 border-b border-solid border-neutral-200 bg-neutral-50 px-3 py-1.5">
-                  <span className="truncate text-xs text-neutral-600">
-                    {apercuObsolete ? t("bandeauObsolete") : t("descriptionPret")}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPdfPleinEcran(true)}
-                    aria-label={t("ouvrirPleinEcran")}
-                    className="h-7 shrink-0 gap-1.5 text-xs"
-                  >
-                    <Maximize2 className="size-3.5" aria-hidden="true" />
-                    <span>{t("ouvrirPleinEcran")}</span>
-                  </Button>
-                </div>
-                <iframe
-                  ref={cadre}
-                  src={`${generation.data.url}#toolbar=1&navpanes=0`}
-                  title={t("titreCadre")}
-                  className="min-h-0 w-full flex-1 border-0 bg-white"
-                />
-              </>
-            ) : null}
-          </div>
+          {/* Zone d'aperçu PDF (composant canonique ApercuDocumentIntegre) */}
+          {generation.isPending ? (
+            <div
+              className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-solid border-neutral-200 bg-neutral-50/70 py-8 text-xs text-neutral-500"
+              role="status"
+              aria-live="polite"
+            >
+              <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
+              <span>{t("descriptionEnCours")}</span>
+            </div>
+          ) : generation.isError ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-solid border-neutral-200 bg-neutral-50/70 p-4">
+              <Alert variant="erreur" fermable={false} className="max-w-lg">
+                <CircleX aria-hidden="true" />
+                <AlertDescription>{messageErreur}</AlertDescription>
+              </Alert>
+            </div>
+          ) : generation.data ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              {apercuObsolete && (
+                <p className="m-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+                  {t("bandeauObsolete")}
+                </p>
+              )}
+              <ApercuDocumentIntegre
+                nom={titreDocument}
+                nomFichier={generation.data.nomFichier}
+                formatForce="pdf"
+                url={generation.data.url}
+                classeCorps="min-h-0 flex-1"
+                className="min-h-0 flex-1"
+                iframeRef={cadre}
+                onTelecharger={telecharger}
+                onImprimer={(iframe) => imprimer(iframe)}
+                onPleinEcranChange={setPdfPleinEcran}
+              />
+            </div>
+          ) : null}
 
           <DialogFooter className="gap-2 sm:gap-3">
             <Button type="button" variant="outline" onClick={onFermer}>
@@ -606,7 +583,7 @@ export function ModaleApercuPdfPlanning({
             <Button
               type="button"
               disabled={!generation.data || generation.isPending}
-              onClick={() => imprimer("modale")}
+              onClick={() => imprimer()}
             >
               <Printer aria-hidden="true" />
               {t("imprimer")}
@@ -614,58 +591,6 @@ export function ModaleApercuPdfPlanning({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Mode plein écran PDF — conforme à la visionneuse Documents (`TiroirDetailDocument`) */}
-      {generation.data &&
-        pdfPleinEcran &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={titreDocument}
-            className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
-          >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
-              <p className="m-0 min-w-0 truncate text-sm font-semibold text-neutral-900">
-                {titreDocument}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <a href={generation.data.url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                    <span>{t("ouvrirOnglet")}</span>
-                  </a>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => imprimer("pleinEcran")}
-                >
-                  <Printer className="size-4" aria-hidden="true" />
-                  <span>{t("imprimer")}</span>
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={telecharger}>
-                  <Download className="size-4" aria-hidden="true" />
-                  <span>{t("telecharger")}</span>
-                </Button>
-                <Button type="button" size="sm" onClick={() => setPdfPleinEcran(false)}>
-                  {t("fermerPleinEcran")}
-                </Button>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto rounded-md bg-white shadow-lg">
-              <iframe
-                ref={cadrePleinEcran}
-                src={`${generation.data.url}#toolbar=1&navpanes=1`}
-                title={titreDocument}
-                className="pointer-events-auto block h-full w-full border-0 bg-white"
-              />
-            </div>
-          </div>,
-          document.body,
-        )}
     </>
   );
 }

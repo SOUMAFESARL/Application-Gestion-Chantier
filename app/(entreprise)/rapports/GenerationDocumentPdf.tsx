@@ -3,7 +3,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { CircleX, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +133,7 @@ export function useGenerationDocumentPdf(titre: string, construire: (source: Sou
 export function usePdfRapportServeur(id: string, titre: string, reference?: string | null) {
   const t = useTranslations("journal.document.generation");
   const tPdf = useTranslations("journal.rapport.pdf");
+  const [apercuCible, setApercuCible] = useState<CibleApercuDocument | null>(null);
 
   const generation = useMutation({
     mutationFn: async (sortie: Sortie) => {
@@ -144,46 +150,68 @@ export function usePdfRapportServeur(id: string, titre: string, reference?: stri
     if (!generation.isPending) generation.mutate(sortie);
   }
 
+  function apercevoir() {
+    const nomFichier = tPdf("nomFichier", { reference: reference || id });
+    setApercuCible({
+      id: `rapport-pdf:${id}`,
+      nom: titre,
+      nomFichier,
+      mimeType: "application/pdf",
+      chargerApercu: () => telechargerPdfRapport(id),
+      onTelecharger: () => lancer("telecharger"),
+      autoriserImpression: true,
+    });
+  }
+
   const ouverte = generation.isPending || generation.isError;
 
   const indicateur = (
-    <Dialog open={ouverte} onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}>
-      <DialogContent className="sm:max-w-[420px]" showCloseButton={generation.isError}>
-        <DialogHeader>
-          <DialogTitle>{titre}</DialogTitle>
-          <DialogDescription>
-            {generation.isPending
-              ? t(generation.variables === "imprimer" ? "enCoursImpression" : "enCours")
-              : t("echec")}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={ouverte} onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}>
+        <DialogContent className="sm:max-w-[420px]" showCloseButton={generation.isError}>
+          <DialogHeader>
+            <DialogTitle>{titre}</DialogTitle>
+            <DialogDescription>
+              {generation.isPending
+                ? t(generation.variables === "imprimer" ? "enCoursImpression" : "enCours")
+                : t("echec")}
+            </DialogDescription>
+          </DialogHeader>
 
-        {generation.isPending ? (
-          <div className="flex justify-center py-4" role="status" aria-live="polite">
-            <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
-          </div>
-        ) : (
-          <>
-            <Alert variant="erreur">
-              <CircleX />
-              <AlertDescription>{t("erreur")}</AlertDescription>
-            </Alert>
-            <DialogFooter className="gap-3">
-              <Button type="button" variant="outline" onClick={() => generation.reset()}>
-                {t("fermer")}
-              </Button>
-              <Button type="button" onClick={() => generation.variables && lancer(generation.variables)}>
-                {t("reessayer")}
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+          {generation.isPending ? (
+            <div className="flex justify-center py-4" role="status" aria-live="polite">
+              <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
+            </div>
+          ) : (
+            <>
+              <Alert variant="erreur">
+                <CircleX />
+                <AlertDescription>{t("erreur")}</AlertDescription>
+              </Alert>
+              <DialogFooter className="gap-3">
+                <Button type="button" variant="outline" onClick={() => generation.reset()}>
+                  {t("fermer")}
+                </Button>
+                <Button type="button" onClick={() => generation.variables && lancer(generation.variables)}>
+                  {t("reessayer")}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <VisionneuseDocumentModal cible={apercuCible} onFermer={() => setApercuCible(null)} />
+    </>
   );
 
   return {
-    pdf: { telecharger: () => lancer("telecharger"), imprimer: () => lancer("imprimer"), enCours: generation.isPending },
+    pdf: {
+      apercevoir,
+      telecharger: () => lancer("telecharger"),
+      imprimer: () => lancer("imprimer"),
+      enCours: generation.isPending,
+    },
     indicateur,
   };
 }

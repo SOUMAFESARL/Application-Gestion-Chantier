@@ -29,7 +29,7 @@ import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { creerDossierEtude, modifierDossierEtude } from "../adaptateur";
-import { codeErreurFichierEtude } from "../regles";
+import { codeErreurFichierEtude, MAX_FICHIERS_ETUDE } from "../regles";
 import type { DossierEtude, PorteeVerrouEtude } from "../types";
 
 const EXTENSIONS_LIVRABLE = [".pdf", ".dwg"] as const;
@@ -182,10 +182,10 @@ function ContenuFormulaireDossier({
         elementsIds,
         elementsTravauxVerrouillesIds: portee === "CIBLEE" ? elementsTravauxIds : [],
         fournieParMoa,
-        justificatifMoaFichier: fournieParMoa ? (fichiersJustifMoa[0] ?? null) : null,
+        justificatifsMoaFichiers: fournieParMoa ? fichiersJustifMoa : [],
         tiersBetId: fournieParMoa ? null : tiersBetId || null,
         delaiInstructionJours: delai,
-        fichier: fichiersLivrable[0] ?? null,
+        fichiers: fichiersLivrable,
         commentaireDepot: commentaire,
       });
     },
@@ -498,6 +498,8 @@ function ContenuFormulaireDossier({
             <ZoneDepotFichiers
               fichiers={fichiersLivrable}
               onChange={setFichiersLivrable}
+              multiple
+              maximum={MAX_FICHIERS_ETUDE}
               accept=".pdf,.dwg"
               refuser={refuserLivrable}
               consigne={t("fichiers.consigneLivrable")}
@@ -511,6 +513,8 @@ function ContenuFormulaireDossier({
               <ZoneDepotFichiers
                 fichiers={fichiersJustifMoa}
                 onChange={setFichiersJustifMoa}
+                multiple
+                maximum={MAX_FICHIERS_ETUDE}
                 accept=".pdf,.dwg,.jpg,.jpeg,.png,.webp"
                 refuser={refuserJustificatif}
                 consigne={t("fichiers.consigneJustificatif")}

@@ -4,9 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, CircleX, Download, FileSpreadsheet, FileText, LoaderCircle, Printer } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
 import { lireEntreprise } from "@/features/configuration/api";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { telechargerCsv, versCsv } from "@/lib/export/csv";
@@ -200,6 +201,7 @@ export function MenuExport<T>({
   }, [url]);
 
   const cadre = useRef<HTMLIFrameElement>(null);
+  const [pdfPleinEcran, setPdfPleinEcran] = useState(false);
 
   function telecharger() {
     if (!generation.data) return;
@@ -214,11 +216,12 @@ export function MenuExport<T>({
    * d'imprimer le cadre (lecteur PDF externe, mobile) reçoit le PDF dans un
    * onglet, où il s'imprime.
    */
-  function imprimer() {
+  function imprimer(iframeCible?: HTMLIFrameElement | null) {
     if (!generation.data) return;
+    const iframe = iframeCible ?? cadre.current;
     try {
-      cadre.current?.contentWindow?.focus();
-      cadre.current?.contentWindow?.print();
+      iframe?.contentWindow?.focus();
+      iframe?.contentWindow?.print();
     } catch {
       window.open(generation.data.url, "_blank", "noopener");
     }
@@ -272,11 +275,13 @@ export function MenuExport<T>({
       </DropdownMenu>
 
       <Dialog
-        open={apercuOuvert}
-        onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}
+        open={apercuOuvert && !pdfPleinEcran}
+        onOpenChange={(ouvert) =>
+          !ouvert && !pdfPleinEcran && !generation.isPending && generation.reset()
+        }
       >
         <DialogContent
-          className={generation.isSuccess ? "flex h-[90vh] flex-col sm:max-w-[960px]" : "sm:max-w-[420px]"}
+          className={generation.isSuccess ? "flex h-[90dvh] flex-col sm:max-w-[960px]" : "sm:max-w-[420px]"}
           showCloseButton={!generation.isPending}
         >
           <DialogHeader>
@@ -288,11 +293,17 @@ export function MenuExport<T>({
 
           {generation.isSuccess ? (
             <>
-              <iframe
-                ref={cadre}
-                src={generation.data.url}
-                title={t("apercu.titreCadre")}
-                className="min-h-0 w-full flex-1 rounded-md border border-solid border-neutral-200 bg-neutral-100"
+              <ApercuDocumentIntegre
+                nom={exporter.titre}
+                nomFichier={generation.data.nomFichier}
+                formatForce="pdf"
+                url={generation.data.url}
+                classeCorps="min-h-0 flex-1"
+                className="min-h-0 flex-1"
+                iframeRef={cadre}
+                onTelecharger={telecharger}
+                onImprimer={(iframe) => imprimer(iframe)}
+                onPleinEcranChange={setPdfPleinEcran}
               />
               <DialogFooter className="gap-3">
                 <Button type="button" variant="outline" onClick={() => generation.reset()}>
@@ -302,7 +313,7 @@ export function MenuExport<T>({
                   <Download aria-hidden="true" />
                   {t("apercu.telecharger")}
                 </Button>
-                <Button type="button" onClick={imprimer}>
+                <Button type="button" onClick={() => imprimer()}>
                   <Printer aria-hidden="true" />
                   {t("apercu.imprimer")}
                 </Button>

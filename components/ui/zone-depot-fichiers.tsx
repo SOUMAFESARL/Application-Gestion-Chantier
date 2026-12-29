@@ -1,8 +1,8 @@
 "use client";
 
-import { CircleAlert, FileText, Upload, X } from "lucide-react";
+import { CircleAlert, FileText, Image as ImageIcon, Trash2, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ChangeEvent, ComponentProps, DragEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,14 @@ function cle(fichier: File): string {
   return `${fichier.name}:${fichier.size}:${fichier.lastModified}`;
 }
 
+function estFichierImage(fichier: File): boolean {
+  const nom = fichier.name.trim().toLowerCase();
+  return (
+    fichier.type.startsWith("image/") ||
+    [".jpg", ".jpeg", ".png", ".webp"].some((ext) => nom.endsWith(ext))
+  );
+}
+
 /**
  * Une zone de dépôt de fichiers : glisser-déposer ou parcourir, puis la
  * liste des fichiers retenus, chacun retirable.
@@ -55,6 +63,13 @@ export function ZoneDepotFichiers({
   const t = useTranslations("zoneDepot");
   const [survol, setSurvol] = useState(false);
   const [refus, setRefus] = useState<string[]>([]);
+
+  const plafondAtteint = Boolean(multiple && maximum !== undefined && fichiers.length >= maximum);
+  const depotDesactive = Boolean(disabled || plafondAtteint);
+  const tailleTotale = useMemo(
+    () => fichiers.reduce((somme, fichier) => somme + fichier.size, 0),
+    [fichiers],
+  );
 
   function ajouter(nouveaux: File[]) {
     const messages: string[] = [];
@@ -90,7 +105,7 @@ export function ZoneDepotFichiers({
 
   function survoler(evenement: DragEvent<HTMLLabelElement>) {
     evenement.preventDefault();
-    if (!disabled) setSurvol(true);
+    if (!depotDesactive) setSurvol(true);
   }
 
   function quitter(evenement: DragEvent<HTMLLabelElement>) {
@@ -101,12 +116,17 @@ export function ZoneDepotFichiers({
   function deposer(evenement: DragEvent<HTMLLabelElement>) {
     evenement.preventDefault();
     setSurvol(false);
-    if (!disabled) ajouter(Array.from(evenement.dataTransfer.files));
+    if (!depotDesactive) ajouter(Array.from(evenement.dataTransfer.files));
   }
 
   function retirer(fichier: File) {
     setRefus([]);
     onChange(fichiers.filter((autre) => cle(autre) !== cle(fichier)));
+  }
+
+  function toutRetirer() {
+    setRefus([]);
+    onChange([]);
   }
 
   return (
@@ -121,14 +141,14 @@ export function ZoneDepotFichiers({
           "hover:border-primary-300 hover:bg-primary-50 focus-within:border-primary focus-within:bg-primary-50",
           "has-[input[aria-invalid=true]]:border-erreur",
           survol && "border-primary bg-primary-50",
-          disabled && "pointer-events-none cursor-not-allowed opacity-60",
+          depotDesactive && "pointer-events-none cursor-not-allowed opacity-60",
         )}
       >
         <input
           {...input}
           type="file"
           multiple={multiple}
-          disabled={disabled}
+          disabled={depotDesactive}
           onChange={choisir}
           className="sr-only"
         />
@@ -141,17 +161,23 @@ export function ZoneDepotFichiers({
           <Upload className="size-5" aria-hidden="true" />
         </span>
         <span className="text-sm font-medium text-foreground">
-          {survol ? t("relacher") : t("deposer")}
+          {plafondAtteint && maximum !== undefined
+            ? t("limiteAtteinte", { max: maximum })
+            : survol
+              ? t("relacher")
+              : t("deposer")}
         </span>
-        <span className="text-sm text-muted-foreground">
-          {t.rich("parcourir", {
-            lien: (morceaux) => (
-              <span className="font-semibold text-primary-600 underline-offset-4 group-hover:underline">
-                {morceaux}
-              </span>
-            ),
-          })}
-        </span>
+        {!plafondAtteint && (
+          <span className="text-sm text-muted-foreground">
+            {t.rich("parcourir", {
+              lien: (morceaux) => (
+                <span className="font-semibold text-primary-600 underline-offset-4 group-hover:underline">
+                  {morceaux}
+                </span>
+              ),
+            })}
+          </span>
+        )}
         <span className="text-xs text-muted-foreground">{consigne}</span>
       </label>
 
@@ -167,37 +193,83 @@ export function ZoneDepotFichiers({
       )}
 
       {fichiers.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("fichiersRetenus")}>
-          {fichiers.map((fichier) => (
-            <li
-              key={cle(fichier)}
-              className="flex items-center gap-3 rounded-cadre border border-solid border-border bg-card py-2 pr-1 pl-3"
-            >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">
-                <FileText className="size-4" aria-hidden="true" />
+        <div className="flex flex-col gap-2">
+          {multiple && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="font-medium tabular-nums">
+                {maximum !== undefined
+                  ? t("compteurAvecMax", {
+                      nombre: fichiers.length,
+                      max: maximum,
+                      taille: formaterTailleFichier(tailleTotale),
+                    })
+                  : t("compteur", {
+                      nombre: fichiers.length,
+                      taille: formaterTailleFichier(tailleTotale),
+                    })}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium text-foreground" title={fichier.name}>
-                  {fichier.name}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formaterTailleFichier(fichier.size)}
-                </span>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:bg-erreur-fond hover:text-erreur"
-                onClick={() => retirer(fichier)}
-                disabled={disabled}
-                aria-label={t("retirer", { nom: fichier.name })}
-              >
-                <X />
-              </Button>
-            </li>
-          ))}
-        </ul>
+              {fichiers.length > 1 && !disabled && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground hover:text-erreur"
+                  onClick={toutRetirer}
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  {t("toutRetirer")}
+                </Button>
+              )}
+            </div>
+          )}
+          <ul
+            className={cn(
+              "m-0 grid list-none gap-2 p-0",
+              multiple && fichiers.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+            )}
+            aria-label={t("fichiersRetenus")}
+          >
+            {fichiers.map((fichier) => {
+              const image = estFichierImage(fichier);
+              return (
+                <li
+                  key={cle(fichier)}
+                  className="flex min-w-0 items-center gap-3 rounded-cadre border border-solid border-border bg-card py-2 pr-1 pl-3"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                    {image ? (
+                      <ImageIcon className="size-4" aria-hidden="true" />
+                    ) : (
+                      <FileText className="size-4" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span
+                      className="truncate text-sm font-medium text-foreground"
+                      title={fichier.name}
+                    >
+                      {fichier.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formaterTailleFichier(fichier.size)}
+                    </span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="shrink-0 text-muted-foreground hover:bg-erreur-fond hover:text-erreur"
+                    onClick={() => retirer(fichier)}
+                    disabled={disabled}
+                    aria-label={t("retirer", { nom: fichier.name })}
+                  >
+                    <X />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

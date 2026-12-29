@@ -1,13 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CircleX, Clock, FileDown, FilePen, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Clock, Eye, FileDown, FilePen, LoaderCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import {
   BoutonActionTableau,
   EtatChargement,
@@ -22,6 +26,7 @@ import { aideColonnes, DataTable } from "@/components/ui/data-table";
 import { MenuExport } from "@/components/ui/export-tableau";
 import type { ExportTableau } from "@/components/ui/export-tableau";
 import {
+  chargerFacturePdfBlob,
   listerFactures,
   telechargerFacturePdf,
   type FactureAbonnement,
@@ -29,6 +34,7 @@ import {
 } from "@/features/abonnement/api";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDate, formaterMontant } from "@/lib/format";
+import { MIME_PDF } from "@/lib/format/apercuDocument";
 
 const CLE_FACTURES = ["abonnement", "factures"] as const;
 
@@ -56,7 +62,9 @@ const colonne = aideColonnes<FactureAbonnement>();
 
 export function HistoriquePaiements({ integre = false }: { integre?: boolean } = {}) {
   const t = useTranslations("abonnement.historique");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const [pdfEnCours, setPdfEnCours] = useState<string | null>(null);
+  const [apercuFacture, setApercuFacture] = useState<CibleApercuDocument | null>(null);
 
   const requete = useQuery({
     queryKey: CLE_FACTURES,
@@ -135,28 +143,45 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
         colonne.display({
           id: "actions",
           header: t("colonnePdf"),
-          meta: { largeur: "actionsCompactes", classe: "pr-4 text-right sm:pr-6" },
+          meta: { largeur: "actions", classe: "pr-4 text-right sm:pr-6" },
           cell: ({ row }) => {
             const facture = row.original;
             const enCours = pdfEnCours === facture.id;
             return (
-              <BoutonActionTableau
-                icone={
-                  enCours ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <FileDown />
-                  )
-                }
-                libelle={t("telechargerFacture")}
-                disabled={pdfEnCours !== null}
-                onClick={() => void telechargerPdf(facture)}
-              />
+              <span className="inline-flex items-center justify-end gap-1">
+                <BoutonActionTableau
+                  icone={<Eye />}
+                  libelle={tApercu("apercu")}
+                  onClick={() =>
+                    setApercuFacture({
+                      id: `facture:${facture.id}`,
+                      nom: facture.numero,
+                      nomFichier: `${facture.numero || "facture"}.pdf`,
+                      mimeType: MIME_PDF,
+                      chargerApercu: (signal) => chargerFacturePdfBlob(facture.id, signal),
+                      onTelecharger: () => void telechargerPdf(facture),
+                      autoriserImpression: true,
+                    })
+                  }
+                />
+                <BoutonActionTableau
+                  icone={
+                    enCours ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <FileDown />
+                    )
+                  }
+                  libelle={t("telechargerFacture")}
+                  disabled={pdfEnCours !== null}
+                  onClick={() => void telechargerPdf(facture)}
+                />
+              </span>
             );
           },
         }),
       ]),
-    [t, pdfEnCours, telechargerPdf],
+    [t, tApercu, pdfEnCours, telechargerPdf],
   );
 
   const exporter = useMemo<ExportTableau<FactureAbonnement>>(
@@ -227,6 +252,11 @@ export function HistoriquePaiements({ integre = false }: { integre?: boolean } =
             />
           </Card>
         ))}
+
+      <VisionneuseDocumentModal
+        cible={apercuFacture}
+        onFermer={() => setApercuFacture(null)}
+      />
     </div>
   );
 }

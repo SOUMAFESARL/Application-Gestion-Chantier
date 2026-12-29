@@ -4,8 +4,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleX, Download, LoaderCircle, Maximize2, Printer } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,7 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
   const client = useQueryClient();
 
   const cadre = useRef<HTMLIFrameElement>(null);
+  const [pdfPleinEcran, setPdfPleinEcran] = useState(false);
 
   const generation = useMutation({
     mutationFn: async (cible: Projet): Promise<ApercuPdf> => {
@@ -155,11 +157,12 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
     lien.click();
   }
 
-  function imprimer() {
+  function imprimer(iframeCible?: HTMLIFrameElement | null) {
     if (!generation.data) return;
+    const iframe = iframeCible ?? cadre.current;
     try {
-      cadre.current?.contentWindow?.focus();
-      cadre.current?.contentWindow?.print();
+      iframe?.contentWindow?.focus();
+      iframe?.contentWindow?.print();
     } catch {
       window.open(generation.data.url, "_blank", "noopener");
     }
@@ -169,8 +172,10 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
 
   const indicateur = (
     <Sheet
-      open={ouverte}
-      onOpenChange={(ouvert) => !ouvert && !generation.isPending && generation.reset()}
+      open={ouverte && !pdfPleinEcran}
+      onOpenChange={(ouvert) =>
+        !ouvert && !pdfPleinEcran && !generation.isPending && generation.reset()
+      }
     >
       <SheetContent
         side="right"
@@ -194,11 +199,17 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
         {generation.isSuccess ? (
           <>
             <div className="flex min-h-0 flex-1 flex-col p-6">
-              <iframe
-                ref={cadre}
-                src={generation.data.url}
-                title={t("generation.titreApercu")}
-                className="min-h-0 w-full flex-1 rounded-cadre border border-solid border-neutral-200 bg-neutral-100"
+              <ApercuDocumentIntegre
+                nom={t("generation.titreApercu")}
+                nomFichier={generation.data.nomFichier}
+                formatForce="pdf"
+                url={generation.data.url}
+                classeCorps="min-h-0 flex-1"
+                className="min-h-0 flex-1"
+                iframeRef={cadre}
+                onTelecharger={telecharger}
+                onImprimer={(iframe) => imprimer(iframe)}
+                onPleinEcranChange={setPdfPleinEcran}
               />
             </div>
             <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-between">
@@ -223,7 +234,7 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
                   <Download aria-hidden="true" />
                   {t("generation.telecharger")}
                 </Button>
-                <Button type="button" onClick={imprimer}>
+                <Button type="button" onClick={() => imprimer()}>
                   <Printer aria-hidden="true" />
                   {t("generation.imprimer")}
                 </Button>

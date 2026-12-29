@@ -390,6 +390,19 @@ Two things that migration surfaced, worth knowing before reading old code:
     tableau multi-colonnes, chaque colonne déclare sa largeur fixe (`meta.largeur`),
     et tout texte ou badge dépassant cette largeur se coupe sur une ligne avec `…`
     et infobulle au survol (`TexteTronque` variante `"colonne"`).
+16. **Visionneuse unique d'aperçu de documents (avec plein écran) :**
+    tout aperçu de document de la plateforme (PDF, image, pièce jointe, contrat,
+    avenant, ordre de service, livrable d'étude, facture, justificatif, export PDF
+    de tableau ou de planning) passe exclusivement par les primitives de
+    `components/metier/ApercuDocument.tsx` (`ApercuDocumentIntegre`,
+    `VisionneuseDocumentModal`, `VisionneusePdfPleinEcran`) et les règles pures
+    de `lib/format/apercuDocument.ts` (modèle *Documents → Détail et versions*).
+    Aucun `<iframe>` d'aperçu isolé ni aucune modale plein écran dupliquée ne sont
+    tolérés ailleurs. Toute extension non prévisualisable dans le navigateur
+    (`.dwg` — même avec MIME `image/vnd.dwg` —, `.docx`, `.xlsx`, etc.) affiche
+    explicitement le message d'aperçu indisponible accompagné du bouton de
+    téléchargement. Les galeries multi-photos utilisent la visionneuse photo
+    partagée `components/metier/VisionneusePhotos.tsx`.
 
 ### Skills
 

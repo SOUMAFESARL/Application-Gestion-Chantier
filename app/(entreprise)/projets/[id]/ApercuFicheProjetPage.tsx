@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
 import { EtatChargement, EtatErreur } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -238,11 +239,12 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
     }
   }
 
-  function imprimer() {
+  function imprimer(iframeCible?: HTMLIFrameElement | null) {
     if (!generationPdf.data) return;
+    const iframe = iframeCible ?? cadrePdfRef.current;
     try {
-      cadrePdfRef.current?.contentWindow?.focus();
-      cadrePdfRef.current?.contentWindow?.print();
+      iframe?.contentWindow?.focus();
+      iframe?.contentWindow?.print();
     } catch {
       window.open(generationPdf.data.url, "_blank", "noopener");
     }
@@ -295,7 +297,7 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
           <Button
             type="button"
             size="sm"
-            onClick={imprimer}
+            onClick={() => imprimer()}
             disabled={!generationPdf.data}
           >
             <Printer aria-hidden="true" />
@@ -332,11 +334,15 @@ export function ApercuFicheProjetPage({ projetId }: { projetId: string }) {
           </Alert>
         )}
         {generationPdf.data && (
-          <iframe
-            ref={cadrePdfRef}
-            src={generationPdf.data.url}
-            title={t("generation.titreApercu")}
-            className="h-[calc(100vh-9.5rem)] min-h-[540px] w-full rounded-cadre border border-solid border-neutral-200 bg-neutral-100 shadow-sm"
+          <ApercuDocumentIntegre
+            nom={t("generation.titreApercu")}
+            nomFichier={generationPdf.data.nomFichier}
+            formatForce="pdf"
+            url={generationPdf.data.url}
+            classeCorps="h-[calc(100dvh-13rem)] min-h-[540px]"
+            iframeRef={cadrePdfRef}
+            onTelecharger={() => void telechargerPdf()}
+            onImprimer={(iframe) => imprimer(iframe)}
           />
         )}
       </section>

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CalendarDays,
   ChevronRight,
+  Eye,
   FileDown,
   History,
   Mail,
@@ -21,6 +22,10 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -159,6 +164,7 @@ const FILET = "mt-auto border-0 border-t border-solid border-neutral-900/10 pt-3
 export function FicheProjet({ projetId }: { projetId: string }) {
   const t = useTranslations("ficheProjet");
   const tProjets = useTranslations("projets");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
 
   const requete = useQuery({
@@ -185,6 +191,7 @@ export function FicheProjet({ projetId }: { projetId: string }) {
   const [ajout, setAjout] = useState<{ role: string; rang: number } | null>(null);
   const [remplacement, setRemplacement] = useState<AffectationCollaborateur | null>(null);
   const [historiqueContratsOuvert, setHistoriqueContratsOuvert] = useState(false);
+  const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
   const requeteAffectations = useQuery({
     queryKey: cleAffectationsCollaborateurs(projetId),
     queryFn: ({ signal }) => listerAffectationsCollaborateurs(projetId, signal),
@@ -296,26 +303,47 @@ export function FicheProjet({ projetId }: { projetId: string }) {
               </Information>
               <Information libelle={t("informations.ordreService")}>
                 {projet.ordreService ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const blob = await telechargerOrdreServiceProjet(projet.id);
-                        const lien = document.createElement("a");
-                        lien.href = URL.createObjectURL(blob);
-                        lien.download =
-                          projet.ordreService?.nom || `ordre-service-${projet.reference}`;
-                        lien.click();
-                        URL.revokeObjectURL(lien.href);
-                      } catch {
-                        toast.error(t("informations.erreurTelechargement"));
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        projet.ordreService &&
+                        setApercuPiece({
+                          id: `fiche-os:${projet.id}`,
+                          nom: projet.ordreService.nom,
+                          nomFichier:
+                            projet.ordreService.nom || `ordre-service-${projet.reference}`,
+                          chargerApercu: () => telechargerOrdreServiceProjet(projet.id),
+                        })
                       }
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
-                  >
-                    <FileDown size={14} aria-hidden="true" />
-                    <span className="truncate">{projet.ordreService.nom}</span>
-                  </button>
+                      className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
+                    >
+                      <Eye size={14} aria-hidden="true" />
+                      <span className="truncate">{projet.ordreService.nom}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const blob = await telechargerOrdreServiceProjet(projet.id);
+                          const lien = document.createElement("a");
+                          lien.href = URL.createObjectURL(blob);
+                          lien.download =
+                            projet.ordreService?.nom || `ordre-service-${projet.reference}`;
+                          lien.click();
+                          URL.revokeObjectURL(lien.href);
+                        } catch {
+                          toast.error(t("informations.erreurTelechargement"));
+                        }
+                      }}
+                      aria-label={tApercu("telecharger")}
+                      title={tApercu("telecharger")}
+                      className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
+                    >
+                      <FileDown size={13} aria-hidden="true" />
+                      <span>{tApercu("telecharger")}</span>
+                    </button>
+                  </div>
                 ) : (
                   <span className="text-neutral-500">
                     {t("informations.nonRenseigne")}
@@ -340,6 +368,15 @@ export function FicheProjet({ projetId }: { projetId: string }) {
                     toast.error(t("informations.erreurTelechargement"));
                   }
                 };
+                const apercevoir = (contrat: (typeof projet.contrats)[number]) => {
+                  setApercuPiece({
+                    id: `fiche-contrat:${contrat.id}`,
+                    nom: contrat.nomSansExtension || nomFichierSansExtension(contrat.nom),
+                    nomFichier: contrat.nom,
+                    chargerApercu: () => telechargerContratProjet(projet.id, contrat.id),
+                    onTelecharger: () => void telecharger(contrat),
+                  });
+                };
                 return (
                   <Information libelle={t("informations.contrats")} large>
                     <div className="flex flex-col gap-2">
@@ -347,14 +384,22 @@ export function FicheProjet({ projetId }: { projetId: string }) {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => void telecharger(contratActif)}
+                            onClick={() => apercevoir(contratActif)}
                             className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
                           >
-                            <FileDown size={14} aria-hidden="true" />
+                            <Eye size={14} aria-hidden="true" />
                             <span>
                               {contratActif.nomSansExtension ||
                                 nomFichierSansExtension(contratActif.nom)}
                             </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void telecharger(contratActif)}
+                            className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
+                          >
+                            <FileDown size={13} aria-hidden="true" />
+                            <span>{tApercu("telecharger")}</span>
                           </button>
                           {(contratActif.version > 1 || anciennesVersions.length > 0) && (
                             <Badge variante="primaire">
@@ -402,14 +447,24 @@ export function FicheProjet({ projetId }: { projetId: string }) {
                                   </span>
                                 )}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => void telecharger(version)}
-                                className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-primary-600 hover:underline"
-                              >
-                                <FileDown size={13} aria-hidden="true" />
-                                <span>{t("informations.telechargerVersion")}</span>
-                              </button>
+                              <span className="flex items-center gap-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => apercevoir(version)}
+                                  className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-primary-600 hover:underline"
+                                >
+                                  <Eye size={13} aria-hidden="true" />
+                                  <span>{tApercu("apercu")}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void telecharger(version)}
+                                  className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
+                                >
+                                  <FileDown size={13} aria-hidden="true" />
+                                  <span>{t("informations.telechargerVersion")}</span>
+                                </button>
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -530,6 +585,11 @@ export function FicheProjet({ projetId }: { projetId: string }) {
       )}
 
       {modaux}
+
+      <VisionneuseDocumentModal
+        cible={apercuPiece}
+        onFermer={() => setApercuPiece(null)}
+      />
     </div>
   );
 }

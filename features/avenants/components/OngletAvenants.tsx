@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Eye,
   FileDown,
   FilePlus2,
   FileText,
@@ -19,6 +20,10 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { TuileIndicateur } from "@/components/metier/TuileIndicateur";
 import { Badge, EtatChargement, EtatErreur, TexteTronque, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -115,6 +120,7 @@ function prochainNumeroAvenant(avenants: readonly Avenant[]): string {
 export function OngletAvenants({ projet }: { projet: Projet }) {
   const t = useTranslations("avenants");
   const tCreation = useTranslations("projets.tiroirCreation");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const { droits, peutSurProjet, voitMontants } = useDroits();
   const peutVoirContrats = peutVoirCategorie(droits, "CONTRATS");
   const peutModifierProjet = peutSurProjet("projets.ecrire", projet) && projetModifiable(projet);
@@ -134,6 +140,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
   const [nouveauxContrats, setNouveauxContrats] = useState<File[]>([]);
   const [nouvelOs, setNouvelOs] = useState<File[]>([]);
   const [enregistrementPieces, setEnregistrementPieces] = useState(false);
+  const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
 
   const requete = useQuery({ queryKey: cleAvenants(projet.id), queryFn: ({ signal }) => listerAvenants(projet.id, signal) });
 
@@ -224,19 +231,38 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
         cell: ({ row }) =>
           row.original.document ? (
             peutVoirContrats ? (
-              <button
-                type="button"
-                onClick={() => document.mutate(row.original)}
-                disabled={document.isPending}
-                className="inline-flex w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
-              >
-                <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
-                <TexteTronque
-                  texte={row.original.document.nom}
-                  variante="colonne"
-                  dansElementInteractif
-                />
-              </button>
+              <div className="flex w-full min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setApercuPiece({
+                      id: `avenant-doc:${row.original.id}`,
+                      nom: row.original.document?.nom || `avenant-${row.original.numero}`,
+                      nomFichier: row.original.document?.nom || `avenant-${row.original.numero}`,
+                      chargerApercu: () => telechargerDocumentAvenant(row.original.id),
+                      onTelecharger: () => document.mutate(row.original),
+                    })
+                  }
+                  className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                >
+                  <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+                  <TexteTronque
+                    texte={row.original.document.nom}
+                    variante="colonne"
+                    dansElementInteractif
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => document.mutate(row.original)}
+                  disabled={document.isPending}
+                  aria-label={tApercu("telecharger")}
+                  title={tApercu("telecharger")}
+                  className="inline-flex shrink-0 cursor-pointer items-center rounded border-0 bg-transparent p-1 text-neutral-500 hover:bg-neutral-100 hover:text-primary-600"
+                >
+                  <FileDown className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
             ) : (
               <TexteTronque
                 texte={row.original.document.nom}
@@ -255,19 +281,42 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
         cell: ({ row }) =>
           row.original.ordreService ? (
             peutVoirContrats ? (
-              <button
-                type="button"
-                onClick={() => ordreService.mutate(row.original)}
-                disabled={ordreService.isPending}
-                className="inline-flex w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
-              >
-                <FileDown className="size-3.5 shrink-0" aria-hidden="true" />
-                <TexteTronque
-                  texte={row.original.ordreService.nom}
-                  variante="colonne"
-                  dansElementInteractif
-                />
-              </button>
+              <div className="flex w-full min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setApercuPiece({
+                      id: `avenant-os:${row.original.id}`,
+                      nom:
+                        row.original.ordreService?.nom ||
+                        `ordre-service-avenant-${row.original.numero}`,
+                      nomFichier:
+                        row.original.ordreService?.nom ||
+                        `ordre-service-avenant-${row.original.numero}`,
+                      chargerApercu: () => telechargerOrdreServiceAvenant(row.original.id),
+                      onTelecharger: () => ordreService.mutate(row.original),
+                    })
+                  }
+                  className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-medium text-primary-600 hover:underline"
+                >
+                  <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+                  <TexteTronque
+                    texte={row.original.ordreService.nom}
+                    variante="colonne"
+                    dansElementInteractif
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => ordreService.mutate(row.original)}
+                  disabled={ordreService.isPending}
+                  aria-label={tApercu("telecharger")}
+                  title={tApercu("telecharger")}
+                  className="inline-flex shrink-0 cursor-pointer items-center rounded border-0 bg-transparent p-1 text-neutral-500 hover:bg-neutral-100 hover:text-primary-600"
+                >
+                  <FileDown className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
             ) : (
               <TexteTronque
                 texte={row.original.ordreService.nom}
@@ -297,7 +346,7 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
         ),
       }),
     ],
-    [t, voitMontants, peutVoirContrats, permis, document, ordreService],
+    [t, tApercu, voitMontants, peutVoirContrats, permis, document, ordreService],
   );
 
   const exporter = useMemo<ExportTableau<Avenant>>(
@@ -521,16 +570,39 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                   </Button>
                 )}
                 {contratActif && peutVoirContrats && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => void telechargerContratActif(contratActif)}
-                  >
-                    <FileDown className="size-3.5" aria-hidden="true" />
-                    {tCreation("telechargerContrat")}
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setApercuPiece({
+                          id: `avenants-contrat:${contratActif.id}`,
+                          nom:
+                            contratActif.nomSansExtension ||
+                            nomFichierSansExtension(contratActif.nom),
+                          nomFichier: contratActif.nom,
+                          chargerApercu: () =>
+                            telechargerContratProjet(projet.id, contratActif.id),
+                          onTelecharger: () => void telechargerContratActif(contratActif),
+                        })
+                      }
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      {tApercu("apercu")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => void telechargerContratActif(contratActif)}
+                    >
+                      <FileDown className="size-3.5" aria-hidden="true" />
+                      {tCreation("telechargerContrat")}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -558,16 +630,39 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                       )}
                     </span>
                     {peutVoirContrats && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs text-primary-600"
-                        onClick={() => void telechargerContratActif(version)}
-                      >
-                        <FileDown className="size-3.5" aria-hidden="true" />
-                        {tCreation("telechargerContrat")}
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs text-primary-600"
+                          onClick={() =>
+                            setApercuPiece({
+                              id: `avenants-contrat:${version.id}`,
+                              nom:
+                                version.nomSansExtension ||
+                                nomFichierSansExtension(version.nom),
+                              nomFichier: version.nom,
+                              chargerApercu: () =>
+                                telechargerContratProjet(projet.id, version.id),
+                              onTelecharger: () => void telechargerContratActif(version),
+                            })
+                          }
+                        >
+                          <Eye className="size-3.5" aria-hidden="true" />
+                          {tApercu("apercu")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs text-primary-600"
+                          onClick={() => void telechargerContratActif(version)}
+                        >
+                          <FileDown className="size-3.5" aria-hidden="true" />
+                          {tCreation("telechargerContrat")}
+                        </Button>
+                      </div>
                     )}
                   </li>
                 ))}
@@ -581,16 +676,38 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
                 {tCreation("sectionOrdreService")}
               </span>
               {projet.ordreService && peutVoirContrats && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => void telechargerOsDemarrage()}
-                >
-                  <FileDown className="size-3.5" aria-hidden="true" />
-                  {tCreation("telechargerOrdreService")}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() =>
+                      projet.ordreService &&
+                      setApercuPiece({
+                        id: `avenants-os:${projet.id}`,
+                        nom: projet.ordreService.nom,
+                        nomFichier:
+                          projet.ordreService.nom || `ordre-service-${projet.reference}`,
+                        chargerApercu: () => telechargerOrdreServiceProjet(projet.id),
+                        onTelecharger: () => void telechargerOsDemarrage(),
+                      })
+                    }
+                  >
+                    <Eye className="size-3.5" aria-hidden="true" />
+                    {tApercu("apercu")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => void telechargerOsDemarrage()}
+                  >
+                    <FileDown className="size-3.5" aria-hidden="true" />
+                    {tCreation("telechargerOrdreService")}
+                  </Button>
+                </div>
               )}
             </div>
             <span className="truncate text-xs text-neutral-800">
@@ -700,6 +817,11 @@ export function OngletAvenants({ projet }: { projet: Projet }) {
       {aRetirer && (
         <FenetreRetrait avenant={aRetirer} onFermer={() => setARetirer(null)} onRetire={actualiser} />
       )}
+
+      <VisionneuseDocumentModal
+        cible={apercuPiece}
+        onFermer={() => setApercuPiece(null)}
+      />
     </div>
   );
 }

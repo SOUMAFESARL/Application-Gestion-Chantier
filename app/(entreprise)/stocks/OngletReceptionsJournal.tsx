@@ -4,12 +4,16 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   ClipboardCheck,
-  ExternalLink,
+  Eye,
   ShoppingBag,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { MenuExport } from "@/components/ui/export-tableau";
@@ -46,6 +50,19 @@ export function OngletReceptionsJournal({
   const [tiroirTransfert, setTiroirTransfert] = useState(false);
   const [achatARejeter, setAchatARejeter] = useState<AchatDirectTerrain | null>(null);
   const [transfertAConfirmer, setTransfertAConfirmer] = useState<TransfertStock | null>(null);
+  const [apercuJustificatif, setApercuJustificatif] = useState<CibleApercuDocument | null>(null);
+
+  function ouvrirApercuJustificatif(ad: AchatDirectTerrain) {
+    if (!ad.justificatifUrl) return;
+    const chemin = ad.justificatifUrl.split("?")[0]?.split("#")[0] ?? "";
+    const nomExtrait = decodeURIComponent(chemin.split("/").pop() ?? "").trim();
+    setApercuJustificatif({
+      id: `achat-justificatif:${ad.id}`,
+      nom: `${ad.reference} — ${t("voirTicket")}`,
+      nomFichier: nomExtrait || `${ad.reference}`,
+      urlDirecte: ad.justificatifUrl,
+    });
+  }
 
   const achats = donnees.achatsDirects.filter((ad) =>
     correspondRechercheStock(
@@ -221,15 +238,15 @@ export function OngletReceptionsJournal({
 
                       <div className="flex flex-wrap items-center gap-2">
                         {ad.justificatifUrl && (
-                          <a
-                            href={ad.justificatifUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-medium text-primary-700 hover:underline"
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => ouvrirApercuJustificatif(ad)}
                           >
+                            <Eye className="size-3.5" aria-hidden="true" />
                             <span>{t("voirTicket")}</span>
-                            <ExternalLink className="size-3.5" aria-hidden="true" />
-                          </a>
+                          </Button>
                         )}
                         {g.controlerAchatDirect && ad.statutControle === "A_CONTROLER" && (
                           <>
@@ -370,6 +387,11 @@ export function OngletReceptionsJournal({
       <ModaleConfirmationTransfert
         transfert={transfertAConfirmer}
         onFermer={() => setTransfertAConfirmer(null)}
+      />
+
+      <VisionneuseDocumentModal
+        cible={apercuJustificatif}
+        onFermer={() => setApercuJustificatif(null)}
       />
     </div>
   );

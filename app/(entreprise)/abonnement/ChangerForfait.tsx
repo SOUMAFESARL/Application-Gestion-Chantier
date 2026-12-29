@@ -1,16 +1,21 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleCheck, FileDown, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Eye, FileDown, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   annulerPaiementEnCours,
+  chargerFacturePdfBlob,
   initierPaiementAbonnement,
   lireAbonnement,
   listerPlansCatalogue,
@@ -24,6 +29,7 @@ import { BasculePeriodicite, CadreForfait } from "@/features/abonnement/componen
 import { peutCode, useDroits } from "@/features/habilitations";
 import { ErreurApi } from "@/lib/api";
 import { ABSENT, formaterDate, formaterMontant } from "@/lib/format";
+import { MIME_PDF } from "@/lib/format/apercuDocument";
 
 function remiseCycleAnnuel(plan: PlanCatalogue): number {
   const plein = plan.prix_mensuel_montant * 12;
@@ -39,6 +45,7 @@ export function ChangerForfait({
   const t = useTranslations("abonnement.tarifs");
   const tChanger = useTranslations("abonnement.changer");
   const tPlans = useTranslations("abonnement.plan");
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
   const queryClient = useQueryClient();
   const { droits } = useDroits();
   const peutGerer = peutCode(droits, "administration.abonnement_gerer");
@@ -53,6 +60,7 @@ export function ChangerForfait({
   const [annulationEnCours, setAnnulationEnCours] = useState(false);
   const [confirmation, setConfirmation] = useState<InitierPaiementReponse | null>(null);
   const [telechargementPdf, setTelechargementPdf] = useState(false);
+  const [apercuFacture, setApercuFacture] = useState<CibleApercuDocument | null>(null);
 
   const reqPlans = useQuery({
     queryKey: ["abonnement", "plans"],
@@ -179,15 +187,37 @@ export function ChangerForfait({
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               {confirmation.facture_id && (
-                <Button
-                  type="button"
-                  size="sm"
-                  enCours={telechargementPdf}
-                  onClick={() => void telechargerFactureConfirmation()}
-                >
-                  <FileDown className="size-4" aria-hidden="true" />
-                  {tChanger("telechargerFacture")}
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setApercuFacture({
+                        id: `facture-conf:${confirmation.facture_id}`,
+                        nom: confirmation.numero_facture || tChanger("telechargerFacture"),
+                        nomFichier: `${confirmation.numero_facture || "facture"}.pdf`,
+                        mimeType: MIME_PDF,
+                        chargerApercu: (signal) =>
+                          chargerFacturePdfBlob(confirmation.facture_id!, signal),
+                        onTelecharger: () => void telechargerFactureConfirmation(),
+                        autoriserImpression: true,
+                      })
+                    }
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                    {tApercu("apercu")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    enCours={telechargementPdf}
+                    onClick={() => void telechargerFactureConfirmation()}
+                  >
+                    <FileDown className="size-4" aria-hidden="true" />
+                    {tChanger("telechargerFacture")}
+                  </Button>
+                </>
               )}
               {onVoirFactures && (
                 <Button type="button" size="sm" variant="outline" onClick={onVoirFactures}>
@@ -355,6 +385,11 @@ export function ChangerForfait({
           );
         })}
       </div>
+
+      <VisionneuseDocumentModal
+        cible={apercuFacture}
+        onFermer={() => setApercuFacture(null)}
+      />
     </div>
   );
 }

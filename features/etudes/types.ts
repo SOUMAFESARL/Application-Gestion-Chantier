@@ -39,6 +39,17 @@ export interface SuiviDelaiEtude {
   estEnRetardInstruction: boolean;
 }
 
+export interface PieceFichierEtude {
+  id: string;
+  documentId: string;
+  versionId: string | null;
+  nom: string;
+  nomFichier: string;
+  mimeType: string | null;
+  taille: number;
+  deposeLe: string | null;
+}
+
 export interface VersionEtude {
   id: string;
   documentId: string | null;
@@ -59,6 +70,7 @@ export interface VersionCouranteEtude {
   nomFichier: string | null;
   mimeType: string | null;
   deposeLe: string | null;
+  fichiers: PieceFichierEtude[];
 }
 
 export interface VisaEtude {
@@ -72,6 +84,7 @@ export interface VisaEtude {
   justificatifDocumentId: string | null;
   justificatifNom: string | null;
   justificatifMimeType: string | null;
+  justificatifs: PieceFichierEtude[];
   auteurNom: string;
   estVisaTiers: boolean;
 }
@@ -82,6 +95,7 @@ export interface DerogationEtude {
   accordMoaDocumentId: string;
   accordMoaNom: string;
   accordMoaMimeType: string | null;
+  accordsMoa: PieceFichierEtude[];
   accordeParNom: string;
   accordeLe: string;
   estActive: boolean;
@@ -107,6 +121,7 @@ export interface DossierEtude {
   justificatifMoaDocumentId: string | null;
   justificatifMoaNom: string | null;
   justificatifMoaMimeType: string | null;
+  justificatifsMoa: PieceFichierEtude[];
   tiersBetId: string | null;
   tiersBetNom: string | null;
   /** Honoraires prestataire en centimes ; absent/null sans `projets.voir_montants`. */
@@ -123,6 +138,7 @@ export interface DossierEtude {
   documentBpeId: string | null;
   documentBpeNom: string | null;
   documentBpeMimeType: string | null;
+  documentsBpe: PieceFichierEtude[];
   visas: VisaEtude[];
   derogations: DerogationEtude[];
   creeLe: string;
@@ -167,11 +183,13 @@ export interface SaisieCreationDossierEtude {
   porteeVerrou: PorteeVerrouEtude;
   fournieParMoa: boolean;
   justificatifMoaFichier?: File | null;
+  justificatifsMoaFichiers?: File[];
   dateValidationMoa?: string | null;
   tiersBetId?: string | null;
   coutPrestataireCentimes?: number | null;
   delaiInstructionJours?: number;
   fichier?: File | null;
+  fichiers?: File[];
   commentaireDepot?: string;
 }
 
@@ -186,7 +204,8 @@ export interface SaisieModificationDossierEtude {
 }
 
 export interface SaisieDepotVersionEtude {
-  fichier: File;
+  fichier?: File | null;
+  fichiers?: File[];
   commentaire: string;
 }
 
@@ -196,6 +215,7 @@ export interface SaisieVisaEtude {
   dateDecision: string;
   commentaire: string;
   justificatifFichier?: File | null;
+  justificatifsFichiers?: File[];
   auteurNom?: string;
   estVisaTiers?: boolean;
 }
@@ -204,6 +224,7 @@ export interface SaisieLeveeReservesEtude {
   dateDecision: string;
   commentaire: string;
   justificatifFichier?: File | null;
+  justificatifsFichiers?: File[];
   auteurNom?: string;
   estVisaTiers?: boolean;
 }
@@ -211,5 +232,6 @@ export interface SaisieLeveeReservesEtude {
 export interface SaisieDerogationEtude {
   motif: string;
   accordMoaFichier?: File | null;
+  accordsMoaFichiers?: File[];
   accordMoaDocumentId?: string | null;
 }

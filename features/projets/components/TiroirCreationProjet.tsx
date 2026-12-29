@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
+import { ChevronDown, Eye, FileDown, History, LoaderCircle, Lock, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -10,6 +10,10 @@ import { type FieldErrors, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { ComboboxVille } from "@/components/metier/ComboboxVille";
 import { Badge, TiroirFormulaire } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -189,6 +193,8 @@ export function TiroirCreationProjet({
     [projet?.historiqueContrats, contratActif?.id],
   );
   const [historiqueContratOuvert, setHistoriqueContratOuvert] = useState(false);
+  const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
+  const tApercu = useTranslations("uiGenerique.apercuDocument");
 
   const requeteTiersMoa = useQuery({
     queryKey: cleTiers("CLIENT_MOA"),
@@ -412,7 +418,7 @@ export function TiroirCreationProjet({
     <>
       <Form {...form} preRempli={modification}>
         <TiroirFormulaire
-          ouverte={ouverte}
+          ouverte={ouverte && !apercuPiece}
           onFermer={onFermer}
           modifie={form.formState.isDirty}
           onConfirmerAbandon={abandonnerSaisie}
@@ -853,15 +859,38 @@ export function TiroirCreationProjet({
                       </Button>
                     )}
                     {peutVoirContrats && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void telechargerContratActuel(contratActif)}
-                      >
-                        <FileDown className="size-4" aria-hidden="true" />
-                        {t("telechargerContrat")}
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            projet &&
+                            setApercuPiece({
+                              id: `projet-contrat:${contratActif.id}`,
+                              nom:
+                                contratActif.nomSansExtension ||
+                                nomFichierSansExtension(contratActif.nom),
+                              nomFichier: contratActif.nom,
+                              chargerApercu: () =>
+                                telechargerContratProjet(projet.id, contratActif.id),
+                              onTelecharger: () => void telechargerContratActuel(contratActif),
+                            })
+                          }
+                        >
+                          <Eye className="size-4" aria-hidden="true" />
+                          {tApercu("apercu")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void telechargerContratActuel(contratActif)}
+                        >
+                          <FileDown className="size-4" aria-hidden="true" />
+                          {t("telechargerContrat")}
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -886,16 +915,40 @@ export function TiroirCreationProjet({
                           )}
                         </span>
                         {peutVoirContrats && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs text-primary-600"
-                            onClick={() => void telechargerContratActuel(version)}
-                          >
-                            <FileDown className="size-3.5" aria-hidden="true" />
-                            {t("telechargerContrat")}
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs text-primary-600"
+                              onClick={() =>
+                                projet &&
+                                setApercuPiece({
+                                  id: `projet-contrat:${version.id}`,
+                                  nom:
+                                    version.nomSansExtension ||
+                                    nomFichierSansExtension(version.nom),
+                                  nomFichier: version.nom,
+                                  chargerApercu: () =>
+                                    telechargerContratProjet(projet.id, version.id),
+                                  onTelecharger: () => void telechargerContratActuel(version),
+                                })
+                              }
+                            >
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              {tApercu("apercu")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs text-primary-600"
+                              onClick={() => void telechargerContratActuel(version)}
+                            >
+                              <FileDown className="size-3.5" aria-hidden="true" />
+                              {t("telechargerContrat")}
+                            </Button>
+                          </div>
                         )}
                       </li>
                     ))}
@@ -1097,15 +1150,36 @@ export function TiroirCreationProjet({
                   </span>
                 </div>
                 {peutVoirContrats && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void telechargerOsActuel()}
-                  >
-                    <FileDown className="size-4" aria-hidden="true" />
-                    {t("telechargerOrdreService")}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        projet?.ordreService &&
+                        setApercuPiece({
+                          id: `projet-os:${projet.id}`,
+                          nom: projet.ordreService.nom,
+                          nomFichier:
+                            projet.ordreService.nom || `ordre-service-${projet.reference}`,
+                          chargerApercu: () => telechargerOrdreServiceProjet(projet.id),
+                          onTelecharger: () => void telechargerOsActuel(),
+                        })
+                      }
+                    >
+                      <Eye className="size-4" aria-hidden="true" />
+                      {tApercu("apercu")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void telechargerOsActuel()}
+                    >
+                      <FileDown className="size-4" aria-hidden="true" />
+                      {t("telechargerOrdreService")}
+                    </Button>
+                  </div>
                 )}
               </div>
             )}
@@ -1267,6 +1341,10 @@ export function TiroirCreationProjet({
           }}
         />
       )}
+      <VisionneuseDocumentModal
+        cible={apercuPiece}
+        onFermer={() => setApercuPiece(null)}
+      />
     </>
   );
 }
