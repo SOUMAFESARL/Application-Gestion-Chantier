@@ -140,7 +140,15 @@ type ModeVuePrincipal = "liste" | "galerie" | "partages";
  * - Onglet Photos en vue galerie avec zoom plein écran ;
  * - Pagination & tri serveur, filtres avancés, tiroir filtres mobile et synchronisation d'URL.
  */
-export function EspaceDocumentsGed({ projetIdFixe }: { projetIdFixe?: string }) {
+export function EspaceDocumentsGed({
+  projetIdFixe,
+  onOuvrirFicheClient,
+  suspendreDetailExterne = false,
+}: {
+  projetIdFixe?: string;
+  onOuvrirFicheClient?: () => void;
+  suspendreDetailExterne?: boolean;
+}) {
   const t = useTranslations("ged");
   const tTableau = useTranslations("dataTable");
   const router = useRouter();
@@ -1041,12 +1049,24 @@ export function EspaceDocumentsGed({ projetIdFixe }: { projetIdFixe?: string }) 
                         {t("raccourcis.ouvrirContrats")}
                       </Link>
                     </Button>
-                    <Button type="button" variant="outline" size="sm" asChild>
-                      <Link href={`/projets/${projetCourantId}/fiche`}>
-                        <ExternalLink aria-hidden="true" />
+                    {onOuvrirFicheClient ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onOuvrirFicheClient}
+                      >
+                        <Eye aria-hidden="true" />
                         {t("raccourcis.ouvrirFicheMoa")}
-                      </Link>
-                    </Button>
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="outline" size="sm" asChild>
+                        <Link href={`/projets/${projetCourantId}/fiche`}>
+                          <ExternalLink aria-hidden="true" />
+                          {t("raccourcis.ouvrirFicheMoa")}
+                        </Link>
+                      </Button>
+                    )}
                   </span>
                 )}
               </AlertDescription>
@@ -1586,6 +1606,8 @@ export function EspaceDocumentsGed({ projetIdFixe }: { projetIdFixe?: string }) 
         document={docDetail}
         ongletInitial={ongletDetail}
         suspendreApercu={Boolean(docNouvelleVersion || docPartage || docSuppression)}
+        suspendreExterne={suspendreDetailExterne}
+        onOuvrirFicheClient={onOuvrirFicheClient}
         onFermer={() => setDocDetail(null)}
         onDemanderNouvelleVersion={(doc) => setDocNouvelleVersion(doc)}
         onDemanderPartage={(doc) => setDocPartage(doc)}

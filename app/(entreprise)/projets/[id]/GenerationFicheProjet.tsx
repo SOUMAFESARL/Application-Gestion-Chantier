@@ -1,22 +1,14 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleX, Download, LoaderCircle, Maximize2, Printer } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { listerAvenants } from "@/features/avenants/adaptateur";
 import { cleAvenants } from "@/features/avenants/cles";
 import { indicateursJournalProjet } from "@/features/chantier";
@@ -31,7 +23,15 @@ import { listerEquipes, listerLots } from "@/features/projets/adaptateur";
 import { cleEquipes, cleLots } from "@/features/projets/cles";
 import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
 import type { Projet } from "@/features/projets/types";
-import { chargerImagePdf, genererDocumentPdf } from "@/lib/export/documentPdf";
+import {
+  chargerImagePdf,
+  genererDocumentPdf,
+  imprimerBlobPdf,
+} from "@/lib/export/documentPdf";
+import {
+  declencherTelechargementDocument,
+  MIME_PDF,
+} from "@/lib/format/apercuDocument";
 
 import { contenuFicheProjet, lotsDepuisArbre } from "./contenuFichePdf";
 
@@ -44,12 +44,11 @@ async function ouNull<T>(promesse: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Le PDF généré, prêt à l'aperçu : son URL `blob:` et le nom sous lequel le télécharger. */
-interface ApercuPdf {
-  url: string;
-  nomFichier: string;
-}
-
+/**
+ * Aperçu plein écran et impression de la fiche client officielle d'un projet :
+ * utilise directement la visionneuse canonique (`VisionneuseDocumentModal`,
+ * modèle Documents → Détail & Versions) sans quitter la page courante.
+ */
 export function useGenerationFicheProjet(projet: Projet | undefined) {
   const t = useTranslations("ficheProjet.pdf");
   const tProjets = useTranslations("projets");
@@ -57,11 +56,12 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
   const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
   const client = useQueryClient();
 
-  const cadre = useRef<HTMLIFrameElement>(null);
-  const [pdfPleinEcran, setPdfPleinEcran] = useState(false);
+  const [apercuCible, setApercuCible] = useState<CibleApercuDocument | null>(null);
+  const compteurRef = useRef(0);
+  const cachePdfRef = useRef<{ cle: string; blob: Blob; nomFichier: string } | null>(null);
 
-  const generation = useMutation({
-    mutationFn: async (cible: Projet): Promise<ApercuPdf> => {
+  const construirePdf = useCallback(
+    async (cible: Projet): Promise<{ blob: Blob; nomFichier: string }> => {
       const maintenant = new Date();
       const note = cible.informationsComplementaires?.note_cp ?? "";
       const [lotsApi, arbre, avenants, equipes, journal, entreprise, documents] = await Promise.all([
@@ -132,140 +132,65 @@ export function useGenerationFicheProjet(projet: Projet | undefined) {
         voitMontants,
       });
       const blob = await genererDocumentPdf(contenu);
-      return { url: URL.createObjectURL(blob), nomFichier: contenu.nomFichier };
+      return { blob, nomFichier: contenu.nomFichier };
+    },
+    [client, libelleType, t, tProjets, voitMontants],
+  );
+
+  const impressionDirecte = useMutation({
+    mutationFn: async (cible: Projet) => {
+      const { blob } = await construirePdf(cible);
+      await imprimerBlobPdf(blob);
+    },
+    onError: () => {
+      toast.error(t("generation.erreur"));
     },
   });
 
-  // L'URL `blob:` retient le PDF en mémoire : on la libère quand l'aperçu change ou se ferme.
-  const url = generation.data?.url;
-  useEffect(() => {
-    if (!url) return;
-    return () => URL.revokeObjectURL(url);
-  }, [url]);
+  const generer = useCallback(() => {
+    if (!projet) return;
+    compteurRef.current += 1;
+    const cle = `fiche-projet:${projet.id}:${compteurRef.current}`;
+    const nomFichierFallback = `fiche-projet-${projet.reference || projet.id}.pdf`;
+    setApercuCible({
+      id: cle,
+      nom: projet.reference
+        ? `${t("generation.titreApercu")} — ${projet.reference}`
+        : t("generation.titreApercu"),
+      nomFichier: nomFichierFallback,
+      mimeType: MIME_PDF,
+      chargerApercu: async () => {
+        const resultat = await construirePdf(projet);
+        cachePdfRef.current = { cle, ...resultat };
+        return resultat.blob;
+      },
+      onTelecharger: async () => {
+        const enCache = cachePdfRef.current?.cle === cle ? cachePdfRef.current : null;
+        const resultat = enCache ?? (await construirePdf(projet));
+        declencherTelechargementDocument(resultat.blob, resultat.nomFichier);
+      },
+      autoriserImpression: true,
+    });
+  }, [construirePdf, projet, t]);
 
-  function generer() {
-    if (projet && !generation.isPending) {
-      generation.mutate(projet);
+  const imprimer = useCallback(() => {
+    if (projet && !impressionDirecte.isPending) {
+      impressionDirecte.mutate(projet);
     }
-  }
-
-  function telecharger() {
-    if (!generation.data) return;
-    const lien = document.createElement("a");
-    lien.href = generation.data.url;
-    lien.download = generation.data.nomFichier;
-    lien.click();
-  }
-
-  function imprimer(iframeCible?: HTMLIFrameElement | null) {
-    if (!generation.data) return;
-    const iframe = iframeCible ?? cadre.current;
-    try {
-      iframe?.contentWindow?.focus();
-      iframe?.contentWindow?.print();
-    } catch {
-      window.open(generation.data.url, "_blank", "noopener");
-    }
-  }
-
-  const ouverte = generation.isPending || generation.isError || generation.isSuccess;
+  }, [impressionDirecte, projet]);
 
   const indicateur = (
-    <Sheet
-      open={ouverte && !pdfPleinEcran}
-      onOpenChange={(ouvert) =>
-        !ouvert && !pdfPleinEcran && !generation.isPending && generation.reset()
-      }
-    >
-      <SheetContent
-        side="right"
-        className={
-          generation.isSuccess
-            ? "flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
-            : "flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
-        }
-      >
-        <SheetHeader className="border-b border-border px-6 py-4">
-          <SheetTitle>{t("generation.titre")}</SheetTitle>
-          <SheetDescription>
-            {generation.isPending
-              ? t("generation.enCours")
-              : generation.isSuccess
-                ? t("generation.apercu")
-                : t("generation.echec")}
-          </SheetDescription>
-        </SheetHeader>
-
-        {generation.isSuccess ? (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col p-6">
-              <ApercuDocumentIntegre
-                nom={t("generation.titreApercu")}
-                nomFichier={generation.data.nomFichier}
-                formatForce="pdf"
-                url={generation.data.url}
-                classeCorps="min-h-0 flex-1"
-                className="min-h-0 flex-1"
-                iframeRef={cadre}
-                onTelecharger={telecharger}
-                onImprimer={(iframe) => imprimer(iframe)}
-                onPleinEcranChange={setPdfPleinEcran}
-              />
-            </div>
-            <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-between">
-              {projet && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  asChild
-                  onClick={() => generation.reset()}
-                >
-                  <Link href={`/projets/${projet.id}/fiche`}>
-                    <Maximize2 aria-hidden="true" />
-                    {t("generation.ouvrirPleinePage")}
-                  </Link>
-                </Button>
-              )}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => generation.reset()}>
-                  {t("generation.fermer")}
-                </Button>
-                <Button type="button" variant="outline" onClick={telecharger}>
-                  <Download aria-hidden="true" />
-                  {t("generation.telecharger")}
-                </Button>
-                <Button type="button" onClick={() => imprimer()}>
-                  <Printer aria-hidden="true" />
-                  {t("generation.imprimer")}
-                </Button>
-              </div>
-            </SheetFooter>
-          </>
-        ) : generation.isPending ? (
-          <div className="flex flex-1 items-center justify-center p-6" role="status" aria-live="polite">
-            <LoaderCircle className="size-8 animate-spin text-primary-600" aria-hidden="true" />
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-1 flex-col p-6">
-              <Alert variant="erreur">
-                <CircleX />
-                <AlertDescription>{t("generation.erreur")}</AlertDescription>
-              </Alert>
-            </div>
-            <SheetFooter className="border-t border-border bg-neutral-50/70 px-6 py-4 sm:flex-row sm:justify-end">
-              <Button type="button" variant="outline" onClick={() => generation.reset()}>
-                {t("generation.fermer")}
-              </Button>
-              <Button type="button" onClick={generer}>
-                {t("generation.reessayer")}
-              </Button>
-            </SheetFooter>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+    <VisionneuseDocumentModal
+      cible={apercuCible}
+      onFermer={() => setApercuCible(null)}
+    />
   );
 
-  return { generer, enCours: generation.isPending, indicateur };
+  return {
+    generer,
+    imprimer,
+    enCours: impressionDirecte.isPending,
+    ouvert: apercuCible !== null,
+    indicateur,
+  };
 }

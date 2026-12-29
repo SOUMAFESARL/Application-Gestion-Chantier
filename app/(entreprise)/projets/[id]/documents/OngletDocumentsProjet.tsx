@@ -1,8 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText } from "lucide-react";
-import Link from "next/link";
+import { Eye, FileSpreadsheet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Suspense, useState } from "react";
 
@@ -15,6 +14,8 @@ import { lireProjet } from "@/features/projets/adaptateur";
 import { cleProjet } from "@/features/projets/cles";
 import { TiroirFicheClientMoa } from "@/features/projets/components/TiroirFicheClientMoa";
 import { projetModifiable } from "@/features/projets/regles";
+
+import { useGenerationFicheProjet } from "../GenerationFicheProjet";
 
 /**
  * Onglet « Documents » d'un projet : bandeau d'accès au tiroir « Compléter la fiche client (PDF) »
@@ -30,6 +31,7 @@ export function OngletDocumentsProjet({ projetId }: { projetId: string }) {
     queryFn: () => lireProjet(projetId),
   });
   const projet = requeteProjet.data;
+  const fichePdf = useGenerationFicheProjet(projet);
   const peutModifier = projet ? peutSurProjet("projets.ecrire", projet) && projetModifiable(projet) : false;
 
   return (
@@ -59,27 +61,33 @@ export function OngletDocumentsProjet({ projetId }: { projetId: string }) {
               <FileSpreadsheet aria-hidden="true" />
               {peutModifier ? tMoa("ouvrirBouton") : tMoa("consulterBouton")}
             </Button>
-            <Button type="button" size="sm" asChild>
-              <Link href={`/projets/${projet.id}/fiche`}>
-                <FileText aria-hidden="true" />
-                {tMoa("apercuPdf")}
-              </Link>
+            <Button type="button" size="sm" onClick={fichePdf.generer}>
+              <Eye aria-hidden="true" />
+              {tMoa("apercuPdf")}
             </Button>
           </div>
         </div>
       )}
 
       <Suspense fallback={<SquelettePageStandard />}>
-        <EspaceDocumentsGed projetIdFixe={projetId} />
+        <EspaceDocumentsGed
+          projetIdFixe={projetId}
+          onOuvrirFicheClient={fichePdf.generer}
+          suspendreDetailExterne={fichePdf.ouvert}
+        />
       </Suspense>
 
       {projet && (
         <TiroirFicheClientMoa
           projet={projet}
           ouverte={tiroirMoaOuvert}
+          suspendre={fichePdf.ouvert}
+          onApercuPdf={fichePdf.generer}
           onFermer={() => setTiroirMoaOuvert(false)}
         />
       )}
+
+      {fichePdf.indicateur}
     </div>
   );
 }

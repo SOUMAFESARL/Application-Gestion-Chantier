@@ -272,13 +272,11 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
                     {t("modifier")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem asChild>
-                  <Link href={`/projets/${projet.id}/fiche`}>
-                    <FileText aria-hidden="true" />
-                    {t("apercuPleinePage")}
-                  </Link>
+                <DropdownMenuItem onSelect={fichePdf.generer}>
+                  <FileText aria-hidden="true" />
+                  {t("apercuPleinePage")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={fichePdf.generer} disabled={fichePdf.enCours}>
+                <DropdownMenuItem onSelect={fichePdf.imprimer} disabled={fichePdf.enCours}>
                   <Printer aria-hidden="true" />
                   {t("exporterPdf")}
                 </DropdownMenuItem>
@@ -355,6 +353,8 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
       <TiroirFicheClientMoa
         projet={projet}
         ouverte={tiroirMoaOuvert}
+        suspendre={fichePdf.ouvert}
+        onApercuPdf={fichePdf.generer}
         onFermer={() => setTiroirMoaOuvert(false)}
       />
 

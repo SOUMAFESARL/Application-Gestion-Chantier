@@ -87,6 +87,8 @@ interface Props {
   document: DocumentGed | null;
   ongletInitial?: OngletDetailGed;
   suspendreApercu?: boolean;
+  suspendreExterne?: boolean;
+  onOuvrirFicheClient?: () => void;
   onFermer: () => void;
   onDemanderNouvelleVersion?: (document: DocumentGed) => void;
   onDemanderPartage?: (document: DocumentGed) => void;
@@ -112,6 +114,8 @@ function ContenuTiroirDetail({
   document,
   ongletInitial = "metadonnees",
   suspendreApercu = false,
+  suspendreExterne = false,
+  onOuvrirFicheClient,
   onFermer,
   onDemanderNouvelleVersion,
   onDemanderPartage,
@@ -277,8 +281,8 @@ function ContenuTiroirDetail({
   return (
     <>
       <Sheet
-        open={ouverte && !pdfPleinEcran && !apercuVersionCible}
-        onOpenChange={(etat) => !etat && onFermer()}
+        open={ouverte && !pdfPleinEcran && !apercuVersionCible && !suspendreExterne}
+        onOpenChange={(etat) => !etat && !suspendreExterne && onFermer()}
       >
         <SheetContent
           side="right"
@@ -377,14 +381,26 @@ function ContenuTiroirDetail({
                           </Link>
                         </Button>
                       )}
-                    {docEffectif.projetId && docEffectif.categorie === "CONTRATS" && (
-                      <Button type="button" variant="outline" size="sm" asChild>
-                        <Link href={`/projets/${docEffectif.projetId}/fiche`}>
-                          <ExternalLink aria-hidden="true" />
+                    {docEffectif.projetId &&
+                      docEffectif.categorie === "CONTRATS" &&
+                      (onOuvrirFicheClient ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={onOuvrirFicheClient}
+                        >
+                          <Eye aria-hidden="true" />
                           {t("raccourcis.ouvrirFicheMoa")}
-                        </Link>
-                      </Button>
-                    )}
+                        </Button>
+                      ) : (
+                        <Button type="button" variant="outline" size="sm" asChild>
+                          <Link href={`/projets/${docEffectif.projetId}/fiche`}>
+                            <ExternalLink aria-hidden="true" />
+                            {t("raccourcis.ouvrirFicheMoa")}
+                          </Link>
+                        </Button>
+                      ))}
                     {docEffectif.projetId && docEffectif.categorie === "ETUDES_VISAS" && (
                       <Button type="button" variant="outline" size="sm" asChild>
                         <Link href={`/projets/${docEffectif.projetId}/etudes-dqe`}>

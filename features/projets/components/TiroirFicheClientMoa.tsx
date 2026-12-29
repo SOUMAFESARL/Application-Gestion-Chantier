@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileText, Plus, RefreshCw, Trash2, LoaderCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileText, Plus, RefreshCw, Trash2, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -283,8 +283,10 @@ function SelecteurCellule({
 export interface PropsTiroirFicheClientMoa {
   projet: Projet;
   ouverte: boolean;
+  suspendre?: boolean;
   onFermer: () => void;
   onEnregistre?: (projetMaj: Projet) => void;
+  onApercuPdf?: () => void;
   afficherLienApercu?: boolean;
 }
 
@@ -295,8 +297,10 @@ export interface PropsTiroirFicheClientMoa {
 export function TiroirFicheClientMoa({
   projet,
   ouverte,
+  suspendre = false,
   onFermer,
   onEnregistre,
+  onApercuPdf,
   afficherLienApercu = true,
 }: PropsTiroirFicheClientMoa) {
   if (!ouverte) return null;
@@ -305,8 +309,10 @@ export function TiroirFicheClientMoa({
       key={projet.id}
       projet={projet}
       ouverte={ouverte}
+      suspendre={suspendre}
       onFermer={onFermer}
       onEnregistre={onEnregistre}
+      onApercuPdf={onApercuPdf}
       afficherLienApercu={afficherLienApercu}
     />
   );
@@ -315,8 +321,10 @@ export function TiroirFicheClientMoa({
 function ContenuTiroirMoa({
   projet,
   ouverte,
+  suspendre = false,
   onFermer,
   onEnregistre,
+  onApercuPdf,
   afficherLienApercu,
 }: PropsTiroirFicheClientMoa) {
   const t = useTranslations("ficheProjet.configuration");
@@ -545,7 +553,7 @@ function ContenuTiroirMoa({
 
   return (
     <TiroirFormulaire
-      ouverte={ouverte}
+      ouverte={ouverte && !suspendre}
       onFermer={onFermer}
       modifie={modifie}
       taille="2xl"
@@ -559,12 +567,24 @@ function ContenuTiroirMoa({
       enCours={enCours}
       piedSupplementaire={
         afficherLienApercu ? (
-          <Button type="button" variant="outline" asChild className="sm:mr-auto">
-            <Link href={`/projets/${projet.id}/fiche`}>
-              <FileText aria-hidden="true" />
+          onApercuPdf ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onApercuPdf}
+              className="sm:mr-auto"
+            >
+              <Eye aria-hidden="true" />
               {tMoa("apercuPdf")}
-            </Link>
-          </Button>
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" asChild className="sm:mr-auto">
+              <Link href={`/projets/${projet.id}/fiche`}>
+                <FileText aria-hidden="true" />
+                {tMoa("apercuPdf")}
+              </Link>
+            </Button>
+          )
         ) : undefined
       }
     >
