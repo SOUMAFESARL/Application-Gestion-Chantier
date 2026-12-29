@@ -131,7 +131,7 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
           key={ouverte}
           projet={projet}
           equipe={equipe}
-          onCreee={(creee) => setOuverte(creee.id)}
+          onCreee={() => setOuverte(null)}
           onFermer={() => setOuverte(null)}
         />
       )}

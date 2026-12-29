@@ -115,6 +115,7 @@ export interface SaisieEquipe {
   corpsEtat: string;
   entreprisePartenaireId: string | null;
   membres?: SaisieMembre[];
+  elementIds?: string[];
 }
 
 export interface SaisieMembre {

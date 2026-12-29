@@ -281,6 +281,9 @@ function versChargeEquipe(saisie: Partial<SaisieEquipe>) {
       return el;
     });
   }
+  if (saisie.elementIds !== undefined && saisie.elementIds.length > 0) {
+    charge.element_ids = saisie.elementIds;
+  }
   return charge;
 }
 
