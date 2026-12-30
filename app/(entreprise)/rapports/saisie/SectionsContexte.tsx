@@ -9,8 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { LONGUEUR_MIN_NOTE } from "@/features/chantier";
-import type { ActivitePreparee, EquipeDuJour, Meteo, MeteoSuggeree, Prevision } from "@/features/chantier";
+import { estPosteNuit, LONGUEUR_MIN_NOTE } from "@/features/chantier";
+import type {
+  ActivitePreparee,
+  EquipeDuJour,
+  Meteo,
+  MeteoSuggeree,
+  PosteTravailJournal,
+  Prevision,
+} from "@/features/chantier";
 import {
   CONDITIONS_TRAVAIL,
   METEOS,
@@ -34,7 +41,13 @@ import {
 const SAISIE_LIBRE = "__libre__";
 
 /** Les horaires, la journée d'arrêt éventuelle et la météo pré-remplie du jour. */
-export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggeree | null }) {
+export function SectionContexte({
+  meteoSuggeree,
+  postesTravail,
+}: {
+  meteoSuggeree: MeteoSuggeree | null;
+  postesTravail?: PosteTravailJournal[];
+}) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
   const { control, setValue } = useFormContext<ValeursRapport>();
@@ -128,7 +141,7 @@ export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggere
             </Button>
           )}
         </div>
-        <ChampsMeteoPoste optionsCiel={optionsCiel} />
+        <ChampsMeteoPoste optionsCiel={optionsCiel} postesTravail={postesTravail} />
         <ChampPuces
           name="meteo.conditions"
           libelle={t("contexte.conditions")}
@@ -152,15 +165,17 @@ export function SectionContexte({ meteoSuggeree }: { meteoSuggeree: MeteoSuggere
 
 function ChampsMeteoPoste({
   optionsCiel,
+  postesTravail,
 }: {
   optionsCiel: readonly { valeur: Meteo; libelle: string }[];
+  postesTravail?: PosteTravailJournal[];
 }) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
   const { control } = useFormContext<ValeursRapport>();
   const poste = useWatch({ control, name: "poste" });
 
-  if (poste === "NUIT") {
+  if (estPosteNuit(poste, postesTravail)) {
     const optionsNuit = METEOS_NUIT.map((valeur) => ({
       valeur,
       libelle: tEnum(`meteo.${valeur}`),

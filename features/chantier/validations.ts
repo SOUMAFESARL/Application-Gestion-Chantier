@@ -19,6 +19,8 @@ import type messages from "@/messages/fr.json";
 import {
   categorieEvenement,
   conflitsIntraJournal,
+  estPosteNuit,
+  famillePosteJournal,
   HEURES_MAX_JOUR,
   horairesValides,
   jourSaisissable,
@@ -27,6 +29,7 @@ import {
   LONGUEUR_MIN_NOTE,
   lotsSuivisAvancement,
   lotsTravaillesDe,
+  normaliserCodePoste,
   PHOTOS_MAX,
   PIECES_JOINTES_MAX,
   POSTES_JOURNAL,
@@ -309,13 +312,14 @@ export function schemaRapport(
     Partial<
       Pick<
         PreparationSaisie,
-        "equipes" | "joursSaisissables" | "estJourOuvre" | "rapport" | "materiaux"
+        "equipes" | "joursSaisissables" | "estJourOuvre" | "rapport" | "materiaux" | "postesTravail"
       >
     >,
   options?: { conflitsInterJournaux?: number },
 ) {
   const feuilles = preparation.activites;
   const equipes = preparation.equipes ?? [];
+  const postesTravail = preparation.postesTravail;
   const estCorrectionRejet = preparation.rapport?.statut === "REJETE";
 
   return forme.superRefine((valeurs, ctx) => {
@@ -323,7 +327,9 @@ export function schemaRapport(
       ctx.addIssue({ code: "custom", path, message });
     const sections = sectionsActives(preparation.sections, valeurs.arret);
     const requis = erreur("requis");
-    const poste = (valeurs.poste || "JOURNEE") as PosteJournal;
+    const poste = normaliserCodePoste(valeurs.poste);
+    const famille = famillePosteJournal(poste, postesTravail);
+    const nuit = estPosteNuit(poste, postesTravail);
 
     // 1. Fenêtre de saisie sur jours ouvrés.
     if (!estCorrectionRejet) {
@@ -338,13 +344,13 @@ export function schemaRapport(
 
     // 2. Météo obligatoire adaptée au poste.
     if (!valeurs.meteo.conditions) signaler(["meteo", "conditions"], requis);
-    if (poste === "NUIT") {
+    if (nuit) {
       if (!valeurs.meteo.nuit) signaler(["meteo", "nuit"], requis);
-    } else if (poste === "MATIN") {
+    } else if (famille === "MATIN") {
       if (!valeurs.meteo.matin && !valeurs.meteo.apresMidi) {
         signaler(["meteo", "matin"], requis);
       }
-    } else if (poste === "SOIR") {
+    } else if (famille === "SOIR") {
       if (!valeurs.meteo.apresMidi && !valeurs.meteo.nuit && !valeurs.meteo.matin) {
         signaler(["meteo", "apresMidi"], requis);
       }
@@ -365,7 +371,7 @@ export function schemaRapport(
         if (
           valeurs.heureDebut &&
           valeurs.heureFin &&
-          !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste)
+          !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste, postesTravail)
         ) {
           signaler(["heureFin"], erreur("heuresIncoherentes"));
         }
@@ -376,11 +382,11 @@ export function schemaRapport(
       if (
         valeurs.heureDebut &&
         valeurs.heureFin &&
-        !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste)
+        !horairesValides(valeurs.heureDebut, valeurs.heureFin, poste, postesTravail)
       ) {
         signaler(
           ["heureFin"],
-          poste === "NUIT" ? erreur("heuresNuitIdentiques") : erreur("heuresIncoherentes"),
+          nuit ? erreur("heuresNuitIdentiques") : erreur("heuresIncoherentes"),
         );
       }
 
@@ -634,7 +640,7 @@ export function schemaRapport(
         if (!incident.heureDebut) signaler(["incidents", rang, "heureDebut"], requis);
         if (!incident.heureFin) signaler(["incidents", rang, "heureFin"], requis);
         if (
-          poste !== "NUIT" &&
+          !nuit &&
           incident.heureDebut &&
           incident.heureFin &&
           incident.heureFin < incident.heureDebut
@@ -699,7 +705,8 @@ export function schemaRapport(
 
 export function valeursDepuis(preparation: PreparationSaisie, date: string): ValeursRapport {
   const existant = preparation.rapport?.saisie;
-  const poste = existant?.poste ?? preparation.poste ?? "JOURNEE";
+  const poste = normaliserCodePoste(existant?.poste ?? preparation.poste);
+  const nuit = estPosteNuit(poste, preparation.postesTravail);
   const lotsAvancement = lotsSuivisAvancement(preparation);
   const lotsAttendusIds = new Set(
     preparation.activites.filter((act) => act.attendueCeJour).map((act) => act.lotId),
@@ -715,14 +722,11 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
     poste,
     heureDebut: existant
       ? existant.heureDebut
-      : poste === "NUIT"
-        ? HEURE_DEBUT_NUIT
-        : (preparation.horairesDefaut?.heureDebut || HEURE_DEBUT_DEFAUT),
+      : preparation.horairesDefaut?.heureDebut ||
+        (nuit ? HEURE_DEBUT_NUIT : HEURE_DEBUT_DEFAUT),
     heureFin: existant
       ? existant.heureFin
-      : poste === "NUIT"
-        ? HEURE_FIN_NUIT
-        : (preparation.horairesDefaut?.heureFin || HEURE_FIN_DEFAUT),
+      : preparation.horairesDefaut?.heureFin || (nuit ? HEURE_FIN_NUIT : HEURE_FIN_DEFAUT),
     arret: existant?.arret != null,
     motifArret: existant?.arret?.motif ?? "",
     precisionArret: existant?.arret?.precision ?? "",
@@ -1166,9 +1170,13 @@ function valeursEquipes(preparation: PreparationSaisie): ValeursRapport["equipes
           nombreManawas: enChaine(existante.nombreManawas),
         };
       }
+      // A1 & A2 : ne jamais pré-cocher une équipe en jour de repos ou affectée à un autre poste.
+      const peutPreCocher = !equipe.enJourOff && equipe.correspondAuPoste !== false;
       return {
         equipeId: equipe.equipeId,
-        presents: (veille.get(equipe.equipeId) ?? []).filter((id) => membres.has(id)),
+        presents: peutPreCocher
+          ? (veille.get(equipe.equipeId) ?? []).filter((id) => membres.has(id))
+          : [],
         retards: [],
         heures: HEURES_PAR_DEFAUT,
         qualite: "",

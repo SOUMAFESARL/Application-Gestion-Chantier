@@ -85,6 +85,8 @@ export interface EntreeJournal {
   reference: string | null;
   date: string;
   poste: PosteJournal;
+  posteLibelle?: string;
+  posteFamille?: PosteFamilleJournal;
   chantier: ChantierJournal;
   lots: LotJournal[];
   situation: SituationRapport;
@@ -116,7 +118,8 @@ export interface Journal {
  * Le rapport journalier dans son détail.
  * ------------------------------------------------------------------ */
 
-export type PosteJournal = "JOURNEE" | "MATIN" | "SOIR" | "NUIT";
+export type PosteFamilleJournal = "JOURNEE" | "MATIN" | "SOIR" | "NUIT";
+export type PosteJournal = string;
 export type Meteo = "ENSOLEILLE" | "DEGAGE" | "NUAGEUX" | "PLUVIEUX" | "ORAGEUX" | "BRUMEUX";
 export type ConditionsTravail = "FAVORABLES" | "DIFFICILES" | "ARRET";
 export type ModeMesureFeuille = "QUANTITE" | "POURCENTAGE" | "JALON";
@@ -174,8 +177,12 @@ export interface BlocJournaliers {
 export interface ConflitEquipeDetecte {
   personneId: string;
   personneNom: string;
-  type: "DOUBLE_POSTE" | "INTER_JOURNAUX";
+  equipeId?: string | null;
+  equipeNom?: string;
+  type: "DOUBLE_POSTE" | "INTER_JOURNAUX" | "ENCHAINEMENT_NUIT_MATIN" | "JOUR_OFF_ROTATION";
   poste: PosteJournal;
+  posteLibelle?: string;
+  dateAutre?: string | null;
   rapportId: string | null;
   projetId: string | null;
   projetNom: string;
@@ -197,6 +204,8 @@ export interface ArbitrageConflitRapport {
 export interface PassationEntrante {
   texte: string;
   poste: PosteJournal;
+  posteLibelle?: string;
+  posteFamille?: PosteFamilleJournal;
   date: string;
   auteur: string;
 }
@@ -568,6 +577,12 @@ export interface ActivitePreparee {
   avancementTheorique: number;
   equipesAffectees: string[];
   attendueCeJour: boolean;
+  /** Codes de postes autorisés effectifs (vide = tous les postes du chantier). */
+  postesAutorises?: string[];
+  /** Libellés lisibles des postes autorisés sur cette tâche. */
+  postesAutorisesLibelles?: string[];
+  /** Faux si cette tâche relève d'un autre poste que celui du rapport en cours. */
+  correspondAuPoste?: boolean;
   dateDebut?: string | null;
   dateFin?: string | null;
 }
@@ -620,11 +635,12 @@ export interface MembreDuJour {
 
 export interface PosteTravailJournal {
   code: string;
-  posteJournal: PosteJournal;
+  posteJournal: PosteFamilleJournal;
   libelle: string;
   debut: string;
   fin: string;
   chevaucheMinuit: boolean;
+  ordre?: number;
 }
 
 export interface EquipeDuJour {
@@ -638,7 +654,9 @@ export interface EquipeDuJour {
   attendue: boolean;
   qualite: boolean;
   enJourOff?: boolean;
+  correspondAuPoste?: boolean;
   posteTravail?: string;
+  posteTravailLibelle?: string;
   heureDebut?: string;
   heureFin?: string;
   chevaucheMinuit?: boolean;
@@ -768,6 +786,8 @@ export interface SaisieRapport {
 export interface RapportExistant {
   id: string;
   poste: PosteJournal;
+  posteLibelle?: string;
+  posteFamille?: PosteFamilleJournal;
   statut: StatutRapport;
   saisie: SaisieRapport;
   enregistreLe: string;
@@ -802,6 +822,8 @@ export interface VerrouEtudesJournal {
 export interface PreparationSaisie {
   aujourdhui: string;
   poste: PosteJournal;
+  posteLibelle?: string;
+  posteFamille?: PosteFamilleJournal;
   estJourOuvre: boolean;
   regimeRotation?: string;
   postesTravail?: PosteTravailJournal[];
@@ -835,6 +857,8 @@ export interface RapportDuJour {
   id: string;
   date: string;
   poste: PosteJournal;
+  posteLibelle?: string;
+  posteFamille?: PosteFamilleJournal;
   statut: StatutRapport;
   enregistreLe: string;
 }
@@ -850,6 +874,8 @@ export interface RapportsProjet {
 
 export interface RapportEnAttente {
   date: string;
+  poste: PosteJournal;
+  posteLibelle?: string;
   etat: "A_REDIGER" | "BROUILLON" | "REJETE";
   rapportId: string | null;
   enregistreLe: string | null;

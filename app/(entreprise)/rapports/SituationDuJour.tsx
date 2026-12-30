@@ -24,6 +24,7 @@ import {
   criteresJourActifs,
   estManquant,
   filtrerEntreesDuJour,
+  libellePosteJournal,
   retardPoints,
   tauxPresence,
 } from "@/features/chantier";
@@ -139,7 +140,13 @@ export function SituationDuJour({
                 className="text-xs text-neutral-600"
               />
               {row.original.poste && row.original.poste !== "JOURNEE" && (
-                <Badge variante="information">{t(`postes.${row.original.poste}`)}</Badge>
+                <Badge variante="information">
+                  {libellePosteJournal(
+                    row.original.poste,
+                    row.original.posteLibelle,
+                    (famille) => t(`postes.${famille}`),
+                  )}
+                </Badge>
               )}
             </span>
           ),

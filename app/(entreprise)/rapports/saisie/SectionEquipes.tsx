@@ -1,19 +1,24 @@
 "use client";
 
-import { AlertTriangle, Crown, Users } from "lucide-react";
+import { AlertTriangle, ChevronDown, Crown, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { conflitsIntraJournal, LONGUEUR_MIN_MOTIF_CONFLIT } from "@/features/chantier";
+import {
+  conflitsIntraJournal,
+  libellePosteJournal,
+  LONGUEUR_MIN_MOTIF_CONFLIT,
+} from "@/features/chantier";
 import type { ConflitEquipeDetecte, EquipeDuJour } from "@/features/chantier";
 import { QUALITES_EXECUTION, type ValeursRapport } from "@/features/chantier/validations";
 import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
 import { REFERENTIEL_CORPS_ETAT } from "@/features/projets/referentiels";
+import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
@@ -53,6 +58,48 @@ export function SectionEquipes({
     );
   }, [lignes]);
 
+  const lignesIndexees = useMemo(
+    () =>
+      lignes
+        .map((ligne, rang) => ({
+          ligne,
+          rang,
+          equipe: equipes.find((e) => e.equipeId === ligne.equipeId),
+        }))
+        .filter((item): item is { ligne: (typeof lignes)[number]; rang: number; equipe: EquipeDuJour } =>
+          Boolean(item.equipe),
+        ),
+    [lignes, equipes],
+  );
+
+  const lignesDuPoste = useMemo(
+    () => lignesIndexees.filter(({ equipe }) => equipe.correspondAuPoste !== false),
+    [lignesIndexees],
+  );
+  const lignesAutresPostes = useMemo(
+    () => lignesIndexees.filter(({ equipe }) => equipe.correspondAuPoste === false),
+    [lignesIndexees],
+  );
+
+  const autresDejaPointees = lignesAutresPostes.some(
+    ({ ligne }) => (ligne.presents?.length ?? 0) > 0 || Boolean(ligne.manawasPresents),
+  );
+  const [autresOuvert, setAutresOuvert] = useState(autresDejaPointees);
+  const afficherAutres = autresOuvert || autresDejaPointees;
+
+  const pointeesAilleursPour = (rangCible: number) => {
+    const pointeesAilleurs = new Map<string, string>();
+    for (const [autreRang, autreLigne] of lignes.entries()) {
+      if (autreRang === rangCible) continue;
+      const autreEquipe = equipes.find((e) => e.equipeId === autreLigne.equipeId);
+      if (!autreEquipe) continue;
+      for (const pid of autreLigne.presents ?? []) {
+        if (!pointeesAilleurs.has(pid)) pointeesAilleurs.set(pid, autreEquipe.nom);
+      }
+    }
+    return pointeesAilleurs;
+  };
+
   return (
     <SousRubrique titre={t("titre")} description={t("description")} erreur={erreur}>
       {doublonsIntra.size > 0 && (
@@ -61,31 +108,55 @@ export function SectionEquipes({
         </Signal>
       )}
 
-      {lignes.length === 0 && <Signal ton="information">{t("aucune")}</Signal>}
+      {lignesIndexees.length === 0 && <Signal ton="information">{t("aucune")}</Signal>}
 
-      {lignes.map((ligne, rang) => {
-        const equipe = equipes.find((e) => e.equipeId === ligne.equipeId);
-        if (!equipe) return null;
+      {lignesAutresPostes.length > 0 && lignesDuPoste.length > 0 && (
+        <p className="m-0 text-xs font-semibold tracking-normal text-neutral-600">
+          {t("equipesDuPoste", { n: lignesDuPoste.length })}
+        </p>
+      )}
 
-        const pointeesAilleurs = new Map<string, string>();
-        for (const [autreRang, autreLigne] of lignes.entries()) {
-          if (autreRang === rang) continue;
-          const autreEquipe = equipes.find((e) => e.equipeId === autreLigne.equipeId);
-          if (!autreEquipe) continue;
-          for (const pid of autreLigne.presents ?? []) {
-            if (!pointeesAilleurs.has(pid)) pointeesAilleurs.set(pid, autreEquipe.nom);
-          }
-        }
+      {lignesDuPoste.map(({ equipe, rang }) => (
+        <CarteEquipe
+          key={equipe.equipeId}
+          equipe={equipe}
+          rang={rang}
+          pointeesAilleurs={pointeesAilleursPour(rang)}
+        />
+      ))}
 
-        return (
-          <CarteEquipe
-            key={equipe.equipeId}
-            equipe={equipe}
-            rang={rang}
-            pointeesAilleurs={pointeesAilleurs}
-          />
-        );
-      })}
+      {lignesAutresPostes.length > 0 && (
+        <div className="flex flex-col gap-2.5 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50/60 p-3">
+          <button
+            type="button"
+            aria-expanded={afficherAutres}
+            onClick={() => setAutresOuvert((v) => !v)}
+            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left text-sm font-semibold text-neutral-800"
+          >
+            <span>{t("autresPostesToggle", { n: lignesAutresPostes.length })}</span>
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 text-neutral-500 transition-transform duration-150",
+                afficherAutres && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+          <p className="m-0 text-xs text-neutral-600">{t("autresPostesAide")}</p>
+          {afficherAutres && (
+            <div className="flex flex-col gap-3 pt-1">
+              {lignesAutresPostes.map(({ equipe, rang }) => (
+                <CarteEquipe
+                  key={equipe.equipeId}
+                  equipe={equipe}
+                  rang={rang}
+                  pointeesAilleurs={pointeesAilleursPour(rang)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <BlocJournaliersCard enLigne={enLigne} />
 
@@ -144,10 +215,16 @@ function CarteEquipe({
         <Users size={16} className="text-neutral-500" aria-hidden="true" />
         <span className="flex-1 font-semibold text-neutral-900">{equipe.nom}</span>
         {equipe.entreprise && <Badge variante="neutre">{equipe.entreprise}</Badge>}
+        {equipe.correspondAuPoste === false && equipe.posteTravailLibelle && (
+          <Badge variante="neutre">{equipe.posteTravailLibelle}</Badge>
+        )}
         {equipe.enJourOff ? (
           <Badge variante="avertissement">{t("enReposRotation")}</Badge>
         ) : (
-          equipe.attendue && <Badge variante="information">{t("attendue")}</Badge>
+          equipe.attendue &&
+          equipe.correspondAuPoste !== false && (
+            <Badge variante="information">{t("attendue")}</Badge>
+          )
         )}
         {equipe.heureDebut && equipe.heureFin && (
           <Badge variante="neutre" className="tabular-nums">
@@ -405,21 +482,49 @@ function BanniereConflitsEquipes({
         <span>{t("titre", { n: conflits.length })}</span>
       </div>
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-xs text-neutral-800">
-        {conflits.map((c, idx) => (
-          <li key={`${c.personneId}-${c.poste}-${idx}`}>
-            {c.confidentiel
+        {conflits.map((c, idx) => {
+          const posteAffiche = libellePosteJournal(
+            c.poste,
+            c.posteLibelle,
+            (famille) => t(`postes.${famille}`),
+          );
+          let texteConflit: string;
+          if (c.type === "JOUR_OFF_ROTATION") {
+            texteConflit = t("ligneJourOff", {
+              equipe: c.equipeNom || c.equipeAutreNom,
+            });
+          } else if (c.type === "ENCHAINEMENT_NUIT_MATIN") {
+            texteConflit = c.confidentiel
+              ? t("ligneNuitMatinConfidentielle", {
+                  personne: c.personneNom,
+                  poste: posteAffiche,
+                })
+              : t("ligneNuitMatinDetail", {
+                  personne: c.personneNom,
+                  poste: posteAffiche,
+                  date: c.dateAutre ? formaterDate(c.dateAutre) : "",
+                  projet: c.projetNom || t("memeChantier"),
+                  equipe: c.equipeAutreNom,
+                });
+          } else {
+            texteConflit = c.confidentiel
               ? t("ligneConfidentielle", {
                   personne: c.personneNom,
-                  poste: t(`postes.${c.poste}`),
+                  poste: posteAffiche,
                 })
               : t("ligneDetail", {
                   personne: c.personneNom,
                   projet: c.projetNom || t("memeChantier"),
                   equipe: c.equipeAutreNom,
-                  poste: t(`postes.${c.poste}`),
-                })}
-          </li>
-        ))}
+                  poste: posteAffiche,
+                });
+          }
+          return (
+            <li key={`${c.type}-${c.personneId || c.equipeId}-${c.poste}-${idx}`}>
+              {texteConflit}
+            </li>
+          );
+        })}
       </ul>
       <ChampTexte
         name="motifConflitEquipes"

@@ -16,8 +16,10 @@ import {
   avancementActivite,
   cumulActivite,
   enAlerteStock,
+  estPosteNuit,
   formatDocument,
   libelleModeLot,
+  libellePosteJournal,
   presenceSuffisante,
   retardPoints,
   stockFin,
@@ -271,6 +273,13 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
     },
   ];
 
+  const posteAffiche = libellePosteJournal(
+    rapport.poste,
+    rapport.posteLibelle,
+    (famille) => t(`postes.${famille}`),
+  );
+  const estNuit = rapport.posteFamille === "NUIT" || estPosteNuit(rapport.poste);
+
   return (
     <div className="flex flex-col gap-4">
       <BarreDocument
@@ -279,7 +288,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
         badges={
           <>
             {rapport.poste !== "JOURNEE" && (
-              <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
+              <Badge variante="information">{posteAffiche}</Badge>
             )}
             {rapport.demarreSousDerogation && (
               <Badge variante="avertissement">{t("badgeDerogationEtudes")}</Badge>
@@ -301,7 +310,7 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
           badges={
             <>
               {rapport.poste !== "JOURNEE" && (
-                <Badge variante="information">{t(`postes.${rapport.poste}`)}</Badge>
+                <Badge variante="information">{posteAffiche}</Badge>
               )}
               {rapport.demarreSousDerogation && (
                 <Badge variante="avertissement">{t("badgeDerogationEtudes")}</Badge>
@@ -374,12 +383,12 @@ function Document({ rapport }: { rapport: RapportJournalier }) {
             <div
               className={cn(
                 "grid gap-3",
-                rapport.poste === "NUIT" ? "sm:grid-cols-2" : "sm:grid-cols-3",
+                estNuit ? "sm:grid-cols-2" : "sm:grid-cols-3",
               )}
             >
               {(
                 [
-                  ...(rapport.poste === "NUIT"
+                  ...(estNuit
                     ? [
                         [
                           t("meteo.nuit"),

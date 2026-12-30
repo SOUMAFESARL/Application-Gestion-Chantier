@@ -870,6 +870,19 @@ function TiroirAvenant({
   const [ordreServiceFichier, setOrdreServiceFichier] = useState<File | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  function motifRefusPiece(fichier: File): string | null {
+    switch (refusContrat(fichier)) {
+      case "FORMAT":
+        return tCreationProjet("refusContratFormat");
+      case "TAILLE":
+        return tCreationProjet("refusContratTaille", {
+          taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+        });
+      default:
+        return null;
+    }
+  }
+
   const ecriture = useMutation({
     mutationFn: () => {
       if (!fichierAvenant) {
@@ -1028,42 +1041,56 @@ function TiroirAvenant({
               <span className="text-sm text-neutral-500">{t("projetEntier")}</span>
             )}
           </div>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-neutral-700">
               {t("document")}{" "}
               <span className="text-erreur" aria-hidden="true">
                 *
               </span>
             </span>
-            <Input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              required
-              onChange={(e) => {
-                setFichierAvenant(e.target.files?.[0] ?? null);
+            <ZoneDepotFichiers
+              name="avenant_document"
+              fichiers={fichierAvenant ? [fichierAvenant] : []}
+              onChange={(fichiers) => {
+                setFichierAvenant(fichiers[0] ?? null);
                 setErreur(null);
               }}
+              accept={FORMAT_CONTRAT}
+              maximum={1}
+              refuser={motifRefusPiece}
+              consigne={tCreationProjet("consigneContratUnique", {
+                taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+              })}
+              disabled={ecriture.isPending}
+              aria-invalid={Boolean(erreur && !fichierAvenant)}
             />
             <span className="text-xs font-normal text-neutral-500">{t("documentAide")}</span>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-            <span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-neutral-700">
               {t("ordreService")}{" "}
               <span className="text-erreur" aria-hidden="true">
                 *
               </span>
             </span>
-            <Input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png"
-              required
-              onChange={(e) => {
-                setOrdreServiceFichier(e.target.files?.[0] ?? null);
+            <ZoneDepotFichiers
+              name="avenant_ordre_service"
+              fichiers={ordreServiceFichier ? [ordreServiceFichier] : []}
+              onChange={(fichiers) => {
+                setOrdreServiceFichier(fichiers[0] ?? null);
                 setErreur(null);
               }}
+              accept={FORMAT_CONTRAT}
+              maximum={1}
+              refuser={motifRefusPiece}
+              consigne={tCreationProjet("consigneOrdreService", {
+                taille: formaterTailleFichier(TAILLE_MAX_CONTRAT),
+              })}
+              disabled={ecriture.isPending}
+              aria-invalid={Boolean(erreur && !ordreServiceFichier)}
             />
             <span className="text-xs font-normal text-neutral-500">{t("ordreServiceAide")}</span>
-          </label>
+          </div>
           {erreur && (
             <Alert variant="erreur">
               <AlertDescription>{erreur}</AlertDescription>

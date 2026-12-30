@@ -226,6 +226,12 @@ export interface CaseArbre {
   poidsNul: boolean;
   suivreAuJournal: boolean;
   suivieAuJournalEffective: boolean;
+  /** Codes de postes définis directement sur cette case (vide = hérite du parent/chantier). */
+  postesAutorises: string[];
+  /** Codes de postes effectifs après héritage (vide = tous les postes du chantier). */
+  postesAutorisesEffectifs: string[];
+  /** Identifiant de l'ancêtre dont provient la restriction de postes, ou `null`. */
+  postesAutorisesHeritesDe: string | null;
   ordre: number;
   estActif: boolean;
   statut: string;
@@ -307,6 +313,7 @@ export interface CreationCase {
   nature?: NatureElement;
   poidsNul?: boolean;
   suivreAuJournal?: boolean;
+  postesAutorises?: string[];
   modeMesure?: ModeMesure;
   unite?: UniteMesure;
   quantitePrevue?: number | null;
@@ -323,6 +330,7 @@ export interface ModificationCase {
   nature?: NatureElement;
   poidsNul?: boolean;
   suivreAuJournal?: boolean;
+  postesAutorises?: string[];
   modeMesure?: ModeMesure;
   unite?: UniteMesure | null;
   quantitePrevue?: number | null;

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-import { POSTES_JOURNAL } from "@/features/chantier/regles";
-import type { PosteJournal } from "@/features/chantier";
+import { normaliserCodePoste } from "@/features/chantier/regles";
 
 import { EcranSaisie } from "./EcranSaisie";
+
+const CODE_POSTE_RE = /^[A-Z0-9_-]{1,30}$/;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("journal.saisie");
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * Motif d'interface : Formulaire de saisie terrain (mobile d'abord)
  *
  * Un chantier, un jour (`?date=AAAA-MM-JJ`, aujourd'hui par défaut) et un poste
- * (`?poste=JOURNEE|MATIN|SOIR|NUIT`) : le rapport couvre tous les lots en cours du chantier.
+ * (`?poste=<code du poste du chantier>`, premier poste configuré par défaut).
  */
 export default async function Page({
   params,
@@ -28,9 +29,7 @@ export default async function Page({
 }) {
   const [{ projetId }, { date, poste }] = await Promise.all([params, searchParams]);
   const jour = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
-  const posteValide =
-    poste && (POSTES_JOURNAL as readonly string[]).includes(poste)
-      ? (poste as PosteJournal)
-      : "JOURNEE";
+  const posteNorm = poste ? normaliserCodePoste(poste) : null;
+  const posteValide = posteNorm && CODE_POSTE_RE.test(posteNorm) ? posteNorm : null;
   return <EcranSaisie projetId={projetId} date={jour} poste={posteValide} />;
 }

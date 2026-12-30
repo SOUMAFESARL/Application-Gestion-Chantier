@@ -98,6 +98,10 @@ export interface EquipeProjet {
   effectif: number;
   membres: MembreEquipe[];
   cases: CaseEquipe[];
+  /** Code du poste de travail affecté (`""` = tous postes / journée standard). */
+  posteTravail: string;
+  posteTravailLibelle: string;
+  rotationActive: boolean;
   estActive: boolean;
 }
 
@@ -114,6 +118,8 @@ export interface SaisieEquipe {
   nom: string;
   corpsEtat: string;
   entreprisePartenaireId: string | null;
+  /** Code du poste affecté (`""` = tous postes / journée standard). */
+  posteTravail?: string;
   membres?: SaisieMembre[];
   elementIds?: string[];
 }

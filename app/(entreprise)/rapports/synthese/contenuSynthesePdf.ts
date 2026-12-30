@@ -5,6 +5,7 @@ import {
   enAlerteStock,
   estManquant,
   incidentsResolus,
+  libellePosteJournal,
   rapportsManquants,
   tauxPresence,
 } from "@/features/chantier";
@@ -112,7 +113,18 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
               manquants.length === 0
                 ? s("aucunManquant")
                 : manquants
-                    .map((entree) => s("manquant", { date: formaterJourMoisNumerique(entree.date) }))
+                    .map((entree) => {
+                      const dateStr = formaterJourMoisNumerique(entree.date);
+                      if (entree.poste && entree.poste !== "JOURNEE") {
+                        const posteStr = libellePosteJournal(
+                          entree.poste,
+                          entree.posteLibelle,
+                          (f) => t(`postes.${f}`),
+                        );
+                        return s("manquantPoste", { date: dateStr, poste: posteStr });
+                      }
+                      return s("manquant", { date: dateStr });
+                    })
                     .join(separateur),
             ton: manquants.length ? "erreur" : undefined,
             large: true,
@@ -223,8 +235,20 @@ export function contenuSynthesePdf(t: Traduire, donnees: DonneesSynthesePdf): Do
         [
           ...synthese.recapitulatif.map((entree) => {
             const absent = estManquant(entree.situation);
+            const dateStr = formaterJourMoisNumerique(entree.date);
+            const dateLibelle =
+              entree.poste && entree.poste !== "JOURNEE"
+                ? s("manquantPoste", {
+                    date: dateStr,
+                    poste: libellePosteJournal(
+                      entree.poste,
+                      entree.posteLibelle,
+                      (f) => t(`postes.${f}`),
+                    ),
+                  })
+                : dateStr;
             return [
-              cellule(formaterJourMoisNumerique(entree.date)),
+              cellule(dateLibelle),
               cellule(codesLots(entree.lots) || ABSENT),
               cellule(entree.chantier.redacteur),
               cellule(t(`situation.${entree.situation}`), {

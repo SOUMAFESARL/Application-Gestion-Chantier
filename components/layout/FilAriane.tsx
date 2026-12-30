@@ -192,6 +192,23 @@ export function FilAriane() {
     segments.length > 1 ? "/" + segments.slice(0, -1).join("/") : routeAccueil(droits);
   // Avant le chargement des droits, ne pas rabattre une route imbriquee vers « Mon profil ».
   const parentAutorise = !droits ? segments.length > 1 : routeAutorisee(droits, cheminParent);
+
+  // Une entrée Paramètres accessible depuis le menu (ex. Calendrier, Listes) sans accès
+  // au hub `/parametres` reste une page racine : ne pas afficher « Chantiers > Calendrier ».
+  if (segments.length === 2 && segments[0] === "parametres" && droits && !parentAutorise) {
+    return (
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbPage className="block max-w-xs truncate font-medium">
+              {courant.texte}
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+    );
+  }
+
   const cibleRetour = parentAutorise ? cheminParent : routeAccueil(droits);
   const parent = {
     chemin: cibleRetour,

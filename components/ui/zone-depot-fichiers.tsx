@@ -3,7 +3,7 @@
 import { CircleAlert, FileText, Image as ImageIcon, Trash2, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import type { ChangeEvent, ComponentProps, DragEvent } from "react";
+import type { ChangeEvent, ComponentProps, DragEvent, ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { formaterTailleFichier } from "@/lib/format";
@@ -25,6 +25,12 @@ interface Props
   refuser?: (fichier: File) => string | null;
   /** La contrainte lue sous l'invite : « PDF uniquement · 20 Mo max ». */
   consigne: string;
+  /** Invite principale personnalisée (sinon texte standard de dépôt). */
+  invite?: string;
+  /** Icône affichée dans le médaillon central (sinon icône d'import standard). */
+  icone?: ReactNode;
+  /** Affiche la liste des fichiers retenus sous la zone (par défaut `true`). */
+  afficherListe?: boolean;
   className?: string;
 }
 
@@ -56,6 +62,9 @@ export function ZoneDepotFichiers({
   maximum,
   refuser,
   consigne,
+  invite,
+  icone,
+  afficherListe = true,
   className,
   disabled,
   ...input
@@ -158,14 +167,14 @@ export function ZoneDepotFichiers({
             survol && "scale-110",
           )}
         >
-          <Upload className="size-5" aria-hidden="true" />
+          {icone ?? <Upload className="size-5" aria-hidden="true" />}
         </span>
         <span className="text-sm font-medium text-foreground">
           {plafondAtteint && maximum !== undefined
             ? t("limiteAtteinte", { max: maximum })
             : survol
               ? t("relacher")
-              : t("deposer")}
+              : (invite ?? t("deposer"))}
         </span>
         {!plafondAtteint && (
           <span className="text-sm text-muted-foreground">
@@ -192,7 +201,7 @@ export function ZoneDepotFichiers({
         </ul>
       )}
 
-      {fichiers.length > 0 && (
+      {afficherListe && fichiers.length > 0 && (
         <div className="flex flex-col gap-2">
           {multiple && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

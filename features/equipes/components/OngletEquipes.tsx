@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, HardHat, Plus, UserRound, Users } from "lucide-react";
+import { Building2, Clock, Copy, HardHat, Plus, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -72,6 +72,10 @@ export function OngletEquipes({ projet, equipeOuverte = null }: { projet: Projet
         valeur: (e) => (e.chef ? e.chef.personne.nomComplet : t("sansChef")),
       },
       { entete: t("export.effectif"), valeur: (e) => e.effectif },
+      {
+        entete: t("export.poste"),
+        valeur: (e) => e.posteTravailLibelle || t("tiroir.tousPostes"),
+      },
       {
         entete: t("export.taches"),
         valeur: (e) => e.cases.map((c) => c.libelle).join(", "),
@@ -290,6 +294,11 @@ function CarteEquipe({ equipe, onOuvrir }: { equipe: EquipeProjet; onOuvrir: () 
         <Badge variante={equipe.cases.length > 0 ? "information" : "neutre"}>
           {t("cases", { nombre: equipe.cases.length })}
         </Badge>
+        {equipe.posteTravailLibelle && (
+          <Badge variante="neutre" icone={<Clock className="size-3.5" aria-hidden="true" />}>
+            {equipe.posteTravailLibelle}
+          </Badge>
+        )}
       </span>
     </button>
   );

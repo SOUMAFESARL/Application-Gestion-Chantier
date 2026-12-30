@@ -105,6 +105,7 @@ import { FONCTION_MEMBRE_DEFAUT } from "../types";
 import { FenetrePersonne } from "./FenetrePersonne";
 
 const FORM_IDENTITE_EQUIPE_ID = "form-identite-equipe";
+const POSTE_TOUS_VALEUR = "__TOUS_POSTES__";
 const ASTERISQUE = "*";
 const SEPARATEUR_METIER = " · ";
 
@@ -152,8 +153,10 @@ export function TiroirEquipeProjet({
   onFermer: () => void;
 }) {
   const t = useTranslations("equipes.tiroir");
+  const tRotation = useTranslations("equipes.rotation");
   const tEquipes = useTranslations("equipes");
   const tUi = useTranslations("uiGenerique");
+  const cache = useQueryClient();
   const { peutSurProjet } = useDroits();
   const permis = peutSurProjet(PERMISSIONS.GERER_EQUIPES, projet);
   const { libelle: libelleFonction } = useReferentiel(REFERENTIEL_FONCTIONS_EQUIPE);
@@ -162,17 +165,34 @@ export function TiroirEquipeProjet({
   const origineInitiale: OrigineEquipe =
     equipe && !equipe.entreprise.interne ? "partenaire" : "interne";
   const partenaireInitial = equipe && !equipe.entreprise.interne ? (equipe.entreprise.id ?? "") : "";
+  const posteInitial = equipe?.posteTravail ?? "";
 
   const [origine, setOrigine] = useState<OrigineEquipe>(origineInitiale);
   const [partenaireId, setPartenaireId] = useState<string>(partenaireInitial);
   const [nom, setNom] = useState(equipe?.nom ?? "");
   const [corpsEtat, setCorpsEtat] = useState(equipe?.corpsEtat ?? "");
+  const [posteTravail, setPosteTravail] = useState(posteInitial);
   const [membresInitiaux, setMembresInitiaux] = useState<MembreBrouillon[]>([]);
   const [ajoutMembresOuvert, setAjoutMembresOuvert] = useState(false);
   const [cleMembreEnEdition, setCleMembreEnEdition] = useState<string | null>(null);
   const [tachesInitiales, setTachesInitiales] = useState<string[]>([]);
   const [sectionTachesOuverte, setSectionTachesOuverte] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  const requeteCalendrier = useQuery({
+    queryKey: cleCalendrierProjet(projet.id),
+    queryFn: ({ signal }) => lireCalendrierProjet(projet.id, signal),
+  });
+  const postesProjet = useMemo(
+    () => requeteCalendrier.data?.postesTravail ?? [],
+    [requeteCalendrier.data],
+  );
+  const normaliserCodeOption = (code: string) => {
+    const brut = code.trim().toUpperCase();
+    return brut === "JOUR" ? "JOURNEE" : brut;
+  };
+  const posteDansListe =
+    !posteTravail || postesProjet.some((p) => normaliserCodeOption(p.code) === posteTravail);
 
   const partenaires = useQuery({
     queryKey: CLE_PARTENAIRES,
@@ -232,6 +252,7 @@ export function TiroirEquipeProjet({
         nom,
         corpsEtat,
         entreprisePartenaireId,
+        posteTravail,
         membres: equipe
           ? undefined
           : membresInitiaux.map((m) => ({
@@ -248,6 +269,11 @@ export function TiroirEquipeProjet({
         : creerEquipeProjet(projet.id, saisie);
     },
     onSuccess: async ({ resultat, avertissements }) => {
+      if (equipe) {
+        await cache.invalidateQueries({
+          queryKey: ["calendrier", "rotation", projet.id, equipe.id],
+        });
+      }
       setErreur(null);
       if (equipe) {
         toast.success(t("enregistree", { nom: resultat.nom }));
@@ -321,11 +347,13 @@ export function TiroirEquipeProjet({
   const identiteModifiee = equipe
     ? nom !== equipe.nom ||
       corpsEtat !== equipe.corpsEtat ||
+      posteTravail !== posteInitial ||
       origine !== origineInitiale ||
       (origine === "partenaire" && partenaireId !== partenaireInitial)
     : Boolean(
         nom.trim() ||
           corpsEtat.trim() ||
+          posteTravail ||
           origine !== "interne" ||
           membresInitiaux.length > 0 ||
           tachesInitiales.length > 0,
@@ -497,6 +525,42 @@ export function TiroirEquipeProjet({
                 disabled={!permis || ecriture.isPending}
               />
             </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="equipe-poste-travail">{t("posteTravail")}</Label>
+            <Select
+              value={posteTravail || POSTE_TOUS_VALEUR}
+              onValueChange={(val) =>
+                setPosteTravail(val === POSTE_TOUS_VALEUR ? "" : val)
+              }
+              disabled={!permis || ecriture.isPending}
+            >
+              <SelectTrigger id="equipe-poste-travail" className="w-full text-sm">
+                <SelectValue placeholder={t("tousPostes")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={POSTE_TOUS_VALEUR}>{t("tousPostes")}</SelectItem>
+                {postesProjet.map((p) => {
+                  const codeNorm = normaliserCodeOption(p.code);
+                  return (
+                    <SelectItem key={codeNorm} value={codeNorm}>
+                      {tRotation("optionPoste", {
+                        libelle: p.libelle,
+                        debut: p.debut,
+                        fin: p.fin,
+                      })}
+                    </SelectItem>
+                  );
+                })}
+                {!posteDansListe && posteTravail && (
+                  <SelectItem value={posteTravail}>
+                    {equipe?.posteTravailLibelle || posteTravail}
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <p className="m-0 text-xs text-neutral-500">{t("posteTravailAide")}</p>
           </div>
 
           {erreur && (
@@ -1849,7 +1913,10 @@ function SectionRotationEquipe({
       setBrouillon(null);
       setErreurRotation(null);
       toast.success(t("succes"));
-      await cache.invalidateQueries({ queryKey: ["calendrier", "rotation", projet.id, equipe.id] });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["calendrier", "rotation", projet.id, equipe.id] }),
+        cache.invalidateQueries({ queryKey: cleEquipesProjet(projet.id) }),
+      ]);
     },
     onError: (e) => {
       const msg = messageErreur(e, t("erreur"));
@@ -1918,14 +1985,17 @@ function SectionRotationEquipe({
             <Label>{t("poste")}</Label>
             {postesProjet.length > 0 ? (
               <Select
-                value={donnees.posteTravail}
-                onValueChange={choisirPosteProjet}
+                value={donnees.posteTravail || POSTE_TOUS_VALEUR}
+                onValueChange={(val) =>
+                  choisirPosteProjet(val === POSTE_TOUS_VALEUR ? "" : val)
+                }
                 disabled={!permis}
               >
                 <SelectTrigger className="w-full text-sm">
                   <SelectValue placeholder={t("choisirPoste")} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={POSTE_TOUS_VALEUR}>{t("tousPostes")}</SelectItem>
                   {postesProjet.map((p) => (
                     <SelectItem key={p.code} value={p.code}>
                       {t("optionPoste", { libelle: p.libelle, debut: p.debut, fin: p.fin })}

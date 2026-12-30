@@ -139,25 +139,36 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer, onApercuChange 
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-neutral-600">{t("semaineType.aideLecture")}</p>
-          <ul className="flex flex-wrap gap-2">
-            {JOURS_SEMAINE.map((jour) => (
-              <li key={jour}>
-                <Badge variante={semaine[jour] ? "succes" : "neutre"}>
-                  {semaine[jour]
-                    ? t("semaineType.jourEtatHoraire", {
-                        jour: t(`jours.${jour}`),
-                        etat: t("etat.ouvre"),
-                        debut: horaires[jour].debut,
-                        fin: horaires[jour].fin,
-                      })
-                    : t("semaineType.jourEtat", {
-                        jour: t(`jours.${jour}`),
-                        etat: t("etat.nonOuvre"),
-                      })}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {JOURS_SEMAINE.map((jour) => {
+              const estOuvre = semaine[jour];
+              const plage = horaires[jour];
+              return (
+                <div
+                  key={jour}
+                  className="flex flex-col gap-1.5 rounded-md border border-neutral-200 bg-neutral-50/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-neutral-800">
+                      {t(`jours.${jour}`)}
+                    </span>
+                    <Badge variante={estOuvre ? "succes" : "neutre"}>
+                      {estOuvre ? t("etat.ouvre") : t("etat.nonOuvre")}
+                    </Badge>
+                  </div>
+                  {estOuvre ? (
+                    <p className="m-0 text-xs text-neutral-600 tabular-nums">
+                      {t("projet.plageHoraire", { debut: plage.debut, fin: plage.fin })}
+                    </p>
+                  ) : (
+                    <p className="m-0 text-xs text-neutral-400">
+                      {t("semaineType.jourNonTravaille")}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
     );
@@ -172,7 +183,7 @@ export function SemaineTypeCarte({ semaine, horaires, peutGerer, onApercuChange 
       </CardHeader>
       <CardContent>
         <p className="mb-4 text-sm text-neutral-600">{t("semaineType.aide")}</p>
-        <ul className="flex flex-wrap gap-x-6 gap-y-3">
+        <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-3 p-0">
           {JOURS_SEMAINE.map((jour) => (
             <li key={jour} className="flex items-center gap-2">
               <Checkbox

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { lireProfilLocal } from "@/features/auth/api";
+import { libellePosteJournal } from "@/features/chantier";
 import { synchroniserJournal } from "@/features/chantier/adaptateur";
 import { CLE_JOURNAL, clePreparation, cleRapportsProjet } from "@/features/chantier/cles";
 import {
@@ -172,7 +173,11 @@ export function SynchronisationJournalHorsLigne() {
                 {t("conflitTitre", {
                   projet: tache.projetNom,
                   date: formaterDate(tache.date),
-                  poste: t(`postes.${tache.poste}`),
+                  poste: libellePosteJournal(
+                    tache.poste,
+                    undefined,
+                    (famille) => t(`postes.${famille}`),
+                  ),
                 })}
               </p>
               {tache.dernierMessage && (

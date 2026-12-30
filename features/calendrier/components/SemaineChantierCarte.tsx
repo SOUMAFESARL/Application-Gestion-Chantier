@@ -289,18 +289,24 @@ export function SemaineChantierCarte({
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-neutral-600">{tProjet("joursAideLecture")}</p>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {JOURS_SEMAINE.map((jour) => (
-              <li key={jour}>
-                <Badge variante={semaineEffective[jour] ? "succes" : "neutre"}>
-                  {t("semaineType.jourEtat", {
-                    jour: t(`jours.${jour}`),
-                    etat: semaineEffective[jour] ? t("etat.ouvre") : t("etat.nonOuvre"),
-                  })}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            {JOURS_SEMAINE.map((jour) => {
+              const estOuvre = semaineEffective[jour];
+              return (
+                <div
+                  key={jour}
+                  className="flex flex-col gap-1 rounded-md border border-neutral-200 bg-neutral-50/60 px-3 py-2"
+                >
+                  <span className="text-xs font-semibold text-neutral-800">
+                    {t(`jours.${jour}`)}
+                  </span>
+                  <Badge variante={estOuvre ? "succes" : "neutre"}>
+                    {estOuvre ? t("etat.ouvre") : t("etat.nonOuvre")}
+                  </Badge>
+                </div>
+              );
+            })}
+          </div>
 
           <div className="mt-5 border-t border-neutral-200 pt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

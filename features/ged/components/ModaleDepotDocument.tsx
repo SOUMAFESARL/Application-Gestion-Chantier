@@ -745,35 +745,25 @@ function ContenuModaleDepot({
                 *
               </span>
             </Label>
-            <label
-              htmlFor="ged-depot-photos-lot"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (!enCours && e.dataTransfer.files?.length) {
-                  ajouterPhotosAuLot(e.dataTransfer.files);
-                }
+            <ZoneDepotFichiers
+              id="ged-depot-photos-lot"
+              fichiers={lotPhotos.map((item) => item.fichier)}
+              onChange={(suivants) => ajouterPhotosAuLot(suivants)}
+              multiple
+              maximum={MAX_PHOTOS_LOT_GED}
+              accept={ACCEPT_PHOTOS}
+              refuser={(fichier) => {
+                if (!estImageLot(fichier)) return t("validation.fichier.extension");
+                const code = validerFichierGed(fichier, "PHOTOS");
+                return code ? t(`validation.fichier.${code}`) : null;
               }}
-              className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50/70 px-4 py-4 text-center transition-colors hover:border-primary-400 hover:bg-primary-50/40"
-            >
-              <ImagePlus className="size-6 text-primary-600" aria-hidden="true" />
-              <span className="text-sm font-medium text-neutral-800">
-                {t("depot.zonePhotosLot")}
-              </span>
-              <span className="text-xs text-neutral-500">{t("depot.consignePhotosLot")}</span>
-              <input
-                id="ged-depot-photos-lot"
-                type="file"
-                accept={ACCEPT_PHOTOS}
-                multiple
-                disabled={enCours || lotPhotos.length >= MAX_PHOTOS_LOT_GED}
-                onChange={(e) => {
-                  if (e.target.files) ajouterPhotosAuLot(e.target.files);
-                  e.target.value = "";
-                }}
-                className="sr-only"
-              />
-            </label>
+              invite={t("depot.zonePhotosLot")}
+              consigne={t("depot.consignePhotosLot")}
+              icone={<ImagePlus className="size-5" aria-hidden="true" />}
+              afficherListe={false}
+              disabled={enCours}
+              aria-invalid={Boolean(erreursChamps.fichier)}
+            />
             {erreursChamps.fichier && (
               <p className="m-0 text-xs font-medium text-erreur">{erreursChamps.fichier}</p>
             )}

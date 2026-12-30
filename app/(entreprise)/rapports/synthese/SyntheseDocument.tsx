@@ -20,6 +20,7 @@ import {
   estManquant,
   incidentsResolus,
   libelleModeLot,
+  libellePosteJournal,
   numeroSemaine,
   periodeValide,
   rapportsManquants,
@@ -103,6 +104,7 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
   const tCircuit = useTranslations("journal.circuit");
   const tMode = useTranslations("projets.tiroirCreation.modeExecution");
   const tEnum = useTranslations("journal.enumerations");
+  const tPoste = useTranslations("journal.postes");
 
   const { chiffres, progression } = synthese;
   const manquants = rapportsManquants(synthese);
@@ -133,7 +135,14 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
   const separateur = t("separateur");
   const lotsCouverts = synthese.lots.map((lot) => t("lotCouvert", { code: lot.code, nom: lot.nom })).join(separateur);
   const listeManquants = manquants
-    .map((entree) => t("manquant", { date: formaterJourMoisNumerique(entree.date) }))
+    .map((entree) => {
+      const dateStr = formaterJourMoisNumerique(entree.date);
+      if (entree.poste && entree.poste !== "JOURNEE") {
+        const posteStr = libellePosteJournal(entree.poste, entree.posteLibelle, (f) => tPoste(f));
+        return t("manquantPoste", { date: dateStr, poste: posteStr });
+      }
+      return t("manquant", { date: dateStr });
+    })
     .join(separateur);
   const roles = {
     VALIDATION: tCircuit("role.VALIDATION"),
@@ -377,22 +386,30 @@ function Document({ synthese, demande }: { synthese: SynthesePeriodique; demande
               vide={t("recapitulatif.vide")}
               lignes={synthese.recapitulatif.map((entree) => {
                 const absent = estManquant(entree.situation);
+                const posteRecap =
+                  entree.poste && entree.poste !== "JOURNEE"
+                    ? libellePosteJournal(entree.poste, entree.posteLibelle, (f) => tPoste(f))
+                    : null;
                 return {
                   cle: entree.id,
                   cellules: [
-                    absent ? (
-                      <span key="d" className="tabular-nums">
-                        {formaterJourMoisNumerique(entree.date)}
-                      </span>
-                    ) : (
-                      <Link
-                        key="d"
-                        href={`/rapports/${entree.id}`}
-                        className="font-medium text-primary-600 tabular-nums print:text-inherit"
-                      >
-                        {formaterJourMoisNumerique(entree.date)}
-                      </Link>
-                    ),
+                    <div key="d" className="flex flex-col">
+                      {absent ? (
+                        <span className="tabular-nums">
+                          {formaterJourMoisNumerique(entree.date)}
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/rapports/${entree.id}`}
+                          className="font-medium text-primary-600 tabular-nums print:text-inherit"
+                        >
+                          {formaterJourMoisNumerique(entree.date)}
+                        </Link>
+                      )}
+                      {posteRecap && (
+                        <span className="text-xs text-neutral-500">{posteRecap}</span>
+                      )}
+                    </div>,
                     codesLots(entree.lots) || ABSENT,
                     entree.chantier.redacteur,
                     <BadgeSituation key="s" situation={entree.situation} />,

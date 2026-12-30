@@ -193,6 +193,9 @@ interface ChargeEquipe {
   effectif?: number;
   membres?: ChargeMembre[];
   affectations?: { id: string; equipe_id: string; element: { id: string; libelle: string; niveau: string } }[];
+  poste_travail?: string;
+  poste_travail_libelle?: string;
+  rotation_active?: boolean;
   est_actif?: boolean;
   avertissements?: Avertissement[];
 }
@@ -227,6 +230,9 @@ function versEquipe(charge: ChargeEquipe): EquipeProjet {
       libelle: a.element.libelle,
       niveau: a.element.niveau,
     })),
+    posteTravail: charge.poste_travail ?? "",
+    posteTravailLibelle: charge.poste_travail_libelle ?? "",
+    rotationActive: Boolean(charge.rotation_active),
     estActive: charge.est_actif ?? true,
   };
 }
@@ -268,6 +274,7 @@ function versChargeEquipe(saisie: Partial<SaisieEquipe>) {
   if (saisie.nom !== undefined) charge.nom = saisie.nom.trim();
   if (saisie.corpsEtat !== undefined) charge.corps_etat = saisie.corpsEtat.trim();
   if (saisie.entreprisePartenaireId !== undefined) charge.entreprise_partenaire_id = saisie.entreprisePartenaireId;
+  if (saisie.posteTravail !== undefined) charge.poste_travail = saisie.posteTravail;
   if (saisie.membres !== undefined) {
     charge.membres = saisie.membres.map((m) => {
       const el: Record<string, unknown> = {

@@ -11,7 +11,7 @@
 import type { ModeExecutionLot } from "@/features/projets/types";
 import { api } from "@/lib/api";
 
-import { HEURE_ALERTE_NON_SOUMIS, HEURE_ESCALADE, cleAlerte } from "./regles";
+import { HEURE_ALERTE_NON_SOUMIS, HEURE_ESCALADE, cleAlerte, normaliserCodePoste } from "./regles";
 import type {
   ActivitePreparee,
   AlerteImmediate,
@@ -52,6 +52,7 @@ import type {
   NiveauBlocage,
   ObjectifSuivant,
   Photo,
+  PosteFamilleJournal,
   PosteJournal,
   PreparationSaisie,
   PresenceEquipeRapport,
@@ -160,6 +161,8 @@ interface ChargeEntree {
   reference: string | null;
   date: string;
   poste?: PosteJournal;
+  poste_libelle?: string;
+  poste_famille?: PosteFamilleJournal;
   chantier: ChargeChantier;
   lots: ChargeLot[];
   statut: StatutBrut | "NON_SOUMIS";
@@ -213,8 +216,12 @@ interface ChargePrevision {
 interface ChargeConflitEquipe {
   personne_id: string;
   personne_nom: string;
-  type: "DOUBLE_POSTE" | "INTER_JOURNAUX";
+  equipe_id?: string | null;
+  equipe_nom?: string;
+  type: "DOUBLE_POSTE" | "INTER_JOURNAUX" | "ENCHAINEMENT_NUIT_MATIN" | "JOUR_OFF_ROTATION";
   poste: PosteJournal;
+  poste_libelle?: string;
+  date_autre?: string | null;
   rapport_id: string | null;
   projet_id: string | null;
   projet_nom: string;
@@ -243,10 +250,14 @@ interface ChargeBlocJournaliers {
 
 function versConflitEquipe(charge: ChargeConflitEquipe): ConflitEquipeDetecte {
   return {
-    personneId: charge.personne_id,
-    personneNom: charge.personne_nom,
+    personneId: charge.personne_id ?? "",
+    personneNom: charge.personne_nom ?? "",
+    equipeId: charge.equipe_id ?? null,
+    equipeNom: charge.equipe_nom ?? "",
     type: charge.type ?? "INTER_JOURNAUX",
-    poste: charge.poste ?? "JOURNEE",
+    poste: normaliserCodePoste(charge.poste),
+    posteLibelle: charge.poste_libelle,
+    dateAutre: charge.date_autre ?? null,
     rapportId: charge.rapport_id ?? null,
     projetId: charge.projet_id ?? null,
     projetNom: charge.projet_nom ?? "",
@@ -541,7 +552,9 @@ function versEntree(charge: ChargeEntree): EntreeJournal {
     id: charge.id,
     reference: charge.reference,
     date: charge.date,
-    poste: charge.poste ?? "JOURNEE",
+    poste: normaliserCodePoste(charge.poste),
+    posteLibelle: charge.poste_libelle,
+    posteFamille: charge.poste_famille,
     chantier: {
       projetId: charge.chantier.projet_id,
       projetNom: charge.chantier.projet_nom,
@@ -1156,6 +1169,8 @@ interface ChargeSaisie {
 interface ChargeRapportExistant {
   id: string;
   poste?: PosteJournal;
+  poste_libelle?: string;
+  poste_famille?: PosteFamilleJournal;
   statut: StatutBrut;
   saisie: ChargeSaisie;
   enregistre_le: string;
@@ -1166,14 +1181,15 @@ interface ChargeRapportExistant {
 
 interface ChargePosteTravailJournal {
   code: string;
-  poste_journal?: PosteJournal;
+  poste_journal?: PosteFamilleJournal;
   libelle: string;
   debut: string;
   fin: string;
   chevauche_minuit?: boolean;
+  ordre?: number;
 }
 
-function normaliserPosteJournal(brut: ChargePosteTravailJournal): PosteJournal {
+function normaliserFamillePoste(brut: ChargePosteTravailJournal): PosteFamilleJournal {
   if (
     brut.poste_journal === "JOURNEE" ||
     brut.poste_journal === "MATIN" ||
@@ -1197,13 +1213,14 @@ function normaliserPosteJournal(brut: ChargePosteTravailJournal): PosteJournal {
 function versPostesTravailJournal(
   liste?: ChargePosteTravailJournal[],
 ): NonNullable<PreparationSaisie["postesTravail"]> {
-  return (liste ?? []).map((p) => ({
-    code: (p.code || "JOUR").trim().toUpperCase(),
-    posteJournal: normaliserPosteJournal(p),
+  return (liste ?? []).map((p, idx) => ({
+    code: normaliserCodePoste(p.code),
+    posteJournal: normaliserFamillePoste(p),
     libelle: (p.libelle || "").trim(),
     debut: p.debut,
     fin: p.fin,
     chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+    ordre: p.ordre ?? idx,
   }));
 }
 
@@ -1211,6 +1228,8 @@ interface ChargePreparation {
   aujourdhui: string;
   est_jour_ouvre: boolean;
   poste?: PosteJournal;
+  poste_libelle?: string;
+  poste_famille?: PosteFamilleJournal;
   regime_rotation?: string;
   postes_travail?: ChargePosteTravailJournal[];
   horaires_defaut?: {
@@ -1230,6 +1249,8 @@ interface ChargePreparation {
   passation_entrante?: {
     texte: string;
     poste: PosteJournal;
+    poste_libelle?: string;
+    poste_famille?: PosteFamilleJournal;
     date: string;
     auteur: string;
   } | null;
@@ -1282,6 +1303,9 @@ interface ChargePreparation {
     avancement_theorique: number;
     equipes_affectees: string[];
     attendue_ce_jour: boolean;
+    postes_autorises?: string[];
+    postes_autorises_libelles?: string[];
+    correspond_au_poste?: boolean;
     date_debut?: string | null;
     date_fin?: string | null;
   }[];
@@ -1342,7 +1366,9 @@ interface ChargePreparation {
     attendue: boolean;
     qualite: boolean;
     en_jour_off?: boolean;
+    correspond_au_poste?: boolean;
     poste_travail?: string;
+    poste_travail_libelle?: string;
     heure_debut?: string;
     heure_fin?: string;
     chevauche_minuit?: boolean;
@@ -1609,7 +1635,9 @@ function versSaisieDomaine(charge: ChargeSaisie): SaisieRapport {
 function versRapportExistant(charge: ChargeRapportExistant): RapportExistant {
   return {
     id: charge.id,
-    poste: charge.poste ?? charge.saisie.poste ?? "JOURNEE",
+    poste: normaliserCodePoste(charge.poste ?? charge.saisie.poste),
+    posteLibelle: charge.poste_libelle,
+    posteFamille: charge.poste_famille,
     statut: normaliserStatut(charge.statut),
     saisie: versSaisieDomaine(charge.saisie),
     enregistreLe: charge.enregistre_le,
@@ -1642,7 +1670,9 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
   return {
     aujourdhui: charge.aujourdhui,
     estJourOuvre: charge.est_jour_ouvre ?? true,
-    poste: charge.poste ?? "JOURNEE",
+    poste: normaliserCodePoste(charge.poste),
+    posteLibelle: charge.poste_libelle,
+    posteFamille: charge.poste_famille,
     regimeRotation: charge.regime_rotation,
     postesTravail: versPostesTravailJournal(charge.postes_travail),
     horairesDefaut:
@@ -1659,7 +1689,9 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
     passationEntrante: charge.passation_entrante
       ? {
           texte: charge.passation_entrante.texte,
-          poste: charge.passation_entrante.poste ?? "JOURNEE",
+          poste: normaliserCodePoste(charge.passation_entrante.poste),
+          posteLibelle: charge.passation_entrante.poste_libelle,
+          posteFamille: charge.passation_entrante.poste_famille,
           date: charge.passation_entrante.date,
           auteur: charge.passation_entrante.auteur,
         }
@@ -1706,6 +1738,9 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       avancementTheorique: activite.avancement_theorique,
       equipesAffectees: activite.equipes_affectees ?? [],
       attendueCeJour: activite.attendue_ce_jour ?? true,
+      postesAutorises: activite.postes_autorises ?? [],
+      postesAutorisesLibelles: activite.postes_autorises_libelles ?? [],
+      correspondAuPoste: activite.correspond_au_poste !== false,
       dateDebut: activite.date_debut ?? null,
       dateFin: activite.date_fin ?? null,
     })),
@@ -1769,7 +1804,9 @@ function versPreparation(charge: ChargePreparation): PreparationSaisie {
       attendue: equipe.attendue,
       qualite: equipe.qualite,
       enJourOff: Boolean(equipe.en_jour_off),
+      correspondAuPoste: equipe.correspond_au_poste !== false,
       posteTravail: equipe.poste_travail,
+      posteTravailLibelle: equipe.poste_travail_libelle,
       heureDebut: equipe.heure_debut,
       heureFin: equipe.heure_fin,
       chevaucheMinuit: equipe.chevauche_minuit,
@@ -1795,6 +1832,8 @@ interface ChargeRapportsProjet {
     id: string;
     date: string;
     poste?: PosteJournal;
+    poste_libelle?: string;
+    poste_famille?: PosteFamilleJournal;
     statut: StatutBrut;
     enregistre_le: string;
   }[];
@@ -1818,7 +1857,9 @@ export async function lireRapportsProjet(
     rapports: charge.resultats.map((rapport) => ({
       id: rapport.id,
       date: rapport.date,
-      poste: rapport.poste ?? "JOURNEE",
+      poste: normaliserCodePoste(rapport.poste),
+      posteLibelle: rapport.poste_libelle,
+      posteFamille: rapport.poste_famille,
       statut: normaliserStatut(rapport.statut),
       enregistreLe: rapport.enregistre_le,
     })),
@@ -1828,15 +1869,13 @@ export async function lireRapportsProjet(
 export async function preparerSaisie(
   projetId: string,
   date: string,
-  poste: PosteJournal = "JOURNEE",
+  poste?: PosteJournal | null,
   signal?: AbortSignal,
 ): Promise<PreparationSaisie> {
+  const params: Record<string, string> = { projet: projetId, date };
+  if (poste) params.poste = normaliserCodePoste(poste);
   return versPreparation(
-    await api.lire<ChargePreparation>(
-      "/chantier/rapports/preparation/",
-      { projet: projetId, date, poste },
-      signal,
-    ),
+    await api.lire<ChargePreparation>("/chantier/rapports/preparation/", params, signal),
   );
 }
 
@@ -1852,11 +1891,13 @@ export async function verifierConflitsEquipes(donnees: {
     {
       projet_id: donnees.projetId,
       date: donnees.date,
-      poste: donnees.poste,
+      poste: normaliserCodePoste(donnees.poste),
       ...(donnees.rapportId ? { rapport_id: donnees.rapportId } : {}),
       equipes: donnees.equipes.map((eq) => ({
         equipe_id: eq.equipeId,
         presents: eq.presents,
+        manawas_presents: Boolean(eq.manawasPresents),
+        ...(eq.nombreManawas !== null ? { nombre_manawas: eq.nombreManawas } : {}),
       })),
     },
   );

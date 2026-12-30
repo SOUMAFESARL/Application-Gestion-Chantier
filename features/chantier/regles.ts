@@ -31,7 +31,9 @@ import type {
   NiveauBlocage,
   ObjectifSuivant,
   PointLot,
+  PosteFamilleJournal,
   PosteJournal,
+  PosteTravailJournal,
   PreparationSaisie,
   PresenceEquipeRapport,
   RapportDuJour,
@@ -801,64 +803,168 @@ export const LONGUEUR_MIN_MOTIF_CONFLIT = 10;
 export const SEUIL_ALERTE_PRESENCE = 60;
 export const INTERVALLE_SAUVEGARDE_MS = 30_000;
 export const HEURES_MAX_JOUR = 24;
-export const POSTES_JOURNAL: readonly PosteJournal[] = ["JOURNEE", "MATIN", "SOIR", "NUIT"];
+export const POSTES_FAMILLES_JOURNAL: readonly PosteFamilleJournal[] = [
+  "JOURNEE",
+  "MATIN",
+  "SOIR",
+  "NUIT",
+];
+export const POSTES_JOURNAL: readonly PosteFamilleJournal[] = POSTES_FAMILLES_JOURNAL;
 
 export interface OptionPosteJournal {
   poste: PosteJournal;
+  famille: PosteFamilleJournal;
   libelle?: string;
   debut?: string;
   fin?: string;
+  chevaucheMinuit?: boolean;
+}
+
+/** Normalise un code de poste (`JOUR` ou vide → `JOURNEE`). */
+export function normaliserCodePoste(code?: string | null): PosteJournal {
+  const brut = (code ?? "").trim().toUpperCase();
+  if (!brut || brut === "JOUR") return "JOURNEE";
+  return brut;
+}
+
+/** Déduit la famille (`JOURNEE`, `MATIN`, `SOIR`, `NUIT`) d'un poste du journal. */
+export function famillePosteJournal(
+  poste?: PosteJournal | null,
+  postesTravail?: readonly PosteTravailJournal[],
+): PosteFamilleJournal {
+  const code = normaliserCodePoste(poste);
+  if (postesTravail && postesTravail.length > 0) {
+    const exact = postesTravail.find((p) => normaliserCodePoste(p.code) === code);
+    if (exact) return exact.posteJournal;
+    if (POSTES_FAMILLES_JOURNAL.includes(code as PosteFamilleJournal)) {
+      const candidats = postesTravail.filter((p) => p.posteJournal === code);
+      if (candidats.length === 1) return candidats[0].posteJournal;
+    }
+  }
+  if (code === "MATIN" || code.startsWith("MATIN")) return "MATIN";
+  if (code === "SOIR" || code === "APRES_MIDI" || code.startsWith("SOIR") || code.startsWith("APRES_MIDI")) {
+    return "SOIR";
+  }
+  if (code === "NUIT" || code === "CONTINU_NUIT" || code.includes("NUIT")) return "NUIT";
+  return "JOURNEE";
+}
+
+/** Vrai si le poste franchit minuit ou relève de la famille `NUIT`. */
+export function estPosteNuit(
+  poste?: PosteJournal | null,
+  postesTravail?: readonly PosteTravailJournal[],
+): boolean {
+  const code = normaliserCodePoste(poste);
+  if (postesTravail && postesTravail.length > 0) {
+    const exact = postesTravail.find((p) => normaliserCodePoste(p.code) === code);
+    if (exact) return Boolean(exact.chevaucheMinuit || exact.posteJournal === "NUIT");
+    if (POSTES_FAMILLES_JOURNAL.includes(code as PosteFamilleJournal)) {
+      const candidats = postesTravail.filter((p) => p.posteJournal === code);
+      if (candidats.length === 1) {
+        return Boolean(candidats[0].chevaucheMinuit || candidats[0].posteJournal === "NUIT");
+      }
+    }
+  }
+  return famillePosteJournal(code, postesTravail) === "NUIT";
+}
+
+/** Libellé sûr d'un poste (libellé exact configuré, sinon traduction de sa famille). */
+export function libellePosteJournal(
+  poste: PosteJournal | null | undefined,
+  posteLibelle: string | null | undefined,
+  tradFamille: (famille: PosteFamilleJournal) => string,
+  postesTravail?: readonly PosteTravailJournal[],
+): string {
+  const propre = (posteLibelle ?? "").trim();
+  if (propre) return propre;
+  const code = normaliserCodePoste(poste);
+  if (postesTravail && postesTravail.length > 0) {
+    const exact = postesTravail.find((p) => normaliserCodePoste(p.code) === code);
+    if (exact?.libelle?.trim()) return exact.libelle.trim();
+  }
+  return tradFamille(famillePosteJournal(code, postesTravail));
+}
+
+/** Vrai si deux codes de poste désignent le même poste sur le chantier (alias historiques compris). */
+export function memesPostesJournal(
+  posteA: PosteJournal | null | undefined,
+  posteB: PosteJournal | null | undefined,
+  postesTravail?: readonly PosteTravailJournal[],
+): boolean {
+  const a = normaliserCodePoste(posteA);
+  const b = normaliserCodePoste(posteB);
+  if (a === b) return true;
+  if (!postesTravail || postesTravail.length === 0) return false;
+  const resoudre = (code: string) => {
+    const exact = postesTravail.find((p) => normaliserCodePoste(p.code) === code);
+    if (exact) return normaliserCodePoste(exact.code);
+    if (POSTES_FAMILLES_JOURNAL.includes(code as PosteFamilleJournal)) {
+      const candidats = postesTravail.filter((p) => p.posteJournal === code);
+      if (candidats.length === 1) return normaliserCodePoste(candidats[0].code);
+    }
+    return code;
+  };
+  return resoudre(a) === resoudre(b);
 }
 
 /**
- * Retourne les postes disponibles au journal selon la configuration du calendrier du chantier
- * (ex. 1 seul poste en Horaire standard, 2 en 2x8, 3 en 3x8, 2 en Continu).
+ * Retourne tous les postes configurés sur le calendrier du chantier sans perte ni fusion
+ * de postes personnalisés (dédoublonnage par code exact, jamais par tranche horaire).
  * Préserve toujours `posteCourant` s'il existe déjà sur le rapport en cours.
  */
 export function postesJournalConfigures(
-  postesTravail?: {
-    posteJournal: PosteJournal;
-    libelle: string;
-    debut: string;
-    fin: string;
-  }[],
+  postesTravail?: readonly PosteTravailJournal[],
   posteCourant?: PosteJournal,
 ): OptionPosteJournal[] {
   const resultat: OptionPosteJournal[] = [];
-  const vus = new Set<PosteJournal>();
+  const vus = new Set<string>();
 
   if (postesTravail && postesTravail.length > 0) {
     for (const p of postesTravail) {
-      if (vus.has(p.posteJournal)) continue;
-      vus.add(p.posteJournal);
+      const code = normaliserCodePoste(p.code);
+      if (vus.has(code)) continue;
+      vus.add(code);
       resultat.push({
-        poste: p.posteJournal,
+        poste: code,
+        famille: p.posteJournal,
         libelle: p.libelle || undefined,
         debut: p.debut,
         fin: p.fin,
+        chevaucheMinuit: p.chevaucheMinuit,
       });
     }
   } else {
-    for (const p of POSTES_JOURNAL) {
+    for (const p of POSTES_FAMILLES_JOURNAL) {
       vus.add(p);
-      resultat.push({ poste: p });
+      resultat.push({ poste: p, famille: p, chevaucheMinuit: p === "NUIT" });
     }
   }
 
-  if (posteCourant && !vus.has(posteCourant)) {
-    resultat.push({ poste: posteCourant });
+  if (posteCourant) {
+    const courantNorm = normaliserCodePoste(posteCourant);
+    const dejaPresent = resultat.some((opt) =>
+      memesPostesJournal(opt.poste, courantNorm, postesTravail),
+    );
+    if (!dejaPresent) {
+      resultat.push({
+        poste: courantNorm,
+        famille: famillePosteJournal(courantNorm, postesTravail),
+        chevaucheMinuit: estPosteNuit(courantNorm, postesTravail),
+      });
+    }
   }
   return resultat;
 }
 
-/** Valide la plage horaire ; un poste de nuit peut franchir minuit (ex. 20:00 → 05:00). */
+/** Valide la plage horaire ; un poste de nuit peut franchir minuit (ex. 22:00 → 06:00). */
 export function horairesValides(
   heureDebut: string,
   heureFin: string,
   poste: PosteJournal,
+  postesTravail?: readonly PosteTravailJournal[],
 ): boolean {
   if (!heureDebut || !heureFin) return false;
-  return poste === "NUIT" ? heureFin !== heureDebut : heureFin > heureDebut;
+  return estPosteNuit(poste, postesTravail) ? heureFin !== heureDebut : heureFin > heureDebut;
 }
 
 /** Retourne les identifiants de personnes cochées présentes dans ≥ 2 équipes du même rapport. */
@@ -941,9 +1047,18 @@ export function rapportsEnAttente(
   debut: string | null,
   aujourdhui: string,
   rapports: RapportDuJour[],
-  options?: { estJourOuvreAujourdhui?: boolean; joursSaisissables?: string[] },
+  options?: {
+    estJourOuvreAujourdhui?: boolean;
+    joursSaisissables?: string[];
+    postesTravail?: readonly PosteTravailJournal[];
+  },
 ): RapportEnAttente[] {
-  const parJour = new Map(rapports.map((rapport) => [rapport.date, rapport]));
+  const parJour = new Map<string, RapportDuJour[]>();
+  for (const rapport of rapports) {
+    const liste = parJour.get(rapport.date) ?? [];
+    liste.push(rapport);
+    parJour.set(rapport.date, liste);
+  }
   const fenetre = joursSaisissables(aujourdhui, options?.joursSaisissables);
   const premier = debut && debut <= aujourdhui ? debut : (fenetre.at(-1) ?? aujourdhui);
   const attendusOuvres = joursOuvres(premier, aujourdhui).filter(
@@ -956,25 +1071,57 @@ export function rapportsEnAttente(
     ...attendusOuvres,
     ...rapports.map((rapport) => rapport.date).filter((jour) => jour <= aujourdhui),
   ]);
+  const postesConfigures = postesJournalConfigures(options?.postesTravail);
+  const postesAttendus: OptionPosteJournal[] =
+    options?.postesTravail && options.postesTravail.length > 0
+      ? postesConfigures
+      : [{ poste: "JOURNEE", famille: "JOURNEE" }];
+
   return [...jours]
     .sort((a, b) => b.localeCompare(a))
     .flatMap((date): RapportEnAttente[] => {
-      const rapport = parJour.get(date);
-      const etat = !rapport
-        ? "A_REDIGER"
-        : rapport.statut === "BROUILLON" || rapport.statut === "REJETE"
-          ? rapport.statut
-          : null;
-      if (!etat) return [];
-      return [
-        {
+      const duJour = parJour.get(date) ?? [];
+      const resultat: RapportEnAttente[] = [];
+      const consommes = new Set<string>();
+
+      for (const option of postesAttendus) {
+        const rapport = duJour.find(
+          (r) =>
+            !consommes.has(r.id) &&
+            memesPostesJournal(r.poste, option.poste, options?.postesTravail),
+        );
+        if (rapport) consommes.add(rapport.id);
+        const etat = !rapport
+          ? "A_REDIGER"
+          : rapport.statut === "BROUILLON" || rapport.statut === "REJETE"
+            ? rapport.statut
+            : null;
+        if (!etat) continue;
+        resultat.push({
           date,
+          poste: rapport ? normaliserCodePoste(rapport.poste) : option.poste,
+          posteLibelle: rapport?.posteLibelle ?? option.libelle,
           etat,
           rapportId: rapport?.id ?? null,
           enregistreLe: rapport?.enregistreLe ?? null,
           redigeable: etat === "REJETE" || jourSaisissable(date, aujourdhui, fenetre),
-        },
-      ];
+        });
+      }
+
+      for (const rapport of duJour) {
+        if (consommes.has(rapport.id)) continue;
+        if (rapport.statut !== "BROUILLON" && rapport.statut !== "REJETE") continue;
+        resultat.push({
+          date,
+          poste: normaliserCodePoste(rapport.poste),
+          posteLibelle: rapport.posteLibelle,
+          etat: rapport.statut,
+          rapportId: rapport.id,
+          enregistreLe: rapport.enregistreLe,
+          redigeable: rapport.statut === "REJETE" || jourSaisissable(date, aujourdhui, fenetre),
+        });
+      }
+      return resultat;
     });
 }
 

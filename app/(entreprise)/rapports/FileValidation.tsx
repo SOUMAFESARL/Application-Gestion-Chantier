@@ -20,6 +20,7 @@ import {
   codesLots,
   criteresValidationActifs,
   filtrerCircuitValidation,
+  libellePosteJournal,
   lignesCircuitValidation,
 } from "@/features/chantier";
 import type {
@@ -134,7 +135,13 @@ export function FileValidation({ journal, maintenant }: { journal: Journal; main
                   />
                 )}
                 {entree.poste && entree.poste !== "JOURNEE" && (
-                  <Badge variante="information">{t(`postes.${entree.poste}`)}</Badge>
+                  <Badge variante="information">
+                    {libellePosteJournal(
+                      entree.poste,
+                      entree.posteLibelle,
+                      (famille) => t(`postes.${famille}`),
+                    )}
+                  </Badge>
                 )}
                 {motifRejet && (
                   <TexteTronque

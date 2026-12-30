@@ -4,7 +4,11 @@ import { Clock, MessageSquareText, Moon, Sun, Sunrise, Sunset } from "lucide-rea
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui";
-import { postesJournalConfigures } from "@/features/chantier";
+import {
+  libellePosteJournal,
+  memesPostesJournal,
+  postesJournalConfigures,
+} from "@/features/chantier";
 import type { PassationEntrante, PosteJournal, PosteTravailJournal } from "@/features/chantier";
 import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -36,7 +40,8 @@ export function CartePostePassation({
 }) {
   const t = useTranslations("journal.saisie");
   const options = postesJournalConfigures(postesTravail, poste);
-  const optionActive = options.find((o) => o.poste === poste) ?? options[0];
+  const optionActive =
+    options.find((o) => memesPostesJournal(o.poste, poste, postesTravail)) ?? options[0];
   const multiPostes = options.length > 1;
 
   return (
@@ -65,9 +70,14 @@ export function CartePostePassation({
             )}
           >
             {options.map((option) => {
-              const choisi = option.poste === poste;
-              const Icone = ICONE_POSTE[option.poste];
-              const titre = option.libelle || t(`postes.${option.poste}`);
+              const choisi = memesPostesJournal(option.poste, poste, postesTravail);
+              const Icone = ICONE_POSTE[option.famille];
+              const titre = libellePosteJournal(
+                option.poste,
+                option.libelle,
+                (famille) => t(`postes.${famille}`),
+                postesTravail,
+              );
               return (
                 <button
                   key={option.poste}
@@ -104,7 +114,14 @@ export function CartePostePassation({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-cadre border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm">
             <span className="flex items-center gap-2 font-medium text-neutral-800">
               <Clock className="size-4 text-primary-700" aria-hidden="true" />
-              <span>{optionActive.libelle || t(`postes.${optionActive.poste}`)}</span>
+              <span>
+                {libellePosteJournal(
+                  optionActive.poste,
+                  optionActive.libelle,
+                  (famille) => t(`postes.${famille}`),
+                  postesTravail,
+                )}
+              </span>
             </span>
             {optionActive.debut && optionActive.fin && (
               <Badge variante="neutre" className="tabular-nums">
@@ -124,7 +141,12 @@ export function CartePostePassation({
             <span className="inline-flex items-center gap-1.5">
               <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
               {t("note.passationEntranteTitre", {
-                poste: t(`postes.${passationEntrante.poste}`),
+                poste: libellePosteJournal(
+                  passationEntrante.poste,
+                  passationEntrante.posteLibelle,
+                  (famille) => t(`postes.${famille}`),
+                  postesTravail,
+                ),
                 date: formaterDate(passationEntrante.date),
               })}
             </span>

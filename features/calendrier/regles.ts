@@ -402,9 +402,26 @@ const FORMAT_MOIS = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "UTC",
 });
 
-/** `{ annee: 2026, mois: 10 }` → « octobre 2026 » */
+/** `{ annee: 2026, mois: 10 }` → « Octobre 2026 » */
 export function libelleDuMois({ annee, mois }: MoisAffiche): string {
-  return FORMAT_MOIS.format(new Date(Date.UTC(annee, mois - 1, 1)));
+  const brut = FORMAT_MOIS.format(new Date(Date.UTC(annee, mois - 1, 1)));
+  return brut ? brut.charAt(0).toUpperCase() + brut.slice(1) : brut;
+}
+
+const NOMS_PAYS_FR =
+  typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function"
+    ? new Intl.DisplayNames(["fr"], { type: "region" })
+    : null;
+
+/** Code ISO-2 (`CI`, `SN`…) → nom du pays en clair (`Côte d’Ivoire`, `Sénégal`…). */
+export function libellePays(code: string): string {
+  const propre = code.trim().toUpperCase();
+  if (!propre) return "";
+  try {
+    return NOMS_PAYS_FR?.of(propre) ?? propre;
+  } catch {
+    return propre;
+  }
 }
 
 const FORMAT_JOUR_LONG = new Intl.DateTimeFormat("fr-FR", {

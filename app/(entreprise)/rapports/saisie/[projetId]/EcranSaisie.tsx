@@ -10,7 +10,14 @@ import { useEffect, useState } from "react";
 import { Badge, EtatChargement, EtatErreur, EtatVide } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { lireProfilLocal } from "@/features/auth/api";
-import { jourDe, jourSaisissable, postesJournalConfigures, rapportModifiable } from "@/features/chantier";
+import {
+  jourDe,
+  jourSaisissable,
+  libellePosteJournal,
+  memesPostesJournal,
+  postesJournalConfigures,
+  rapportModifiable,
+} from "@/features/chantier";
 import type { PosteJournal, PreparationSaisie } from "@/features/chantier";
 import { preparerHorsLigne, preparerSaisie } from "@/features/chantier/adaptateur";
 import { clePreparation } from "@/features/chantier/cles";
@@ -46,7 +53,7 @@ export function EcranSaisie({
 }: {
   projetId: string;
   date: string | null;
-  poste: PosteJournal;
+  poste: PosteJournal | null;
 }) {
   const t = useTranslations("journal.saisie");
   const tPostes = useTranslations("journal.saisie.postes");
@@ -55,24 +62,30 @@ export function EcranSaisie({
   const utilisateurId = lireProfilLocal()?.id ?? null;
 
   const date = demandee ?? jourDe(new Date());
-  const poste = posteInitial;
+  const posteRequete = posteInitial;
+  const posteCleCache = posteInitial ?? "AUTO";
   const [prepHorsLigne, setPrepHorsLigne] = useState<PreparationSaisie | null>(null);
 
   const projet = useQuery({ queryKey: cleProjet(projetId), queryFn: () => lireProjet(projetId) });
 
   const preparation = useQuery({
-    queryKey: clePreparation(projetId, date, poste),
+    queryKey: clePreparation(projetId, date, posteCleCache),
     queryFn: async ({ signal }) => {
       try {
-        const res = await preparerSaisie(projetId, date, poste, signal);
-        void sauvegarderPreparationHorsLigne(utilisateurId, projetId, date, poste, res);
+        const res = await preparerSaisie(projetId, date, posteRequete, signal);
+        void sauvegarderPreparationHorsLigne(utilisateurId, projetId, date, res.poste, res);
         return res;
       } catch (err) {
         const horsLigne =
           (typeof navigator !== "undefined" && !navigator.onLine) ||
           (err instanceof ErreurApi && err.estTemporaire);
         if (horsLigne) {
-          const cacheLocal = await lirePreparationHorsLigne(utilisateurId, projetId, date, poste);
+          const cacheLocal = await lirePreparationHorsLigne(
+            utilisateurId,
+            projetId,
+            date,
+            posteRequete ?? "JOURNEE",
+          );
           if (cacheLocal) {
             setPrepHorsLigne(cacheLocal);
             return cacheLocal;
@@ -87,11 +100,13 @@ export function EcranSaisie({
     retry: false,
   });
 
+  const posteEffectif = preparation.data?.poste ?? prepHorsLigne?.poste ?? posteInitial ?? "JOURNEE";
+
   // Pré-chargement silencieux du paquet hors ligne (aujourd'hui + demain pour ce poste).
   useEffect(() => {
     if (!preparation.isSuccess || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     let annule = false;
-    void preparerHorsLigne(projetId, date, poste)
+    void preparerHorsLigne(projetId, date, posteEffectif)
       .then((jours) => {
         if (annule) return;
         for (const item of jours) {
@@ -110,10 +125,10 @@ export function EcranSaisie({
     return () => {
       annule = true;
     };
-  }, [preparation.isSuccess, projetId, date, poste, utilisateurId]);
+  }, [preparation.isSuccess, projetId, date, posteEffectif, utilisateurId]);
 
   const changerPoste = (prochain: PosteJournal) => {
-    if (prochain === poste) return;
+    if (prochain === posteEffectif) return;
     router.replace(`/rapports/saisie/${projetId}?date=${date}&poste=${prochain}`);
   };
 
@@ -139,7 +154,7 @@ export function EcranSaisie({
     <HautSaisie
       preparation={donnees}
       retour={retourListe}
-      poste={poste}
+      poste={posteEffectif}
       modeHorsLigne={modeHorsLigne}
     />
   );
@@ -252,8 +267,11 @@ export function EcranSaisie({
                 <Link href={`/rapports/${rapport.id}`}>{t("dejaSoumis.action")}</Link>
               </Button>
               {(() => {
-                const autresPostes = postesJournalConfigures(donnees.postesTravail, poste).filter(
-                  (o) => o.poste !== poste,
+                const autresPostes = postesJournalConfigures(
+                  donnees.postesTravail,
+                  posteEffectif,
+                ).filter(
+                  (o) => !memesPostesJournal(o.poste, posteEffectif, donnees.postesTravail),
                 );
                 if (autresPostes.length === 0) return null;
                 return (
@@ -267,7 +285,12 @@ export function EcranSaisie({
                         onClick={() => changerPoste(autre.poste)}
                       >
                         {t("dejaSoumis.autrePoste", {
-                          poste: autre.libelle || tPostes(autre.poste),
+                          poste: libellePosteJournal(
+                            autre.poste,
+                            autre.libelle,
+                            (famille) => tPostes(famille),
+                            donnees.postesTravail,
+                          ),
                         })}
                       </Button>
                     ))}
@@ -284,10 +307,10 @@ export function EcranSaisie({
   return (
     <div className="w-full">
       <FormulaireRapport
-        key={`${projetId}-${date}-${poste}`}
+        key={`${projetId}-${date}-${posteEffectif}`}
         preparation={donnees}
         date={date}
-        poste={poste}
+        poste={posteEffectif}
         onChangerPoste={changerPoste}
         entete={haut}
         titre={titre}
@@ -311,6 +334,12 @@ function HautSaisie({
   const tPostes = useTranslations("journal.saisie.postes");
   const { lots, rapport } = preparation;
   const statut = rapport?.statut === "REJETE" ? "REJETE" : rapport ? "BROUILLON" : "NOUVEAU";
+  const posteAffiche = libellePosteJournal(
+    poste,
+    preparation.posteLibelle,
+    (famille) => tPostes(famille),
+    preparation.postesTravail,
+  );
   return (
     <div className="flex flex-col gap-3">
       <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
@@ -324,7 +353,7 @@ function HautSaisie({
           {t(`statuts.${statut}`)}
         </Badge>
         {poste !== "JOURNEE" && (
-          <Badge variante="information">{tPostes(poste)}</Badge>
+          <Badge variante="information">{posteAffiche}</Badge>
         )}
         {lots.length > 0 && <Badge variante="information">{t("lotsCouverts", { n: lots.length })}</Badge>}
         {modeHorsLigne && (

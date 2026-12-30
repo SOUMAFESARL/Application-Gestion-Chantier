@@ -67,6 +67,8 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { lireCalendrierProjet } from "@/features/calendrier/adaptateur";
+import { cleCalendrierProjet } from "@/features/calendrier/cles";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
 import { lireVerrouEtudes } from "@/features/etudes/adaptateur";
 import { cleDossiersEtudes, cleVerrouEtudes } from "@/features/etudes/cles";
@@ -200,6 +202,135 @@ function nombreOuNull(texte: string): number | null {
   return Number.isFinite(nombre) ? nombre : null;
 }
 
+function normaliserCodePosteCase(code: string): string {
+  const brut = code.trim().toUpperCase();
+  return !brut || brut === "JOUR" ? "JOURNEE" : brut;
+}
+
+function listesPostesIdentiques(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((v, idx) => v === b[idx]);
+}
+
+function SelecteurPostesCase({
+  projetId,
+  valeur,
+  effectifsHerites,
+  heriteDe,
+  disabled,
+  onChange,
+}: {
+  projetId: string;
+  valeur: string[];
+  effectifsHerites?: string[];
+  heriteDe?: string | null;
+  disabled?: boolean;
+  onChange: (suivants: string[]) => void;
+}) {
+  const t = useTranslations("decoupage.postes");
+  const requeteCal = useQuery({
+    queryKey: cleCalendrierProjet(projetId),
+    queryFn: ({ signal }) => lireCalendrierProjet(projetId, signal),
+  });
+
+  const options = useMemo(() => {
+    const base: { code: string; libelle: string }[] = [];
+    const vus = new Set<string>();
+    for (const p of requeteCal.data?.postesTravail ?? []) {
+      const code = normaliserCodePosteCase(p.code);
+      if (vus.has(code)) continue;
+      vus.add(code);
+      base.push({
+        code,
+        libelle: t("optionHoraire", { libelle: p.libelle, debut: p.debut, fin: p.fin }),
+      });
+    }
+    if (!vus.has("JOURNEE")) {
+      vus.add("JOURNEE");
+      base.push({ code: "JOURNEE", libelle: t("journeeStandard") });
+    }
+    if (!base.some((o) => o.code.includes("NUIT"))) {
+      vus.add("NUIT");
+      base.push({ code: "NUIT", libelle: t("posteNuit") });
+    }
+    for (const code of valeur) {
+      if (!vus.has(code)) {
+        vus.add(code);
+        base.push({ code, libelle: code });
+      }
+    }
+    return base;
+  }, [requeteCal.data, t, valeur]);
+
+  const basculer = (code: string) => {
+    if (disabled) return;
+    if (valeur.includes(code)) {
+      onChange(valeur.filter((c) => c !== code));
+    } else {
+      onChange([...valeur, code]);
+    }
+  };
+
+  const libellesHerites = useMemo(() => {
+    if (!heriteDe || !effectifsHerites?.length) return "";
+    return effectifsHerites
+      .map((code) => options.find((o) => o.code === code)?.libelle ?? code)
+      .join(", ");
+  }, [effectifsHerites, heriteDe, options]);
+
+  return (
+    <div className="flex flex-col gap-2 rounded-cadre border border-neutral-200 px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium text-neutral-900">{t("libelle")}</span>
+          <span className="text-xs text-neutral-500">
+            {valeur.length === 0
+              ? libellesHerites
+                ? t("heriteParent", { postes: libellesHerites })
+                : t("heriteChantier")
+              : t("aidePersonnalise")}
+          </span>
+        </div>
+        {valeur.length > 0 && !disabled && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => onChange([])}
+          >
+            {t("revenirHeritage")}
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((opt) => {
+          const coche = valeur.includes(opt.code);
+          return (
+            <label
+              key={opt.code}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
+                coche
+                  ? "border-primary-400 bg-primary-50/70 font-medium text-primary-900"
+                  : "border-neutral-200 bg-neutral-50/50 text-neutral-700 hover:bg-neutral-100",
+                disabled && "cursor-not-allowed opacity-60",
+              )}
+            >
+              <Checkbox
+                checked={coche}
+                disabled={disabled}
+                onCheckedChange={() => basculer(opt.code)}
+              />
+              <span>{opt.libelle}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Tiroir latéral unifié d'un élément du projet (remplace `TiroirCase`, `FenetreGeste` et
  * `PanneauEditionTacheGantt`). Offre trois onglets internes (`Général & Mesure`,
@@ -308,6 +439,7 @@ function FormulaireCreationElement({
   const [suivreAuJournal, setSuivreAuJournal] = useState(
     (parent.natureDefaut ?? "TRAVAUX") !== "ETUDE",
   );
+  const [postesAutorises, setPostesAutorises] = useState<string[]>([]);
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -321,6 +453,7 @@ function FormulaireCreationElement({
     code.trim() !== "" ||
     motif.trim() !== "" ||
     poidsNul ||
+    postesAutorises.length > 0 ||
     (natureEffective !== "ETUDE" && !suivreAuJournal);
 
   const mutation = useMutation({
@@ -332,6 +465,10 @@ function FormulaireCreationElement({
         nature: natureEffective,
         poidsNul: peutPoidsNul ? poidsNul : undefined,
         suivreAuJournal: natureEffective === "ETUDE" ? false : suivreAuJournal,
+        postesAutorises:
+          natureEffective !== "ETUDE" && suivreAuJournal && postesAutorises.length > 0
+            ? postesAutorises
+            : undefined,
         motif: motifRequis ? motif.trim() : undefined,
       }),
     onSuccess: async () => {
@@ -455,6 +592,15 @@ function FormulaireCreationElement({
                 aria-label={t("journal.libelle")}
               />
             </div>
+          )}
+          {natureEffective !== "ETUDE" && suivreAuJournal && (
+            <SelecteurPostesCase
+              projetId={projet.id}
+              valeur={postesAutorises}
+              effectifsHerites={parentCase?.postesAutorisesEffectifs}
+              heriteDe={parentCase?.postesAutorisesEffectifs.length ? parentCase.id : null}
+              onChange={setPostesAutorises}
+            />
           )}
         </div>
       )}
@@ -779,6 +925,7 @@ function OngletGeneralEtMesure({
   const [nature, setNature] = useState<NatureElement>(cible.nature);
   const [poidsNul, setPoidsNul] = useState<boolean>(cible.poidsNul);
   const [suivreAuJournal, setSuivreAuJournal] = useState<boolean>(cible.suivreAuJournal);
+  const [postesAutorises, setPostesAutorises] = useState<string[]>(cible.postesAutorises);
   const [modeMesure, setModeMesure] = useState<ModeMesure>(cible.modeMesure ?? "QUANTITE");
   const [unite, setUnite] = useState<UniteMesure | null>(cible.unite);
   const [quantite, setQuantite] = useState(
@@ -805,6 +952,9 @@ function OngletGeneralEtMesure({
     if (peutPoidsNul && poidsNul !== cible.poidsNul) resultat.poidsNul = poidsNul;
     if (peutDecouper && suivreAuJournal !== cible.suivreAuJournal) {
       resultat.suivreAuJournal = suivreAuJournal;
+    }
+    if (peutDecouper && !listesPostesIdentiques(postesAutorises, cible.postesAutorises)) {
+      resultat.postesAutorises = postesAutorises;
     }
     if (modeExecution !== cible.modeExecution) resultat.modeExecution = modeExecution || null;
     if (cible.estFeuille) {
@@ -833,6 +983,7 @@ function OngletGeneralEtMesure({
     peutDecouper,
     peutPoidsNul,
     poidsNul,
+    postesAutorises,
     quantite,
     suivreAuJournal,
     unite,
@@ -1458,6 +1609,19 @@ function OngletGeneralEtMesure({
                       aria-label={t("journal.libelle")}
                     />
                   </div>
+                )}
+                {nature !== "ETUDE" && suivreAuJournal && (
+                  <SelecteurPostesCase
+                    projetId={projet.id}
+                    valeur={postesAutorises}
+                    effectifsHerites={cible.postesAutorisesEffectifs}
+                    heriteDe={cible.postesAutorisesHeritesDe}
+                    disabled={!peutDecouper}
+                    onChange={(suivants) => {
+                      setPostesAutorises(suivants);
+                      onSaleChange(true);
+                    }}
+                  />
                 )}
               </div>
             )}

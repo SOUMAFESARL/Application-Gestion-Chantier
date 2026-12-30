@@ -19,6 +19,7 @@ import {
   compterOuvres,
   joursDuMois,
   libelleDuMois,
+  libellePays,
   memeMois,
   moisDecale,
   moisDeLaDate,
@@ -120,13 +121,13 @@ export function CalendrierEntreprise() {
         description={t("description")}
         actions={
           !projetActif && donnees?.pays ? (
-            <Badge variante="neutre">{t("paysBadge", { pays: donnees.pays })}</Badge>
+            <Badge variante="neutre">{t("paysBadge", { pays: libellePays(donnees.pays) })}</Badge>
           ) : undefined
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-cadre border border-neutral-200 bg-neutral-50/70 px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-md">
+      <div className="mb-5 flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-sm">
           <Label htmlFor={idSelecteur} className="text-xs font-medium text-neutral-700">
             {t("selecteur.libelle")}
           </Label>
@@ -154,12 +155,13 @@ export function CalendrierEntreprise() {
         <OngletCalendrierProjet key={projetActif.id} projet={projetActif} />
       ) : (
         <>
-          <Alert variant="information" className="mb-4">
-            <Info aria-hidden="true" />
-            <AlertDescription>{t("aideFetes")}</AlertDescription>
-          </Alert>
-          {!peutGerer && (
+          {peutGerer ? (
             <Alert variant="information" className="mb-4">
+              <Info aria-hidden="true" />
+              <AlertDescription>{t("aideFetes")}</AlertDescription>
+            </Alert>
+          ) : (
+            <Alert variant="information" className="mb-4" fermable={false}>
               <Info aria-hidden="true" />
               <AlertDescription>{t("lectureSeule")}</AlertDescription>
             </Alert>

@@ -652,6 +652,9 @@ interface ChargeCase {
   poids_nul?: boolean;
   suivre_au_journal?: boolean;
   suivie_au_journal_effective?: boolean;
+  postes_autorises?: string[];
+  postes_autorises_effectifs?: string[];
+  postes_autorises_herites_de?: string | null;
   ordre?: number;
   est_actif?: boolean;
   statut?: string;
@@ -776,6 +779,11 @@ function versCase(charge: ChargeCase, temporels: Temporels): CaseArbre {
     suivieAuJournalEffective:
       charge.suivie_au_journal_effective ??
       ((charge.suivre_au_journal ?? true) && charge.nature !== "ETUDE"),
+    postesAutorises: Array.isArray(charge.postes_autorises) ? charge.postes_autorises : [],
+    postesAutorisesEffectifs: Array.isArray(charge.postes_autorises_effectifs)
+      ? charge.postes_autorises_effectifs
+      : [],
+    postesAutorisesHeritesDe: charge.postes_autorises_herites_de ?? null,
     ordre: charge.ordre ?? 0,
     estActif: charge.est_actif ?? true,
     statut: charge.statut ?? "",
@@ -894,6 +902,7 @@ export async function creerCase(projetId: string, creation: CreationCase): Promi
       nature: creation.nature,
       poids_nul: creation.poidsNul,
       suivre_au_journal: creation.suivreAuJournal,
+      postes_autorises: creation.postesAutorises,
       mode_mesure: creation.modeMesure,
       unite: creation.unite,
       quantite_prevue: creation.quantitePrevue,
@@ -915,6 +924,7 @@ export async function modifierCase(caseId: string, modification: ModificationCas
       nature: modification.nature,
       poids_nul: modification.poidsNul,
       suivre_au_journal: modification.suivreAuJournal,
+      postes_autorises: modification.postesAutorises,
       mode_mesure: modification.modeMesure,
       unite: modification.unite,
       quantite_prevue: modification.quantitePrevue,

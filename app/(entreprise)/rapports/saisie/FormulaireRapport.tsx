@@ -34,6 +34,7 @@ import {
   alertesImmediates,
   cleAlerte,
   INTERVALLE_SAUVEGARDE_MS,
+  libellePosteJournal,
   resumeSaisie,
   sectionsActives,
 } from "@/features/chantier";
@@ -60,7 +61,13 @@ import {
   retirerDeFileSyncJournal,
   supprimerBrouillonHorsLigne,
 } from "@/features/chantier/stockageHorsLigne";
-import { schemaRapport, valeursDepuis, versSaisie, type ValeursRapport } from "@/features/chantier/validations";
+import {
+  schemaRapport,
+  valeursDepuis,
+  versNombre,
+  versSaisie,
+  type ValeursRapport,
+} from "@/features/chantier/validations";
 import { useDefile, useResteEnBas } from "@/hooks/use-defilement";
 import { ErreurApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -310,30 +317,38 @@ export function FormulaireRapport({
     return () => clearInterval(minuterie);
   }, [enregistrerAsync, enregistrementEnCours]);
 
-  // Détection à chaud des conflits inter-journaux ou double poste lors du pointage d'équipes.
+  // Détection à chaud des conflits inter-journaux, double poste, nuit→matin ou jour OFF rotation.
   const equipesWatch = useWatch({ control, name: "equipes" });
   const clePresents = JSON.stringify(
-    (equipesWatch ?? []).map((eq) => [eq.equipeId, eq.presents ?? []]),
+    (equipesWatch ?? []).map((eq) => [
+      eq.equipeId,
+      eq.presents ?? [],
+      Boolean(eq.manawasPresents),
+      eq.nombreManawas ?? "",
+    ]),
   );
   const clePresentsInitiale = useRef(clePresents);
   useEffect(() => {
     if (!enLigne || clePresents === clePresentsInitiale.current) return;
     const minuterie = setTimeout(() => {
-      const courant = (getValues("equipes") ?? []).map((eq) => ({
-        equipeId: eq.equipeId,
-        nom: "",
-        entreprise: "",
-        presence: "PRESENT" as const,
-        membres: 0,
-        presents: eq.presents ?? [],
-        absents: [],
-        retards: [],
-        manawasPresents: Boolean(eq.manawasPresents),
-        nombreManawas: null,
-        heures: null,
-        qualite: null,
-        observation: "",
-      }));
+      const courant = (getValues("equipes") ?? []).map((eq) => {
+        const nbM = versNombre(eq.nombreManawas ?? "");
+        return {
+          equipeId: eq.equipeId,
+          nom: "",
+          entreprise: "",
+          presence: "PRESENT" as const,
+          membres: 0,
+          presents: eq.presents ?? [],
+          absents: [],
+          retards: [],
+          manawasPresents: Boolean(eq.manawasPresents) || nbM !== null,
+          nombreManawas: nbM !== null && nbM >= 1 ? Math.round(nbM) : null,
+          heures: null,
+          qualite: null,
+          observation: "",
+        };
+      });
       void verifierConflitsEquipes({
         projetId: projet.id,
         date,
@@ -719,7 +734,10 @@ export function FormulaireRapport({
             passationEntrante={preparation.passationEntrante}
             onChangerPoste={onChangerPoste}
           />
-          <SectionContexte meteoSuggeree={preparation.meteoSuggeree} />
+          <SectionContexte
+            meteoSuggeree={preparation.meteoSuggeree}
+            postesTravail={preparation.postesTravail}
+          />
         </EtapeGuidee>
 
         {!arret && (
@@ -848,7 +866,12 @@ export function FormulaireRapport({
       <ModaleSoumission
         resume={resume}
         chantier={projet.nom}
-        poste={t(`postes.${poste}`)}
+        poste={libellePosteJournal(
+          poste,
+          preparation.posteLibelle,
+          (famille) => t(`postes.${famille}`),
+          preparation.postesTravail,
+        )}
         enLigne={enLigne}
         jour={format.dateTime(new Date(`${date}T00:00:00Z`), {
           weekday: "long",

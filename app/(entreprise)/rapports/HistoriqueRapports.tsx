@@ -21,6 +21,7 @@ import {
   CRITERES_JOURNAL_INITIAUX,
   CRITERES_JOURNAL_TOUT_AFFICHER,
   filtrerEntrees,
+  libellePosteJournal,
   tauxPresence,
 } from "@/features/chantier";
 import type {
@@ -119,7 +120,13 @@ export function HistoriqueRapports({ journal }: { journal: Journal }) {
                 />
               )}
               {row.original.poste && row.original.poste !== "JOURNEE" && (
-                <Badge variante="information">{t(`postes.${row.original.poste}`)}</Badge>
+                <Badge variante="information">
+                  {libellePosteJournal(
+                    row.original.poste,
+                    row.original.posteLibelle,
+                    (famille) => t(`postes.${famille}`),
+                  )}
+                </Badge>
               )}
             </span>
           ),

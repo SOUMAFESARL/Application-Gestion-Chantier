@@ -59,7 +59,16 @@ export function SectionAvancement({
   const points = useFieldArray({ control, name: "lotsTravailles", keyName: "cle" });
   const erreurLots = useErreurSection("lotsTravailles");
   const erreurActivites = useErreurSection("activites");
-  const choisissables = lotsSuivisAvancement({ lots, activites });
+  const choisissables = [...lotsSuivisAvancement({ lots, activites })].sort((a, b) => {
+    const aPoste = activites.some(
+      (act) => act.lotId === a.id && act.correspondAuPoste !== false,
+    );
+    const bPoste = activites.some(
+      (act) => act.lotId === b.id && act.correspondAuPoste !== false,
+    );
+    if (aPoste === bPoste) return 0;
+    return aPoste ? -1 : 1;
+  });
   const choisis = new Set(points.fields.map((point) => point.lotId));
 
   const basculer = (lot: LotJournal) => {
@@ -208,22 +217,25 @@ function PointDuLot({
     Boolean(errors.lotsTravailles?.[rangPoint]) || duLot.some(({ rang }) => Boolean(errors.activites?.[rang]));
   const deplie = ouvert || enErreur;
 
+  const duPoste = duLot.filter(({ activite }) => activite.correspondAuPoste !== false);
+  const autresPostes = duLot.filter(({ activite }) => activite.correspondAuPoste === false);
+
   const [affichees, setAffichees] = useState<Set<string>>(() => {
     const lignes = getValues("activites");
     return new Set(
       duLot
         .filter(({ activite, rang }) => {
           const ligne = lignes[rang];
-          return (
-            duLot.length === 1 ||
-            activite.attendueCeJour ||
-            (ligne !== undefined &&
-              (estRenseigne(ligne.quantiteJour) ||
-                estRenseigne(ligne.pourcentageJour) ||
-                ligne.jalonAtteint ||
-                estRenseigne(ligne.localisation) ||
-                estRenseigne(ligne.observation)))
-          );
+          const dejaRenseignee =
+            ligne !== undefined &&
+            (estRenseigne(ligne.quantiteJour) ||
+              estRenseigne(ligne.pourcentageJour) ||
+              ligne.jalonAtteint ||
+              estRenseigne(ligne.localisation) ||
+              estRenseigne(ligne.observation));
+          if (dejaRenseignee) return true;
+          if (activite.correspondAuPoste === false) return false;
+          return duPoste.length === 1 || activite.attendueCeJour;
         })
         .map(({ activite }) => activite.activiteId),
     );
@@ -233,6 +245,10 @@ function PointDuLot({
     ({ activite, rang }) => affichees.has(activite.activiteId) || Boolean(errors.activites?.[rang]),
   );
   const visible = new Set(visibles.map(({ activite }) => activite.activiteId));
+  const autresPostesCaches = autresPostes.filter(
+    ({ activite }) => !visible.has(activite.activiteId),
+  );
+  const duLotOrdonne = [...duPoste, ...autresPostes];
 
   const basculerActivite = (activiteId: string) => {
     const cible = duLot.find(({ activite }) => activite.activiteId === activiteId);
@@ -311,21 +327,53 @@ function PointDuLot({
             libelle={t("avancement.ajouterActivite")}
             recherche={t("avancement.rechercherActivite")}
             aucunResultat={t("avancement.aucuneActiviteTrouvee")}
-            options={duLot.map(({ activite }) => ({
-              id: activite.activiteId,
-              titre: t("avancement.activiteValeur", {
-                code: activite.code,
-                libelle: activite.cheminLibelle || activite.libelle,
-              }),
-              detail: t("avancement.activiteAvancement", {
+            options={duLotOrdonne.map(({ activite }) => {
+              const avDetail = t("avancement.activiteAvancement", {
                 avancement: avancementSaisi(activite, null),
                 theorique: activite.avancementTheorique,
-              }),
-              choisi: visible.has(activite.activiteId),
-            }))}
+              });
+              const detailPostes =
+                activite.correspondAuPoste === false && activite.postesAutorisesLibelles?.length
+                  ? t("avancement.detailAutrePoste", {
+                      postes: activite.postesAutorisesLibelles.join(", "),
+                      detail: avDetail,
+                    })
+                  : avDetail;
+              return {
+                id: activite.activiteId,
+                titre: t("avancement.activiteValeur", {
+                  code: activite.code,
+                  libelle: activite.cheminLibelle || activite.libelle,
+                }),
+                detail: detailPostes,
+                choisi: visible.has(activite.activiteId),
+              };
+            })}
             onBasculer={basculerActivite}
           />
         </div>
+        {autresPostesCaches.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-neutral-300 bg-card px-3 py-2 text-xs text-neutral-600">
+            <span>{t("avancement.autresPostesMasques", { n: autresPostesCaches.length })}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() =>
+                setAffichees((actuelles) => {
+                  const suivantes = new Set(actuelles);
+                  for (const { activite } of autresPostesCaches) {
+                    suivantes.add(activite.activiteId);
+                  }
+                  return suivantes;
+                })
+              }
+            >
+              {t("avancement.afficherAutresPostes")}
+            </Button>
+          </div>
+        )}
         {visibles.length === 0 && (
           <button
             type="button"
@@ -353,8 +401,17 @@ function PointDuLot({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs text-neutral-500 tabular-nums">{activite.code}</span>
-                      {activite.attendueCeJour && (
+                      {activite.attendueCeJour && activite.correspondAuPoste !== false && (
                         <Badge variante="information">{t("avancement.attendueCeJour")}</Badge>
+                      )}
+                      {activite.correspondAuPoste === false && (
+                        <Badge variante="neutre">
+                          {activite.postesAutorisesLibelles?.length
+                            ? t("avancement.autrePosteLibelle", {
+                                postes: activite.postesAutorisesLibelles.join(", "),
+                              })
+                            : t("avancement.autrePoste")}
+                        </Badge>
                       )}
                     </div>
                     <span className="mt-0.5 block text-sm font-semibold text-neutral-900">

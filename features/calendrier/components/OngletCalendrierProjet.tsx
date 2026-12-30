@@ -17,6 +17,7 @@ import {
   dateDansPeriodeProjet,
   joursDuMoisProjet,
   libelleDuMois,
+  libellePays,
   memeMois,
   moisDecale,
   moisDeLaDate,
@@ -144,7 +145,9 @@ export function OngletCalendrierProjet({ projet }: { projet: Projet }) {
             </Badge>
           )}
           {calEntreprise.pays && (
-            <Badge variante="neutre">{t("paysBadge", { pays: calEntreprise.pays })}</Badge>
+            <Badge variante="neutre">
+              {t("paysBadge", { pays: libellePays(calEntreprise.pays) })}
+            </Badge>
           )}
         </div>
       </div>

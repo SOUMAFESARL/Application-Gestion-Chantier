@@ -18,6 +18,8 @@ import {
   brouillonsEnCours,
   jourSaisissable,
   joursSaisissables,
+  libellePosteJournal,
+  memesPostesJournal,
   postesJournalConfigures,
   rapportsEnAttente,
 } from "@/features/chantier";
@@ -116,6 +118,7 @@ export function ChoixRapportSaisie({
         {
           estJourOuvreAujourdhui: rapports.data?.estJourOuvre,
           joursSaisissables: fenetreServeur,
+          postesTravail: rapports.data?.postesTravail,
         },
       )
     : [];
@@ -129,9 +132,13 @@ export function ChoixRapportSaisie({
     rapports.data?.estJourOuvre === false &&
     rapportsDuJour.length === 0;
   const postesConfigures = postesJournalConfigures(rapports.data?.postesTravail);
-  const posteParDefautJour: PosteJournal = postesConfigures[0]?.poste ?? "JOURNEE";
   const postesOuvertsJour = jour
-    ? postesConfigures.filter((option) => !rapportsDuJour.some((r) => r.poste === option.poste))
+    ? postesConfigures.filter(
+        (option) =>
+          !rapportsDuJour.some((r) =>
+            memesPostesJournal(r.poste, option.poste, rapports.data?.postesTravail),
+          ),
+      )
     : [];
 
   const naviguer = (changement: { date?: string; projet?: string }) => {
@@ -221,47 +228,36 @@ export function ChoixRapportSaisie({
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {rapportsDuJour.length === 0 ? (
+                  {rapportsDuJour.map((rapport, idx) => (
                     <LigneRapport
+                      key={`${rapport.id}-${rapport.poste}`}
                       projet={projet}
                       date={jour}
+                      poste={rapport.poste}
+                      posteLibelle={rapport.posteLibelle}
+                      etat={rapport.statut}
+                      enregistreLe={rapport.enregistreLe}
+                      lien={
+                        rapport.statut !== "BROUILLON" && rapport.statut !== "REJETE"
+                          ? `/rapports/${rapport.id}`
+                          : lienSaisie(jour, rapport.poste)
+                      }
+                      enAvant={idx === 0}
+                    />
+                  ))}
+                  {postesOuvertsJour.map((option, idx) => (
+                    <LigneRapport
+                      key={`ouvert-${option.poste}`}
+                      projet={projet}
+                      date={jour}
+                      poste={option.poste}
+                      posteLibelle={option.libelle}
                       etat="A_REDIGER"
                       enregistreLe={null}
-                      lien={lienSaisie(jour, posteParDefautJour)}
-                      enAvant
+                      lien={lienSaisie(jour, option.poste)}
+                      enAvant={rapportsDuJour.length === 0 && idx === 0}
                     />
-                  ) : (
-                    rapportsDuJour.map((rapport, idx) => (
-                      <LigneRapport
-                        key={`${rapport.id}-${rapport.poste}`}
-                        projet={projet}
-                        date={jour}
-                        poste={rapport.poste}
-                        etat={rapport.statut}
-                        enregistreLe={rapport.enregistreLe}
-                        lien={
-                          rapport.statut !== "BROUILLON" && rapport.statut !== "REJETE"
-                            ? `/rapports/${rapport.id}`
-                            : lienSaisie(jour, rapport.poste)
-                        }
-                        enAvant={idx === 0}
-                      />
-                    ))
-                  )}
-                  {rapportsDuJour.length > 0 && postesOuvertsJour.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <span className="text-xs font-medium text-neutral-600">
-                        {t("choix.ajouterAutrePoste")}
-                      </span>
-                      {postesOuvertsJour.map((option) => (
-                        <Button key={option.poste} type="button" size="sm" variant="outline" asChild>
-                          <Link href={lienSaisie(jour, option.poste)}>
-                            {option.libelle || t(`postes.${option.poste}`)}
-                          </Link>
-                        </Button>
-                      ))}
-                    </div>
-                  )}
+                  ))}
                 </div>
               )}
             </section>
@@ -277,13 +273,15 @@ export function ChoixRapportSaisie({
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {autres.slice(0, affiches).map((rapport) => (
-                    <li key={rapport.date}>
+                    <li key={`${rapport.date}-${rapport.poste}`}>
                       <LigneRapport
                         projet={projet}
                         date={rapport.date}
+                        poste={rapport.poste}
+                        posteLibelle={rapport.posteLibelle}
                         etat={rapport.etat}
                         enregistreLe={rapport.enregistreLe}
-                        lien={rapport.redigeable ? lienSaisie(rapport.date) : null}
+                        lien={rapport.redigeable ? lienSaisie(rapport.date, rapport.poste) : null}
                       />
                     </li>
                   ))}
@@ -402,7 +400,13 @@ function PanneauBrouillons({ projets }: { projets: Projet[] }) {
                         })}
                       </span>
                       {local.poste !== "JOURNEE" && (
-                        <Badge variante="information">{t(`postes.${local.poste}`)}</Badge>
+                        <Badge variante="information">
+                          {libellePosteJournal(
+                            local.poste,
+                            undefined,
+                            (famille) => t(`postes.${famille}`),
+                          )}
+                        </Badge>
                       )}
                     </span>
                     <span className="text-xs text-avertissement">
@@ -460,7 +464,15 @@ function LigneBrouillon({
               timeZone: "UTC",
             })}
           </span>
-          {poste !== "JOURNEE" && <Badge variante="information">{t(`postes.${poste}`)}</Badge>}
+          {poste !== "JOURNEE" && (
+            <Badge variante="information">
+              {libellePosteJournal(
+                poste,
+                rapport.posteLibelle,
+                (famille) => t(`postes.${famille}`),
+              )}
+            </Badge>
+          )}
         </span>
         <span className="text-xs text-neutral-500">
           {redigeable
@@ -496,6 +508,7 @@ function LigneRapport({
   projet,
   date,
   poste = "JOURNEE",
+  posteLibelle,
   etat,
   enregistreLe,
   lien,
@@ -504,6 +517,7 @@ function LigneRapport({
   projet: Projet;
   date: string;
   poste?: PosteJournal;
+  posteLibelle?: string;
   etat: EtatRapport;
   enregistreLe: string | null;
   lien: string | null;
@@ -542,7 +556,15 @@ function LigneRapport({
         <span className="truncate text-sm font-semibold text-neutral-900">{projet.nom}</span>
         <span className="text-xs text-neutral-600">{t("choix.prevuLe", { jour })}</span>
         <span className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-          {poste !== "JOURNEE" && <Badge variante="information">{t(`postes.${poste}`)}</Badge>}
+          {poste !== "JOURNEE" && (
+            <Badge variante="information">
+              {libellePosteJournal(
+                poste,
+                posteLibelle,
+                (famille) => t(`postes.${famille}`),
+              )}
+            </Badge>
+          )}
           {horsDelai ? (
             <Badge variante="neutre">{t("choix.horsDelai")}</Badge>
           ) : (
