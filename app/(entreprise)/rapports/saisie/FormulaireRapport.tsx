@@ -328,12 +328,13 @@ export function FormulaireRapport({
 
   // Détection à chaud des conflits inter-journaux, double poste, nuit→matin ou jour OFF rotation.
   const equipesWatch = useWatch({ control, name: "equipes" });
+  const journaliersWatch = useWatch({ control, name: "journaliers" });
   const clePresents = JSON.stringify(
     (equipesWatch ?? []).map((eq) => [
       eq.equipeId,
       eq.presents ?? [],
       Boolean(eq.manawasPresents),
-      eq.nombreManawas ?? "",
+      eq.manawasPresents ? (eq.nombreManawas ?? "") : "",
     ]),
   );
   const clePresentsInitiale = useRef(clePresents);
@@ -341,7 +342,7 @@ export function FormulaireRapport({
     if (!enLigne || clePresents === clePresentsInitiale.current) return;
     const minuterie = setTimeout(() => {
       const courant = (getValues("equipes") ?? []).map((eq) => {
-        const nbM = versNombre(eq.nombreManawas ?? "");
+        const nbM = eq.manawasPresents ? versNombre(eq.nombreManawas ?? "") : null;
         return {
           equipeId: eq.equipeId,
           nom: "",
@@ -351,8 +352,9 @@ export function FormulaireRapport({
           presents: eq.presents ?? [],
           absents: [],
           retards: [],
-          manawasPresents: Boolean(eq.manawasPresents) || nbM !== null,
-          nombreManawas: nbM !== null && nbM >= 1 ? Math.round(nbM) : null,
+          manawasPresents: Boolean(eq.manawasPresents),
+          nombreManawas:
+            eq.manawasPresents && nbM !== null && nbM >= 1 ? Math.round(nbM) : null,
           heures: null,
           qualite: null,
           observation: "",
@@ -528,8 +530,61 @@ export function FormulaireRapport({
     return morceaux.length > 0 ? morceaux.join(t("contexte.resumeSeparateur")) : undefined;
   }, [arret, motifArret, heureDebut, heureFin, meteo, poste, preparation.postesTravail, t, tEnum]);
 
+  const resumeEquipes = useMemo(() => {
+    const personnes = new Set<string>();
+    let equipesActives = 0;
+    let totalManawas = 0;
+    for (const ligne of equipesWatch ?? []) {
+      const presents = ligne.presents ?? [];
+      for (const pid of presents) personnes.add(pid);
+      if (presents.length > 0 || ligne.manawasPresents) equipesActives += 1;
+      if (ligne.manawasPresents) {
+        const nb = versNombre(ligne.nombreManawas ?? "");
+        if (nb !== null && nb >= 1) totalManawas += Math.round(nb);
+      }
+    }
+    const nbJournaliersBrut = journaliersWatch?.actifs
+      ? versNombre(journaliersWatch.nombre ?? "")
+      : null;
+    const nbJournaliers =
+      nbJournaliersBrut !== null && nbJournaliersBrut >= 1 ? Math.round(nbJournaliersBrut) : 0;
+    const totalPresents = personnes.size + totalManawas;
+
+    const morceaux: string[] = [];
+    if (totalPresents > 0) {
+      morceaux.push(t("equipes.resumePresents", { n: totalPresents }));
+      if (equipesActives > 0) morceaux.push(t("equipes.resumeEquipes", { n: equipesActives }));
+    } else if (equipesActives > 0) {
+      morceaux.push(t("equipes.resumeEquipesSeules", { n: equipesActives }));
+    }
+    if (journaliersWatch?.actifs) {
+      if (morceaux.length > 0) {
+        morceaux.push(
+          nbJournaliers > 0
+            ? t("equipes.resumeJournaliersNombre", { n: nbJournaliers })
+            : t("equipes.resumeJournaliersActifs"),
+        );
+      } else {
+        morceaux.push(
+          nbJournaliers > 0
+            ? t("equipes.resumeJournaliersSeulsNombre", { n: nbJournaliers })
+            : t("equipes.resumeJournaliersSeulsActifs"),
+        );
+      }
+    }
+    return morceaux.length > 0
+      ? morceaux.join(t("equipes.resumeSeparateur"))
+      : t("equipes.resumeAucun");
+  }, [equipesWatch, journaliersWatch, t]);
+
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
-  const [toutDeplie, setToutDeplie] = useState(false);
+  const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
+    () => new Set<CleSection>(["journee"]),
+  );
+  const [modeLibre, setModeLibre] = useState(false);
+
+  const etapeEffective = ordre.includes(etapeActive) ? etapeActive : (ordre[0] ?? "journee");
+  const toutesOuvertes = ordre.length > 0 && ordre.every((cle) => sectionsOuvertes.has(cle));
 
   const demanderSoumission = formulaire.handleSubmit(
     (valeurs) => setResume(resumeSaisie(versSaisie(valeurs, preparation), preparation)),
@@ -539,6 +594,11 @@ export function FormulaireRapport({
       toast.error(t("aCorriger", { n: enErr.size }));
       if (premiere) {
         setEtapeActive(premiere);
+        setSectionsOuvertes((precedentes) => {
+          const suivantes = modeLibre ? new Set(precedentes) : new Set<CleSection>();
+          for (const cle of enErr) suivantes.add(cle);
+          return suivantes;
+        });
         requestAnimationFrame(() => {
           document
             .getElementById(`section-${premiere}`)
@@ -561,32 +621,45 @@ export function FormulaireRapport({
   const enErreur = sectionsEnErreur(formState.errors);
 
   const activeScroll = useSectionVisible(ordre);
-  const etapeSurlignee = toutDeplie ? activeScroll : etapeActive;
+  const nbOuvertesDansOrdre = ordre.filter((cle) => sectionsOuvertes.has(cle)).length;
+  const etapeSurlignee = nbOuvertesDansOrdre > 1 ? activeScroll : etapeEffective;
   const defile = useDefile();
   const resteEnBas = useResteEnBas();
 
-  const allerA = useCallback((cle: CleSection) => {
+  const allerA = (cle: CleSection) => {
     setEtapeActive(cle);
+    setSectionsOuvertes((precedentes) => {
+      if (!modeLibre) return new Set<CleSection>([cle]);
+      const suivantes = new Set(precedentes);
+      suivantes.add(cle);
+      return suivantes;
+    });
     requestAnimationFrame(() => {
       document.getElementById(`section-${cle}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }, []);
+  };
 
-  const naviguerRelative = useCallback(
-    (courante: CleSection, delta: -1 | 1) => {
-      const idx = ordre.indexOf(courante);
-      const cible = ordre[idx + delta];
-      if (cible) allerA(cible);
-    },
-    [ordre, allerA],
-  );
+  const naviguerRelative = (courante: CleSection, delta: -1 | 1) => {
+    const idx = ordre.indexOf(courante);
+    const cible = ordre[idx + delta];
+    if (cible) allerA(cible);
+  };
 
-  const rangActive = ordre.indexOf(etapeActive);
+  const basculerToutesSections = () => {
+    if (toutesOuvertes) {
+      setSectionsOuvertes(new Set());
+      setModeLibre(false);
+      return;
+    }
+    setSectionsOuvertes(new Set(ordre));
+    setModeLibre(true);
+  };
+
+  const rangActive = ordre.indexOf(etapeEffective);
   const aPrecedenteActive = rangActive > 0;
-  const aSuivanteActive = !toutDeplie && rangActive >= 0 && rangActive < ordre.length - 1;
-  const estDerniereEtape = toutDeplie || rangActive === ordre.length - 1;
-  const estEtapeOuverte = (cle: CleSection) =>
-    toutDeplie || etapeActive === cle || enErreur.has(cle);
+  const aSuivanteActive = !toutesOuvertes && rangActive >= 0 && rangActive < ordre.length - 1;
+  const estDerniereEtape = toutesOuvertes || rangActive === ordre.length - 1;
+  const estEtapeOuverte = (cle: CleSection) => sectionsOuvertes.has(cle);
   const estEtapeComplete = (cle: CleSection) => {
     const idx = ordre.indexOf(cle);
     return !enErreur.has(cle) && idx >= 0 && idx < rangActive;
@@ -604,9 +677,19 @@ export function FormulaireRapport({
       onBasculer: (prochaine: boolean) => {
         if (prochaine) {
           setEtapeActive(cle);
-        } else if (toutDeplie) {
-          setToutDeplie(false);
+          setSectionsOuvertes((precedentes) => {
+            if (!modeLibre) return new Set<CleSection>([cle]);
+            const suivantes = new Set(precedentes);
+            suivantes.add(cle);
+            return suivantes;
+          });
+          return;
         }
+        setSectionsOuvertes((precedentes) => {
+          const suivantes = new Set(precedentes);
+          suivantes.delete(cle);
+          return suivantes;
+        });
       },
       onPrecedente: () => naviguerRelative(cle, -1),
       onSuivante: () => naviguerRelative(cle, 1),
@@ -694,11 +777,11 @@ export function FormulaireRapport({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setToutDeplie((v) => !v)}
-              className="hidden shrink-0 lg:inline-flex"
+              onClick={basculerToutesSections}
+              className="hidden shrink-0 sm:inline-flex"
             >
               <ChevronsUpDown aria-hidden="true" />
-              {toutDeplie ? t("etapes.modeEtapes") : t("etapes.toutDeplier")}
+              {toutesOuvertes ? t("etapes.toutReplier") : t("etapes.toutDeplier")}
             </Button>
           </div>
           <nav
@@ -795,12 +878,13 @@ export function FormulaireRapport({
 
         {!arret && (
           <>
-            <EtapeGuidee {...rubrique("rh")} {...propsEtape("rh")}>
+            <EtapeGuidee {...rubrique("rh")} {...propsEtape("rh")} resume={resumeEquipes}>
               {sections.includes("EQUIPES") ? (
                 <SectionEquipes
                   equipes={preparation.equipes}
                   conflits={conflitsEquipes}
                   enLigne={enLigne}
+                  postesTravail={preparation.postesTravail}
                 />
               ) : (
                 <Signal ton="information">{t("sansObjet.rh")}</Signal>
@@ -902,7 +986,7 @@ export function FormulaireRapport({
                   size="lg"
                   className="shrink-0 px-3"
                   aria-label={t("etapes.precedente")}
-                  onClick={() => naviguerRelative(etapeActive, -1)}
+                  onClick={() => naviguerRelative(etapeEffective, -1)}
                 >
                   <ChevronLeft aria-hidden="true" />
                 </Button>
@@ -927,7 +1011,7 @@ export function FormulaireRapport({
                   type="button"
                   size="lg"
                   className="flex-1"
-                  onClick={() => naviguerRelative(etapeActive, 1)}
+                  onClick={() => naviguerRelative(etapeEffective, 1)}
                 >
                   {t("etapes.suivanteCourte")}
                   <ChevronRight aria-hidden="true" />

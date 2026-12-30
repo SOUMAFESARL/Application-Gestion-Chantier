@@ -344,12 +344,15 @@ export function ChampCompteur({
   requis,
   min = 0,
   max,
+  videSiZero = false,
 }: {
   name: CheminRapport;
   libelle: string;
   requis?: boolean;
   min?: number;
   max?: number;
+  /** Pour un compteur facultatif : revenir à 0 efface la valeur au lieu de laisser « 0 ». */
+  videSiZero?: boolean;
 }) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
@@ -362,7 +365,7 @@ export function ChampCompteur({
         const ajuster = (pas: number) => {
           const suivant = (Number.isNaN(actuel) ? 0 : actuel) + pas;
           if (suivant < min || (max !== undefined && suivant > max)) return;
-          field.onChange(String(suivant));
+          field.onChange(videSiZero && suivant === 0 ? "" : String(suivant));
         };
         const valeur = Number.isNaN(actuel) ? 0 : actuel;
         return (

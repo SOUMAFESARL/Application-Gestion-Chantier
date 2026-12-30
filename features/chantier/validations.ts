@@ -401,17 +401,18 @@ export function schemaRapport(
           if (ligne.presents.some((pid) => doublons.has(pid))) {
             signaler(["equipes", rang, "presents"], erreur("doublonPersonneEquipe"));
           }
-          const nbManawas = estRenseigne(ligne.nombreManawas)
-            ? versNombre(ligne.nombreManawas)
-            : null;
+          const nbManawas =
+            ligne.manawasPresents && estRenseigne(ligne.nombreManawas)
+              ? versNombre(ligne.nombreManawas)
+              : null;
           if (
+            ligne.manawasPresents &&
             estRenseigne(ligne.nombreManawas) &&
             (nbManawas === null || nbManawas < 1 || !Number.isInteger(nbManawas))
           ) {
             signaler(["equipes", rang, "nombreManawas"], erreur("effectifJournaliers"));
           }
-          const active =
-            ligne.presents.length > 0 || ligne.manawasPresents || (nbManawas !== null && nbManawas > 0);
+          const active = ligne.presents.length > 0 || ligne.manawasPresents;
           if (active) {
             const heures = versNombre(ligne.heures);
             if (heures === null || heures <= 0 || heures > HEURES_MAX_JOUR) {
@@ -434,17 +435,18 @@ export function schemaRapport(
           }
         });
 
-        const nbJournaliers = estRenseigne(valeurs.journaliers.nombre)
-          ? versNombre(valeurs.journaliers.nombre)
-          : null;
+        const blocJActif = valeurs.journaliers.actifs;
+        const nbJournaliers =
+          blocJActif && estRenseigne(valeurs.journaliers.nombre)
+            ? versNombre(valeurs.journaliers.nombre)
+            : null;
         if (
+          blocJActif &&
           estRenseigne(valeurs.journaliers.nombre) &&
           (nbJournaliers === null || nbJournaliers < 1 || !Number.isInteger(nbJournaliers))
         ) {
           signaler(["journaliers", "nombre"], erreur("effectifJournaliers"));
         }
-        const blocJActif =
-          valeurs.journaliers.actifs || (nbJournaliers !== null && nbJournaliers > 0);
         if (blocJActif) {
           const hJ = versNombre(valeurs.journaliers.heures);
           if (hJ === null || hJ <= 0 || hJ > HEURES_MAX_JOUR) {
@@ -929,28 +931,34 @@ function versSaisieComplete(
           : (valeurs.meteo.conditions as ConditionsTravail | ""),
     },
     equipes: valeurs.equipes.map((ligne) => {
-      const nbManawas = versNombre(ligne.nombreManawas);
+      const nbManawas = ligne.manawasPresents ? versNombre(ligne.nombreManawas) : null;
+      const active = ligne.presents.length > 0 || ligne.manawasPresents;
       return {
         equipeId: ligne.equipeId,
         presents: ligne.presents,
         retards: ligne.retards.filter((id) => ligne.presents.includes(id)),
-        heures: versNombre(ligne.heures),
-        qualite: ligne.qualite as QualiteExecution | "",
+        heures: active ? versNombre(ligne.heures) : null,
+        qualite: ligne.presents.length > 0 ? (ligne.qualite as QualiteExecution | "") : "",
         observation: ligne.observation.trim(),
-        manawasPresents: ligne.manawasPresents || nbManawas !== null,
-        nombreManawas: nbManawas !== null && nbManawas >= 1 ? Math.round(nbManawas) : null,
+        manawasPresents: ligne.manawasPresents,
+        nombreManawas:
+          ligne.manawasPresents && nbManawas !== null && nbManawas >= 1
+            ? Math.round(nbManawas)
+            : null,
       };
     }),
-    journaliers: {
-      actifs: valeurs.journaliers.actifs || versNombre(valeurs.journaliers.nombre) !== null,
-      nombre: (() => {
-        const nb = versNombre(valeurs.journaliers.nombre);
-        return nb !== null && nb >= 1 ? Math.round(nb) : null;
-      })(),
-      heures: versNombre(valeurs.journaliers.heures),
-      corpsEtat: valeurs.journaliers.corpsEtat.trim(),
-      observation: valeurs.journaliers.observation.trim(),
-    },
+    journaliers: valeurs.journaliers.actifs
+      ? {
+          actifs: true,
+          nombre: (() => {
+            const nb = versNombre(valeurs.journaliers.nombre);
+            return nb !== null && nb >= 1 ? Math.round(nb) : null;
+          })(),
+          heures: versNombre(valeurs.journaliers.heures),
+          corpsEtat: valeurs.journaliers.corpsEtat.trim(),
+          observation: valeurs.journaliers.observation.trim(),
+        }
+      : { actifs: false, nombre: null, heures: null, corpsEtat: "", observation: "" },
     motifConflitEquipes: valeurs.motifConflitEquipes.trim(),
     lotsTravailles: valeurs.lotsTravailles.map((point) => ({
       lotId: point.lotId,

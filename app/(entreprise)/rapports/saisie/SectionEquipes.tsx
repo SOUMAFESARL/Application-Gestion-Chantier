@@ -1,35 +1,54 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Crown, Users } from "lucide-react";
+import { AlertTriangle, ChevronDown, Clock, Crown, Search, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import {
   conflitsIntraJournal,
   libellePosteJournal,
   LONGUEUR_MIN_MOTIF_CONFLIT,
 } from "@/features/chantier";
-import type { ConflitEquipeDetecte, EquipeDuJour } from "@/features/chantier";
-import { QUALITES_EXECUTION, type ValeursRapport } from "@/features/chantier/validations";
+import type { ConflitEquipeDetecte, EquipeDuJour, PosteTravailJournal } from "@/features/chantier";
+import {
+  HEURES_PAR_DEFAUT,
+  QUALITES_EXECUTION,
+  versNombre,
+  type ValeursRapport,
+} from "@/features/chantier/validations";
 import { ComboboxReferentiel } from "@/features/projets/components/ComboboxReferentiel";
 import { REFERENTIEL_CORPS_ETAT } from "@/features/projets/referentiels";
 import { formaterDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
+  CHAMP,
   ChampCompteur,
   ChampPuces,
   ChampTexte,
-  PAIRE,
+  type CheminRapport,
   Signal,
   SousRubrique,
   useErreurSection,
 } from "./elementsSaisie";
+
+const RACCOURCIS_HEURES = ["4", "6", "8", "10"] as const;
+
+function normaliserRecherche(valeur: string): string {
+  return valeur
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
 /**
  * Le pointage nominatif par équipe (`EquipeChantier`), les Manawas en renfort,
@@ -40,10 +59,12 @@ export function SectionEquipes({
   equipes,
   conflits = [],
   enLigne = true,
+  postesTravail,
 }: {
   equipes: EquipeDuJour[];
   conflits?: ConflitEquipeDetecte[];
   enLigne?: boolean;
+  postesTravail?: PosteTravailJournal[];
 }) {
   const t = useTranslations("journal.saisie.equipes");
   const { control } = useFormContext<ValeursRapport>();
@@ -101,29 +122,41 @@ export function SectionEquipes({
   };
 
   return (
-    <SousRubrique titre={t("titre")} description={t("description")} erreur={erreur}>
+    <SousRubrique erreur={erreur}>
       {doublonsIntra.size > 0 && (
         <Signal ton="erreur" icone={<AlertTriangle />}>
           {t("alerteDoublonIntra")}
         </Signal>
       )}
 
+      {(conflits.length > 0 || !enLigne) && (
+        <BanniereConflitsEquipes
+          conflits={conflits}
+          enLigne={enLigne}
+          postesTravail={postesTravail}
+        />
+      )}
+
       {lignesIndexees.length === 0 && <Signal ton="information">{t("aucune")}</Signal>}
 
       {lignesAutresPostes.length > 0 && lignesDuPoste.length > 0 && (
-        <p className="m-0 text-xs font-semibold tracking-normal text-neutral-600">
+        <p className="m-0 text-xs font-semibold text-neutral-600">
           {t("equipesDuPoste", { n: lignesDuPoste.length })}
         </p>
       )}
 
-      {lignesDuPoste.map(({ equipe, rang }) => (
-        <CarteEquipe
-          key={equipe.equipeId}
-          equipe={equipe}
-          rang={rang}
-          pointeesAilleurs={pointeesAilleursPour(rang)}
-        />
-      ))}
+      {lignesDuPoste.map(({ equipe, ligne, rang }) => {
+        const dejaActive = (ligne.presents?.length ?? 0) > 0 || Boolean(ligne.manawasPresents);
+        return (
+          <CarteEquipe
+            key={equipe.equipeId}
+            equipe={equipe}
+            rang={rang}
+            pointeesAilleurs={pointeesAilleursPour(rang)}
+            ouvertParDefaut={lignesDuPoste.length <= 2 || dejaActive}
+          />
+        );
+      })}
 
       {lignesAutresPostes.length > 0 && (
         <div className="flex flex-col gap-2.5 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50/60 p-3">
@@ -145,24 +178,25 @@ export function SectionEquipes({
           <p className="m-0 text-xs text-neutral-600">{t("autresPostesAide")}</p>
           {afficherAutres && (
             <div className="flex flex-col gap-3 pt-1">
-              {lignesAutresPostes.map(({ equipe, rang }) => (
-                <CarteEquipe
-                  key={equipe.equipeId}
-                  equipe={equipe}
-                  rang={rang}
-                  pointeesAilleurs={pointeesAilleursPour(rang)}
-                />
-              ))}
+              {lignesAutresPostes.map(({ equipe, ligne, rang }) => {
+                const dejaActive =
+                  (ligne.presents?.length ?? 0) > 0 || Boolean(ligne.manawasPresents);
+                return (
+                  <CarteEquipe
+                    key={equipe.equipeId}
+                    equipe={equipe}
+                    rang={rang}
+                    pointeesAilleurs={pointeesAilleursPour(rang)}
+                    ouvertParDefaut={dejaActive}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
       <BlocJournaliersCard enLigne={enLigne} />
-
-      {(conflits.length > 0 || !enLigne) && (
-        <BanniereConflitsEquipes conflits={conflits} enLigne={enLigne} />
-      )}
     </SousRubrique>
   );
 }
@@ -171,23 +205,54 @@ function CarteEquipe({
   equipe,
   rang,
   pointeesAilleurs,
+  ouvertParDefaut,
 }: {
   equipe: EquipeDuJour;
   rang: number;
   pointeesAilleurs: Map<string, string>;
+  ouvertParDefaut: boolean;
 }) {
   const t = useTranslations("journal.saisie.equipes");
-  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `equipes.${rang}` });
+  const aErreur = Boolean(errors.equipes?.[rang]);
+
   const presents = useWatch({ control, name: `equipes.${rang}.presents` }) ?? [];
   const retards = useWatch({ control, name: `equipes.${rang}.retards` }) ?? [];
   const manawasPresents = Boolean(useWatch({ control, name: `equipes.${rang}.manawasPresents` }));
+  const nombreManawasBrut = useWatch({ control, name: `equipes.${rang}.nombreManawas` }) ?? "";
+  const heuresActuelles = (useWatch({ control, name: `equipes.${rang}.heures` }) ?? "").trim();
+  const observation = useWatch({ control, name: `equipes.${rang}.observation` }) ?? "";
+
+  const [ouverte, setOuverte] = useState(ouvertParDefaut);
+  const [filtreMembre, setFiltreMembre] = useState("");
+
+  const estOuverte = ouverte || aErreur;
   const absents = equipe.membres.length - presents.length;
   const equipeActive = presents.length > 0 || manawasPresents;
+  const aObservation = observation.trim().length > 0;
+  const nbManawas = manawasPresents ? versNombre(nombreManawasBrut) : null;
+
+  const afficherRecherche = afficherRechercheListe(equipe.membres.length);
+  const membresFiltres = useMemo(() => {
+    const requete = normaliserRecherche(filtreMembre);
+    if (!requete) return equipe.membres;
+    return equipe.membres.filter((m) => normaliserRecherche(m.nom).includes(requete));
+  }, [equipe.membres, filtreMembre]);
+
+  const assurerHeuresParDefaut = () => {
+    if (!(getValues(`equipes.${rang}.heures`) ?? "").trim()) {
+      setValue(`equipes.${rang}.heures`, HEURES_PAR_DEFAUT, { shouldDirty: true });
+    }
+  };
 
   function basculer(liste: "presents" | "retards", personneId: string, coche: boolean) {
     const actuelle = liste === "presents" ? presents : retards;
     const suivante = coche ? [...actuelle, personneId] : actuelle.filter((id) => id !== personneId);
     setValue(`equipes.${rang}.${liste}`, suivante, { shouldDirty: true });
+    if (liste === "presents" && coche) {
+      assurerHeuresParDefaut();
+    }
     if (liste === "presents" && !coche) {
       setValue(
         `equipes.${rang}.retards`,
@@ -202,167 +267,352 @@ function CarteEquipe({
       .filter((membre) => presents.includes(membre.personneId) || !pointeesAilleurs.has(membre.personneId))
       .map((membre) => membre.personneId);
     setValue(`equipes.${rang}.presents`, disponibles, { shouldDirty: true });
+    if (disponibles.length > 0) assurerHeuresParDefaut();
   }
 
   function viderPresents() {
     setValue(`equipes.${rang}.presents`, [], { shouldDirty: true });
     setValue(`equipes.${rang}.retards`, [], { shouldDirty: true });
+    clearErrors([`equipes.${rang}.qualite`, `equipes.${rang}.observation`]);
   }
 
+  function basculerManawas(actif: boolean) {
+    setValue(`equipes.${rang}.manawasPresents`, actif, { shouldDirty: true });
+    if (actif) {
+      assurerHeuresParDefaut();
+      return;
+    }
+    setValue(`equipes.${rang}.nombreManawas`, "", { shouldDirty: true });
+    clearErrors(`equipes.${rang}.nombreManawas`);
+  }
+
+  const badgeCompteur = (() => {
+    const suffixeManawas = manawasPresents
+      ? nbManawas && nbManawas >= 1
+        ? t("compteManawasCourt", { n: Math.round(nbManawas) })
+        : t("compteManawasSansChiffre")
+      : "";
+    if (equipe.membres.length === 0) {
+      if (!manawasPresents) return t("compteCompact", { presents: 0, total: 0 });
+      return nbManawas && nbManawas >= 1
+        ? t("compteManawasCourt", { n: Math.round(nbManawas) })
+        : t("manawasSeuls");
+    }
+    const base = t("compteCompact", { presents: presents.length, total: equipe.membres.length });
+    return suffixeManawas ? `${base} ${suffixeManawas}` : base;
+  })();
+
+  const motifRequis =
+    equipe.membres.length > 0 && presents.length > 0 && (absents > 0 || retards.length > 0);
+  const aideMotif = motifRequis
+    ? absents > 0 && retards.length > 0
+      ? t("motifRequisAbsentsRetards", { absents, retards: retards.length })
+      : absents > 0
+        ? t("motifRequisAbsents", { absents })
+        : t("motifRequisRetards", { retards: retards.length })
+    : undefined;
+
+  const aMetadonnees = Boolean(
+    equipe.entreprise ||
+      (equipe.heureDebut && equipe.heureFin) ||
+      equipe.enJourOff ||
+      (equipe.correspondAuPoste === false && equipe.posteTravailLibelle) ||
+      (!estOuverte && equipeActive && heuresActuelles),
+  );
+
   return (
-    <div className="flex flex-col gap-3 rounded-cadre border border-solid border-neutral-200 bg-card p-3">
-      <header className="flex flex-wrap items-center gap-2">
-        <Users size={16} className="text-neutral-500" aria-hidden="true" />
-        <span className="flex-1 font-semibold text-neutral-900">{equipe.nom}</span>
-        {equipe.entreprise && <Badge variante="neutre">{equipe.entreprise}</Badge>}
-        {equipe.correspondAuPoste === false && equipe.posteTravailLibelle && (
-          <Badge variante="neutre">{equipe.posteTravailLibelle}</Badge>
-        )}
-        {equipe.enJourOff ? (
-          <Badge variante="avertissement">{t("enReposRotation")}</Badge>
-        ) : (
-          equipe.attendue &&
-          equipe.correspondAuPoste !== false && (
-            <Badge variante="information">{t("attendue")}</Badge>
-          )
-        )}
-        {equipe.heureDebut && equipe.heureFin && (
-          <Badge variante="neutre" className="tabular-nums">
-            {t("horaireEquipe", { debut: equipe.heureDebut, fin: equipe.heureFin })}
-          </Badge>
-        )}
-        <span className="text-xs text-neutral-600 tabular-nums">
-          {t("compte", { presents: presents.length, total: equipe.membres.length })}
-        </span>
-      </header>
-      {equipe.membres.length === 0 ? (
-        <p className="m-0 text-sm text-neutral-500">{t("sansMembre")}</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={pointerTous}
-              disabled={presents.length === equipe.membres.length}
-            >
-              {t("tousPresents")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={viderPresents}
-              disabled={presents.length === 0}
-            >
-              {t("aucunPresent")}
-            </Button>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {equipe.membres.map((membre) => {
-              const present = presents.includes(membre.personneId);
-              const autreEquipe = !present ? pointeesAilleurs.get(membre.personneId) : undefined;
-              const verrouille = Boolean(autreEquipe);
-              return (
-                <li
-                  key={membre.personneId}
-                  className={cn(
-                    "flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-2 py-1.5",
-                    present ? "bg-succes-fond" : verrouille ? "bg-neutral-100 opacity-75" : "bg-neutral-50",
-                  )}
-                >
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm text-neutral-900">
-                    {membre.estChef && <Crown size={14} className="text-primary-600" aria-label={t("chef")} />}
-                    <span>{membre.nom}</span>
-                    {autreEquipe && (
-                      <span className="text-xs text-avertissement">
-                        {t("dejaPointeeDans", { equipe: autreEquipe })}
-                      </span>
-                    )}
-                  </span>
-                  <label
-                    className={cn(
-                      "flex min-h-10 items-center gap-2 text-sm text-neutral-700",
-                      verrouille ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-                    )}
-                  >
-                    <Checkbox
-                      checked={present}
-                      disabled={verrouille}
-                      onCheckedChange={(coche) => basculer("presents", membre.personneId, coche === true)}
-                      className="size-5"
-                    />
-                    {t("present")}
-                  </label>
-                  <label
-                    className={cn(
-                      "flex min-h-10 cursor-pointer items-center gap-2 text-sm text-neutral-700",
-                      !present && "opacity-50",
-                    )}
-                  >
-                    <Checkbox
-                      checked={retards.includes(membre.personneId)}
-                      onCheckedChange={(coche) => basculer("retards", membre.personneId, coche === true)}
-                      disabled={!present}
-                      className="size-5"
-                    />
-                    {t("retard")}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+    <Collapsible
+      open={estOuverte}
+      onOpenChange={setOuverte}
+      className={cn(
+        "rounded-cadre border border-solid bg-card transition-colors",
+        aErreur
+          ? "border-erreur"
+          : equipeActive
+            ? "border-primary-300"
+            : "border-neutral-200",
       )}
-
-      <div className="flex flex-col gap-3 rounded-md border border-dashed border-neutral-200 bg-neutral-50 p-2.5">
-        <FormField
-          control={control}
-          name={`equipes.${rang}.manawasPresents`}
-          render={({ field }) => (
-            <FormItem className="space-y-0">
-              <FormControl>
-                <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium text-neutral-800">
-                  <Checkbox
-                    checked={Boolean(field.value)}
-                    onCheckedChange={(coche) => field.onChange(coche === true)}
-                    className="size-5"
-                  />
-                  <span>{t("manawasPresents")}</span>
-                </label>
-              </FormControl>
-            </FormItem>
-          )}
-        />
-        {manawasPresents && (
-          <div className={PAIRE}>
-            <ChampCompteur
-              name={`equipes.${rang}.nombreManawas`}
-              libelle={t("nombreManawas")}
-              min={0}
+    >
+      <CollapsibleTrigger asChild>
+        <button
+          type="button"
+          className="flex min-h-12 w-full cursor-pointer flex-col gap-1 rounded-t-cadre border-0 bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span className="flex w-full items-center gap-2">
+            <Users className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+              {equipe.nom}
+            </span>
+            <Badge
+              variante={aErreur ? "erreur" : equipeActive ? "succes" : "neutre"}
+              className="shrink-0 tabular-nums"
+            >
+              {badgeCompteur}
+            </Badge>
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 text-neutral-400 transition-transform",
+                estOuverte && "rotate-180",
+              )}
+              aria-hidden="true"
             />
-          </div>
-        )}
-      </div>
+          </span>
 
-      <div className={PAIRE}>
+          {aMetadonnees && (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-6 text-xs text-neutral-500">
+              {equipe.entreprise && <span className="truncate">{equipe.entreprise}</span>}
+              {equipe.heureDebut && equipe.heureFin && (
+                <span className="tabular-nums">
+                  {t("horaireEquipe", { debut: equipe.heureDebut, fin: equipe.heureFin })}
+                </span>
+              )}
+              {!estOuverte && equipeActive && heuresActuelles && (
+                <span className="font-medium text-primary-700 tabular-nums">
+                  {t("heuresCourtes", { valeur: heuresActuelles })}
+                </span>
+              )}
+              {equipe.enJourOff && <Badge variante="avertissement">{t("enReposRotation")}</Badge>}
+              {equipe.correspondAuPoste === false && equipe.posteTravailLibelle && (
+                <Badge variante="neutre">{equipe.posteTravailLibelle}</Badge>
+              )}
+            </span>
+          )}
+        </button>
+      </CollapsibleTrigger>
+
+      <CollapsibleContent className="border-t border-neutral-100 p-3">
+        <div className="flex flex-col gap-3">
+          {equipe.membres.length === 0 ? (
+            <p className="m-0 text-sm text-neutral-500">{t("sansMembre")}</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={pointerTous}
+                  disabled={presents.length === equipe.membres.length}
+                >
+                  {t("tousPresents")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={viderPresents}
+                  disabled={presents.length === 0}
+                >
+                  {t("aucunPresent")}
+                </Button>
+              </div>
+
+              {afficherRecherche && (
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    value={filtreMembre}
+                    onChange={(e) => setFiltreMembre(e.target.value)}
+                    placeholder={t("rechercherMembre")}
+                    aria-label={t("rechercherMembre")}
+                    className={cn(CHAMP, "pl-9")}
+                  />
+                </div>
+              )}
+
+              {membresFiltres.length === 0 ? (
+                <p className="m-0 py-2 text-center text-xs text-neutral-500">
+                  {t("aucunMembreTrouve")}
+                </p>
+              ) : (
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {membresFiltres.map((membre) => {
+                    const present = presents.includes(membre.personneId);
+                    const enRetard = retards.includes(membre.personneId);
+                    const autreEquipe = !present
+                      ? pointeesAilleurs.get(membre.personneId)
+                      : undefined;
+                    const verrouille = Boolean(autreEquipe);
+                    return (
+                      <li
+                        key={membre.personneId}
+                        className={cn(
+                          "flex items-center gap-2 rounded-md border px-2.5 py-0.5 transition-colors",
+                          present
+                            ? "border-succes/30 bg-succes-fond"
+                            : verrouille
+                              ? "border-neutral-200 bg-neutral-100 opacity-75"
+                              : "border-transparent bg-neutral-50 hover:border-neutral-200",
+                        )}
+                      >
+                        <label
+                          className={cn(
+                            "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-1",
+                            verrouille ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+                          )}
+                        >
+                          <Checkbox
+                            checked={present}
+                            disabled={verrouille}
+                            onCheckedChange={(coche) =>
+                              basculer("presents", membre.personneId, coche === true)
+                            }
+                            className="size-5 shrink-0"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 text-sm font-medium text-neutral-900">
+                              {membre.estChef && (
+                                <Crown
+                                  size={14}
+                                  className="shrink-0 text-primary-600"
+                                  aria-label={t("chef")}
+                                />
+                              )}
+                              <span className="truncate">{membre.nom}</span>
+                            </span>
+                            {autreEquipe && (
+                              <span className="block truncate text-xs text-avertissement">
+                                {t("dejaPointeeDans", { equipe: autreEquipe })}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+
+                        {present && (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={enRetard}
+                            onClick={() => basculer("retards", membre.personneId, !enRetard)}
+                            className={cn(
+                              "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors",
+                              "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                              enRetard
+                                ? "border-avertissement bg-avertissement-fond text-avertissement"
+                                : "border-neutral-200 bg-card text-neutral-600 hover:bg-neutral-50",
+                            )}
+                          >
+                            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                            {t("retardCourt")}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+
+          <div className="flex flex-col gap-3 rounded-md border border-dashed border-neutral-200 bg-neutral-50 p-2.5">
+            <FormField
+              control={control}
+              name={`equipes.${rang}.manawasPresents`}
+              render={({ field }) => (
+                <FormItem className="space-y-0">
+                  <FormControl>
+                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium text-neutral-800">
+                      <Checkbox
+                        checked={Boolean(field.value)}
+                        onCheckedChange={(coche) => basculerManawas(coche === true)}
+                        className="size-5 shrink-0"
+                      />
+                      <span>{t("manawasPresents")}</span>
+                    </label>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            {manawasPresents && (
+              <div className="w-full sm:max-w-xs">
+                <ChampCompteur
+                  name={`equipes.${rang}.nombreManawas`}
+                  libelle={t("nombreManawas")}
+                  min={0}
+                  videSiZero
+                />
+              </div>
+            )}
+          </div>
+
+          {equipeActive && (
+            <ChampHeuresRapide
+              name={`equipes.${rang}.heures`}
+              libelle={t("heures")}
+              suffixe={t("uniteHeures")}
+              requis
+            />
+          )}
+
+          {equipe.qualite && presents.length > 0 && <ChampsQualiteEquipe rang={rang} />}
+
+          {(equipeActive || aObservation) && (
+            <ChampTexte
+              name={`equipes.${rang}.observation`}
+              libelle={t("observation")}
+              requis={motifRequis}
+              aide={aideMotif}
+              multiligne
+              lignes={2}
+            />
+          )}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** Saisie d'heures accompagnée de raccourcis tactiles courants (4 h · 6 h · 8 h · 10 h). */
+function ChampHeuresRapide({
+  name,
+  libelle,
+  suffixe,
+  requis,
+}: {
+  name: CheminRapport;
+  libelle: string;
+  suffixe: string;
+  requis?: boolean;
+}) {
+  const t = useTranslations("journal.saisie.equipes");
+  const { control, setValue } = useFormContext<ValeursRapport>();
+  const valeurActuelle = String(useWatch({ control, name }) ?? "").trim();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="w-full sm:max-w-xs">
         <ChampTexte
-          name={`equipes.${rang}.heures`}
-          libelle={t("heures")}
+          name={name}
+          libelle={libelle}
           inputMode="decimal"
-          suffixe={t("uniteHeures")}
-          requis={equipeActive}
+          suffixe={suffixe}
+          requis={requis}
         />
       </div>
-      {equipe.qualite && equipeActive && <ChampsQualiteEquipe rang={rang} />}
-      <ChampTexte
-        name={`equipes.${rang}.observation`}
-        libelle={t("observation")}
-        requis={equipe.membres.length > 0 && presents.length > 0 && (absents > 0 || retards.length > 0)}
-        multiligne
-        lignes={2}
-      />
+      <div className="flex flex-wrap gap-1.5">
+        {RACCOURCIS_HEURES.map((heures) => {
+          const actif = valeurActuelle === heures;
+          return (
+            <button
+              key={heures}
+              type="button"
+              onClick={() => setValue(name, heures, { shouldDirty: true, shouldValidate: true })}
+              className={cn(
+                "min-h-9 cursor-pointer rounded-md border px-3 text-xs font-medium tabular-nums transition-colors",
+                "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                actif
+                  ? "border-primary-500 bg-primary-50 text-primary-800"
+                  : "border-neutral-200 bg-card text-neutral-700 hover:bg-neutral-50",
+              )}
+            >
+              {t("raccourciHeures", { n: heures })}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -387,8 +637,22 @@ function ChampsQualiteEquipe({ rang }: { rang: number }) {
 
 function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
   const t = useTranslations("journal.saisie.equipes.journaliers");
-  const { control } = useFormContext<ValeursRapport>();
+  const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
   const actifs = Boolean(useWatch({ control, name: "journaliers.actifs" }));
+
+  function basculerJournaliers(actif: boolean) {
+    setValue("journaliers.actifs", actif, { shouldDirty: true });
+    if (actif) {
+      if (!(getValues("journaliers.heures") ?? "").trim()) {
+        setValue("journaliers.heures", HEURES_PAR_DEFAUT, { shouldDirty: true });
+      }
+      return;
+    }
+    setValue("journaliers.nombre", "", { shouldDirty: true });
+    setValue("journaliers.corpsEtat", "", { shouldDirty: true });
+    setValue("journaliers.observation", "", { shouldDirty: true });
+    clearErrors(["journaliers.nombre", "journaliers.heures"]);
+  }
 
   return (
     <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 bg-card p-3">
@@ -401,8 +665,8 @@ function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
               <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-neutral-900">
                 <Checkbox
                   checked={Boolean(field.value)}
-                  onCheckedChange={(coche) => field.onChange(coche === true)}
-                  className="size-5"
+                  onCheckedChange={(coche) => basculerJournaliers(coche === true)}
+                  className="size-5 shrink-0"
                 />
                 <span>{t("activer")}</span>
               </label>
@@ -414,15 +678,15 @@ function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
 
       {actifs && (
         <div className="flex flex-col gap-3 border-t border-neutral-100 pt-3">
-          <div className={PAIRE}>
-            <ChampCompteur name="journaliers.nombre" libelle={t("nombre")} min={0} />
-            <ChampTexte
-              name="journaliers.heures"
-              libelle={t("heures")}
-              inputMode="decimal"
-              suffixe={t("uniteHeures")}
-            />
+          <div className="w-full sm:max-w-xs">
+            <ChampCompteur name="journaliers.nombre" libelle={t("nombre")} min={0} videSiZero />
           </div>
+          <ChampHeuresRapide
+            name="journaliers.heures"
+            libelle={t("heures")}
+            suffixe={t("uniteHeures")}
+            requis
+          />
           <FormField
             control={control}
             name="journaliers.corpsEtat"
@@ -460,9 +724,11 @@ function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
 function BanniereConflitsEquipes({
   conflits,
   enLigne,
+  postesTravail,
 }: {
   conflits: ConflitEquipeDetecte[];
   enLigne: boolean;
+  postesTravail?: PosteTravailJournal[];
 }) {
   const t = useTranslations("journal.saisie.equipes.conflits");
   const { control } = useFormContext<ValeursRapport>();
@@ -487,6 +753,7 @@ function BanniereConflitsEquipes({
             c.poste,
             c.posteLibelle,
             (famille) => t(`postes.${famille}`),
+            postesTravail,
           );
           let texteConflit: string;
           if (c.type === "JOUR_OFF_ROTATION") {
@@ -541,4 +808,3 @@ function BanniereConflitsEquipes({
     </div>
   );
 }
-
