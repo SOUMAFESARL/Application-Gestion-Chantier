@@ -102,22 +102,39 @@ export function SelecteurHeure({
           </TooltipContent>
         )}
 
-      <PopoverContent className="flex w-auto gap-1 p-1" align="start">
-        <Colonne
-          libelle={t("heures")}
-          valeurs={HEURES}
-          choisie={heure}
-          onChoisir={(h) => choisir(h, minute || MINUTES[0])}
-        />
-        <Colonne
-          libelle={t("minutes")}
-          valeurs={minutes}
-          choisie={minute}
-          onChoisir={(m) => {
-            choisir(heure || HEURES[0], m);
-            setOuvert(false);
-          }}
-        />
+      <PopoverContent
+        className="flex w-auto flex-col gap-1.5 p-1.5"
+        align="start"
+        collisionPadding={8}
+      >
+        <div className="flex gap-1">
+          <Colonne
+            libelle={t("heures")}
+            valeurs={HEURES}
+            choisie={heure}
+            onChoisir={(h) => choisir(h, minute || MINUTES[0])}
+          />
+          <Colonne
+            libelle={t("minutes")}
+            valeurs={minutes}
+            choisie={minute}
+            onChoisir={(m) => {
+              choisir(heure || HEURES[0], m);
+              setOuvert(false);
+            }}
+          />
+        </div>
+        <div className="border-t border-neutral-100 pt-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => setOuvert(false)}
+          >
+            {t("valider")}
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
     </Tooltip>
@@ -143,31 +160,39 @@ function Colonne({
   }, []);
 
   return (
-    <div
-      ref={liste}
-      role="listbox"
-      aria-label={libelle}
-      className="flex max-h-60 w-16 flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent]"
-    >
-      {valeurs.map((valeur) => {
-        const choisi = valeur === choisie;
-        return (
-          <button
-            key={valeur}
-            type="button"
-            role="option"
-            aria-selected={choisi}
-            onClick={() => onChoisir(valeur)}
-            className={cn(
-              "shrink-0 cursor-pointer rounded-md border-0 px-2 py-1.5 text-center text-sm tabular-nums transition-colors",
-              "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-              choisi ? "bg-primary text-primary-foreground" : "bg-transparent text-neutral-800 hover:bg-neutral-100",
-            )}
-          >
-            {valeur}
-          </button>
-        );
-      })}
+    <div className="flex flex-col gap-1">
+      <span
+        aria-hidden="true"
+        className="px-2 pt-0.5 text-center text-xs font-medium text-neutral-500"
+      >
+        {libelle}
+      </span>
+      <div
+        ref={liste}
+        role="listbox"
+        aria-label={libelle}
+        className="flex max-h-60 w-20 flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-neutral-200)_transparent] sm:w-16"
+      >
+        {valeurs.map((valeur) => {
+          const choisi = valeur === choisie;
+          return (
+            <button
+              key={valeur}
+              type="button"
+              role="option"
+              aria-selected={choisi}
+              onClick={() => onChoisir(valeur)}
+              className={cn(
+                "min-h-10 shrink-0 cursor-pointer rounded-md border-0 px-2 py-2 text-center text-base tabular-nums transition-colors sm:min-h-8 sm:py-1.5 sm:text-sm",
+                "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                choisi ? "bg-primary text-primary-foreground" : "bg-transparent text-neutral-800 hover:bg-neutral-100",
+              )}
+            >
+              {valeur}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

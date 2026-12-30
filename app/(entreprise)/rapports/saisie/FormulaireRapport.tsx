@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ChevronsUpDown,
   CircleAlert,
   CloudOff,
@@ -25,7 +27,7 @@ import { useForm, useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui";
+import { Badge, DialogueConfirmation } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -33,6 +35,8 @@ import { lireProfilLocal } from "@/features/auth/api";
 import {
   alertesImmediates,
   cleAlerte,
+  estPosteNuit,
+  famillePosteJournal,
   INTERVALLE_SAUVEGARDE_MS,
   libellePosteJournal,
   resumeSaisie,
@@ -62,6 +66,10 @@ import {
   supprimerBrouillonHorsLigne,
 } from "@/features/chantier/stockageHorsLigne";
 import {
+  CONDITIONS_TRAVAIL,
+  METEOS,
+  METEOS_NUIT,
+  MOTIFS_ARRET,
   schemaRapport,
   valeursDepuis,
   versNombre,
@@ -188,6 +196,7 @@ export function FormulaireRapport({
   titre: React.ReactNode;
 }) {
   const t = useTranslations("journal.saisie");
+  const tEnum = useTranslations("journal.enumerations");
   const format = useFormatter();
   const router = useRouter();
   const cache = useQueryClient();
@@ -477,8 +486,47 @@ export function FormulaireRapport({
   });
 
   const arret = useWatch({ control, name: "arret" });
+  const motifArret = useWatch({ control, name: "motifArret" });
+  const heureDebut = useWatch({ control, name: "heureDebut" });
+  const heureFin = useWatch({ control, name: "heureFin" });
+  const meteo = useWatch({ control, name: "meteo" });
   const sections = sectionsActives(preparation.sections, arret);
   const ordre = arret ? ORDRE_JOURNEE_ARRET : ORDRE_SECTIONS;
+
+  const [posteEnAttente, setPosteEnAttente] = useState<PosteJournal | null>(null);
+  const demanderChangementPoste = (prochain: PosteJournal) => {
+    if (prochain === poste) return;
+    if (modifie.current) {
+      setPosteEnAttente(prochain);
+      return;
+    }
+    onChangerPoste(prochain);
+  };
+
+  const resumeJournee = useMemo(() => {
+    if (arret) {
+      const motifValide = MOTIFS_ARRET.find((item) => item === motifArret);
+      return motifValide
+        ? t("contexte.resumeArretMotif", { motif: t(`motifsArret.${motifValide}`) })
+        : t("contexte.resumeArret");
+    }
+    const morceaux: string[] = [];
+    if (heureDebut && heureFin) {
+      morceaux.push(t("contexte.plagePoste", { debut: heureDebut, fin: heureFin }));
+    }
+    const nuit = estPosteNuit(poste, preparation.postesTravail);
+    const famille = famillePosteJournal(poste, preparation.postesTravail);
+    const cielBrut = nuit
+      ? meteo?.nuit
+      : famille === "SOIR"
+        ? meteo?.apresMidi
+        : meteo?.matin;
+    const cielValide = [...METEOS, ...METEOS_NUIT].find((item) => item === cielBrut);
+    if (cielValide) morceaux.push(tEnum(`meteo.${cielValide}`));
+    const conditionValide = CONDITIONS_TRAVAIL.find((item) => item === meteo?.conditions);
+    if (conditionValide) morceaux.push(tEnum(`conditions.${conditionValide}`));
+    return morceaux.length > 0 ? morceaux.join(t("contexte.resumeSeparateur")) : undefined;
+  }, [arret, motifArret, heureDebut, heureFin, meteo, poste, preparation.postesTravail, t, tEnum]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [toutDeplie, setToutDeplie] = useState(false);
@@ -534,6 +582,9 @@ export function FormulaireRapport({
   );
 
   const rangActive = ordre.indexOf(etapeActive);
+  const aPrecedenteActive = rangActive > 0;
+  const aSuivanteActive = !toutDeplie && rangActive >= 0 && rangActive < ordre.length - 1;
+  const estDerniereEtape = toutDeplie || rangActive === ordre.length - 1;
   const estEtapeOuverte = (cle: CleSection) =>
     toutDeplie || etapeActive === cle || enErreur.has(cle);
   const estEtapeComplete = (cle: CleSection) => {
@@ -575,7 +626,7 @@ export function FormulaireRapport({
           if (bloqueGlobalEtudes) return;
           void demanderSoumission();
         }}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3 sm:gap-4"
       >
         {entete}
 
@@ -726,17 +777,19 @@ export function FormulaireRapport({
           {...propsEtape("journee")}
           titre={t("rubriques.journee")}
           description={t("contenuRubriques.journee")}
+          resume={resumeJournee}
         >
           <CartePostePassation
             poste={poste}
             postesTravail={preparation.postesTravail}
             peutChangerPoste={!preparation.rapport}
             passationEntrante={preparation.passationEntrante}
-            onChangerPoste={onChangerPoste}
+            onChangerPoste={demanderChangementPoste}
           />
           <SectionContexte
             meteoSuggeree={preparation.meteoSuggeree}
             postesTravail={preparation.postesTravail}
+            horairesDefaut={preparation.horairesDefaut}
           />
         </EtapeGuidee>
 
@@ -833,13 +886,67 @@ export function FormulaireRapport({
 
         <div
           className={cn(
-            "sticky bottom-0 z-30 -mx-2 border-t border-neutral-200 bg-card/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-shadow sm:-mx-6 sm:px-6",
+            "sticky bottom-0 z-30 -mx-2 border-t border-neutral-200 bg-card/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-shadow sm:-mx-6 sm:px-6 sm:pt-3",
             resteEnBas && "shadow-collant-haut",
           )}
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <EtatEnregistrement etat={sauvegarde} enLigne={enLigne} format={format} />
-            <div className="grid grid-cols-2 gap-2 sm:flex">
+
+            {/* Mobile : une seule barre d'actions avec un seul bouton principal (Suivante → puis Soumettre en fin de saisie). */}
+            <div className="flex items-center gap-2 sm:hidden">
+              {aPrecedenteActive && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="shrink-0 px-3"
+                  aria-label={t("etapes.precedente")}
+                  onClick={() => naviguerRelative(etapeActive, -1)}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="flex-1"
+                onClick={() => void enregistrerManuellement()}
+                disabled={enregistrementEnCours || soumission.isPending || bloqueGlobalEtudes}
+              >
+                {enregistrementEnCours ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save aria-hidden="true" />
+                )}
+                {t("enregistrer")}
+              </Button>
+              {aSuivanteActive ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="flex-1"
+                  onClick={() => naviguerRelative(etapeActive, 1)}
+                >
+                  {t("etapes.suivanteCourte")}
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="flex-1"
+                  disabled={soumission.isPending || bloqueGlobalEtudes}
+                >
+                  <Send aria-hidden="true" />
+                  {t("soumettre")}
+                </Button>
+              )}
+            </div>
+
+            {/* Bureau : Enregistrer toujours disponible, Soumettre devient le bouton principal sur la dernière étape ou en vue tout dépliée. */}
+            <div className="hidden sm:flex sm:gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -854,7 +961,12 @@ export function FormulaireRapport({
                 )}
                 {t("enregistrer")}
               </Button>
-              <Button type="submit" size="lg" disabled={soumission.isPending || bloqueGlobalEtudes}>
+              <Button
+                type="submit"
+                variant={estDerniereEtape ? "default" : "outline"}
+                size="lg"
+                disabled={soumission.isPending || bloqueGlobalEtudes}
+              >
                 <Send aria-hidden="true" />
                 {t("soumettre")}
               </Button>
@@ -862,6 +974,32 @@ export function FormulaireRapport({
           </div>
         </div>
       </form>
+
+      <DialogueConfirmation
+        ouvert={posteEnAttente !== null}
+        onFermer={() => setPosteEnAttente(null)}
+        titre={t("contexte.changerPosteTitre")}
+        description={
+          posteEnAttente
+            ? t("contexte.changerPosteDescription", {
+                poste: libellePosteJournal(
+                  posteEnAttente,
+                  null,
+                  (famille) => t(`postes.${famille}`),
+                  preparation.postesTravail,
+                ),
+              })
+            : undefined
+        }
+        libelleAnnuler={t("contexte.changerPosteAnnuler")}
+        libelleConfirmer={t("contexte.changerPosteConfirmer")}
+        variante="destructive"
+        onConfirmer={() => {
+          const cible = posteEnAttente;
+          setPosteEnAttente(null);
+          if (cible) onChangerPoste(cible);
+        }}
+      />
 
       <ModaleSoumission
         resume={resume}
@@ -951,7 +1089,7 @@ function EtatEnregistrement({
   const t = useTranslations("journal.saisie.etat");
   if (!enLigne) {
     return (
-      <p className="m-0 flex items-center gap-2 text-sm font-medium text-avertissement">
+      <p className="m-0 flex items-center gap-2 text-xs font-medium text-avertissement sm:text-sm">
         <CloudOff className="size-4 shrink-0" aria-hidden="true" />
         {t("horsLigne")}
       </p>
@@ -979,7 +1117,7 @@ function EtatEnregistrement({
         : t("jamais")
       : contenu.texte;
   return (
-    <p role="status" aria-live="polite" className="m-0 flex items-center gap-2 text-sm text-neutral-600">
+    <p role="status" aria-live="polite" className="m-0 flex items-center gap-2 text-xs text-neutral-600 sm:text-sm">
       {contenu.icone}
       {texte}
     </p>

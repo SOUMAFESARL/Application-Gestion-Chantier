@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { estPosteNuit, LONGUEUR_MIN_NOTE } from "@/features/chantier";
+import {
+  estPosteNuit,
+  famillePosteJournal,
+  LONGUEUR_MIN_NOTE,
+  postesJournalConfigures,
+} from "@/features/chantier";
 import type {
   ActivitePreparee,
   EquipeDuJour,
@@ -20,6 +25,10 @@ import type {
 } from "@/features/chantier";
 import {
   CONDITIONS_TRAVAIL,
+  HEURE_DEBUT_DEFAUT,
+  HEURE_DEBUT_NUIT,
+  HEURE_FIN_DEFAUT,
+  HEURE_FIN_NUIT,
   METEOS,
   METEOS_NUIT,
   MOTIFS_ARRET,
@@ -40,30 +49,64 @@ import {
 
 const SAISIE_LIBRE = "__libre__";
 
-/** Les horaires, la journée d'arrêt éventuelle et la météo pré-remplie du jour. */
+/** La journée d'arrêt éventuelle, les horaires effectifs et la météo du poste. */
 export function SectionContexte({
   meteoSuggeree,
   postesTravail,
+  horairesDefaut,
 }: {
   meteoSuggeree: MeteoSuggeree | null;
   postesTravail?: PosteTravailJournal[];
+  horairesDefaut?: { heureDebut: string; heureFin: string } | null;
 }) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
-  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
   const arret = useWatch({ control, name: "arret" });
   const motifArret = useWatch({ control, name: "motifArret" });
+  const poste = useWatch({ control, name: "poste" });
+  const heureDebut = useWatch({ control, name: "heureDebut" });
+  const heureFin = useWatch({ control, name: "heureFin" });
+
+  const multiPostes = postesJournalConfigures(postesTravail, poste).length > 1;
+  const famille = famillePosteJournal(poste, postesTravail);
+  const nuit = estPosteNuit(poste, postesTravail);
+  const finLendemain = Boolean(nuit || (heureDebut && heureFin && heureFin < heureDebut));
+
+  const basculerArret = (actif: boolean) => {
+    const options = { shouldDirty: true } as const;
+    setValue("arret", actif, options);
+    if (actif) {
+      setValue("heureDebut", "", options);
+      setValue("heureFin", "", options);
+      clearErrors(["heureDebut", "heureFin"]);
+      return;
+    }
+    const defautDebut =
+      horairesDefaut?.heureDebut || (nuit ? HEURE_DEBUT_NUIT : HEURE_DEBUT_DEFAUT);
+    const defautFin = horairesDefaut?.heureFin || (nuit ? HEURE_FIN_NUIT : HEURE_FIN_DEFAUT);
+    if (!getValues("heureDebut")) setValue("heureDebut", defautDebut, options);
+    if (!getValues("heureFin")) setValue("heureFin", defautFin, options);
+    clearErrors(["motifArret", "precisionArret"]);
+  };
 
   const reappliquerMeteo = () => {
     if (!meteoSuggeree) return;
     const options = { shouldDirty: true } as const;
-    setValue("meteo.matin", meteoSuggeree.matin, options);
-    setValue("meteo.apresMidi", meteoSuggeree.apresMidi, options);
-    setValue(
-      "meteo.nuit",
-      meteoSuggeree.apresMidi === "ENSOLEILLE" ? "DEGAGE" : meteoSuggeree.apresMidi,
-      options,
-    );
+    if (nuit) {
+      setValue(
+        "meteo.nuit",
+        meteoSuggeree.apresMidi === "ENSOLEILLE" ? "DEGAGE" : meteoSuggeree.apresMidi,
+        options,
+      );
+    } else if (famille === "MATIN") {
+      setValue("meteo.matin", meteoSuggeree.matin, options);
+    } else if (famille === "SOIR") {
+      setValue("meteo.apresMidi", meteoSuggeree.apresMidi, options);
+    } else {
+      setValue("meteo.matin", meteoSuggeree.matin, options);
+      setValue("meteo.apresMidi", meteoSuggeree.apresMidi, options);
+    }
     setValue("meteo.conditions", meteoSuggeree.conditions, options);
   };
 
@@ -71,11 +114,6 @@ export function SectionContexte({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className={PAIRE}>
-        <ChampTexte name="heureDebut" libelle={t("contexte.heureDebut")} type="time" requis={!arret} />
-        <ChampTexte name="heureFin" libelle={t("contexte.heureFin")} type="time" requis={!arret} />
-      </div>
-
       <Item
         asChild
         variant="outline"
@@ -103,12 +141,13 @@ export function SectionContexte({
               id="journee-arret"
               className="size-5 rounded-full border-neutral-300 bg-card data-[state=checked]:border-avertissement data-[state=checked]:bg-avertissement data-[state=checked]:text-white"
               checked={arret}
-              onCheckedChange={(valeur) => setValue("arret", valeur === true, { shouldDirty: true })}
+              onCheckedChange={(valeur) => basculerArret(valeur === true)}
             />
           </ItemActions>
         </label>
       </Item>
-      {arret && (
+
+      {arret ? (
         <div className="flex flex-col gap-3">
           <ChampPuces
             name="motifArret"
@@ -122,6 +161,22 @@ export function SectionContexte({
             libelle={t("contexte.precisionArret")}
             placeholder={t("contexte.precisionArretExemple")}
             requis={motifArret === "AUTRE"}
+          />
+        </div>
+      ) : (
+        <div className={PAIRE}>
+          <ChampTexte
+            name="heureDebut"
+            libelle={multiPostes || nuit ? t("contexte.heureDebutPoste") : t("contexte.heureDebut")}
+            type="time"
+            requis
+          />
+          <ChampTexte
+            name="heureFin"
+            libelle={multiPostes || nuit ? t("contexte.heureFinPoste") : t("contexte.heureFin")}
+            type="time"
+            requis
+            aide={finLendemain ? t("contexte.finLendemain") : undefined}
           />
         </div>
       )}
@@ -141,6 +196,9 @@ export function SectionContexte({
             </Button>
           )}
         </div>
+        {!meteoSuggeree && (
+          <p className="m-0 text-xs text-neutral-500">{t("contexte.meteoManuelle")}</p>
+        )}
         <ChampsMeteoPoste optionsCiel={optionsCiel} postesTravail={postesTravail} />
         <ChampPuces
           name="meteo.conditions"
@@ -174,6 +232,7 @@ function ChampsMeteoPoste({
   const tEnum = useTranslations("journal.enumerations");
   const { control } = useFormContext<ValeursRapport>();
   const poste = useWatch({ control, name: "poste" });
+  const famille = famillePosteJournal(poste, postesTravail);
 
   if (estPosteNuit(poste, postesTravail)) {
     const optionsNuit = METEOS_NUIT.map((valeur) => ({
@@ -182,6 +241,21 @@ function ChampsMeteoPoste({
     }));
     return (
       <ChampPuces name="meteo.nuit" libelle={t("contexte.nuit")} requis options={optionsNuit} />
+    );
+  }
+  if (famille === "MATIN") {
+    return (
+      <ChampPuces name="meteo.matin" libelle={t("contexte.matin")} requis options={optionsCiel} />
+    );
+  }
+  if (famille === "SOIR") {
+    return (
+      <ChampPuces
+        name="meteo.apresMidi"
+        libelle={t("contexte.apresMidi")}
+        requis
+        options={optionsCiel}
+      />
     );
   }
   return (

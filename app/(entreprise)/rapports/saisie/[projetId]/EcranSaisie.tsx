@@ -341,21 +341,25 @@ function HautSaisie({
     preparation.postesTravail,
   );
   return (
-    <div className="flex flex-col gap-3">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Button asChild variant="ghost" size="sm" className="-ml-2 shrink-0">
         <Link href={retour}>
           <ArrowLeft aria-hidden="true" />
           {t("retourRapports")}
         </Link>
       </Button>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
         <Badge variante={statut === "REJETE" ? "erreur" : statut === "BROUILLON" ? "avertissement" : "neutre"}>
           {t(`statuts.${statut}`)}
         </Badge>
         {poste !== "JOURNEE" && (
           <Badge variante="information">{posteAffiche}</Badge>
         )}
-        {lots.length > 0 && <Badge variante="information">{t("lotsCouverts", { n: lots.length })}</Badge>}
+        {lots.length > 0 && (
+          <Badge variante="information" className="hidden sm:inline-flex">
+            {t("lotsCouverts", { n: lots.length })}
+          </Badge>
+        )}
         {modeHorsLigne && (
           <span
             className={cn(
@@ -382,11 +386,13 @@ function TitreSaisie({
 }) {
   const format = useFormatter();
   return (
-    <div className="flex flex-col gap-1">
-      <h1 className="m-0 text-h3 font-semibold text-neutral-900">{preparation.projet.nom}</h1>
-      <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-neutral-600">
+    <div className="flex flex-col gap-0.5 sm:gap-1">
+      <h1 className="m-0 text-lg leading-tight font-semibold text-balance text-neutral-900 sm:text-h3">
+        {preparation.projet.nom}
+      </h1>
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600 sm:text-sm">
         <span className="inline-flex items-center gap-1">
-          <CalendarDays className="size-3.5" aria-hidden="true" />
+          <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
           {format.dateTime(new Date(`${date}T00:00:00Z`), {
             weekday: "long",
             day: "numeric",
@@ -397,7 +403,7 @@ function TitreSaisie({
         </span>
         {ville && (
           <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" aria-hidden="true" />
+            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             {ville}
           </span>
         )}

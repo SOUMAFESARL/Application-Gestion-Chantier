@@ -6806,6 +6806,9 @@
       "contexte": {
         "heureDebut": "Début de journée",
         "heureFin": "Fin de journée",
+        "heureDebutPoste": "Début du poste",
+        "heureFinPoste": "Fin du poste",
+        "finLendemain": "Le lendemain",
         "arret": "Journée d'arrêt",
         "arretAide": "Intempéries, incident sécurité, rupture critique… Seuls les travaux et le pointage sont écartés ; les preuves, blocages et réceptions restent saisissables.",
         "motifArret": "Motif de l'arrêt",
@@ -6813,6 +6816,7 @@
         "precisionArretExemple": "Ex. : pluie continue de 7 h à 13 h",
         "meteo": "Météo",
         "meteoAuto": "Pré-remplie automatiquement",
+        "meteoManuelle": "Aucune météo automatique disponible : choisissez le ciel et les conditions.",
         "reappliquerMeteo": "Réappliquer la météo du jour",
         "matin": "Matin",
         "apresMidi": "Après-midi",
@@ -6821,7 +6825,14 @@
         "posteVerrouille": "Poste fixé sur ce rapport",
         "posteAide": "Les postes proposés proviennent du calendrier de ce chantier.",
         "plagePoste": "{debut} – {fin}",
-        "nuit": "Nuit"
+        "nuit": "Nuit",
+        "changerPosteTitre": "Changer de poste sans enregistrer ?",
+        "changerPosteDescription": "Les modifications non enregistrées sur ce poste seront perdues en basculant vers le poste {poste}.",
+        "changerPosteAnnuler": "Rester sur ce poste",
+        "changerPosteConfirmer": "Changer de poste",
+        "resumeArret": "Journée d'arrêt",
+        "resumeArretMotif": "Arrêt · {motif}",
+        "resumeSeparateur": " · "
       },
       "motifsArret": {
         "INTEMPERIES": "Intempéries",
@@ -7260,6 +7271,7 @@
         "aria": "Étapes de la saisie",
         "precedente": "Étape précédente",
         "suivante": "Étape suivante",
+        "suivanteCourte": "Suivante",
         "toutDeplier": "Tout déplier",
         "modeEtapes": "Étape par étape"
       }
@@ -7498,7 +7510,8 @@
   },
   "selecteurHeure": {
     "heures": "Heures",
-    "minutes": "Minutes"
+    "minutes": "Minutes",
+    "valider": "Valider"
   },
   "tiersAjoutRapide": {
     "selectionner": "Sélectionner…",

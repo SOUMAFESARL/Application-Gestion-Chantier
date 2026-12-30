@@ -172,7 +172,11 @@ export function ChoixPuces<T extends string>({
   const grille =
     colonnes === "auto"
       ? "flex flex-wrap"
-      : { 2: "grid grid-cols-2", 3: "grid grid-cols-3", 4: "grid grid-cols-2 sm:grid-cols-4" }[colonnes];
+      : {
+          2: "grid grid-cols-2",
+          3: "grid grid-cols-2 sm:grid-cols-3",
+          4: "grid grid-cols-2 sm:grid-cols-4",
+        }[colonnes];
   return (
     <div role="radiogroup" aria-label={libelle} aria-invalid={invalide} className={cn(grille, "gap-2")}>
       {options.map((option) => {
@@ -186,7 +190,7 @@ export function ChoixPuces<T extends string>({
             disabled={desactive}
             onClick={() => onChange(option.valeur)}
             className={cn(
-              "flex min-h-[var(--input-height-md)] cursor-pointer flex-col items-start justify-center rounded-md border px-3 py-1 text-left text-sm font-medium transition-colors",
+              "flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-md border px-3 py-2 text-left text-sm leading-snug font-medium transition-colors",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
               choisi
                 ? TON_CHOISI[option.ton ?? "neutre"]

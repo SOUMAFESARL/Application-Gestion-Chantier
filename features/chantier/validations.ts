@@ -109,8 +109,8 @@ export const NATURES_BLOCAGE: readonly NatureBlocage[] = [
   "SECURITE",
 ];
 
-const HEURE_DEBUT_DEFAUT = "07:30";
-const HEURE_FIN_DEFAUT = "17:00";
+export const HEURE_DEBUT_DEFAUT = "07:30";
+export const HEURE_FIN_DEFAUT = "17:00";
 export const HEURE_DEBUT_NUIT = "20:00";
 export const HEURE_FIN_NUIT = "05:00";
 export const HEURES_PAR_DEFAUT = "8";
@@ -706,6 +706,7 @@ export function schemaRapport(
 export function valeursDepuis(preparation: PreparationSaisie, date: string): ValeursRapport {
   const existant = preparation.rapport?.saisie;
   const poste = normaliserCodePoste(existant?.poste ?? preparation.poste);
+  const famille = famillePosteJournal(poste, preparation.postesTravail);
   const nuit = estPosteNuit(poste, preparation.postesTravail);
   const lotsAvancement = lotsSuivisAvancement(preparation);
   const lotsAttendusIds = new Set(
@@ -716,28 +717,40 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
     existant?.activites.map((ligne) => [ligne.activiteId, ligne]) ?? [],
   );
   const { reprises, meteoSuggeree } = preparation;
+  const estArret = existant?.arret != null;
+  const meteoNuitSuggeree =
+    meteoSuggeree?.apresMidi === "ENSOLEILLE" ? "DEGAGE" : (meteoSuggeree?.apresMidi ?? "");
 
   return {
     date: existant?.date ?? date,
     poste,
-    heureDebut: existant
-      ? existant.heureDebut
-      : preparation.horairesDefaut?.heureDebut ||
-        (nuit ? HEURE_DEBUT_NUIT : HEURE_DEBUT_DEFAUT),
-    heureFin: existant
-      ? existant.heureFin
-      : preparation.horairesDefaut?.heureFin || (nuit ? HEURE_FIN_NUIT : HEURE_FIN_DEFAUT),
-    arret: existant?.arret != null,
+    heureDebut: estArret
+      ? ""
+      : existant
+        ? existant.heureDebut
+        : preparation.horairesDefaut?.heureDebut ||
+          (nuit ? HEURE_DEBUT_NUIT : HEURE_DEBUT_DEFAUT),
+    heureFin: estArret
+      ? ""
+      : existant
+        ? existant.heureFin
+        : preparation.horairesDefaut?.heureFin || (nuit ? HEURE_FIN_NUIT : HEURE_FIN_DEFAUT),
+    arret: estArret,
     motifArret: existant?.arret?.motif ?? "",
     precisionArret: existant?.arret?.precision ?? "",
     meteo: {
-      matin: existant?.meteo.matin || meteoSuggeree?.matin || "ENSOLEILLE",
-      apresMidi: existant?.meteo.apresMidi || meteoSuggeree?.apresMidi || "ENSOLEILLE",
-      nuit:
-        existant?.meteo.nuit ||
-        (meteoSuggeree?.apresMidi === "ENSOLEILLE" ? "DEGAGE" : meteoSuggeree?.apresMidi) ||
-        "NUAGEUX",
-      conditions: existant?.meteo.conditions || meteoSuggeree?.conditions || "FAVORABLES",
+      matin: existant
+        ? existant.meteo.matin
+        : nuit || famille === "SOIR"
+          ? ""
+          : (meteoSuggeree?.matin ?? ""),
+      apresMidi: existant
+        ? existant.meteo.apresMidi
+        : nuit || famille === "MATIN"
+          ? ""
+          : (meteoSuggeree?.apresMidi ?? ""),
+      nuit: existant ? existant.meteo.nuit : nuit ? meteoNuitSuggeree : "",
+      conditions: existant ? existant.meteo.conditions : (meteoSuggeree?.conditions ?? ""),
     },
     equipes: valeursEquipes(preparation),
     journaliers: {
@@ -876,6 +889,8 @@ export function versSaisie(
   if (!valeurs.arret) return saisie;
   return {
     ...saisie,
+    heureDebut: "",
+    heureFin: "",
     equipes: [],
     journaliers: { actifs: false, nombre: null, heures: null, corpsEtat: "", observation: "" },
     motifConflitEquipes: "",

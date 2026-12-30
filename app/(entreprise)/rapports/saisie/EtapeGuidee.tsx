@@ -64,7 +64,7 @@ export function EtapeGuidee({
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-t-cadre border-0 bg-transparent px-4 py-3 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5"
+          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-t-cadre border-0 bg-transparent px-4 py-2.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-14 sm:px-5 sm:py-3"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span
@@ -88,14 +88,12 @@ export function EtapeGuidee({
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-semibold text-neutral-900">{titre}</span>
-                {resume && !ouverte && (
-                  <span className="truncate text-xs font-normal text-neutral-500">{resume}</span>
-                )}
-              </div>
+              <span className="block truncate text-base font-semibold text-neutral-900">{titre}</span>
+              {resume && !ouverte && (
+                <p className="m-0 truncate text-xs font-normal text-neutral-500">{resume}</p>
+              )}
               {description && ouverte && (
-                <p className="m-0 text-xs text-neutral-500">{description}</p>
+                <p className="m-0 hidden text-xs text-neutral-500 sm:block">{description}</p>
               )}
             </div>
           </div>
@@ -114,7 +112,7 @@ export function EtapeGuidee({
           {children}
 
           {(aPrecedente || aSuivante) && (
-            <div className="flex items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+            <div className="hidden items-center justify-between gap-3 border-t border-neutral-100 pt-3 sm:flex">
               {aPrecedente ? (
                 <Button
                   type="button"
