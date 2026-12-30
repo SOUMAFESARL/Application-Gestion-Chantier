@@ -1314,6 +1314,82 @@ export function estElementDatePourJour(
   return debut <= jour;
 }
 
+/**
+ * Retourne, pour chaque tâche feuille, le contexte parent minimal à afficher :
+ * - `null` si son libellé court est unique dans le chantier (aucun parent affiché) ;
+ * - le plus court suffixe d'ancêtres qui la distingue des autres tâches portant exactement
+ *   le même libellé (en pratique le seul parent immédiat, ou deux niveaux en cas d'homonymie
+ *   également sur le parent immédiat).
+ */
+export function parentsDisambiguateurs(
+  activites: readonly Pick<ActivitePreparee, "activiteId" | "libelle" | "cheminLibelle">[],
+): Map<string, string | null> {
+  const resultat = new Map<string, string | null>();
+  const groupes = new Map<
+    string,
+    Pick<ActivitePreparee, "activiteId" | "libelle" | "cheminLibelle">[]
+  >();
+
+  for (const activite of activites) {
+    const cle = activite.libelle.trim().toLocaleLowerCase("fr");
+    const liste = groupes.get(cle) ?? [];
+    liste.push(activite);
+    groupes.set(cle, liste);
+  }
+
+  for (const homonymes of groupes.values()) {
+    if (homonymes.length <= 1) {
+      for (const item of homonymes) resultat.set(item.activiteId, null);
+      continue;
+    }
+
+    const ancetresParId = new Map<string, string[]>();
+    let profondeurMax = 0;
+    for (const item of homonymes) {
+      const segments = (item.cheminLibelle || "")
+        .split(" / ")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (
+        segments.length > 0 &&
+        segments[segments.length - 1].toLocaleLowerCase("fr") ===
+          item.libelle.trim().toLocaleLowerCase("fr")
+      ) {
+        segments.pop();
+      }
+      ancetresParId.set(item.activiteId, segments);
+      if (segments.length > profondeurMax) profondeurMax = segments.length;
+    }
+
+    if (profondeurMax === 0) {
+      for (const item of homonymes) resultat.set(item.activiteId, null);
+      continue;
+    }
+
+    let profondeurRetenue = profondeurMax;
+    for (let prof = 1; prof <= profondeurMax; prof += 1) {
+      const etiquettes = new Set(
+        homonymes.map((item) => {
+          const anc = ancetresParId.get(item.activiteId) ?? [];
+          return anc.slice(-prof).join(" / ").toLocaleLowerCase("fr");
+        }),
+      );
+      if (etiquettes.size === homonymes.length) {
+        profondeurRetenue = prof;
+        break;
+      }
+    }
+
+    for (const item of homonymes) {
+      const anc = ancetresParId.get(item.activiteId) ?? [];
+      const suffixe = anc.slice(-profondeurRetenue).join(" / ");
+      resultat.set(item.activiteId, suffixe || null);
+    }
+  }
+
+  return resultat;
+}
+
 /** Les groupes (lots) portant au moins une feuille ouverte dans l'arbre du projet. */
 export function lotsSuivisAvancement(
   preparation: Pick<PreparationSaisie, "lots" | "activites">,

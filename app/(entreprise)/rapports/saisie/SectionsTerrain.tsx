@@ -1,38 +1,66 @@
 "use client";
 
-import { Check, ChevronRight, Layers, Plus, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Layers,
+  Plus,
+  Search,
+  TriangleAlert,
+  Users,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
-import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Button } from "@/components/ui/button";
+import { afficherRechercheListe } from "@/components/ui/champ-variantes";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  avancementLotSaisi,
   avancementSaisi,
-  avancementTheoriqueLot,
   cumulSaisi,
   depassePrevu,
-  lotsSuivisAvancement,
+  feuilleAvanceeSaisie,
+  parentsDisambiguateurs,
 } from "@/features/chantier";
-import type { ActivitePreparee, EquipeDuJour, LotJournal, MesureFeuilleSaisie } from "@/features/chantier";
+import type { ActivitePreparee, EquipeDuJour, MesureFeuilleSaisie } from "@/features/chantier";
 import { estRenseigne, versNombre, type ValeursRapport } from "@/features/chantier/validations";
 import { formaterQuantite } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
+  CHAMP,
   ChampTexte,
+  RANGEE,
   Requis,
   Signal,
   SousRubrique,
   useErreurSection,
 } from "./elementsSaisie";
+
+const RACCOURCIS_POURCENT = [5, 10, 25] as const;
+
+function normaliserRecherche(valeur: string): string {
+  return valeur
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
 function useUnite() {
   const tUnites = useTranslations("projets.lotsActivites.unites");
@@ -41,545 +69,619 @@ function useUnite() {
     activite?.unite ? tUnites(activite.unite) : t("avancement.unitePourcent");
 }
 
+function mesureDeLigne(
+  ligne: ValeursRapport["activites"][number] | undefined,
+): MesureFeuilleSaisie {
+  return {
+    quantiteJour: versNombre(ligne?.quantiteJour ?? ""),
+    pourcentageJour: versNombre(ligne?.pourcentageJour ?? ""),
+    jalonAtteint: Boolean(ligne?.jalonAtteint),
+  };
+}
+
+function ligneRenseignee(ligne: ValeursRapport["activites"][number] | undefined): boolean {
+  if (!ligne) return false;
+  return (
+    estRenseigne(ligne.quantiteJour) ||
+    estRenseigne(ligne.pourcentageJour) ||
+    Boolean(ligne.jalonAtteint) ||
+    estRenseigne(ligne.localisation) ||
+    estRenseigne(ligne.observation)
+  );
+}
+
 /**
- * L'avancement des feuilles de l'arbre regroupées par lot, selon leur mode de mesure
- * (`QUANTITE`, `POURCENTAGE`, `JALON`) et rattachées aux équipes configurées (garde-fou A3).
+ * Saisie directe des tâches feuilles (sans emboîtement par parents).
+ * Chaque tâche affiche uniquement son nom court ; un repère parent minimal n'apparaît
+ * qu'en cas d'homonymie exacte entre deux tâches du chantier.
  */
 export function SectionAvancement({
   activites,
-  lots,
   equipes,
 }: {
   activites: ActivitePreparee[];
-  lots: LotJournal[];
   equipes: EquipeDuJour[];
 }) {
   const t = useTranslations("journal.saisie");
-  const { control } = useFormContext<ValeursRapport>();
-  const points = useFieldArray({ control, name: "lotsTravailles", keyName: "cle" });
-  const erreurLots = useErreurSection("lotsTravailles");
+  const { control, getValues, setValue, clearErrors } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: "activites" });
+  const rawValeurs = useWatch({ control, name: "activites" });
+  const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
   const erreurActivites = useErreurSection("activites");
-  const choisissables = [...lotsSuivisAvancement({ lots, activites })].sort((a, b) => {
-    const aPoste = activites.some(
-      (act) => act.lotId === a.id && act.correspondAuPoste !== false,
-    );
-    const bPoste = activites.some(
-      (act) => act.lotId === b.id && act.correspondAuPoste !== false,
-    );
-    if (aPoste === bPoste) return 0;
-    return aPoste ? -1 : 1;
-  });
-  const choisis = new Set(points.fields.map((point) => point.lotId));
 
-  const basculer = (lot: LotJournal) => {
-    const rang = points.fields.findIndex((point) => point.lotId === lot.id);
-    if (rang >= 0) {
-      points.remove(rang);
-      return;
+  const disambiguateurs = useMemo(() => parentsDisambiguateurs(activites), [activites]);
+
+  const indexees = useMemo(
+    () => activites.map((activite, rang) => ({ activite, rang })),
+    [activites],
+  );
+  const duPoste = useMemo(
+    () => indexees.filter(({ activite }) => activite.correspondAuPoste !== false),
+    [indexees],
+  );
+  const autresPostes = useMemo(
+    () => indexees.filter(({ activite }) => activite.correspondAuPoste === false),
+    [indexees],
+  );
+  const ordonnees = useMemo(() => [...duPoste, ...autresPostes], [duPoste, autresPostes]);
+
+  const [affichees, setAffichees] = useState<Set<string>>(() => {
+    const lignes = getValues("activites");
+    const initiales = new Set<string>();
+    for (const { activite, rang } of indexees) {
+      if (ligneRenseignee(lignes[rang])) {
+        initiales.add(activite.activiteId);
+        continue;
+      }
+      if (activite.correspondAuPoste === false) continue;
+      if (activite.attendueCeJour || duPoste.length === 1) {
+        initiales.add(activite.activiteId);
+      }
     }
-    const ordre = (lotId: string) => choisissables.findIndex((candidat) => candidat.id === lotId);
-    const avant = points.fields.filter((point) => ordre(point.lotId) < ordre(lot.id)).length;
-    points.insert(avant, { lotId: lot.id, observation: "" }, { shouldFocus: false });
+    return initiales;
+  });
+
+  const [ouvertes, setOuvertes] = useState<Set<string>>(() => {
+    const lignes = getValues("activites");
+    const candidates = indexees.filter(({ activite, rang }) => {
+      if (ligneRenseignee(lignes[rang])) return true;
+      if (activite.correspondAuPoste === false) return false;
+      return activite.attendueCeJour || duPoste.length === 1;
+    });
+    if (candidates.length <= 3) {
+      return new Set(candidates.map(({ activite }) => activite.activiteId));
+    }
+    return new Set(
+      candidates
+        .filter(({ rang }) => ligneRenseignee(lignes[rang]))
+        .map(({ activite }) => activite.activiteId),
+    );
+  });
+
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
+  const [filtreTexte, setFiltreTexte] = useState("");
+
+  const visibles = ordonnees.filter(
+    ({ activite, rang }) =>
+      affichees.has(activite.activiteId) || Boolean(errors.activites?.[rang]),
+  );
+  const idsVisibles = new Set(visibles.map(({ activite }) => activite.activiteId));
+  const autresPostesCaches = autresPostes.filter(
+    ({ activite }) => !idsVisibles.has(activite.activiteId),
+  );
+
+  const afficherFiltre = afficherRechercheListe(visibles.length);
+  const visiblesFiltrees = useMemo(() => {
+    const requete = normaliserRecherche(filtreTexte);
+    if (!requete) return visibles;
+    return visibles.filter(({ activite }) => {
+      const parent = disambiguateurs.get(activite.activiteId) ?? "";
+      return (
+        normaliserRecherche(activite.libelle).includes(requete) ||
+        normaliserRecherche(activite.code).includes(requete) ||
+        normaliserRecherche(parent).includes(requete)
+      );
+    });
+  }, [visibles, filtreTexte, disambiguateurs]);
+
+  const nbAvancees = indexees.filter(({ activite, rang }) =>
+    feuilleAvanceeSaisie(activite, mesureDeLigne(valeurs[rang])),
+  ).length;
+
+  const basculerOuverte = (activiteId: string, etat: boolean) => {
+    setOuvertes((actuelles) => {
+      const suivantes = new Set(actuelles);
+      if (etat) suivantes.add(activiteId);
+      else suivantes.delete(activiteId);
+      return suivantes;
+    });
   };
 
-  const [recherche, setRecherche] = useState(false);
-  const [ouverts, setOuverts] = useState<Set<string>>(() =>
-    points.fields.length <= 3 ? new Set(points.fields.map((point) => point.lotId)) : new Set(),
-  );
-  const basculerOuvert = (lotId: string, ouvert: boolean) =>
-    setOuverts((actuels) => {
-      const suivants = new Set(actuels);
-      if (ouvert) suivants.add(lotId);
-      else suivants.delete(lotId);
-      return suivants;
+  const retirerTache = (activiteId: string, rang: number) => {
+    const options = { shouldDirty: true } as const;
+    setValue(`activites.${rang}.quantiteJour`, "", options);
+    setValue(`activites.${rang}.pourcentageJour`, "", options);
+    setValue(`activites.${rang}.jalonAtteint`, false, options);
+    setValue(`activites.${rang}.localisation`, "", options);
+    setValue(`activites.${rang}.observation`, "", options);
+    setValue(`activites.${rang}.equipeIds`, [], options);
+    setValue(`activites.${rang}.journaliersAffectes`, false, options);
+    clearErrors(`activites.${rang}`);
+    setAffichees((actuelles) => {
+      const suivantes = new Set(actuelles);
+      suivantes.delete(activiteId);
+      return suivantes;
     });
+    setOuvertes((actuelles) => {
+      const suivantes = new Set(actuelles);
+      suivantes.delete(activiteId);
+      return suivantes;
+    });
+  };
 
-  const choisir = (lot: LotJournal) => {
-    if (!choisis.has(lot.id)) basculerOuvert(lot.id, true);
-    basculer(lot);
+  const basculerDepuisSelecteur = (activiteId: string) => {
+    const cible = indexees.find(({ activite }) => activite.activiteId === activiteId);
+    if (!cible) return;
+    if (idsVisibles.has(activiteId)) {
+      retirerTache(activiteId, cible.rang);
+      return;
+    }
+    setAffichees((actuelles) => {
+      const suivantes = new Set(actuelles);
+      suivantes.add(activiteId);
+      return suivantes;
+    });
+    basculerOuverte(activiteId, true);
   };
 
   return (
-    <SousRubrique erreur={erreurLots ?? erreurActivites}>
-      {activites.length === 0 && <Signal ton="avertissement">{t("avancement.aucuneActivite")}</Signal>}
-      {choisissables.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-col">
-            <span className="text-sm font-medium text-neutral-900">{t("avancement.lotsTravailles")}</span>
-            <span className="text-xs text-neutral-500 tabular-nums">
-              {t("avancement.lotsChoisis", { n: choisis.size, total: choisissables.length })}
+    <SousRubrique erreur={erreurActivites}>
+      {activites.length === 0 ? (
+        <Signal ton="avertissement">{t("avancement.aucuneActivite")}</Signal>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-neutral-600 tabular-nums">
+              {t("avancement.tachesCompteur", {
+                avancees: nbAvancees,
+                affichees: visibles.length,
+                total: activites.length,
+              })}
             </span>
+            <SelecteurAjoutTache
+              ouvert={ajoutOuvert}
+              onOuvrir={setAjoutOuvert}
+              libelle={t("avancement.ajouterActivite")}
+              recherche={t("avancement.rechercherActivite")}
+              aucunResultat={t("avancement.aucuneActiviteTrouvee")}
+              options={ordonnees.map(({ activite }) => {
+                const parent = disambiguateurs.get(activite.activiteId) ?? null;
+                const avDetail = t("avancement.activiteAvancement", {
+                  avancement: avancementSaisi(activite, null),
+                  theorique: activite.avancementTheorique,
+                });
+                const detail =
+                  activite.correspondAuPoste === false && activite.postesAutorisesLibelles?.length
+                    ? t("avancement.detailAutrePoste", {
+                        postes: activite.postesAutorisesLibelles.join(", "),
+                        detail: avDetail,
+                      })
+                    : avDetail;
+                return {
+                  id: activite.activiteId,
+                  code: activite.code,
+                  titre: activite.libelle,
+                  parent,
+                  detail,
+                  choisi: idsVisibles.has(activite.activiteId),
+                };
+              })}
+              onBasculer={basculerDepuisSelecteur}
+            />
           </div>
-          <SelecteurAjout
-            ouvert={recherche}
-            onOuvrir={setRecherche}
-            libelle={t("avancement.ajouterLot")}
-            recherche={t("avancement.rechercherLot")}
-            aucunResultat={t("avancement.aucunLotTrouve")}
-            options={choisissables.map((lot) => ({
-              id: lot.id,
-              titre: t("lotValeur", { code: lot.code, nom: lot.nom }),
-              detail: t("avancement.nbActivites", {
-                nombre: activites.filter((activite) => activite.lotId === lot.id).length,
-              }),
-              choisi: choisis.has(lot.id),
-            }))}
-            onBasculer={(id) => {
-              const lot = choisissables.find((candidat) => candidat.id === id);
-              if (lot) choisir(lot);
-            }}
-          />
-        </div>
-      )}
-      {choisissables.length > 0 && points.fields.length === 0 && (
-        <button
-          type="button"
-          onClick={() => setRecherche(true)}
-          className="flex cursor-pointer flex-col items-center gap-1 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50 px-4 py-6 text-center transition-colors hover:bg-neutral-100"
-        >
-          <Layers className="size-5 text-neutral-400" aria-hidden="true" />
-          <span className="text-sm font-medium text-neutral-700">{t("avancement.aucunLotChoisi")}</span>
-          <span className="text-xs text-neutral-500">{t("avancement.aucunLotChoisiAide")}</span>
-        </button>
-      )}
-      {points.fields.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {points.fields.map((point, rangPoint) => {
-            const lot = lots.find((candidat) => candidat.id === point.lotId);
-            if (!lot) return null;
-            return (
-              <PointDuLot
-                key={point.cle}
-                lot={lot}
-                rangPoint={rangPoint}
-                activites={activites}
-                equipes={equipes}
-                ouvert={ouverts.has(lot.id)}
-                onOuvrir={(ouvert) => basculerOuvert(lot.id, ouvert)}
-                onRetirer={() => points.remove(rangPoint)}
+
+          {afficherFiltre && (
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400"
+                aria-hidden="true"
               />
-            );
-          })}
-        </div>
+              <Input
+                value={filtreTexte}
+                onChange={(e) => setFiltreTexte(e.target.value)}
+                placeholder={t("avancement.filtrerAffichees")}
+                aria-label={t("avancement.filtrerAffichees")}
+                className={cn(CHAMP, "pl-9")}
+              />
+            </div>
+          )}
+
+          {visibles.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setAjoutOuvert(true)}
+              className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50 px-4 py-6 text-center transition-colors hover:bg-neutral-100"
+            >
+              <Layers className="size-5 text-neutral-400" aria-hidden="true" />
+              <span className="text-sm font-medium text-neutral-700">
+                {t("avancement.aucuneActiviteChoisie")}
+              </span>
+              <span className="text-xs text-neutral-500">
+                {t("avancement.aucuneActiviteChoisieAide")}
+              </span>
+            </button>
+          ) : visiblesFiltrees.length === 0 ? (
+            <p className="m-0 py-3 text-center text-xs text-neutral-500">
+              {t("avancement.aucuneActiviteTrouvee")}
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+              {visiblesFiltrees.map(({ activite, rang }) => (
+                <CarteTache
+                  key={activite.activiteId}
+                  activite={activite}
+                  rang={rang}
+                  parentDisambig={disambiguateurs.get(activite.activiteId) ?? null}
+                  equipes={equipes}
+                  ouverte={ouvertes.has(activite.activiteId)}
+                  onBasculerOuverte={(etat) => basculerOuverte(activite.activiteId, etat)}
+                  onRetirer={() => retirerTache(activite.activiteId, rang)}
+                />
+              ))}
+            </ul>
+          )}
+
+          {autresPostesCaches.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-cadre border border-dashed border-neutral-300 bg-neutral-50/70 px-3 py-2 text-xs text-neutral-600">
+              <span>{t("avancement.autresPostesMasques", { n: autresPostesCaches.length })}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() =>
+                  setAffichees((actuelles) => {
+                    const suivantes = new Set(actuelles);
+                    for (const { activite } of autresPostesCaches) {
+                      suivantes.add(activite.activiteId);
+                    }
+                    return suivantes;
+                  })
+                }
+              >
+                {t("avancement.afficherAutresPostes")}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </SousRubrique>
   );
 }
 
-function PointDuLot({
-  lot,
-  rangPoint,
-  activites,
+function CarteTache({
+  activite,
+  rang,
+  parentDisambig,
   equipes,
-  ouvert,
-  onOuvrir,
+  ouverte,
+  onBasculerOuverte,
   onRetirer,
 }: {
-  lot: LotJournal;
-  rangPoint: number;
-  activites: ActivitePreparee[];
+  activite: ActivitePreparee;
+  rang: number;
+  parentDisambig: string | null;
   equipes: EquipeDuJour[];
-  ouvert: boolean;
-  onOuvrir: (ouvert: boolean) => void;
+  ouverte: boolean;
+  onBasculerOuverte: (etat: boolean) => void;
   onRetirer: () => void;
 }) {
   const t = useTranslations("journal.saisie");
   const unite = useUnite();
-  const { control, getValues, setValue } = useFormContext<ValeursRapport>();
-  const { errors } = useFormState({ control, name: ["activites", "lotsTravailles"] });
-  const valeurs = useWatch({ control, name: "activites" });
-  const duLot = activites.flatMap((activite, rang) => (activite.lotId === lot.id ? [{ activite, rang }] : []));
+  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `activites.${rang}` });
+  const erreurLigne = errors.activites?.[rang];
+  const aErreur = Boolean(erreurLigne);
+  const aErreurDetails = Boolean(erreurLigne?.localisation || erreurLigne?.observation);
 
-  const mesures = new Map<string, MesureFeuilleSaisie>(
-    duLot.map(({ activite, rang }) => [
-      activite.activiteId,
-      {
-        quantiteJour: versNombre(valeurs[rang]?.quantiteJour ?? ""),
-        pourcentageJour: versNombre(valeurs[rang]?.pourcentageJour ?? ""),
-        jalonAtteint: Boolean(valeurs[rang]?.jalonAtteint),
-      },
-    ]),
+  const ligne = useWatch({ control, name: `activites.${rang}` });
+  const mesure = mesureDeLigne(ligne);
+  const avancement = avancementSaisi(activite, mesure);
+  const depasse = depassePrevu(activite, mesure.quantiteJour);
+  const enRetard = avancement < activite.avancementTheorique;
+  const aAvance = feuilleAvanceeSaisie(activite, mesure);
+
+  const aDetails = Boolean(
+    estRenseigne(ligne?.localisation ?? "") || estRenseigne(ligne?.observation ?? ""),
   );
+  const [detailsOuverts, setDetailsOuverts] = useState(aDetails);
+  const afficherDetails = detailsOuverts || aDetails || aErreurDetails;
+  const estOuverte = ouverte || aErreur;
 
-  const avancementLot = avancementLotSaisi(duLot.map(({ activite }) => activite), mesures) ?? 0;
-  const theoriqueLot = avancementTheoriqueLot(duLot.map(({ activite }) => activite)) ?? 0;
-  const lotEnRetard = avancementLot < theoriqueLot;
-  const renseignees = duLot.filter(({ rang }) => {
-    const ligne = valeurs[rang];
-    return (
-      estRenseigne(ligne?.quantiteJour ?? "") ||
-      estRenseigne(ligne?.pourcentageJour ?? "") ||
-      Boolean(ligne?.jalonAtteint)
-    );
-  }).length;
+  const gainPourcent =
+    activite.modeMesure === "POURCENTAGE" &&
+    mesure.pourcentageJour !== null &&
+    mesure.pourcentageJour > activite.pourcentageVeille
+      ? Math.round((mesure.pourcentageJour - activite.pourcentageVeille) * 10) / 10
+      : null;
 
-  const enErreur =
-    Boolean(errors.lotsTravailles?.[rangPoint]) || duLot.some(({ rang }) => Boolean(errors.activites?.[rang]));
-  const deplie = ouvert || enErreur;
-
-  const duPoste = duLot.filter(({ activite }) => activite.correspondAuPoste !== false);
-  const autresPostes = duLot.filter(({ activite }) => activite.correspondAuPoste === false);
-
-  const [affichees, setAffichees] = useState<Set<string>>(() => {
-    const lignes = getValues("activites");
-    return new Set(
-      duLot
-        .filter(({ activite, rang }) => {
-          const ligne = lignes[rang];
-          const dejaRenseignee =
-            ligne !== undefined &&
-            (estRenseigne(ligne.quantiteJour) ||
-              estRenseigne(ligne.pourcentageJour) ||
-              ligne.jalonAtteint ||
-              estRenseigne(ligne.localisation) ||
-              estRenseigne(ligne.observation));
-          if (dejaRenseignee) return true;
-          if (activite.correspondAuPoste === false) return false;
-          return duPoste.length === 1 || activite.attendueCeJour;
-        })
-        .map(({ activite }) => activite.activiteId),
-    );
-  });
-  const [ajout, setAjout] = useState(false);
-  const visibles = duLot.filter(
-    ({ activite, rang }) => affichees.has(activite.activiteId) || Boolean(errors.activites?.[rang]),
-  );
-  const visible = new Set(visibles.map(({ activite }) => activite.activiteId));
-  const autresPostesCaches = autresPostes.filter(
-    ({ activite }) => !visible.has(activite.activiteId),
-  );
-  const duLotOrdonne = [...duPoste, ...autresPostes];
-
-  const basculerActivite = (activiteId: string) => {
-    const cible = duLot.find(({ activite }) => activite.activiteId === activiteId);
-    if (!cible) return;
-    if (visible.has(activiteId)) {
-      const options = { shouldDirty: true } as const;
-      setValue(`activites.${cible.rang}.quantiteJour`, "", options);
-      setValue(`activites.${cible.rang}.pourcentageJour`, "", options);
-      setValue(`activites.${cible.rang}.jalonAtteint`, false, options);
-      setValue(`activites.${cible.rang}.localisation`, "", options);
-      setValue(`activites.${cible.rang}.observation`, "", options);
+  const resumeLigne = (() => {
+    if (activite.modeMesure === "QUANTITE" && (mesure.quantiteJour ?? 0) > 0) {
+      return t("avancement.resumeCarteQuantite", {
+        quantite: formaterQuantite(mesure.quantiteJour ?? 0),
+        unite: unite(activite),
+      });
     }
-    setAffichees((actuelles) => {
-      const suivantes = new Set(actuelles);
-      if (visible.has(activiteId)) suivantes.delete(activiteId);
-      else suivantes.add(activiteId);
-      return suivantes;
-    });
-  };
+    if (activite.modeMesure === "POURCENTAGE" && gainPourcent !== null) {
+      return t("avancement.resumeCartePourcent", { gain: formaterQuantite(gainPourcent) });
+    }
+    if (activite.modeMesure === "JALON" && mesure.jalonAtteint) {
+      return t("avancement.resumeCarteJalon");
+    }
+    if (estRenseigne(ligne?.observation ?? "")) {
+      return t("avancement.resumeCarteObservee");
+    }
+    return null;
+  })();
+
+  const raccourcisPct = RACCOURCIS_POURCENT.filter(
+    (delta) => activite.pourcentageVeille + delta < 100,
+  );
 
   return (
-    <Collapsible
-      open={deplie}
-      onOpenChange={onOuvrir}
-      className={cn(
-        "group/lot rounded-cadre border bg-card",
-        enErreur ? "border-erreur" : deplie ? "border-primary-200" : "border-neutral-200",
-      )}
-    >
-      <div className="flex items-center gap-2 p-3 sm:px-4">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left"
-          >
-            <ChevronRight
-              className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/lot:rotate-90"
-              aria-hidden="true"
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate text-sm font-semibold text-neutral-900">
-                {t("lotValeur", { code: lot.code, nom: lot.nom })}
-              </span>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 tabular-nums">
-                <span className={cn("font-medium", lotEnRetard ? "text-avertissement" : "text-succes")}>
-                  {t("pourcent", { valeur: avancementLot })}
-                </span>
-                <span>{t("avancement.activitesRenseignees", { n: renseignees, total: duLot.length })}</span>
-              </span>
-            </span>
-          </button>
-        </CollapsibleTrigger>
-        {enErreur && <TriangleAlert className="size-4 shrink-0 text-erreur" aria-label={t("sectionEnErreur")} />}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-erreur hover:bg-erreur-fond hover:text-erreur"
-          aria-label={t("avancement.retirerLot", { code: lot.code })}
-          onClick={onRetirer}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
-      </div>
-      <CollapsibleContent className="rounded-b-xl border-t border-neutral-100 bg-neutral-50 p-3 sm:p-4">
-        <p className={cn("m-0 mb-3 text-xs font-medium tabular-nums", lotEnRetard ? "text-avertissement" : "text-succes")}>
-          {t("avancement.avancementLot", { avancement: avancementLot, theorique: theoriqueLot })}
-        </p>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-neutral-500 tabular-nums">
-            {t("avancement.activitesDuJour", { n: visibles.length, total: duLot.length })}
-          </span>
-          <SelecteurAjout
-            ouvert={ajout}
-            onOuvrir={setAjout}
-            libelle={t("avancement.ajouterActivite")}
-            recherche={t("avancement.rechercherActivite")}
-            aucunResultat={t("avancement.aucuneActiviteTrouvee")}
-            options={duLotOrdonne.map(({ activite }) => {
-              const avDetail = t("avancement.activiteAvancement", {
-                avancement: avancementSaisi(activite, null),
-                theorique: activite.avancementTheorique,
-              });
-              const detailPostes =
-                activite.correspondAuPoste === false && activite.postesAutorisesLibelles?.length
-                  ? t("avancement.detailAutrePoste", {
-                      postes: activite.postesAutorisesLibelles.join(", "),
-                      detail: avDetail,
-                    })
-                  : avDetail;
-              return {
-                id: activite.activiteId,
-                titre: t("avancement.activiteValeur", {
-                  code: activite.code,
-                  libelle: activite.cheminLibelle || activite.libelle,
-                }),
-                detail: detailPostes,
-                choisi: visible.has(activite.activiteId),
-              };
-            })}
-            onBasculer={basculerActivite}
-          />
-        </div>
-        {autresPostesCaches.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-neutral-300 bg-card px-3 py-2 text-xs text-neutral-600">
-            <span>{t("avancement.autresPostesMasques", { n: autresPostesCaches.length })}</span>
-            <Button
+    <li>
+      <Collapsible
+        open={estOuverte}
+        onOpenChange={onBasculerOuverte}
+        className={cn(
+          "group/tache rounded-cadre border bg-card transition-colors",
+          aErreur
+            ? "border-erreur"
+            : aAvance
+              ? "border-primary-300"
+              : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() =>
-                setAffichees((actuelles) => {
-                  const suivantes = new Set(actuelles);
-                  for (const { activite } of autresPostesCaches) {
-                    suivantes.add(activite.activiteId);
-                  }
-                  return suivantes;
-                })
-              }
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {t("avancement.afficherAutresPostes")}
-            </Button>
-          </div>
-        )}
-        {visibles.length === 0 && (
-          <button
+              <span className="flex w-full items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/tache:rotate-90"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                  {activite.libelle}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 text-xs font-semibold tabular-nums",
+                    enRetard ? "text-avertissement" : "text-succes",
+                  )}
+                >
+                  {t("pourcent", { valeur: avancement })}
+                </span>
+              </span>
+
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs text-neutral-500">
+                {activite.code && <span className="tabular-nums">{activite.code}</span>}
+                {parentDisambig && <span className="truncate">{parentDisambig}</span>}
+                {resumeLigne && (
+                  <span className="font-medium text-primary-700 tabular-nums">{resumeLigne}</span>
+                )}
+                {activite.correspondAuPoste === false && (
+                  <Badge variante="neutre">
+                    {activite.postesAutorisesLibelles?.length
+                      ? t("avancement.autrePosteLibelle", {
+                          postes: activite.postesAutorisesLibelles.join(", "),
+                        })
+                      : t("avancement.autrePoste")}
+                  </Badge>
+                )}
+              </span>
+            </button>
+          </CollapsibleTrigger>
+
+          {aErreur && (
+            <TriangleAlert className="size-4 shrink-0 text-erreur" aria-label={t("sectionEnErreur")} />
+          )}
+          <Button
             type="button"
-            onClick={() => setAjout(true)}
-            className="mb-3 flex w-full cursor-pointer flex-col items-center gap-1 rounded-cadre border border-dashed border-neutral-300 bg-card px-4 py-5 text-center transition-colors hover:bg-neutral-100"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-neutral-400 hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("avancement.retirerActivite", { code: activite.code || activite.libelle })}
+            onClick={onRetirer}
           >
-            <span className="text-sm font-medium text-neutral-700">{t("avancement.aucuneActiviteChoisie")}</span>
-            <span className="text-xs text-neutral-500">{t("avancement.aucuneActiviteChoisieAide")}</span>
-          </button>
-        )}
-        <ul className="m-0 mb-3 flex list-none flex-col gap-3 p-0 empty:hidden">
-          {visibles.map(({ activite, rang }) => {
-            const mesure = mesures.get(activite.activiteId) ?? {
-              quantiteJour: null,
-              pourcentageJour: null,
-              jalonAtteint: false,
-            };
-            const avancement = avancementSaisi(activite, mesure);
-            const depasse = depassePrevu(activite, mesure.quantiteJour);
-            const enRetard = avancement < activite.avancementTheorique;
+            <X aria-hidden="true" />
+          </Button>
+        </div>
 
-            return (
-              <li key={activite.activiteId} className="rounded-cadre border border-neutral-200 bg-card p-3">
-                <div className="mb-2 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-neutral-500 tabular-nums">{activite.code}</span>
-                      {activite.attendueCeJour && activite.correspondAuPoste !== false && (
-                        <Badge variante="information">{t("avancement.attendueCeJour")}</Badge>
-                      )}
-                      {activite.correspondAuPoste === false && (
-                        <Badge variante="neutre">
-                          {activite.postesAutorisesLibelles?.length
-                            ? t("avancement.autrePosteLibelle", {
-                                postes: activite.postesAutorisesLibelles.join(", "),
-                              })
-                            : t("avancement.autrePoste")}
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="mt-0.5 block text-sm font-semibold text-neutral-900">
-                      {activite.cheminLibelle || activite.libelle}
-                    </span>
-                  </div>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span
-                      className={cn(
-                        "text-sm font-semibold tabular-nums",
-                        enRetard ? "text-avertissement" : "text-succes",
-                      )}
-                    >
-                      {t("pourcent", { valeur: avancement })}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-neutral-400 hover:bg-erreur-fond hover:text-erreur"
-                      aria-label={t("avancement.retirerActivite", { code: activite.code })}
-                      onClick={() => basculerActivite(activite.activiteId)}
-                    >
-                      <X aria-hidden="true" />
-                    </Button>
-                  </span>
-                </div>
-
-                {activite.modeMesure === "QUANTITE" && (
-                  <>
-                    <p className="m-0 mb-3 text-xs text-neutral-500 tabular-nums">
-                      {t("avancement.repere", {
-                        veille: formaterQuantite(activite.cumulVeille),
-                        cumul: formaterQuantite(cumulSaisi(activite, mesure.quantiteJour)),
-                        prevu: formaterQuantite(activite.quantitePrevue),
-                        unite: unite(activite),
-                        theorique: activite.avancementTheorique,
-                      })}
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,12rem)_1fr]">
-                      <ChampTexte
-                        name={`activites.${rang}.quantiteJour`}
-                        libelle={t("avancement.quantiteJour")}
-                        inputMode="decimal"
-                        suffixe={unite(activite)}
-                        placeholder="0"
-                      />
-                      <ChampTexte
-                        name={`activites.${rang}.localisation`}
-                        libelle={t("avancement.localisation")}
-                        placeholder={t("avancement.localisationExemple")}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {activite.modeMesure === "POURCENTAGE" && (
-                  <>
-                    <p className="m-0 mb-3 text-xs text-neutral-500 tabular-nums">
-                      {t("avancement.reperePourcentage", {
-                        veille: formaterQuantite(activite.pourcentageVeille),
-                        cumul: formaterQuantite(avancement),
-                        theorique: activite.avancementTheorique,
-                      })}
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,12rem)_1fr]">
-                      <ChampTexte
-                        name={`activites.${rang}.pourcentageJour`}
-                        libelle={t("avancement.pourcentageJour")}
-                        inputMode="decimal"
-                        suffixe={t("unites.pourcent")}
-                        placeholder={formaterQuantite(activite.pourcentageVeille)}
-                      />
-                      <ChampTexte
-                        name={`activites.${rang}.localisation`}
-                        libelle={t("avancement.localisation")}
-                        placeholder={t("avancement.localisationExemple")}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {activite.modeMesure === "JALON" && (
-                  <>
-                    <p className="m-0 mb-3 text-xs text-neutral-500 tabular-nums">
-                      {t("avancement.repereJalon", { theorique: activite.avancementTheorique })}
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <FormField
-                        control={control}
-                        name={`activites.${rang}.jalonAtteint`}
-                        render={({ field }) => (
-                          <FormItem className="gap-1.5">
-                            <FormLabel>{t("avancement.statutJalon")}</FormLabel>
-                            <FormControl>
-                              <label
-                                className={cn(
-                                  "flex min-h-[var(--input-height-md)] cursor-pointer items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
-                                  field.value
-                                    ? "border-succes bg-succes-fond text-succes"
-                                    : "border-neutral-200 bg-card text-neutral-700 hover:bg-neutral-50",
-                                )}
-                              >
-                                <Checkbox
-                                  checked={Boolean(field.value)}
-                                  onCheckedChange={(coche) => field.onChange(coche === true)}
-                                  className="size-5"
-                                />
-                                <span>{t("avancement.jalonAtteint")}</span>
-                              </label>
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <ChampTexte
-                        name={`activites.${rang}.localisation`}
-                        libelle={t("avancement.localisation")}
-                        placeholder={t("avancement.localisationExemple")}
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div className="mt-3">
-                  <ChampEquipesActivite
-                    rang={rang}
-                    activite={activite}
-                    equipes={equipes}
-                    requis={
-                      activite.modeMesure === "POURCENTAGE"
-                        ? mesure.pourcentageJour !== null && mesure.pourcentageJour > activite.pourcentageVeille
-                        : activite.modeMesure === "JALON"
-                          ? mesure.jalonAtteint
-                          : (mesure.quantiteJour ?? 0) > 0
-                    }
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
+            {activite.modeMesure === "QUANTITE" && (
+              <div className="flex flex-col gap-2">
+                <p className="m-0 text-xs text-neutral-500 tabular-nums">
+                  {t("avancement.repere", {
+                    veille: formaterQuantite(activite.cumulVeille),
+                    cumul: formaterQuantite(cumulSaisi(activite, mesure.quantiteJour)),
+                    prevu: formaterQuantite(activite.quantitePrevue),
+                    unite: unite(activite),
+                    theorique: activite.avancementTheorique,
+                  })}
+                </p>
+                <div className="w-full sm:max-w-xs">
+                  <ChampTexte
+                    name={`activites.${rang}.quantiteJour`}
+                    libelle={t("avancement.quantiteJour")}
+                    inputMode="decimal"
+                    suffixe={unite(activite)}
+                    placeholder="0"
                   />
                 </div>
+              </div>
+            )}
 
-                <div className="mt-3">
-                  <ChampTexte name={`activites.${rang}.observation`} libelle={t("avancement.observation")} />
+            {activite.modeMesure === "POURCENTAGE" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500 tabular-nums">
+                  <span>
+                    {t("avancement.reperePourcentage", {
+                      veille: formaterQuantite(activite.pourcentageVeille),
+                      cumul: formaterQuantite(avancement),
+                      theorique: activite.avancementTheorique,
+                    })}
+                  </span>
+                  {gainPourcent !== null && (
+                    <Badge variante="succes" className="tabular-nums">
+                      {t("avancement.gainJourPourcent", { gain: formaterQuantite(gainPourcent) })}
+                    </Badge>
+                  )}
                 </div>
-
-                {depasse && (
-                  <div className="mt-2">
-                    <Signal ton="avertissement" icone={<TriangleAlert />}>
-                      {t("avancement.depassement")}
-                    </Signal>
+                <div className="w-full sm:max-w-xs">
+                  <ChampTexte
+                    name={`activites.${rang}.pourcentageJour`}
+                    libelle={t("avancement.pourcentageJour")}
+                    inputMode="decimal"
+                    suffixe={t("unites.pourcent")}
+                    placeholder={formaterQuantite(activite.pourcentageVeille)}
+                  />
+                </div>
+                {activite.pourcentageVeille < 100 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {raccourcisPct.map((delta) => {
+                      const cible =
+                        Math.round((activite.pourcentageVeille + delta) * 10) / 10;
+                      const actif = mesure.pourcentageJour === cible;
+                      return (
+                        <button
+                          key={delta}
+                          type="button"
+                          onClick={() =>
+                            setValue(
+                              `activites.${rang}.pourcentageJour`,
+                              String(cible).replace(".", ","),
+                              { shouldDirty: true, shouldValidate: true },
+                            )
+                          }
+                          className={cn(
+                            "min-h-9 cursor-pointer rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors",
+                            "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                            actif
+                              ? "border-primary-500 bg-primary-50 text-primary-800"
+                              : "border-neutral-200 bg-card text-neutral-700 hover:bg-neutral-50",
+                          )}
+                        >
+                          {t("avancement.raccourciPlusPourcent", { delta })}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setValue(`activites.${rang}.pourcentageJour`, "100", {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      className={cn(
+                        "min-h-9 cursor-pointer rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors",
+                        "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                        mesure.pourcentageJour === 100
+                          ? "border-primary-500 bg-primary-50 text-primary-800"
+                          : "border-neutral-200 bg-card text-neutral-700 hover:bg-neutral-50",
+                      )}
+                    >
+                      {t("avancement.raccourciCentPourcent")}
+                    </button>
                   </div>
                 )}
-              </li>
-            );
-          })}
-        </ul>
-        <ChampTexte
-          name={`lotsTravailles.${rangPoint}.observation`}
-          libelle={t("avancement.pointLot")}
-          aide={t("avancement.pointLotAide")}
-          multiligne
-          lignes={2}
-        />
-      </CollapsibleContent>
-    </Collapsible>
+              </div>
+            )}
+
+            {activite.modeMesure === "JALON" && (
+              <div className="flex flex-col gap-2">
+                <p className="m-0 text-xs text-neutral-500 tabular-nums">
+                  {t("avancement.repereJalon", { theorique: activite.avancementTheorique })}
+                </p>
+                <FormField
+                  control={control}
+                  name={`activites.${rang}.jalonAtteint`}
+                  render={({ field }) => (
+                    <FormItem className="gap-1.5">
+                      <FormLabel>{t("avancement.statutJalon")}</FormLabel>
+                      <FormControl>
+                        <label
+                          className={cn(
+                            "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors sm:max-w-sm",
+                            field.value
+                              ? "border-succes bg-succes-fond text-succes"
+                              : "border-neutral-200 bg-card text-neutral-700 hover:bg-neutral-50",
+                          )}
+                        >
+                          <Checkbox
+                            checked={Boolean(field.value)}
+                            onCheckedChange={(coche) => field.onChange(coche === true)}
+                            className="size-5 shrink-0"
+                          />
+                          <span>{t("avancement.jalonAtteint")}</span>
+                        </label>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+
+            <ChampEquipesActivite
+              rang={rang}
+              activite={activite}
+              equipes={equipes}
+              requis={aAvance}
+            />
+
+            {depasse && (
+              <Signal ton="avertissement" icone={<TriangleAlert />}>
+                {t("avancement.depassement")}
+              </Signal>
+            )}
+
+            {afficherDetails ? (
+              <div className={cn(RANGEE, "border-t border-neutral-100 pt-3")}>
+                <ChampTexte
+                  name={`activites.${rang}.localisation`}
+                  libelle={t("avancement.localisation")}
+                  placeholder={t("avancement.localisationExemple")}
+                />
+                <ChampTexte
+                  name={`activites.${rang}.observation`}
+                  libelle={t("avancement.observation")}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setDetailsOuverts(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs font-medium text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {t("avancement.ajouterDetails")}
+              </button>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
 
 /**
- * Les équipes affectées à la feuille (ou les journaliers du chantier) qui ont réalisé le travail aujourd'hui (garde-fou A3).
+ * Équipes affectées à la tâche (synchronisées en direct avec l'étape Équipes)
+ * + bloc global Journaliers (hors équipes) uniquement lorsqu'il est activé à l'étape 2.
  */
 function ChampEquipesActivite({
   rang,
@@ -595,11 +697,35 @@ function ChampEquipesActivite({
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
   const affectees = equipes.filter((equipe) => activite.equipesAffectees.includes(equipe.equipeId));
-  const journaliersActifs = useWatch({ control, name: "journaliers.actifs" });
-  const manawasEnEquipe = (useWatch({ control, name: "equipes" }) ?? []).some(
-    (eq) => eq.manawasPresents,
+  const equipesPointees = useWatch({ control, name: "equipes" });
+  const journaliers = useWatch({ control, name: "journaliers" });
+
+  const activesIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const eq of equipesPointees ?? []) {
+      const h = versNombre(eq.heures ?? "");
+      if ((eq.presents.length > 0 || eq.manawasPresents) && h !== null && h > 0) {
+        ids.add(eq.equipeId);
+      }
+    }
+    return ids;
+  }, [equipesPointees]);
+
+  const journaliersActifs = Boolean(journaliers?.actifs);
+  const journaliersValides =
+    journaliersActifs && (versNombre(journaliers?.heures ?? "") ?? 0) > 0;
+
+  // Afficher d'abord les équipes actives aujourd'hui, puis celles à 0 présent.
+  const affecteesTriees = useMemo(
+    () =>
+      [...affectees].sort((a, b) => {
+        const aAct = activesIds.has(a.equipeId);
+        const bAct = activesIds.has(b.equipeId);
+        if (aAct === bAct) return 0;
+        return aAct ? -1 : 1;
+      }),
+    [affectees, activesIds],
   );
-  const afficherJournaliers = Boolean(journaliersActifs || manawasEnEquipe);
 
   return (
     <FormField
@@ -607,6 +733,8 @@ function ChampEquipesActivite({
       name={`activites.${rang}.journaliersAffectes`}
       render={({ field: champJournaliers }) => {
         const journaliersChoisis = Boolean(champJournaliers.value);
+        const afficherJournaliers = journaliersActifs || journaliersChoisis;
+
         return (
           <FormField
             control={control}
@@ -619,6 +747,13 @@ function ChampEquipesActivite({
                   : [...choisies, equipeId];
                 field.onChange(suivante);
               };
+              const aUnIntervenantValide =
+                choisies.some((id) => activesIds.has(id)) ||
+                (journaliersChoisis && journaliersValides);
+              const selectionInactive =
+                requis &&
+                (choisies.length > 0 || journaliersChoisis) &&
+                !aUnIntervenantValide;
               const invalide = Boolean(fieldState.error) && !journaliersChoisis;
 
               return (
@@ -628,12 +763,13 @@ function ChampEquipesActivite({
                     <span>{t("avancement.equipesIntervenantes")}</span>
                     {requis && <Requis />}
                   </FormLabel>
-                  {affectees.length === 0 && !afficherJournaliers ? (
+                  {affecteesTriees.length === 0 && !afficherJournaliers ? (
                     <Signal ton="avertissement">{t("avancement.aucuneEquipeAffectee")}</Signal>
                   ) : (
                     <div className="flex flex-wrap gap-2">
-                      {affectees.map((equipe) => {
+                      {affecteesTriees.map((equipe) => {
                         const choisie = choisies.includes(equipe.equipeId);
+                        const active = activesIds.has(equipe.equipeId);
                         return (
                           <button
                             key={equipe.equipeId}
@@ -642,39 +778,59 @@ function ChampEquipesActivite({
                             onClick={() => basculerEquipe(equipe.equipeId)}
                             className={cn(
                               "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                              "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                               choisie
-                                ? "border-primary-500 bg-primary-50 text-primary-800"
-                                : cn(
-                                    "bg-card text-neutral-700 hover:bg-neutral-50",
-                                    invalide ? "border-erreur" : "border-neutral-200",
-                                  ),
+                                ? active
+                                  ? "border-primary-500 bg-primary-50 text-primary-800"
+                                  : "border-avertissement bg-avertissement-fond text-avertissement"
+                                : active
+                                  ? cn(
+                                      "bg-card text-neutral-800 hover:bg-neutral-50",
+                                      invalide ? "border-erreur" : "border-neutral-300",
+                                    )
+                                  : "border-dashed border-neutral-200 bg-neutral-50 text-neutral-500 hover:bg-neutral-100",
                             )}
                           >
                             {choisie && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                            <span>{equipe.nom}</span>
+                            <span>
+                              {active
+                                ? equipe.nom
+                                : t("avancement.equipeZeroPresent", { nom: equipe.nom })}
+                            </span>
                           </button>
                         );
                       })}
-                      {(afficherJournaliers || journaliersChoisis) && (
+
+                      {afficherJournaliers && (
                         <button
                           type="button"
                           aria-pressed={journaliersChoisis}
                           onClick={() => champJournaliers.onChange(!journaliersChoisis)}
                           className={cn(
                             "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                            "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                             journaliersChoisis
-                              ? "border-primary-500 bg-primary-50 text-primary-800"
+                              ? journaliersValides
+                                ? "border-primary-500 bg-primary-50 text-primary-800"
+                                : "border-avertissement bg-avertissement-fond text-avertissement"
                               : cn(
-                                  "bg-card text-neutral-700 hover:bg-neutral-50",
-                                  invalide ? "border-erreur" : "border-neutral-200",
+                                  "bg-card text-neutral-800 hover:bg-neutral-50",
+                                  invalide ? "border-erreur" : "border-neutral-300",
                                 ),
                           )}
                         >
-                          {journaliersChoisis && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                          {journaliersChoisis && (
+                            <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                          )}
                           <span>{t("avancement.journaliersDuChantier")}</span>
                         </button>
                       )}
                     </div>
+                  )}
+                  {selectionInactive && !fieldState.error && (
+                    <p className="m-0 text-xs text-avertissement">
+                      {t("avancement.avertissementEquipeInactive")}
+                    </p>
                   )}
                   <FormMessage />
                 </FormItem>
@@ -687,7 +843,7 @@ function ChampEquipesActivite({
   );
 }
 
-function SelecteurAjout({
+function SelecteurAjoutTache({
   ouvert,
   onOuvrir,
   libelle,
@@ -701,7 +857,14 @@ function SelecteurAjout({
   libelle: string;
   recherche: string;
   aucunResultat: string;
-  options: { id: string; titre: string; detail: string; choisi: boolean }[];
+  options: {
+    id: string;
+    code: string;
+    titre: string;
+    parent: string | null;
+    detail: string;
+    choisi: boolean;
+  }[];
   onBasculer: (id: string) => void;
 }) {
   return (
@@ -718,7 +881,7 @@ function SelecteurAjout({
           {libelle}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="end">
+      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="end" collisionPadding={8}>
         <Command shouldFilter={afficherRechercheListe(options.length)}>
           {afficherRechercheListe(options.length) && <CommandInput placeholder={recherche} />}
           <CommandList>
@@ -727,21 +890,26 @@ function SelecteurAjout({
               {options.map((option) => (
                 <CommandItem
                   key={option.id}
-                  value={`${option.titre} ${option.id}`}
+                  value={`${option.titre} ${option.code} ${option.parent ?? ""} ${option.id}`}
                   onSelect={() => onBasculer(option.id)}
-                  className="items-start"
+                  className="items-start py-2"
                 >
                   <span
                     className={cn(
                       "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border",
-                      option.choisi ? "border-primary bg-primary text-primary-foreground" : "border-neutral-300",
+                      option.choisi
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-neutral-300",
                     )}
                   >
                     {option.choisi && <Check className="size-3" aria-hidden="true" />}
                   </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{option.titre}</span>
-                    <span className="text-xs text-neutral-500">{option.detail}</span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-medium text-neutral-900">{option.titre}</span>
+                    {option.parent && (
+                      <span className="truncate text-xs text-neutral-600">{option.parent}</span>
+                    )}
+                    <span className="text-xs text-neutral-500 tabular-nums">{option.detail}</span>
                   </span>
                 </CommandItem>
               ))}

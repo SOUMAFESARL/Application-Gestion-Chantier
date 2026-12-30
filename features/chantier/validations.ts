@@ -27,7 +27,6 @@ import {
   LONGUEUR_MIN_DESCRIPTION_INCIDENT,
   LONGUEUR_MIN_MOTIF_CONFLIT,
   LONGUEUR_MIN_NOTE,
-  lotsSuivisAvancement,
   lotsTravaillesDe,
   normaliserCodePoste,
   PHOTOS_MAX,
@@ -467,21 +466,15 @@ export function schemaRapport(
         }
       }
 
-      // Travaux réalisés par feuille (3 modes de mesure) et garde-fou A3.
+      // Travaux réalisés par tâche feuille (3 modes de mesure) et garde-fou A3.
+      // 0 tâche renseignée est autorisé en journée travaillée : la synthèse finale suffit.
       if (sections.includes("AVANCEMENT")) {
-        const travailles = new Set(valeurs.lotsTravailles.map((point) => point.lotId));
-        const lotsAvances = new Set<string>();
-        const lotsCommentes = new Set<string>();
-
         valeurs.activites.forEach((ligne, rang) => {
           const feuille = feuilles[rang];
-          if (!feuille || !travailles.has(feuille.lotId)) return;
-
-          if (ligne.observation.trim()) {
-            lotsCommentes.add(feuille.lotId);
-          }
+          if (!feuille) return;
 
           let aAvance = false;
+          let mesureSaisieSansAvance = false;
           if (feuille.modeMesure === "POURCENTAGE") {
             if (estRenseigne(ligne.pourcentageJour)) {
               const pct = versNombre(ligne.pourcentageJour);
@@ -494,6 +487,8 @@ export function schemaRapport(
                 );
               } else if (pct > feuille.pourcentageVeille) {
                 aAvance = true;
+              } else {
+                mesureSaisieSansAvance = true;
               }
             }
           } else if (feuille.modeMesure === "JALON") {
@@ -506,11 +501,12 @@ export function schemaRapport(
               signaler(["activites", rang, "quantiteJour"], erreur("quantite"));
             } else if (quantite > 0) {
               aAvance = true;
+            } else {
+              mesureSaisieSansAvance = true;
             }
           }
 
           if (aAvance) {
-            lotsAvances.add(feuille.lotId);
             const aEquipe = ligne.equipeIds.some((eid) => pointagesActifs.has(eid));
             const aJournaliers = ligne.journaliersAffectes && journaliersActifsValides;
             if (ligne.equipeIds.length === 0 && !ligne.journaliersAffectes) {
@@ -518,22 +514,16 @@ export function schemaRapport(
             } else if (!aEquipe && !aJournaliers) {
               signaler(["activites", rang, "equipeIds"], erreur("equipeTravauxSansPresent"));
             }
-          }
-        });
-
-        valeurs.lotsTravailles.forEach((point, rang) => {
-          if (
-            !lotsAvances.has(point.lotId) &&
-            !lotsCommentes.has(point.lotId) &&
-            !point.observation.trim()
+          } else if (
+            (mesureSaisieSansAvance || estRenseigne(ligne.localisation)) &&
+            !ligne.observation.trim()
           ) {
-            signaler(["lotsTravailles", rang, "observation"], erreur("lotSansAvancement"));
+            signaler(
+              ["activites", rang, "observation"],
+              erreur("observationTacheSansAvancement"),
+            );
           }
         });
-
-        if (feuilles.length > 0 && valeurs.lotsTravailles.length === 0) {
-          signaler(["lotsTravailles"], erreur("lotsVides"));
-        }
       }
 
       if (valeurs.noteRedacteur.trim().length < LONGUEUR_MIN_NOTE) {
@@ -710,11 +700,6 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
   const poste = normaliserCodePoste(existant?.poste ?? preparation.poste);
   const famille = famillePosteJournal(poste, preparation.postesTravail);
   const nuit = estPosteNuit(poste, preparation.postesTravail);
-  const lotsAvancement = lotsSuivisAvancement(preparation);
-  const lotsAttendusIds = new Set(
-    preparation.activites.filter((act) => act.attendueCeJour).map((act) => act.lotId),
-  );
-  const lotsAttendus = lotsAvancement.filter((lot) => lotsAttendusIds.has(lot.id));
   const parActivite = new Map(
     existant?.activites.map((ligne) => [ligne.activiteId, ligne]) ?? [],
   );
@@ -722,6 +707,12 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
   const estArret = existant?.arret != null;
   const meteoNuitSuggeree =
     meteoSuggeree?.apresMidi === "ENSOLEILLE" ? "DEGAGE" : (meteoSuggeree?.apresMidi ?? "");
+  const equipesInitiales = valeursEquipes(preparation);
+  const equipesActivesInitiales = new Set(
+    equipesInitiales
+      .filter((eq) => eq.presents.length > 0 || eq.manawasPresents)
+      .map((eq) => eq.equipeId),
+  );
 
   return {
     date: existant?.date ?? date,
@@ -754,7 +745,7 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
       nuit: existant ? existant.meteo.nuit : nuit ? meteoNuitSuggeree : "",
       conditions: existant ? existant.meteo.conditions : (meteoSuggeree?.conditions ?? ""),
     },
-    equipes: valeursEquipes(preparation),
+    equipes: equipesInitiales,
     journaliers: {
       actifs: existant?.journaliers?.actifs ?? false,
       nombre: enChaine(existant?.journaliers?.nombre),
@@ -763,18 +754,15 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
       observation: existant?.journaliers?.observation ?? "",
     },
     motifConflitEquipes: existant?.motifConflitEquipes ?? "",
-    lotsTravailles: existant
-      ? lotsTravaillesDe(existant, preparation.activites)
-      : lotsAttendus.length > 0
-        ? lotsAttendus.map((lot) => ({ lotId: lot.id, observation: "" }))
-        : lotsAvancement.length === 1
-          ? lotsAvancement.map((lot) => ({ lotId: lot.id, observation: "" }))
-          : [],
+    lotsTravailles: existant ? lotsTravaillesDe(existant, preparation.activites) : [],
     activites: preparation.activites.map((activite) => {
       const ligne = parActivite.get(activite.activiteId);
       const equipesDefaut =
         ligne?.equipeIds ??
-        (activite.equipesAffectees.length === 1 ? [activite.equipesAffectees[0]] : []);
+        (activite.equipesAffectees.length === 1 &&
+        equipesActivesInitiales.has(activite.equipesAffectees[0])
+          ? [activite.equipesAffectees[0]]
+          : []);
       return {
         activiteId: activite.activiteId,
         equipeIds: equipesDefaut.filter((id) => activite.equipesAffectees.includes(id)),
@@ -906,8 +894,51 @@ function versSaisieComplete(
   preparation: Pick<PreparationSaisie, "projet" | "activites">,
 ): SaisieRapport {
   const feuilles = preparation.activites;
-  const travailles = new Set(valeurs.lotsTravailles.map((point) => point.lotId));
+  const feuillesParId = new Map(feuilles.map((f) => [f.activiteId, f]));
   const poste = (valeurs.poste || "JOURNEE") as PosteJournal;
+
+  const activitesSoumises = valeurs.activites.flatMap((ligne, rang) => {
+    const feuille = feuilles[rang];
+    if (!feuille) return [];
+
+    const loc = ligne.localisation.trim();
+    const obs = ligne.observation.trim();
+    const qSaisie = versNombre(ligne.quantiteJour);
+    const pctSaisi = versNombre(ligne.pourcentageJour);
+    const aMesure =
+      feuille.modeMesure === "POURCENTAGE"
+        ? estRenseigne(ligne.pourcentageJour)
+        : feuille.modeMesure === "JALON"
+          ? ligne.jalonAtteint
+          : estRenseigne(ligne.quantiteJour);
+
+    if (!aMesure && !loc && !obs) return [];
+
+    return [
+      {
+        activiteId: ligne.activiteId,
+        equipeIds: ligne.equipeIds.filter((id) => feuille.equipesAffectees.includes(id)),
+        journaliersAffectes: ligne.journaliersAffectes,
+        quantiteJour:
+          feuille.modeMesure === "QUANTITE" ? (qSaisie ?? (loc || obs ? 0 : null)) : null,
+        pourcentageJour:
+          feuille.modeMesure === "POURCENTAGE"
+            ? (pctSaisi ?? (loc || obs ? feuille.pourcentageVeille : null))
+            : null,
+        jalonAtteint: feuille.modeMesure === "JALON" ? ligne.jalonAtteint : false,
+        localisation: loc,
+        observation: obs,
+      },
+    ];
+  });
+
+  const lotsTravailles = [
+    ...new Set(
+      activitesSoumises
+        .map((ligne) => feuillesParId.get(ligne.activiteId)?.lotId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ].map((lotId) => ({ lotId, observation: "" }));
 
   return {
     projetId: preparation.projet.id,
@@ -960,44 +991,8 @@ function versSaisieComplete(
         }
       : { actifs: false, nombre: null, heures: null, corpsEtat: "", observation: "" },
     motifConflitEquipes: valeurs.motifConflitEquipes.trim(),
-    lotsTravailles: valeurs.lotsTravailles.map((point) => ({
-      lotId: point.lotId,
-      observation: point.observation.trim(),
-    })),
-    activites: valeurs.activites.flatMap((ligne, rang) => {
-      const feuille = feuilles[rang];
-      if (!feuille || !travailles.has(feuille.lotId)) return [];
-
-      const loc = ligne.localisation.trim();
-      const obs = ligne.observation.trim();
-      const qSaisie = versNombre(ligne.quantiteJour);
-      const pctSaisi = versNombre(ligne.pourcentageJour);
-      const aMesure =
-        feuille.modeMesure === "POURCENTAGE"
-          ? estRenseigne(ligne.pourcentageJour)
-          : feuille.modeMesure === "JALON"
-            ? ligne.jalonAtteint
-            : estRenseigne(ligne.quantiteJour);
-
-      if (!aMesure && !loc && !obs) return [];
-
-      return [
-        {
-          activiteId: ligne.activiteId,
-          equipeIds: ligne.equipeIds.filter((id) => feuille.equipesAffectees.includes(id)),
-          journaliersAffectes: ligne.journaliersAffectes,
-          quantiteJour:
-            feuille.modeMesure === "QUANTITE" ? (qSaisie ?? (loc || obs ? 0 : null)) : null,
-          pourcentageJour:
-            feuille.modeMesure === "POURCENTAGE"
-              ? (pctSaisi ?? (loc || obs ? feuille.pourcentageVeille : null))
-              : null,
-          jalonAtteint: feuille.modeMesure === "JALON" ? ligne.jalonAtteint : false,
-          localisation: loc,
-          observation: obs,
-        },
-      ];
-    }),
+    lotsTravailles,
+    activites: activitesSoumises,
     materiaux: valeurs.materiaux.map((ligne) => ({
       articleId: ligne.articleId.trim() || null,
       designation: ligne.designation.trim(),

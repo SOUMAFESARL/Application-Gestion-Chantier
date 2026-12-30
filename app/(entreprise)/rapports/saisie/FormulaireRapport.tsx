@@ -37,6 +37,7 @@ import {
   cleAlerte,
   estPosteNuit,
   famillePosteJournal,
+  feuilleAvanceeSaisie,
   INTERVALLE_SAUVEGARDE_MS,
   libellePosteJournal,
   resumeSaisie,
@@ -329,6 +330,7 @@ export function FormulaireRapport({
   // Détection à chaud des conflits inter-journaux, double poste, nuit→matin ou jour OFF rotation.
   const equipesWatch = useWatch({ control, name: "equipes" });
   const journaliersWatch = useWatch({ control, name: "journaliers" });
+  const activitesWatch = useWatch({ control, name: "activites" });
   const clePresents = JSON.stringify(
     (equipesWatch ?? []).map((eq) => [
       eq.equipeId,
@@ -576,6 +578,34 @@ export function FormulaireRapport({
       ? morceaux.join(t("equipes.resumeSeparateur"))
       : t("equipes.resumeAucun");
   }, [equipesWatch, journaliersWatch, t]);
+
+  const resumeTravaux = useMemo(() => {
+    let avancees = 0;
+    let observees = 0;
+    for (const [rang, activite] of preparation.activites.entries()) {
+      const ligne = activitesWatch?.[rang];
+      if (!ligne) continue;
+      const avance = feuilleAvanceeSaisie(activite, {
+        quantiteJour: versNombre(ligne.quantiteJour ?? ""),
+        pourcentageJour: versNombre(ligne.pourcentageJour ?? ""),
+        jalonAtteint: Boolean(ligne.jalonAtteint),
+      });
+      if (avance) {
+        avancees += 1;
+      } else if ((ligne.observation ?? "").trim().length > 0) {
+        observees += 1;
+      }
+    }
+    if (avancees > 0 && observees > 0) {
+      return [
+        t("avancement.resumeAvancees", { n: avancees }),
+        t("avancement.resumeObserveesCourtes", { n: observees }),
+      ].join(t("avancement.resumeSeparateur"));
+    }
+    if (avancees > 0) return t("avancement.resumeAvancees", { n: avancees });
+    if (observees > 0) return t("avancement.resumeObservees", { n: observees });
+    return t("avancement.resumeAucun");
+  }, [activitesWatch, preparation.activites, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -891,11 +921,10 @@ export function FormulaireRapport({
               )}
             </EtapeGuidee>
 
-            <EtapeGuidee {...rubrique("travaux")} {...propsEtape("travaux")}>
+            <EtapeGuidee {...rubrique("travaux")} {...propsEtape("travaux")} resume={resumeTravaux}>
               {sections.includes("AVANCEMENT") ? (
                 <SectionAvancement
                   activites={preparation.activites}
-                  lots={preparation.lots}
                   equipes={preparation.equipes}
                 />
               ) : (
