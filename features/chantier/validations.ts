@@ -589,9 +589,17 @@ export function schemaRapport(
     }
 
     if (sections.includes("EQUIPEMENTS")) {
+      const parcVus = new Set<string>();
       valeurs.equipements.forEach((ligne, rang) => {
-        if (!ligne.horsParc && !ligne.equipementId.trim()) {
-          signaler(["equipements", rang, "equipementId"], erreur("equipementParcRequis"));
+        if (!ligne.horsParc) {
+          const eqId = ligne.equipementId.trim();
+          if (!eqId) {
+            signaler(["equipements", rang, "equipementId"], erreur("equipementParcRequis"));
+          } else if (parcVus.has(eqId)) {
+            signaler(["equipements", rang, "equipementId"], erreur("equipementParcDoublon"));
+          } else {
+            parcVus.add(eqId);
+          }
         }
         if (!ligne.designation.trim()) signaler(["equipements", rang, "designation"], requis);
         if (!ligne.propriete) signaler(["equipements", rang, "propriete"], requis);
@@ -605,6 +613,15 @@ export function schemaRapport(
             );
           }
         } else if (ligne.etat) {
+          if (estRenseigne(ligne.heuresUtilisation)) {
+            const heures = versNombre(ligne.heuresUtilisation);
+            if (heures === null || heures < 0 || heures > HEURES_MAX_JOUR) {
+              signaler(
+                ["equipements", rang, "heuresUtilisation"],
+                erreur("heuresTravaillees", { max: HEURES_MAX_JOUR }),
+              );
+            }
+          }
           const arret = versNombre(ligne.dureeArret);
           if (arret === null || arret <= 0 || arret > HEURES_MAX_JOUR) {
             signaler(["equipements", rang, "dureeArret"], erreur("dureeArret", { max: HEURES_MAX_JOUR }));
@@ -813,20 +830,31 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
           dureeArret: enChaine(equipement.dureeArret),
           observation: equipement.observation,
         }))
-      : reprises.equipements.map((equipement) => ({
-          cle: nouvelleCle(),
-          equipementId: equipement.equipementId ?? "",
-          horsParc: Boolean(equipement.horsParc),
-          designation: equipement.designation,
-          reference: equipement.reference,
-          propriete: equipement.propriete || "ENTREPRISE",
-          heuresUtilisation: "",
-          usage: equipement.usage ?? "",
-          operateur: equipement.operateur,
-          etat: "BON",
-          dureeArret: "",
-          observation: "",
-        })),
+      : reprises.equipements.map((equipement) => {
+          const eqParc = equipement.equipementId
+            ? preparation.equipementsParc?.find((e) => e.equipementId === equipement.equipementId)
+            : undefined;
+          const etatInitial =
+            eqParc?.statut === "EN_PANNE"
+              ? "PANNE"
+              : eqParc?.statut === "MAINTENANCE"
+                ? "ENTRETIEN"
+                : "BON";
+          return {
+            cle: nouvelleCle(),
+            equipementId: equipement.equipementId ?? "",
+            horsParc: Boolean(equipement.horsParc),
+            designation: equipement.designation,
+            reference: equipement.reference,
+            propriete: equipement.propriete || "ENTREPRISE",
+            heuresUtilisation: "",
+            usage: equipement.usage ?? "",
+            operateur: equipement.operateur,
+            etat: etatInitial,
+            dureeArret: "",
+            observation: "",
+          };
+        }),
     incidents: (existant?.incidents ?? []).map((incident) => ({
       cle: incident.cle || nouvelleCle(),
       nature: incident.nature ?? "EVENEMENT_PARTICULIER",
@@ -1024,7 +1052,7 @@ function versSaisieComplete(
       designation: ligne.designation.trim(),
       reference: ligne.reference.trim(),
       propriete: ligne.propriete as ProprieteEquipement | "",
-      heuresUtilisation: ligne.etat === "BON" ? versNombre(ligne.heuresUtilisation) : null,
+      heuresUtilisation: versNombre(ligne.heuresUtilisation),
       usage: ligne.usage.trim(),
       operateur: ligne.operateur.trim(),
       etat: ligne.etat as EtatEquipement | "",

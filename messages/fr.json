@@ -6957,6 +6957,13 @@
           "MATERIEL": "Matériel"
         },
         "optionParc": "[{type}] {code} — {designation}",
+        "optionParcStatut": "[{type}] {code} — {designation} ({statut})",
+        "sourceParc": "Parc entreprise",
+        "sourceHorsParc": "Hors parc",
+        "ajoutRapideTitre": "Engins affectés à ce chantier",
+        "reprisVeille": "Repris de la veille",
+        "statutParcPanne": "En panne au parc",
+        "statutParcMaintenance": "En maintenance au parc",
         "horsParcLabel": "Hors parc (petit outillage ponctuel)",
         "aucunDansParc": "Aucun équipement actif dans le parc.",
         "titre": "Engin {rang}",
@@ -6965,7 +6972,9 @@
         "designationExemple": "Ex. : bétonnière 350 L",
         "reference": "Référence",
         "utilisation": "Heures d'utilisation",
+        "utilisationAvantArret": "Heures avant arrêt (facultatif)",
         "utilisationExemple": "Ex. : 6",
+        "raccourciHeures": "{n} h",
         "operateur": "Opérateur",
         "usage": "Tâche / zone d'affectation",
         "usageExemple": "Ex. : coulage voiles bâtiment B",
@@ -6975,6 +6984,8 @@
         "observation": "Observations",
         "panneExemple": "Ex. : arrêtée de 10 h 20 à 11 h 45, courroie cassée",
         "panneNotification": "Une panne déclenche une alerte immédiate aux validateurs et approbateurs.",
+        "ajouterDetails": "Ajouter opérateur, zone ou observation",
+        "ajouterOperateurZone": "Ajouter opérateur ou zone",
         "ajouter": "Ajouter un engin",
         "etats": {
           "BON": "En service",
@@ -6982,7 +6993,15 @@
           "PANNE": "En panne"
         },
         "dureeArret": "Durée d'arrêt",
-        "dureeArretExemple": "Ex. : 1,5"
+        "dureeArretExemple": "Ex. : 1,5",
+        "resumeCarteHeures": "{heures} h",
+        "resumeCarteArret": "Arrêt {duree} h",
+        "resumeAucun": "Aucun engin déclaré",
+        "resumeEngins": "{n, plural, one {# engin} other {# engins}}",
+        "resumeHeures": "{heures} h",
+        "resumePannes": "{n, plural, one {# en panne} other {# en panne}}",
+        "resumeImmobilises": "{n, plural, one {# immobilisé} other {# immobilisés}}",
+        "resumeSeparateur": " · "
       },
       "incidents": {
         "description": "Déclarez d'un geste les événements marquants, visites ou incidents de la journée.",
@@ -7147,7 +7166,8 @@
         "materiauRequis": "Sélectionnez un matériau disponible dans le stock du chantier.",
         "materiauHorsStock": "Ce matériau n’a plus de stock disponible sur ce chantier.",
         "stockDepasse": "Quantité supérieure au stock disponible ({disponible} {unite}).",
-        "equipementParcRequis": "Sélectionnez un équipement du parc ou cochez « Hors parc ».",
+        "equipementParcRequis": "Sélectionnez un équipement du parc ou choisissez « Hors parc ».",
+        "equipementParcDoublon": "Cet engin du parc figure déjà sur une autre ligne du rapport.",
         "besoinArticleRequis": "Sélectionnez un article existant du catalogue de l’entreprise."
       },
       "rubriques": {

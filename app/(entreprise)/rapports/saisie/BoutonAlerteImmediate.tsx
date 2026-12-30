@@ -19,11 +19,14 @@ export function BoutonAlerteImmediate({
   alerte,
   alertes,
   enLigne,
+  longueurMesuree,
   onEnvoyerAlerte,
 }: {
   alerte: AlerteImmediate | null;
   alertes: Record<string, EtatAlerte>;
   enLigne: boolean;
+  /** Permet de mesurer le minimum de caractères sur un champ précis (ex. nature de panne sans le nom d'engin). */
+  longueurMesuree?: number;
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
 }) {
   const t = useTranslations("journal.saisie.alertes");
@@ -31,7 +34,7 @@ export function BoutonAlerteImmediate({
 
   const cle = cleAlerte(alerte);
   const etat = alertes[cle];
-  const longueur = alerte.description.trim().length;
+  const longueur = longueurMesuree ?? alerte.description.trim().length;
   const prete = longueur >= LONGUEUR_MIN_ALERTE;
 
   if (etat === "ENVOYEE") {

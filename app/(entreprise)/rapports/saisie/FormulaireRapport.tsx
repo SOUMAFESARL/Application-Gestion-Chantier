@@ -79,6 +79,7 @@ import {
 } from "@/features/chantier/validations";
 import { useDefile, useResteEnBas } from "@/hooks/use-defilement";
 import { ErreurApi } from "@/lib/api";
+import { formaterQuantite } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { CartePostePassation } from "./CartePostePassation";
@@ -331,6 +332,14 @@ export function FormulaireRapport({
   const equipesWatch = useWatch({ control, name: "equipes" });
   const journaliersWatch = useWatch({ control, name: "journaliers" });
   const activitesWatch = useWatch({ control, name: "activites" });
+  const equipementsWatch = useWatch({ control, name: "equipements" });
+  const clesReprisesEquipements = useMemo(
+    () =>
+      !preparation.rapport && !depart.restauree
+        ? depart.valeurs.equipements.map((e) => e.cle)
+        : [],
+    [preparation.rapport, depart.restauree, depart.valeurs.equipements],
+  );
   const clePresents = JSON.stringify(
     (equipesWatch ?? []).map((eq) => [
       eq.equipeId,
@@ -606,6 +615,31 @@ export function FormulaireRapport({
     if (observees > 0) return t("avancement.resumeObservees", { n: observees });
     return t("avancement.resumeAucun");
   }, [activitesWatch, preparation.activites, t]);
+
+  const resumeMateriels = useMemo(() => {
+    const liste = equipementsWatch ?? [];
+    if (liste.length === 0) return t("equipements.resumeAucun");
+    let totalHeures = 0;
+    let pannes = 0;
+    let immobilises = 0;
+    for (const eq of liste) {
+      const h = versNombre(eq?.heuresUtilisation ?? "");
+      if (h !== null && h > 0) totalHeures += h;
+      if (eq?.etat === "PANNE") pannes += 1;
+      else if (eq?.etat === "ENTRETIEN") immobilises += 1;
+    }
+    const morceaux = [t("equipements.resumeEngins", { n: liste.length })];
+    if (totalHeures > 0) {
+      morceaux.push(
+        t("equipements.resumeHeures", {
+          heures: formaterQuantite(Math.round(totalHeures * 10) / 10),
+        }),
+      );
+    }
+    if (pannes > 0) morceaux.push(t("equipements.resumePannes", { n: pannes }));
+    if (immobilises > 0) morceaux.push(t("equipements.resumeImmobilises", { n: immobilises }));
+    return morceaux.join(t("equipements.resumeSeparateur"));
+  }, [equipementsWatch, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -934,12 +968,13 @@ export function FormulaireRapport({
           </>
         )}
 
-        <EtapeGuidee {...rubrique("materiels")} {...propsEtape("materiels")}>
+        <EtapeGuidee {...rubrique("materiels")} {...propsEtape("materiels")} resume={resumeMateriels}>
           {sections.includes("EQUIPEMENTS") ? (
             <SectionEquipements
               equipementsParc={preparation.equipementsParc}
               alertes={alertes}
               enLigne={enLigne}
+              clesReprises={clesReprisesEquipements}
               onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
             />
           ) : (

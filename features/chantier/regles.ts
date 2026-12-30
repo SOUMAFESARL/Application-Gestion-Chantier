@@ -1211,10 +1211,11 @@ export function alertesImmediates(
     }
   }
   for (const equipement of saisie.equipements) {
-    if (equipement.etat === "PANNE" && (equipement.designation.trim() || equipement.observation.trim())) {
-      const description = equipement.observation.trim()
-        ? `${equipement.designation.trim()} — ${equipement.observation.trim()}`
-        : equipement.designation.trim();
+    if (equipement.etat === "PANNE" && equipement.observation.trim()) {
+      const designation = equipement.designation.trim();
+      const description = designation
+        ? `${designation} — ${equipement.observation.trim()}`
+        : equipement.observation.trim();
       alertes.push({
         type: "EQUIPEMENT_PANNE",
         cle: `equipement:${equipement.cle}`,
