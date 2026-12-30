@@ -89,8 +89,7 @@ import { ModaleSoumission } from "./ModaleSoumission";
 import { SectionEquipes } from "./SectionEquipes";
 import { SectionContexte, SectionNote, SectionPrevisions } from "./SectionsContexte";
 import {
-  SectionBlocages,
-  SectionEvenements,
+  SectionEvenementsEtBlocages,
   SectionPhotos,
   SectionPiecesJointes,
   type EtatAlerte,
@@ -334,6 +333,8 @@ export function FormulaireRapport({
   const materiauxWatch = useWatch({ control, name: "materiaux" });
   const livraisonsWatch = useWatch({ control, name: "livraisons" });
   const besoinsWatch = useWatch({ control, name: "besoins" });
+  const incidentsWatch = useWatch({ control, name: "incidents" });
+  const blocagesWatch = useWatch({ control, name: "blocages" });
   const clesReprisesEquipements = useMemo(
     () =>
       !preparation.rapport && !depart.restauree
@@ -654,6 +655,27 @@ export function FormulaireRapport({
       ? morceaux.join(t("materiaux.resumeSeparateur"))
       : t("materiaux.resumeAucun");
   }, [materiauxWatch, livraisonsWatch, besoinsWatch, t]);
+
+  const resumeEvenements = useMemo(() => {
+    const listeInc = incidentsWatch ?? [];
+    const listeBlc = blocagesWatch ?? [];
+    const graves = listeInc.filter(
+      (inc) => inc?.nature !== "VISITE_INSTRUCTION" && inc?.gravite === "GRAVE",
+    ).length;
+    const bloquants = listeBlc.filter((blc) => blc?.niveau === "BLOQUANT").length;
+    const morceaux: string[] = [];
+    if (listeInc.length > 0) {
+      morceaux.push(t("incidents.resumeEvenements", { n: listeInc.length }));
+      if (graves > 0) morceaux.push(t("incidents.resumeGraves", { n: graves }));
+    }
+    if (listeBlc.length > 0) {
+      morceaux.push(t("incidents.resumeBlocages", { n: listeBlc.length }));
+      if (bloquants > 0) morceaux.push(t("incidents.resumeBloquants", { n: bloquants }));
+    }
+    return morceaux.length > 0
+      ? morceaux.join(t("incidents.resumeSeparateur"))
+      : t("incidents.resumeAucun");
+  }, [incidentsWatch, blocagesWatch, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -1005,13 +1027,8 @@ export function FormulaireRapport({
           />
         </EtapeGuidee>
 
-        <EtapeGuidee {...rubrique("evenements")} {...propsEtape("evenements")}>
-          <SectionEvenements
-            alertes={alertes}
-            enLigne={enLigne}
-            onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
-          />
-          <SectionBlocages
+        <EtapeGuidee {...rubrique("evenements")} {...propsEtape("evenements")} resume={resumeEvenements}>
+          <SectionEvenementsEtBlocages
             blocagesOuverts={preparation.blocagesOuverts}
             activites={preparation.activites}
             lots={preparation.lots}

@@ -3,6 +3,8 @@
 import {
   BellRing,
   Camera,
+  ChevronRight,
+  Clock,
   FileText,
   History,
   ImagePlus,
@@ -14,20 +16,23 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
-import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { useMemo, useRef, useState } from "react";
+import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Combobox } from "@/components/ui/combobox";
-import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
+  categorieEvenement,
   escaladeBlocage,
   estDocumentAccepte,
   EXTENSIONS_DOCUMENT,
   LONGUEUR_MIN_DESCRIPTION_INCIDENT,
+  parentsDisambiguateurs,
   PHOTOS_MAX,
   PIECES_JOINTES_MAX,
   TAILLE_MAX_PIECE_JOINTE,
@@ -44,6 +49,7 @@ import { lirePieceJointe, preparerPhoto } from "@/features/chantier/photos";
 import {
   blocageVide,
   DECIDEURS,
+  estRenseigne,
   GRAVITES,
   incidentVide,
   NATURES_BLOCAGE,
@@ -52,13 +58,13 @@ import {
   type ValeursRapport,
 } from "@/features/chantier/validations";
 import { formaterHeure, formaterQuantite } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import { BoutonAlerteImmediate } from "./BoutonAlerteImmediate";
 import { VisionneusePhotos } from "../VisionneusePhotos";
 
 import {
   BoutonAjout,
-  CarteLigne,
   ChampPuces,
   ChampTexte,
   PAIRE,
@@ -71,6 +77,7 @@ import {
 
 const OCTETS_PAR_MO = 1024 * 1024;
 const AUCUN_ELEMENT = "__aucun__";
+type OngletEvenements = "evenements" | "blocages";
 
 /** L'état d'une alerte immédiate, tel que l'écran le montre. */
 export type EtatAlerte = "ENVOYEE" | "EN_COURS" | "ECHEC";
@@ -97,7 +104,121 @@ export function BadgeAlerte({ etat }: { etat: EtatAlerte | undefined }) {
 }
 
 /* ------------------------------------------------------------------ *
- * Les événements du chantier — 6 natures distinctes, sans gravité forcée sur les visites.
+ * Étape Événements et blocages — 2 onglets compacts avec compteurs.
+ * ------------------------------------------------------------------ */
+
+export function SectionEvenementsEtBlocages({
+  blocagesOuverts,
+  activites,
+  lots,
+  alertes,
+  enLigne = true,
+  onEnvoyerAlerte,
+}: {
+  blocagesOuverts: BlocageOuvert[];
+  activites: ActivitePreparee[];
+  lots: LotJournal[];
+  alertes: Record<string, EtatAlerte>;
+  enLigne?: boolean;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({
+    control,
+    name: ["incidents", "blocages"],
+  });
+  const nbEvenements = (useWatch({ control, name: "incidents" }) ?? []).length;
+  const nbBlocages = (useWatch({ control, name: "blocages" }) ?? []).length;
+
+  const [ongletActif, setOngletActif] = useState<OngletEvenements>(() =>
+    nbEvenements === 0 && (nbBlocages > 0 || blocagesOuverts.length > 0)
+      ? "blocages"
+      : "evenements",
+  );
+
+  const onglets = [
+    {
+      cle: "evenements" as const,
+      libelle: t("incidents.ongletEvenements"),
+      compte: nbEvenements,
+      enErreur: Boolean(errors.incidents),
+    },
+    {
+      cle: "blocages" as const,
+      libelle: t("incidents.ongletBlocages"),
+      compte: nbBlocages,
+      enErreur: Boolean(errors.blocages),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        role="tablist"
+        aria-label={t("rubriques.evenements")}
+        className="grid grid-cols-2 gap-1 rounded-cadre border border-neutral-200 bg-neutral-50 p-1"
+      >
+        {onglets.map((onglet) => {
+          const actif = onglet.cle === ongletActif;
+          return (
+            <button
+              key={onglet.cle}
+              type="button"
+              role="tab"
+              aria-selected={actif}
+              onClick={() => setOngletActif(onglet.cle)}
+              className={cn(
+                "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-sm border-0 px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                actif
+                  ? "bg-card text-primary-800 shadow-xs"
+                  : "bg-transparent text-neutral-600 hover:text-neutral-900",
+                onglet.enErreur && !actif && "text-erreur",
+              )}
+            >
+              <span className="truncate">{onglet.libelle}</span>
+              {(onglet.compte > 0 || onglet.enErreur) && (
+                <span
+                  className={cn(
+                    "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+                    onglet.enErreur
+                      ? "bg-erreur-fond text-erreur"
+                      : actif
+                        ? "bg-primary-50 text-primary-700"
+                        : "bg-neutral-200/80 text-neutral-700",
+                  )}
+                >
+                  {onglet.compte}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {ongletActif === "evenements" ? (
+        <SectionEvenements
+          alertes={alertes}
+          enLigne={enLigne}
+          onEnvoyerAlerte={onEnvoyerAlerte}
+        />
+      ) : (
+        <SectionBlocages
+          blocagesOuverts={blocagesOuverts}
+          activites={activites}
+          lots={lots}
+          alertes={alertes}
+          enLigne={enLigne}
+          onEnvoyerAlerte={onEnvoyerAlerte}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Onglet 1 — Événements du chantier (6 natures, cartes repliables).
  * ------------------------------------------------------------------ */
 
 export function SectionEvenements({
@@ -110,13 +231,12 @@ export function SectionEvenements({
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
 }) {
   const t = useTranslations("journal.saisie");
-  const tEnum = useTranslations("journal.enumerations");
   const { control } = useFormContext<ValeursRapport>();
-  const lignes = useFieldArray({ control, name: "incidents" });
-  const valeurs = useWatch({ control, name: "incidents" });
+  const lignes = useFieldArray({ control, name: "incidents", keyName: "idChamp" });
+  const erreur = useErreurSection("incidents");
 
   return (
-    <SousRubrique titre={t("sections.evenements")} description={t("incidents.description")}>
+    <SousRubrique erreur={erreur}>
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-neutral-500">{t("incidents.declarer")}</span>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -125,33 +245,210 @@ export function SectionEvenements({
               key={nature}
               type="button"
               onClick={() => lignes.append(incidentVide(nature))}
-              className="flex min-h-[var(--input-height-md)] cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-card px-3 py-1 text-left text-sm font-medium text-neutral-700 hover:border-primary-400 hover:text-primary-700 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-card px-3 py-2 text-left text-xs leading-snug font-medium text-neutral-700 transition-colors hover:border-primary-400 hover:text-primary-700 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:text-sm"
             >
               <Plus className="size-4 shrink-0" aria-hidden="true" />
-              {t(`incidents.natures.${nature}`)}
+              <span>{t(`incidents.natures.${nature}`)}</span>
             </button>
           ))}
         </div>
       </div>
-      {lignes.fields.map((ligne, rang) => {
-        const incident = valeurs[rang];
-        const longueur = incident?.description.trim().length ?? 0;
-        const nature = (incident?.nature || "EVENEMENT_PARTICULIER") as NatureEvenement;
-        const estVisite = nature === "VISITE_INSTRUCTION";
-        const cleAlerte = incident?.cle ? `incident:${incident.cle}` : "";
 
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={t("incidents.titre", { nature: t(`incidents.natures.${nature}`), rang: rang + 1 })}
-            complement={cleAlerte ? <BadgeAlerte etat={alertes[cleAlerte]} /> : null}
-            libelleSupprimer={t("incidents.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
+      {lignes.fields.length > 0 ? (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => (
+            <CarteEvenement
+              key={ligne.idChamp}
+              rang={rang}
+              alertes={alertes}
+              enLigne={enLigne}
+              onSupprimer={() => lignes.remove(rang)}
+              onEnvoyerAlerte={onEnvoyerAlerte}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 text-sm text-neutral-500">{t("incidents.aucun")}</p>
+      )}
+    </SousRubrique>
+  );
+}
+
+function CarteEvenement({
+  rang,
+  alertes,
+  enLigne,
+  onSupprimer,
+  onEnvoyerAlerte,
+}: {
+  rang: number;
+  alertes: Record<string, EtatAlerte>;
+  enLigne: boolean;
+  onSupprimer: () => void;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const tEnum = useTranslations("journal.enumerations");
+  const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `incidents.${rang}` });
+  const erreurLigne = errors.incidents?.[rang];
+  const aErreur = Boolean(erreurLigne);
+  const aErreurHoraires = Boolean(erreurLigne?.heureDebut || erreurLigne?.heureFin);
+
+  const incident = useWatch({ control, name: `incidents.${rang}` });
+  const nature = (incident?.nature || "EVENEMENT_PARTICULIER") as NatureEvenement;
+  const estVisite = nature === "VISITE_INSTRUCTION";
+  const longueur = incident?.description?.trim().length ?? 0;
+  const cleAlerte = incident?.cle ? `incident:${incident.cle}` : "";
+
+  const aHoraires = Boolean(
+    estRenseigne(incident?.heureDebut ?? "") || estRenseigne(incident?.heureFin ?? ""),
+  );
+  const [ouverte, setOuverte] = useState(true);
+  const [horairesOuverts, setHorairesOuverts] = useState(aHoraires);
+  const afficherHoraires = horairesOuverts || aHoraires || aErreurHoraires;
+  const estOuverte = ouverte || aErreur;
+
+  const optionsNatures = useMemo(
+    () =>
+      NATURES_EVENEMENT.map((val) => ({
+        valeur: val,
+        libelle: t(`incidents.natures.${val}`),
+      })),
+    [t],
+  );
+  const optionsDecideurs = useMemo(
+    () =>
+      DECIDEURS.map((val) => ({
+        valeur: val,
+        libelle: tEnum(`decideur.${val}`),
+      })),
+    [tEnum],
+  );
+
+  const changerNature = (prochaine: string) => {
+    const nouvelleNature = prochaine as NatureEvenement;
+    const opts = { shouldDirty: true, shouldValidate: true } as const;
+    setValue(`incidents.${rang}.nature`, nouvelleNature, opts);
+    setValue(
+      `incidents.${rang}.type`,
+      categorieEvenement(nouvelleNature, "QUALITE"),
+      { shouldDirty: true },
+    );
+    if (nouvelleNature === "VISITE_INSTRUCTION") {
+      setValue(`incidents.${rang}.gravite`, "", { shouldDirty: true });
+      clearErrors([`incidents.${rang}.gravite`, `incidents.${rang}.action`]);
+    } else if (!getValues(`incidents.${rang}.gravite`)) {
+      setValue(`incidents.${rang}.gravite`, "MINEUR", { shouldDirty: true });
+    }
+  };
+
+  const effacerHoraires = () => {
+    setValue(`incidents.${rang}.heureDebut`, "", { shouldDirty: true });
+    setValue(`incidents.${rang}.heureFin`, "", { shouldDirty: true });
+    clearErrors([`incidents.${rang}.heureDebut`, `incidents.${rang}.heureFin`]);
+    setHorairesOuverts(false);
+  };
+
+  const graviteValide = GRAVITES.find((g) => g === incident?.gravite);
+
+  return (
+    <li>
+      <Collapsible
+        open={estOuverte}
+        onOpenChange={setOuverte}
+        className={cn(
+          "group/ev rounded-cadre border bg-card transition-colors",
+          aErreur
+            ? "border-erreur"
+            : !estVisite && graviteValide === "GRAVE"
+              ? "border-erreur/50"
+              : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex w-full items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/ev:rotate-90"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                  {t(`incidents.natures.${nature}`)}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {cleAlerte && <BadgeAlerte etat={alertes[cleAlerte]} />}
+                  {!estVisite && graviteValide && (
+                    <Badge
+                      variante={
+                        graviteValide === "GRAVE"
+                          ? "erreur"
+                          : graviteValide === "SIGNIFICATIF"
+                            ? "avertissement"
+                            : "information"
+                      }
+                    >
+                      {tEnum(`gravite.${graviteValide}`)}
+                    </Badge>
+                  )}
+                </span>
+              </span>
+              {!estOuverte && (incident?.description?.trim() || aHoraires) && (
+                <span className="flex items-center gap-2 pl-6 text-xs text-neutral-500">
+                  {incident?.heureDebut && incident?.heureFin && (
+                    <span className="shrink-0 tabular-nums">
+                      {t("contexte.plagePoste", {
+                        debut: incident.heureDebut,
+                        fin: incident.heureFin,
+                      })}
+                    </span>
+                  )}
+                  {incident?.description?.trim() && (
+                    <span className="truncate">{incident.description.trim()}</span>
+                  )}
+                </span>
+              )}
+            </button>
+          </CollapsibleTrigger>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("incidents.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
           >
-            <div className={PAIRE}>
-              <ChampTexte name={`incidents.${rang}.heureDebut`} libelle={t("incidents.heureDebut")} type="time" />
-              <ChampTexte name={`incidents.${rang}.heureFin`} libelle={t("incidents.heureFin")} type="time" />
-            </div>
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
+            <FormField
+              control={control}
+              name={`incidents.${rang}.nature`}
+              render={({ field }) => (
+                <FormItem className="gap-1.5">
+                  <FormLabel>{t("incidents.natureChamp")}</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={optionsNatures}
+                      valeur={String(field.value ?? nature)}
+                      onChange={changerNature}
+                      placeholder={t("incidents.natureChamp")}
+                      largeur="pleine"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             {!estVisite && (
               <ChampPuces
                 name={`incidents.${rang}.gravite`}
@@ -161,15 +458,22 @@ export function SectionEvenements({
                 options={GRAVITES.map((valeur) => ({
                   valeur,
                   libelle: tEnum(`gravite.${valeur}`),
-                  ton: valeur === "MINEUR" ? "information" : valeur === "SIGNIFICATIF" ? "avertissement" : "erreur",
+                  ton:
+                    valeur === "MINEUR"
+                      ? "information"
+                      : valeur === "SIGNIFICATIF"
+                        ? "avertissement"
+                        : "erreur",
                 }))}
               />
             )}
+
             {!estVisite && incident?.gravite === "GRAVE" && (
               <Signal ton="erreur" icone={<BellRing />}>
                 {t("incidents.alerteGrave")}
               </Signal>
             )}
+
             <ChampTexte
               name={`incidents.${rang}.description`}
               libelle={t("incidents.descriptionChamp")}
@@ -177,20 +481,75 @@ export function SectionEvenements({
               multiligne
               lignes={3}
               placeholder={t("incidents.descriptionExemple")}
-              aide={t("incidents.compteur", { n: longueur, min: LONGUEUR_MIN_DESCRIPTION_INCIDENT })}
+              aide={t("incidents.compteur", {
+                n: longueur,
+                min: LONGUEUR_MIN_DESCRIPTION_INCIDENT,
+              })}
             />
-            <ChampTexte
-              name={`incidents.${rang}.action`}
-              libelle={t("incidents.action")}
-              requis={!estVisite && Boolean(incident?.gravite && incident.gravite !== "MINEUR")}
-              placeholder={t("incidents.actionExemple")}
-            />
-            <ChampPuces
-              name={`incidents.${rang}.decidePar`}
-              libelle={t("incidents.decidePar")}
-              requis
-              options={DECIDEURS.map((valeur) => ({ valeur, libelle: tEnum(`decideur.${valeur}`) }))}
-            />
+
+            <div className={RANGEE}>
+              <ChampTexte
+                name={`incidents.${rang}.action`}
+                libelle={t("incidents.action")}
+                requis={!estVisite && Boolean(incident?.gravite && incident.gravite !== "MINEUR")}
+                placeholder={t("incidents.actionExemple")}
+              />
+              <FormField
+                control={control}
+                name={`incidents.${rang}.decidePar`}
+                render={({ field }) => (
+                  <FormItem className="gap-1.5">
+                    <FormLabel>
+                      {t("incidents.decidePar")} <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={optionsDecideurs}
+                        valeur={String(field.value ?? "")}
+                        onChange={field.onChange}
+                        placeholder={t("incidents.choisirDecideur")}
+                        largeur="pleine"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {afficherHoraires ? (
+              <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
+                <div className={PAIRE}>
+                  <ChampTexte
+                    name={`incidents.${rang}.heureDebut`}
+                    libelle={t("incidents.heureDebut")}
+                    type="time"
+                  />
+                  <ChampTexte
+                    name={`incidents.${rang}.heureFin`}
+                    libelle={t("incidents.heureFin")}
+                    type="time"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={effacerHoraires}
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs font-medium text-neutral-500 hover:text-erreur hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {t("incidents.effacerHoraires")}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setHorairesOuverts(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 text-xs font-medium text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Clock className="size-3.5" aria-hidden="true" />
+                {t("incidents.ajouterHoraires")}
+              </button>
+            )}
+
             {!estVisite && incident?.cle && incident.gravite === "GRAVE" && (
               <BoutonAlerteImmediate
                 alerte={{
@@ -198,21 +557,21 @@ export function SectionEvenements({
                   cle: `incident:${incident.cle}`,
                   description: incident.description ?? "",
                 }}
+                longueurMesuree={longueur}
                 alertes={alertes}
                 enLigne={enLigne}
                 onEnvoyerAlerte={onEnvoyerAlerte}
               />
             )}
-          </CarteLigne>
-        );
-      })}
-      {lignes.fields.length === 0 && <p className="m-0 text-sm text-neutral-500">{t("incidents.aucun")}</p>}
-    </SousRubrique>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Les blocages — liste plurielle rattachée à l'arbre et à la table `Blocage`.
+ * Onglet 2 — Blocages (rattachés aux tâches feuilles, sévérité fidèle).
  * ------------------------------------------------------------------ */
 
 export function SectionBlocages({
@@ -231,19 +590,19 @@ export function SectionBlocages({
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
 }) {
   const t = useTranslations("journal.saisie");
-  const tEnum = useTranslations("journal.enumerations");
-  const tRole = useTranslations("journal.circuit.role");
-  const { control, setValue } = useFormContext<ValeursRapport>();
-  const lignes = useFieldArray({ control, name: "blocages" });
-  const valeurs = useWatch({ control, name: "blocages" });
+  const { control } = useFormContext<ValeursRapport>();
+  const lignes = useFieldArray({ control, name: "blocages", keyName: "idChamp" });
+  const rawValeurs = useWatch({ control, name: "blocages" });
+  const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
   const erreur = useErreurSection("blocages");
 
+  const disambiguateurs = useMemo(() => parentsDisambiguateurs(activites), [activites]);
   const dejaRepris = new Set(valeurs.map((ligne) => ligne.blocageId).filter(Boolean));
   const ouvertsDisponibles = blocagesOuverts.filter((ouvert) => !dejaRepris.has(ouvert.id));
 
   const reprendreOuvert = (ouvert: BlocageOuvert) => {
     const niveau: NiveauBlocage =
-      ouvert.severite === "BLOQUANT"
+      ouvert.severite === "CRITIQUE" || ouvert.severite === "BLOQUANT"
         ? "BLOQUANT"
         : ouvert.severite === "MINEUR"
           ? "MINEUR"
@@ -258,74 +617,222 @@ export function SectionBlocages({
   };
 
   return (
-    <SousRubrique
-      titre={t("sections.blocages")}
-      description={t("blocages.descriptionSection")}
-      erreur={erreur}
-    >
+    <SousRubrique erreur={erreur}>
       {ouvertsDisponibles.length > 0 && (
         <div className="flex flex-col gap-2 rounded-cadre border border-avertissement/30 bg-avertissement-fond p-3">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-avertissement">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             {t("blocages.ouvertsTitre")}
           </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {ouvertsDisponibles.map((ouvert) => (
               <button
                 key={ouvert.id}
                 type="button"
                 onClick={() => reprendreOuvert(ouvert)}
-                className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-avertissement/40 bg-card px-3 py-1 text-xs font-medium text-neutral-800 hover:border-avertissement"
+                className={cn(
+                  "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium transition-colors",
+                  "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  ouvert.severite === "CRITIQUE" || ouvert.severite === "BLOQUANT"
+                    ? "border-erreur/40 text-erreur hover:border-erreur"
+                    : "border-avertissement/40 text-neutral-800 hover:border-avertissement",
+                )}
               >
                 <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{ouvert.titre}</span>
+                <span className="truncate">{ouvert.titre}</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {lignes.fields.map((ligne, rang) => {
-        const courant = valeurs[rang];
-        const niveau = (courant?.niveau || "SIGNIFICATIF") as NiveauBlocage;
-        const escalade = escaladeBlocage(niveau);
-        const longueur = courant?.description.trim().length ?? 0;
-        const cleAlerte = courant?.cle ? `blocage:${courant.cle}` : "";
+      {lignes.fields.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => (
+            <CarteBlocage
+              key={ligne.idChamp}
+              rang={rang}
+              activites={activites}
+              lots={lots}
+              blocagesOuverts={blocagesOuverts}
+              disambiguateurs={disambiguateurs}
+              alertes={alertes}
+              enLigne={enLigne}
+              onSupprimer={() => lignes.remove(rang)}
+              onEnvoyerAlerte={onEnvoyerAlerte}
+            />
+          ))}
+        </ul>
+      )}
 
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={courant?.titre.trim() || t("blocages.titre", { rang: rang + 1 })}
-            complement={cleAlerte ? <BadgeAlerte etat={alertes[cleAlerte]} /> : null}
-            libelleSupprimer={t("blocages.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
+      <BoutonAjout onClick={() => lignes.append(blocageVide())}>
+        {t("blocages.ajouter")}
+      </BoutonAjout>
+    </SousRubrique>
+  );
+}
+
+function CarteBlocage({
+  rang,
+  activites,
+  lots,
+  blocagesOuverts,
+  disambiguateurs,
+  alertes,
+  enLigne,
+  onSupprimer,
+  onEnvoyerAlerte,
+}: {
+  rang: number;
+  activites: ActivitePreparee[];
+  lots: LotJournal[];
+  blocagesOuverts: BlocageOuvert[];
+  disambiguateurs: Map<string, string | null>;
+  alertes: Record<string, EtatAlerte>;
+  enLigne: boolean;
+  onSupprimer: () => void;
+  onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const tEnum = useTranslations("journal.enumerations");
+  const tRole = useTranslations("journal.circuit.role");
+  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `blocages.${rang}` });
+  const aErreur = Boolean(errors.blocages?.[rang]);
+
+  const courant = useWatch({ control, name: `blocages.${rang}` });
+  const niveau = (courant?.niveau || "SIGNIFICATIF") as NiveauBlocage;
+  const escalade = escaladeBlocage(niveau);
+  const longueur = courant?.description?.trim().length ?? 0;
+  const cleAlerte = courant?.cle ? `blocage:${courant.cle}` : "";
+  const estSuivi = Boolean(courant?.blocageId);
+  const [ouverte, setOuverte] = useState(true);
+  const estOuverte = ouverte || aErreur;
+
+  const elementIdActuel = courant?.elementId ?? "";
+
+  const optionsTaches = useMemo(() => {
+    const separateur = t("incidents.resumeSeparateur");
+    const base: { valeur: string; libelle: string; detail?: string }[] = [
+      { valeur: AUCUN_ELEMENT, libelle: t("blocages.chantierEntier") },
+      ...activites.map((act) => {
+        const parent = disambiguateurs.get(act.activiteId);
+        const morceaux = [act.code, parent].filter((x): x is string => Boolean(x));
+        return {
+          valeur: act.activiteId,
+          libelle: act.libelle,
+          detail: morceaux.length > 0 ? morceaux.join(separateur) : undefined,
+        };
+      }),
+    ];
+    // Conserve proprement un ancien rattachement sur un parent si un blocage ouvert y était déjà lié.
+    if (elementIdActuel && !base.some((o) => o.valeur === elementIdActuel)) {
+      const lotLegacy = lots.find((l) => l.id === elementIdActuel);
+      const ouvertLegacy = blocagesOuverts.find((b) => b.elementId === elementIdActuel);
+      const nomLegacy =
+        lotLegacy?.nom || ouvertLegacy?.elementLibelle || t("blocages.elementLegacy");
+      base.push({
+        valeur: elementIdActuel,
+        libelle: nomLegacy,
+        detail: lotLegacy?.code || undefined,
+      });
+    }
+    return base;
+  }, [activites, lots, blocagesOuverts, disambiguateurs, elementIdActuel, t]);
+
+  const elementAffiche = optionsTaches.find(
+    (o) => o.valeur === (courant?.elementId || AUCUN_ELEMENT),
+  )?.libelle;
+  const natureValide = NATURES_BLOCAGE.find((n) => n === courant?.nature);
+  const descTrim = (courant?.description ?? "").trim();
+  const descriptionAlerte = courant?.titre?.trim()
+    ? `${courant.titre.trim()} — ${descTrim}`
+    : descTrim;
+
+  return (
+    <li>
+      <Collapsible
+        open={estOuverte}
+        onOpenChange={setOuverte}
+        className={cn(
+          "group/blc rounded-cadre border bg-card transition-colors",
+          aErreur
+            ? "border-erreur"
+            : niveau === "BLOQUANT"
+              ? "border-erreur/50"
+              : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex w-full items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/blc:rotate-90"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                  {courant?.titre?.trim() || t("blocages.titre", { rang: rang + 1 })}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {cleAlerte && <BadgeAlerte etat={alertes[cleAlerte]} />}
+                  <Badge
+                    variante={
+                      niveau === "BLOQUANT"
+                        ? "erreur"
+                        : niveau === "SIGNIFICATIF"
+                          ? "avertissement"
+                          : "information"
+                    }
+                  >
+                    {tEnum(`niveauBlocage.${niveau}`)}
+                  </Badge>
+                </span>
+              </span>
+              {(estSuivi || natureValide || (courant?.elementId && elementAffiche)) && (
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs text-neutral-500">
+                  {estSuivi && (
+                    <Badge variante="neutre">{t("blocages.suiviOuvertBadge")}</Badge>
+                  )}
+                  {natureValide && <span>{tEnum(`natureBlocage.${natureValide}`)}</span>}
+                  {courant?.elementId && elementAffiche && (
+                    <span className="truncate">{elementAffiche}</span>
+                  )}
+                </span>
+              )}
+            </button>
+          </CollapsibleTrigger>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("blocages.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
           >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
             <div className={RANGEE}>
               <ChampTexte
                 name={`blocages.${rang}.titre`}
                 libelle={t("blocages.titreChamp")}
                 placeholder={t("blocages.titreExemple")}
               />
-              {(lots.length > 0 || activites.length > 0) && (
+              {activites.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-neutral-700">
                     {t("blocages.elementImpacte")}
                   </span>
                   <Combobox
-                    options={[
-                      { valeur: AUCUN_ELEMENT, libelle: t("blocages.chantierEntier") },
-                      ...lots.map((lot) => ({
-                        valeur: lot.id,
-                        libelle: t("lotValeur", { code: lot.code, nom: lot.nom }),
-                      })),
-                      ...activites.map((act) => ({
-                        valeur: act.activiteId,
-                        libelle: t("avancement.activiteValeur", {
-                          code: act.code,
-                          libelle: act.cheminLibelle || act.libelle,
-                        }),
-                      })),
-                    ]}
+                    options={optionsTaches}
                     valeur={courant?.elementId || AUCUN_ELEMENT}
                     onChange={(choisi) =>
                       setValue(
@@ -335,6 +842,7 @@ export function SectionBlocages({
                       )
                     }
                     placeholder={t("blocages.chantierEntier")}
+                    largeur="pleine"
                   />
                 </div>
               )}
@@ -362,6 +870,7 @@ export function SectionBlocages({
               name={`blocages.${rang}.nature`}
               libelle={t("blocages.nature")}
               requis
+              colonnes={3}
               options={NATURES_BLOCAGE.map((valeur) => ({
                 valeur,
                 libelle: tEnum(`natureBlocage.${valeur}`),
@@ -374,7 +883,10 @@ export function SectionBlocages({
               requis
               multiligne
               lignes={2}
-              aide={t("incidents.compteur", { n: longueur, min: LONGUEUR_MIN_DESCRIPTION_INCIDENT })}
+              aide={t("incidents.compteur", {
+                n: longueur,
+                min: LONGUEUR_MIN_DESCRIPTION_INCIDENT,
+              })}
             />
 
             <ChampTexte
@@ -396,21 +908,18 @@ export function SectionBlocages({
                 alerte={{
                   type: "BLOCAGE_BLOQUANT",
                   cle: `blocage:${courant.cle}`,
-                  description: `${courant.titre || ""} ${courant.description || ""}`.trim(),
+                  description: descriptionAlerte,
                 }}
+                longueurMesuree={longueur}
                 alertes={alertes}
                 enLigne={enLigne}
                 onEnvoyerAlerte={onEnvoyerAlerte}
               />
             )}
-          </CarteLigne>
-        );
-      })}
-
-      <BoutonAjout onClick={() => lignes.append(blocageVide())}>
-        {t("blocages.ajouter")}
-      </BoutonAjout>
-    </SousRubrique>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
 

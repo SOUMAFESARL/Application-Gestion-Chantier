@@ -7024,6 +7024,9 @@
       },
       "incidents": {
         "description": "Déclarez d'un geste les événements marquants, visites ou incidents de la journée.",
+        "ongletEvenements": "Événements",
+        "ongletBlocages": "Blocages",
+        "natureChamp": "Type d’événement",
         "titre": "{nature} {rang}",
         "supprimer": "Retirer l'événement {rang}",
         "gravite": "Gravité",
@@ -7034,6 +7037,9 @@
         "action": "Action engagée",
         "actionExemple": "Ex. : zone balisée, reprise programmée demain matin",
         "decidePar": "Décidé par",
+        "choisirDecideur": "Choisir le décideur…",
+        "ajouterHoraires": "Ajouter des horaires (facultatif)",
+        "effacerHoraires": "Effacer les horaires",
         "aucun": "Aucun événement déclaré ce jour.",
         "declarer": "Déclarer rapidement",
         "natures": {
@@ -7045,17 +7051,25 @@
           "EVENEMENT_PARTICULIER": "Événement particulier"
         },
         "heureDebut": "De",
-        "heureFin": "À"
+        "heureFin": "À",
+        "resumeAucun": "Aucun événement ni blocage",
+        "resumeEvenements": "{n, plural, one {# événement} other {# événements}}",
+        "resumeGraves": "{n, plural, one {# grave} other {# graves}}",
+        "resumeBlocages": "{n, plural, one {# blocage} other {# blocages}}",
+        "resumeBloquants": "{n, plural, one {# bloquant} other {# bloquants}}",
+        "resumeSeparateur": " · "
       },
       "blocages": {
-        "descriptionSection": "Signalez les blocages qui freinent ou arrêtent une tâche du jour ou le chantier entier. Un blocage persiste tant qu'il n'est pas levé.",
+        "descriptionSection": "Signalez les blocages qui freinent ou arrêtent une tâche ou le chantier entier. Un blocage persiste tant qu'il n'est pas levé.",
         "ouvertsTitre": "Blocages déjà ouverts sur ce chantier (sélectionnez pour donner des nouvelles)",
+        "suiviOuvertBadge": "Suivi blocage ouvert",
         "titre": "Blocage {rang}",
         "supprimer": "Retirer le blocage {rang}",
         "titreChamp": "Intitulé court",
         "titreExemple": "Ex. : attente plans ferraillage longrines",
-        "elementImpacte": "Tâche du jour impactée",
+        "elementImpacte": "Tâche impactée",
         "chantierEntier": "Chantier entier",
+        "elementLegacy": "Élément rattaché",
         "niveau": "Sévérité",
         "details": {
           "MINEUR": "Suivi terrain",

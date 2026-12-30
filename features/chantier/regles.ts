@@ -1192,12 +1192,14 @@ export function alertesImmediates(
 ): AlerteImmediate[] {
   const alertes: AlerteImmediate[] = [];
   for (const blocage of saisie.blocages) {
-    const resume = blocage.titre.trim() || blocage.description.trim();
-    if (blocage.niveau === "BLOQUANT" && resume) {
+    const desc = blocage.description.trim();
+    if (blocage.niveau === "BLOQUANT" && desc) {
+      const titre = blocage.titre.trim();
+      const description = titre ? `${titre} — ${desc}` : desc;
       alertes.push({
         type: "BLOCAGE_BLOQUANT",
         cle: `blocage:${blocage.cle}`,
-        description: resume,
+        description,
       });
     }
   }
