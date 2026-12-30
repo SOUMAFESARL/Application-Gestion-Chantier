@@ -1,18 +1,30 @@
 "use client";
 
-import { CloudSun, History, OctagonMinus } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  CloudSun,
+  CornerDownRight,
+  History,
+  OctagonMinus,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Combobox } from "@/components/ui/combobox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Combobox, type OptionCombobox } from "@/components/ui/combobox";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import {
   estPosteNuit,
   famillePosteJournal,
   LONGUEUR_MIN_NOTE,
+  parentsDisambiguateurs,
   postesJournalConfigures,
 } from "@/features/chantier";
 import type {
@@ -39,15 +51,15 @@ import { cn } from "@/lib/utils";
 
 import {
   BoutonAjout,
-  CarteLigne,
   ChampPuces,
   ChampTexte,
   PAIRE,
   RANGEE,
+  Requis,
   SousRubrique,
 } from "./elementsSaisie";
 
-const SAISIE_LIBRE = "__libre__";
+const SANS_EQUIPE = "__sans_equipe__";
 
 /** La journée d'arrêt éventuelle, les horaires effectifs et la météo du poste. */
 export function SectionContexte({
@@ -266,6 +278,10 @@ function ChampsMeteoPoste({
   );
 }
 
+function normaliserClePrevision(valeur: string): string {
+  return valeur.trim().toLowerCase();
+}
+
 /** Les actions et prévisions pour le prochain jour ouvré, bouclées avec la veille. */
 export function SectionPrevisions({
   previsionsVeille,
@@ -277,126 +293,169 @@ export function SectionPrevisions({
   equipes: EquipeDuJour[];
 }) {
   const t = useTranslations("journal.saisie");
-  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { control, setValue, clearErrors } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "previsions" });
-  const valeurs = useWatch({ control, name: "previsions" });
+  const valeurs = useWatch({ control, name: "previsions" }) ?? [];
+
+  const parentsDisamb = useMemo(() => parentsDisambiguateurs(activites), [activites]);
+  const optionsTaches = useMemo<OptionCombobox[]>(
+    () =>
+      activites.map((act) => {
+        const parent = parentsDisamb.get(act.activiteId);
+        const detail = [act.code, parent].filter(Boolean).join(" · ");
+        return {
+          valeur: act.activiteId,
+          libelle: act.libelle,
+          detail: detail || undefined,
+        };
+      }),
+    [activites, parentsDisamb],
+  );
+  const optionsEquipes = useMemo<OptionCombobox[]>(
+    () => [
+      { valeur: SANS_EQUIPE, libelle: t("previsions.aucuneEquipe") },
+      ...equipes.map((eq) => ({
+        valeur: eq.equipeId,
+        libelle: eq.nom,
+        detail: eq.entreprise || undefined,
+      })),
+    ],
+    [equipes, t],
+  );
+
+  const idsActivites = useMemo(
+    () => new Set(activites.map((act) => act.activiteId)),
+    [activites],
+  );
+  const idsEquipes = useMemo(
+    () => new Set(equipes.map((eq) => eq.equipeId)),
+    [equipes],
+  );
+
+  const estDejaReportee = (prev: Prevision): boolean =>
+    valeurs.some((item) => {
+      if (!item) return false;
+      if (prev.activiteId && item.activiteId === prev.activiteId) {
+        return normaliserClePrevision(item.objectif) === normaliserClePrevision(prev.objectif);
+      }
+      return (
+        normaliserClePrevision(item.activite) === normaliserClePrevision(prev.activite) &&
+        normaliserClePrevision(item.objectif) === normaliserClePrevision(prev.objectif)
+      );
+    });
+
+  const reporterAction = (prev: Prevision) => {
+    const activiteIdValide =
+      prev.activiteId && idsActivites.has(prev.activiteId) ? prev.activiteId : "";
+    const equipeIdValide =
+      prev.equipeId && idsEquipes.has(prev.equipeId) ? prev.equipeId : "";
+    lignes.append({
+      activiteId: activiteIdValide,
+      equipeId: equipeIdValide,
+      activite: prev.activite,
+      equipe: prev.equipe,
+      objectif: prev.objectif,
+      prerequis: prev.prerequis,
+    });
+  };
+
+  const retirer = (rang: number) => {
+    lignes.remove(rang);
+    clearErrors("previsions");
+  };
 
   return (
-    <SousRubrique titre={t("sections.previsions")} description={t("previsions.description")}>
+    <SousRubrique
+      titre={t("sections.previsions")}
+      complement={
+        valeurs.length > 0 ? (
+          <Badge variante="neutre">{valeurs.length}</Badge>
+        ) : undefined
+      }
+      description={t("previsions.description")}
+    >
       {previsionsVeille.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-cadre border border-information/25 bg-information-fond p-3">
+        <div className="flex flex-col gap-2.5 rounded-cadre border border-information/25 bg-information-fond p-3">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-information">
             <History className="size-3.5 shrink-0" aria-hidden="true" />
             {t("previsions.rappelVeille")}
           </span>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs text-neutral-700">
-            {previsionsVeille.map((prev, idx) => (
-              <li key={`${prev.activite}-${idx}`} className="flex flex-wrap items-baseline gap-1.5">
-                <span className="font-semibold text-neutral-900">{prev.activite}</span>
-                {prev.equipe && <Badge variante="neutre">{prev.equipe}</Badge>}
-                <span>{prev.objectif}</span>
-              </li>
-            ))}
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs text-neutral-700">
+            {previsionsVeille.map((prev, idx) => {
+              const reportee = estDejaReportee(prev);
+              return (
+                <li
+                  key={`${prev.activite}-${idx}`}
+                  className="flex flex-wrap items-start justify-between gap-2 rounded-saisie bg-card/85 px-2.5 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-neutral-900">{prev.activite}</span>
+                      {prev.equipe && <Badge variante="neutre">{prev.equipe}</Badge>}
+                    </div>
+                    {prev.objectif && (
+                      <p className="mt-0.5 mb-0 text-neutral-700">{prev.objectif}</p>
+                    )}
+                    {prev.prerequis && (
+                      <p className="mt-0.5 mb-0 text-neutral-500">
+                        {t("previsions.prerequisRappel", { valeur: prev.prerequis })}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant={reportee ? "ghost" : "outline"}
+                    size="sm"
+                    disabled={reportee}
+                    onClick={() => reporterAction(prev)}
+                    className={cn(
+                      "h-8 shrink-0 gap-1 px-2.5 text-xs",
+                      reportee && "text-succes opacity-100",
+                    )}
+                  >
+                    {reportee ? (
+                      <>
+                        <Check className="size-3.5" aria-hidden="true" />
+                        {t("previsions.reportee")}
+                      </>
+                    ) : (
+                      <>
+                        <CornerDownRight className="size-3.5" aria-hidden="true" />
+                        {t("previsions.reporter")}
+                      </>
+                    )}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
 
-      {lignes.fields.map((ligne, rang) => {
-        const courante = valeurs[rang];
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={t("previsions.titre", { rang: rang + 1 })}
-            libelleSupprimer={t("previsions.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
-          >
-            {activites.length > 0 && (
-              <div className={RANGEE}>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-neutral-700">
-                    {t("previsions.tacheArbre")}
-                  </span>
-                  <Combobox
-                    options={[
-                      { valeur: SAISIE_LIBRE, libelle: t("previsions.saisieLibre") },
-                      ...activites.map((act) => ({
-                        valeur: act.activiteId,
-                        libelle: t("avancement.activiteValeur", {
-                          code: act.code,
-                          libelle: act.cheminLibelle || act.libelle,
-                        }),
-                      })),
-                    ]}
-                    valeur={courante?.activiteId || SAISIE_LIBRE}
-                    onChange={(choisi) => {
-                      const options = { shouldDirty: true } as const;
-                      if (choisi === SAISIE_LIBRE) {
-                        setValue(`previsions.${rang}.activiteId`, "", options);
-                        return;
-                      }
-                      const feuille = activites.find((act) => act.activiteId === choisi);
-                      setValue(`previsions.${rang}.activiteId`, choisi, options);
-                      if (feuille) {
-                        setValue(`previsions.${rang}.activite`, feuille.libelle, options);
-                      }
-                    }}
-                    placeholder={t("previsions.choisirTache")}
-                  />
-                </div>
+      {lignes.fields.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => (
+            <CartePrevision
+              key={ligne.id}
+              rang={rang}
+              activites={activites}
+              equipes={equipes}
+              optionsTaches={optionsTaches}
+              optionsEquipes={optionsEquipes}
+              idsActivites={idsActivites}
+              idsEquipes={idsEquipes}
+              onDefinirChamp={(champ, valeur) =>
+                setValue(`previsions.${rang}.${champ}`, valeur, {
+                  shouldDirty: true,
+                  shouldValidate: champ === "activite",
+                })
+              }
+              onSupprimer={() => retirer(rang)}
+            />
+          ))}
+        </ul>
+      )}
 
-                {equipes.length > 0 && (
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium text-neutral-700">
-                      {t("previsions.equipeConfiguree")}
-                    </span>
-                    <Combobox
-                      options={[
-                        { valeur: SAISIE_LIBRE, libelle: t("previsions.saisieLibre") },
-                        ...equipes.map((eq) => ({
-                          valeur: eq.equipeId,
-                          libelle: eq.nom,
-                        })),
-                      ]}
-                      valeur={courante?.equipeId || SAISIE_LIBRE}
-                      onChange={(choisi) => {
-                        const options = { shouldDirty: true } as const;
-                        if (choisi === SAISIE_LIBRE) {
-                          setValue(`previsions.${rang}.equipeId`, "", options);
-                          return;
-                        }
-                        const eq = equipes.find((item) => item.equipeId === choisi);
-                        setValue(`previsions.${rang}.equipeId`, choisi, options);
-                        if (eq) {
-                          setValue(`previsions.${rang}.equipe`, eq.nom, options);
-                        }
-                      }}
-                      placeholder={t("previsions.choisirEquipe")}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className={RANGEE}>
-              <ChampTexte
-                name={`previsions.${rang}.activite`}
-                libelle={t("previsions.activite")}
-                requis
-              />
-              <ChampTexte name={`previsions.${rang}.equipe`} libelle={t("previsions.equipe")} />
-            </div>
-            <div className={RANGEE}>
-              <ChampTexte
-                name={`previsions.${rang}.objectif`}
-                libelle={t("previsions.objectif")}
-                placeholder={t("previsions.objectifExemple")}
-                requis
-              />
-              <ChampTexte name={`previsions.${rang}.prerequis`} libelle={t("previsions.prerequis")} />
-            </div>
-          </CarteLigne>
-        );
-      })}
       <BoutonAjout onClick={() => lignes.append(previsionVide())}>
         {t("previsions.ajouter")}
       </BoutonAjout>
@@ -404,32 +463,277 @@ export function SectionPrevisions({
   );
 }
 
-/** La synthèse de fin de poste du rédacteur et la note de passation. */
-export function SectionNote({ arret }: { arret: boolean }) {
+function CartePrevision({
+  rang,
+  activites,
+  equipes,
+  optionsTaches,
+  optionsEquipes,
+  idsActivites,
+  idsEquipes,
+  onDefinirChamp,
+  onSupprimer,
+}: {
+  rang: number;
+  activites: ActivitePreparee[];
+  equipes: EquipeDuJour[];
+  optionsTaches: OptionCombobox[];
+  optionsEquipes: OptionCombobox[];
+  idsActivites: Set<string>;
+  idsEquipes: Set<string>;
+  onDefinirChamp: (
+    champ: "activiteId" | "activite" | "equipeId" | "equipe",
+    valeur: string,
+  ) => void;
+  onSupprimer: () => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control } = useFormContext<ValeursRapport>();
+  const courante = useWatch({ control, name: `previsions.${rang}` });
+  const { errors } = useFormState<ValeursRapport>({
+    control,
+    name: `previsions.${rang}`,
+  });
+  const aErreur = Boolean(errors.previsions?.[rang]);
+  const [ouverte, setOuverte] = useState(
+    () => !courante?.activite?.trim() || !courante?.objectif?.trim(),
+  );
+  const estOuverte = ouverte || aErreur;
+
+  const valeurTache =
+    courante?.activiteId && idsActivites.has(courante.activiteId)
+      ? courante.activiteId
+      : (courante?.activite ?? "");
+  const valeurEquipe =
+    courante?.equipeId && idsEquipes.has(courante.equipeId)
+      ? courante.equipeId
+      : (courante?.equipe ?? "");
+
+  const titreCarte = courante?.activite?.trim() || t("previsions.titre", { rang: rang + 1 });
+
+  return (
+    <li>
+      <Collapsible
+        open={estOuverte}
+        onOpenChange={setOuverte}
+        className={cn(
+          "group/prev rounded-cadre border bg-card transition-colors",
+          aErreur ? "border-erreur" : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex w-full items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/prev:rotate-90"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                  {titreCarte}
+                </span>
+                {courante?.equipe?.trim() && (
+                  <Badge variante="neutre" className="shrink-0">
+                    {courante.equipe.trim()}
+                  </Badge>
+                )}
+              </span>
+              {!estOuverte && courante?.objectif?.trim() && (
+                <span className="truncate pl-6 text-xs text-neutral-500">
+                  {courante.objectif.trim()}
+                </span>
+              )}
+            </button>
+          </CollapsibleTrigger>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("previsions.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="flex flex-col gap-3 border-t border-neutral-100 px-3 pt-3 pb-3.5">
+          <div className={RANGEE}>
+            {activites.length > 0 ? (
+              <FormField
+                control={control}
+                name={`previsions.${rang}.activite`}
+                render={({ fieldState }) => (
+                  <FormItem className="gap-1.5">
+                    <FormLabel>
+                      {t("previsions.tacheOuAction")}
+                      <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={optionsTaches}
+                        valeur={valeurTache}
+                        onChange={(choisi) => {
+                          const feuille = activites.find((act) => act.activiteId === choisi);
+                          if (feuille) {
+                            onDefinirChamp("activiteId", feuille.activiteId);
+                            onDefinirChamp("activite", feuille.libelle);
+                            return;
+                          }
+                          onDefinirChamp("activiteId", "");
+                          onDefinirChamp("activite", choisi);
+                        }}
+                        placeholder={t("previsions.choisirOuSaisirTache")}
+                        libelleSaisieLibre={(saisie) =>
+                          t("previsions.utiliserLibre", { saisie })
+                        }
+                        aria-invalid={Boolean(fieldState.error)}
+                        largeur="pleine"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <ChampTexte
+                name={`previsions.${rang}.activite`}
+                libelle={t("previsions.tacheOuAction")}
+                requis
+              />
+            )}
+
+            {equipes.length > 0 ? (
+              <FormField
+                control={control}
+                name={`previsions.${rang}.equipe`}
+                render={() => (
+                  <FormItem className="gap-1.5">
+                    <FormLabel>{t("previsions.equipe")}</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={optionsEquipes}
+                        valeur={valeurEquipe || SANS_EQUIPE}
+                        onChange={(choisi) => {
+                          if (choisi === SANS_EQUIPE) {
+                            onDefinirChamp("equipeId", "");
+                            onDefinirChamp("equipe", "");
+                            return;
+                          }
+                          const eq = equipes.find((item) => item.equipeId === choisi);
+                          if (eq) {
+                            onDefinirChamp("equipeId", eq.equipeId);
+                            onDefinirChamp("equipe", eq.nom);
+                            return;
+                          }
+                          onDefinirChamp("equipeId", "");
+                          onDefinirChamp("equipe", choisi);
+                        }}
+                        placeholder={t("previsions.choisirOuSaisirEquipe")}
+                        libelleSaisieLibre={(saisie) =>
+                          t("previsions.utiliserLibre", { saisie })
+                        }
+                        largeur="pleine"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <ChampTexte name={`previsions.${rang}.equipe`} libelle={t("previsions.equipe")} />
+            )}
+          </div>
+
+          <div className={RANGEE}>
+            <ChampTexte
+              name={`previsions.${rang}.objectif`}
+              libelle={t("previsions.objectif")}
+              placeholder={t("previsions.objectifExemple")}
+              requis
+            />
+            <ChampTexte
+              name={`previsions.${rang}.prerequis`}
+              libelle={t("previsions.prerequis")}
+              placeholder={t("previsions.prerequisExemple")}
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
+  );
+}
+
+/** La synthèse de fin de poste du rédacteur et la note de passation (si multi-postes). */
+export function SectionNote({
+  arret,
+  postesTravail,
+}: {
+  arret: boolean;
+  postesTravail?: PosteTravailJournal[];
+}) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
   const note = useWatch({ control, name: "noteRedacteur" }) ?? "";
+  const poste = useWatch({ control, name: "poste" });
+  const passationSortante = useWatch({ control, name: "passationSortante" }) ?? "";
   const longueur = note.trim().length;
+  const manque = Math.max(0, LONGUEUR_MIN_NOTE - longueur);
+  const notePrete = longueur >= LONGUEUR_MIN_NOTE;
+  const multiPostes = postesJournalConfigures(postesTravail, poste).length > 1;
+  const afficherPassation = multiPostes || passationSortante.trim().length > 0;
+
   return (
     <SousRubrique titre={t("sections.note")}>
-      <ChampTexte
-        name="noteRedacteur"
-        libelle={t("note.libelle")}
-        masquerLibelle
-        requis={!arret}
-        multiligne
-        lignes={4}
-        placeholder={t("note.exemple")}
-        aide={!arret ? t("note.compteur", { n: longueur, min: LONGUEUR_MIN_NOTE }) : undefined}
-      />
-      <ChampTexte
-        name="passationSortante"
-        libelle={t("note.passationSortante")}
-        multiligne
-        lignes={3}
-        placeholder={t("note.passationSortanteExemple")}
-        aide={t("note.passationSortanteAide")}
-      />
+      <div className="flex flex-col gap-1.5">
+        <ChampTexte
+          name="noteRedacteur"
+          libelle={arret ? t("note.libelleArret") : t("note.libelleSynthese")}
+          requis={!arret}
+          multiligne
+          lignes={4}
+          placeholder={t("note.exemple")}
+        />
+        {!arret && (
+          <p
+            className={cn(
+              "m-0 flex items-center gap-1.5 text-xs tabular-nums",
+              notePrete
+                ? "font-medium text-succes"
+                : longueur > 0
+                  ? "text-avertissement"
+                  : "text-neutral-500",
+            )}
+          >
+            {notePrete && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+            <span>
+              {notePrete
+                ? t("note.compteurPret", { n: longueur })
+                : longueur > 0
+                  ? t("note.compteurManquant", {
+                      manque,
+                      n: longueur,
+                      min: LONGUEUR_MIN_NOTE,
+                    })
+                  : t("note.compteurVide", { min: LONGUEUR_MIN_NOTE })}
+            </span>
+          </p>
+        )}
+      </div>
+
+      {afficherPassation && (
+        <ChampTexte
+          name="passationSortante"
+          libelle={t("note.passationSortante")}
+          multiligne
+          lignes={3}
+          placeholder={t("note.passationSortanteExemple")}
+          aide={t("note.passationSortanteAide")}
+        />
+      )}
     </SousRubrique>
   );
 }

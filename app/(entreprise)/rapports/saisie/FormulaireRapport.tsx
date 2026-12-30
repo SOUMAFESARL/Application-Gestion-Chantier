@@ -40,6 +40,7 @@ import {
   feuilleAvanceeSaisie,
   INTERVALLE_SAUVEGARDE_MS,
   libellePosteJournal,
+  LONGUEUR_MIN_NOTE,
   resumeSaisie,
   sectionsActives,
 } from "@/features/chantier";
@@ -336,6 +337,9 @@ export function FormulaireRapport({
   const blocagesWatch = useWatch({ control, name: "blocages" });
   const photosWatch = useWatch({ control, name: "photos" });
   const piecesJointesWatch = useWatch({ control, name: "piecesJointes" });
+  const noteWatch = useWatch({ control, name: "noteRedacteur" });
+  const previsionsWatch = useWatch({ control, name: "previsions" });
+  const passationWatch = useWatch({ control, name: "passationSortante" });
   const clesReprisesEquipements = useMemo(
     () =>
       !preparation.rapport && !depart.restauree
@@ -688,6 +692,29 @@ export function FormulaireRapport({
       ? morceaux.join(t("photos.resumeSeparateur"))
       : t("photos.resumeAucun");
   }, [photosWatch, piecesJointesWatch, t]);
+
+  const resumeSynthese = useMemo(() => {
+    const longueurNote = (noteWatch ?? "").trim().length;
+    const nbPrevisions = (previsionsWatch ?? []).length;
+    const aPassation = (passationWatch ?? "").trim().length > 0;
+    const morceaux: string[] = [];
+    if (longueurNote >= LONGUEUR_MIN_NOTE) {
+      morceaux.push(t("note.resumeRedigee"));
+    } else if (!arret) {
+      morceaux.push(t("note.resumeACompleter"));
+    } else if (longueurNote > 0) {
+      morceaux.push(t("note.resumeRedigee"));
+    }
+    if (nbPrevisions > 0) {
+      morceaux.push(t("previsions.resumeActions", { n: nbPrevisions }));
+    }
+    if (aPassation) {
+      morceaux.push(t("note.resumePassation"));
+    }
+    return morceaux.length > 0
+      ? morceaux.join(t("note.resumeSeparateur"))
+      : t("note.resumeFacultatifArret");
+  }, [noteWatch, previsionsWatch, passationWatch, arret, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -1054,8 +1081,8 @@ export function FormulaireRapport({
           <SectionPreuves activites={preparation.activites} lots={preparation.lots} />
         </EtapeGuidee>
 
-        <EtapeGuidee {...rubrique("synthese")} {...propsEtape("synthese")}>
-          <SectionNote arret={arret} />
+        <EtapeGuidee {...rubrique("synthese")} {...propsEtape("synthese")} resume={resumeSynthese}>
+          <SectionNote arret={arret} postesTravail={preparation.postesTravail} />
           <SectionPrevisions
             previsionsVeille={preparation.previsionsVeille}
             activites={preparation.activites}

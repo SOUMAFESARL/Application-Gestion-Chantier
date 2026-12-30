@@ -1480,21 +1480,30 @@ export function unitesProposees(materiaux: Pick<MateriauDisponible, "unite">[]):
 
 /** Les chiffres de la modale de soumission : ce que le rédacteur certifie d'un coup d'œil. */
 export interface ResumeSaisie {
+  arret: boolean;
+  motifArret: string | null;
   effectifPresent: number;
+  effectifNominatifPresent: number;
   effectifPrevu: number;
+  manawasEtJournaliers: number;
   aJournaliersSansNombre: boolean;
   heures: number;
   taux: number | null;
   activitesAvancees: number;
   activites: number;
   avancementLot: number | null;
+  equipements: number;
+  equipementsEnPanne: number;
   materiaux: number;
   livraisons: number;
+  besoins: number;
   incidents: number;
   incidentsGraves: number;
   blocages: number;
   blocagesBloquants: number;
   photos: number;
+  piecesJointes: number;
+  previsions: number;
 }
 
 export function resumeSaisie(
@@ -1502,7 +1511,8 @@ export function resumeSaisie(
   preparation: Pick<PreparationSaisie, "activites" | "sections"> &
     Partial<Pick<PreparationSaisie, "equipes">>,
 ): ResumeSaisie {
-  const sections = sectionsActives(preparation.sections, saisie.arret !== null);
+  const arret = saisie.arret !== null;
+  const sections = sectionsActives(preparation.sections, arret);
   const equipesPreparees = (preparation.equipes ?? []).filter((equipe) => equipe.presence);
   const equipesSaisies = sections.includes("EQUIPES") ? saisie.equipes : [];
 
@@ -1524,7 +1534,9 @@ export function resumeSaisie(
   const aJournaliersSansNombre =
     aManawasSansNombre || Boolean(journaliers?.actifs && journaliers.nombre == null);
 
-  const effectifPresent = personnesPresentes.size + manawasEquipes + nbJournaliers;
+  const effectifNominatifPresent = personnesPresentes.size;
+  const manawasEtJournaliers = manawasEquipes + nbJournaliers;
+  const effectifPresent = effectifNominatifPresent + manawasEtJournaliers;
   const effectifPrevu = personnesPrevues.size;
   const heuresEquipes = equipesSaisies.reduce(
     (total, ligne) =>
@@ -1538,27 +1550,42 @@ export function resumeSaisie(
   const heures = Math.round((heuresEquipes + heuresJournaliers) * 10) / 10;
 
   const mesures = mesuresDuJour(saisie, preparation.sections);
-  const activitesAvancees = preparation.activites.filter((activite) =>
-    feuilleAvanceeSaisie(activite, mesures.get(activite.activiteId)),
-  ).length;
+  const activitesAvancees = arret
+    ? 0
+    : preparation.activites.filter((activite) =>
+        feuilleAvanceeSaisie(activite, mesures.get(activite.activiteId)),
+      ).length;
+  const equipementsSaisis = sections.includes("EQUIPEMENTS") ? saisie.equipements : [];
 
   return {
+    arret,
+    motifArret: saisie.arret?.motif ?? null,
     effectifPresent,
+    effectifNominatifPresent,
     effectifPrevu,
+    manawasEtJournaliers,
     aJournaliersSansNombre,
     heures,
-    taux: tauxPresence(effectifPresent, effectifPrevu),
+    taux:
+      effectifPrevu > 0
+        ? tauxPresence(effectifNominatifPresent, effectifPrevu)
+        : null,
     activitesAvancees,
     activites: preparation.activites.length,
-    avancementLot: avancementLotSaisi(preparation.activites, mesures),
+    avancementLot: arret ? null : avancementLotSaisi(preparation.activites, mesures),
+    equipements: equipementsSaisis.length,
+    equipementsEnPanne: equipementsSaisis.filter((eq) => eq.etat === "PANNE").length,
     materiaux: sections.includes("MATERIAUX")
       ? saisie.materiaux.filter((ligne) => (ligne.quantite ?? 0) > 0).length
       : 0,
     livraisons: sections.includes("LIVRAISONS") ? saisie.livraisons.length : 0,
+    besoins: saisie.besoins.length,
     incidents: saisie.incidents.length,
     incidentsGraves: saisie.incidents.filter((incident) => incident.gravite === "GRAVE").length,
     blocages: saisie.blocages.length,
     blocagesBloquants: saisie.blocages.filter((blocage) => blocage.niveau === "BLOQUANT").length,
     photos: saisie.photos.length,
+    piecesJointes: saisie.piecesJointes.length,
+    previsions: saisie.previsions.length,
   };
 }

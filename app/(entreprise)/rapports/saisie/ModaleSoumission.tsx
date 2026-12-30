@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MOTIFS_ARRET } from "@/features/chantier/validations";
 import { SEUIL_ALERTE_PRESENCE } from "@/features/chantier";
 import type { ResumeSaisie } from "@/features/chantier";
 import { formaterQuantite } from "@/lib/format";
@@ -45,45 +46,124 @@ export function ModaleSoumission({
   const t = useTranslations("journal.saisie.soumission");
   const tSaisie = useTranslations("journal.saisie");
 
+  const valeurEffectifs = (r: ResumeSaisie): string => {
+    const renfort =
+      r.manawasEtJournaliers > 0
+        ? t("effectifsRenfortNombre", { n: r.manawasEtJournaliers })
+        : r.aJournaliersSansNombre
+          ? t("effectifsRenfortSansNombre")
+          : "";
+    if (r.effectifPrevu > 0) {
+      const base = t("effectifsValeur", {
+        presents: r.effectifNominatifPresent,
+        prevus: r.effectifPrevu,
+        taux: r.taux ?? 0,
+      });
+      return renfort ? `${base} ${renfort}` : base;
+    }
+    if (r.manawasEtJournaliers > 0) {
+      return t("effectifsRenfortSeulNombre", { n: r.manawasEtJournaliers });
+    }
+    return t("effectifsRenfortSeulSansNombre");
+  };
+
+  const motifArretLibelle = (motif: string | null): string => {
+    const valide = MOTIFS_ARRET.find((item) => item === motif);
+    return valide ? tSaisie(`motifsArret.${valide}`) : t("arretDeclare");
+  };
+
   const lignes: { libelle: string; valeur: string; alerte?: boolean }[] = resume
     ? [
-        ...(resume.effectifPrevu > 0 || resume.effectifPresent > 0
+        ...(resume.arret
           ? [
               {
-                libelle: t("effectifs"),
-                valeur: t("effectifsValeur", {
-                  presents: resume.effectifPresent,
-                  prevus: resume.effectifPrevu,
-                  taux: resume.taux ?? 0,
-                }),
-                alerte: resume.taux !== null && resume.taux < SEUIL_ALERTE_PRESENCE,
-              },
-              {
-                libelle: t("heures"),
-                valeur: tSaisie("heures", { valeur: formaterQuantite(resume.heures) }),
+                libelle: t("journeeArret"),
+                valeur: motifArretLibelle(resume.motifArret),
+                alerte: true,
               },
             ]
-          : []),
+          : [
+              ...(resume.effectifPrevu > 0 ||
+              resume.effectifPresent > 0 ||
+              resume.aJournaliersSansNombre
+                ? [
+                    {
+                      libelle: t("effectifs"),
+                      valeur: valeurEffectifs(resume),
+                      alerte:
+                        resume.taux !== null && resume.taux < SEUIL_ALERTE_PRESENCE,
+                    },
+                    ...(resume.heures > 0
+                      ? [
+                          {
+                            libelle: t("heures"),
+                            valeur: tSaisie("heures", {
+                              valeur: formaterQuantite(resume.heures),
+                            }),
+                          },
+                        ]
+                      : []),
+                  ]
+                : []),
+              {
+                libelle: t("activites"),
+                valeur: t("activitesValeur", {
+                  avancees: resume.activitesAvancees,
+                  total: resume.activites,
+                }),
+              },
+              ...(resume.avancementLot !== null
+                ? [
+                    {
+                      libelle: t("avancementLot"),
+                      valeur: tSaisie("pourcent", { valeur: resume.avancementLot }),
+                    },
+                  ]
+                : []),
+            ]),
         {
-          libelle: t("activites"),
-          valeur: t("activitesValeur", { avancees: resume.activitesAvancees, total: resume.activites }),
+          libelle: t("equipements"),
+          valeur:
+            resume.equipementsEnPanne > 0
+              ? t("equipementsPannes", {
+                  n: resume.equipements,
+                  pannes: resume.equipementsEnPanne,
+                })
+              : String(resume.equipements),
+          alerte: resume.equipementsEnPanne > 0,
         },
-        ...(resume.avancementLot !== null
-          ? [{ libelle: t("avancementLot"), valeur: tSaisie("pourcent", { valeur: resume.avancementLot }) }]
-          : []),
         { libelle: t("materiaux"), valeur: String(resume.materiaux) },
         { libelle: t("livraisons"), valeur: String(resume.livraisons) },
+        ...(resume.besoins > 0
+          ? [{ libelle: t("besoins"), valeur: String(resume.besoins) }]
+          : []),
         {
           libelle: t("incidents"),
-          valeur: t("incidentsValeur", { n: resume.incidents, graves: resume.incidentsGraves }),
+          valeur:
+            resume.incidentsGraves > 0
+              ? t("incidentsValeur", {
+                  n: resume.incidents,
+                  graves: resume.incidentsGraves,
+                })
+              : String(resume.incidents),
           alerte: resume.incidentsGraves > 0,
         },
         {
           libelle: t("blocages"),
-          valeur: t("blocagesValeur", { n: resume.blocages, bloquants: resume.blocagesBloquants }),
+          valeur:
+            resume.blocagesBloquants > 0
+              ? t("blocagesValeur", {
+                  n: resume.blocages,
+                  bloquants: resume.blocagesBloquants,
+                })
+              : String(resume.blocages),
           alerte: resume.blocagesBloquants > 0,
         },
         { libelle: t("photos"), valeur: String(resume.photos) },
+        ...(resume.piecesJointes > 0
+          ? [{ libelle: t("piecesJointes"), valeur: String(resume.piecesJointes) }]
+          : []),
+        { libelle: t("previsions"), valeur: String(resume.previsions) },
       ]
     : [];
 
