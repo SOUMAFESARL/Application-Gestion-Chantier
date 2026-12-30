@@ -36,6 +36,10 @@ import {
 export interface OptionCombobox {
   valeur: string
   libelle: string
+  /** Détail secondaire discret (code, stock disponible, statut) affiché sous le libellé. */
+  detail?: string
+  /** Teinte du détail secondaire. */
+  tonDetail?: "neutre" | "avertissement" | "erreur"
   /** Le titre du groupe sous lequel l'option se range. Absent : sans groupe. */
   groupe?: string
 }
@@ -210,13 +214,35 @@ function Combobox({
                 {membres.map((option) => (
                   <CommandItem
                     key={option.valeur}
-                    value={`${option.libelle} :: ${option.valeur}`}
+                    value={`${option.libelle} ${option.detail ?? ""} :: ${option.valeur}`}
                     onSelect={() => choisir(option.valeur)}
+                    className={option.detail ? "items-start py-2" : undefined}
                   >
-                    {option.libelle}
+                    {option.detail ? (
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate font-medium text-neutral-900">
+                          {option.libelle}
+                        </span>
+                        <span
+                          className={cn(
+                            "truncate text-xs tabular-nums",
+                            option.tonDetail === "erreur"
+                              ? "text-erreur"
+                              : option.tonDetail === "avertissement"
+                                ? "text-avertissement"
+                                : "text-neutral-500",
+                          )}
+                        >
+                          {option.detail}
+                        </span>
+                      </span>
+                    ) : (
+                      option.libelle
+                    )}
                     <CheckIcon
                       className={cn(
-                        "ml-auto",
+                        "ml-auto shrink-0",
+                        option.detail && "mt-0.5",
                         valeur === option.valeur ? "opacity-100" : "opacity-0"
                       )}
                     />

@@ -96,10 +96,8 @@ import {
   type EtatAlerte,
 } from "./SectionsEvenements";
 import {
-  SectionBesoins,
+  SectionApprovisionnement,
   SectionEquipements,
-  SectionLivraisons,
-  SectionMateriaux,
 } from "./SectionsRessources";
 import { SectionAvancement } from "./SectionsTerrain";
 
@@ -333,6 +331,9 @@ export function FormulaireRapport({
   const journaliersWatch = useWatch({ control, name: "journaliers" });
   const activitesWatch = useWatch({ control, name: "activites" });
   const equipementsWatch = useWatch({ control, name: "equipements" });
+  const materiauxWatch = useWatch({ control, name: "materiaux" });
+  const livraisonsWatch = useWatch({ control, name: "livraisons" });
+  const besoinsWatch = useWatch({ control, name: "besoins" });
   const clesReprisesEquipements = useMemo(
     () =>
       !preparation.rapport && !depart.restauree
@@ -640,6 +641,19 @@ export function FormulaireRapport({
     if (immobilises > 0) morceaux.push(t("equipements.resumeImmobilises", { n: immobilises }));
     return morceaux.join(t("equipements.resumeSeparateur"));
   }, [equipementsWatch, t]);
+
+  const resumeMateriaux = useMemo(() => {
+    const nbConsommes = (materiauxWatch ?? []).length;
+    const nbRecus = (livraisonsWatch ?? []).length;
+    const nbBesoins = (besoinsWatch ?? []).length;
+    const morceaux: string[] = [];
+    if (nbConsommes > 0) morceaux.push(t("materiaux.resumeConsommes", { n: nbConsommes }));
+    if (nbRecus > 0) morceaux.push(t("materiaux.resumeRecus", { n: nbRecus }));
+    if (nbBesoins > 0) morceaux.push(t("materiaux.resumeBesoins", { n: nbBesoins }));
+    return morceaux.length > 0
+      ? morceaux.join(t("materiaux.resumeSeparateur"))
+      : t("materiaux.resumeAucun");
+  }, [materiauxWatch, livraisonsWatch, besoinsWatch, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -982,23 +996,12 @@ export function FormulaireRapport({
           )}
         </EtapeGuidee>
 
-        <EtapeGuidee {...rubrique("materiaux")} {...propsEtape("materiaux")}>
-          {sections.includes("LIVRAISONS") && (
-            <SectionLivraisons
-              materiaux={
-                preparation.catalogueArticles?.length > 0
-                  ? preparation.catalogueArticles
-                  : preparation.materiaux
-              }
-            />
-          )}
-          {sections.includes("MATERIAUX") && <SectionMateriaux materiaux={preparation.materiaux} />}
-          <SectionBesoins
-            materiaux={
-              preparation.catalogueArticles?.length > 0
-                ? preparation.catalogueArticles
-                : preparation.materiaux
-            }
+        <EtapeGuidee {...rubrique("materiaux")} {...propsEtape("materiaux")} resume={resumeMateriaux}>
+          <SectionApprovisionnement
+            afficherConsommes={sections.includes("MATERIAUX")}
+            afficherRecus={sections.includes("LIVRAISONS")}
+            materiauxStock={preparation.materiaux}
+            catalogueArticles={preparation.catalogueArticles ?? []}
           />
         </EtapeGuidee>
 

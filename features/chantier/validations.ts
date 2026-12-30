@@ -550,15 +550,20 @@ export function schemaRapport(
           signaler(["materiaux", rang, "articleId"], erreur("materiauRequis"));
         } else {
           const articleStock = stocksMap.get(artId);
-          if (!articleStock || articleStock.stockDebut <= 0) {
+          const disponible = articleStock
+            ? Math.round(
+                (articleStock.stockDebut + (articleStock.stockEnAttenteReception ?? 0)) * 1000,
+              ) / 1000
+            : 0;
+          if (!articleStock || disponible <= 0) {
             signaler(["materiaux", rang, "articleId"], erreur("materiauHorsStock"));
           } else {
             const cumul = cumulParArticle.get(artId) ?? 0;
-            if (cumul > articleStock.stockDebut) {
+            if (cumul > disponible) {
               signaler(
                 ["materiaux", rang, "quantite"],
                 erreur("stockDepasse", {
-                  disponible: articleStock.stockDebut,
+                  disponible,
                   unite: articleStock.unite,
                 }),
               );
@@ -633,9 +638,19 @@ export function schemaRapport(
       });
     }
 
+    const besoinsVus = new Set<string>();
     valeurs.besoins.forEach((besoin, rang) => {
-      if (!besoin.articleId.trim()) {
+      const artId = besoin.articleId.trim();
+      const nature = besoin.nature === "URGENT" ? "URGENT" : "RUPTURE";
+      if (!artId) {
         signaler(["besoins", rang, "articleId"], erreur("besoinArticleRequis"));
+      } else {
+        const cleDoublon = `${nature}:${artId}`;
+        if (besoinsVus.has(cleDoublon)) {
+          signaler(["besoins", rang, "articleId"], erreur("besoinDoublon"));
+        } else {
+          besoinsVus.add(cleDoublon);
+        }
       }
       if (!besoin.designation.trim()) signaler(["besoins", rang, "designation"], requis);
       const quantite = versNombre(besoin.quantite);
@@ -1121,7 +1136,7 @@ export const ligneMateriauVide = (): ValeursRapport["materiaux"][number] => ({
   unite: "",
 });
 
-export const ligneLivraisonVide = (heure: string): ValeursRapport["livraisons"][number] => ({
+export const ligneLivraisonVide = (heure = ""): ValeursRapport["livraisons"][number] => ({
   fournisseur: "",
   designation: "",
   quantite: "",

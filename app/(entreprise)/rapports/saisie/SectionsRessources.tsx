@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, Info, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ChevronRight, Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { Badge } from "@/components/ui";
@@ -27,13 +27,13 @@ import {
   besoinVide,
   CONFORMITES,
   ETATS_EQUIPEMENT,
+  estRenseigne,
   ligneEquipementVide,
   ligneLivraisonVide,
   ligneMateriauVide,
   NATURES_BESOIN,
   nouvelleCle,
   PROPRIETES_EQUIPEMENT,
-  estRenseigne,
   versNombre,
   type ValeursRapport,
 } from "@/features/chantier/validations";
@@ -43,11 +43,9 @@ import { cn } from "@/lib/utils";
 import { BoutonAlerteImmediate } from "./BoutonAlerteImmediate";
 import {
   BoutonAjout,
-  CarteLigne,
   ChampPuces,
   ChampTexte,
   ChoixPuces,
-  PAIRE,
   RANGEE,
   Requis,
   Signal,
@@ -56,21 +54,161 @@ import {
 } from "./elementsSaisie";
 import { BadgeAlerte, type EtatAlerte } from "./SectionsEvenements";
 
-function heureCourante(): string {
-  const maintenant = new Date();
-  return `${String(maintenant.getHours()).padStart(2, "0")}:${String(maintenant.getMinutes()).padStart(2, "0")}`;
+type OngletAppro = "consommes" | "recus" | "besoins";
+
+/* ------------------------------------------------------------------ *
+ * Étape Matériaux / approvisionnement — 3 onglets compacts avec compteurs :
+ * Consommés (stock chantier) · Reçus (traçabilité terrain) · Besoins (DA).
+ * ------------------------------------------------------------------ */
+
+export function SectionApprovisionnement({
+  afficherConsommes,
+  afficherRecus,
+  materiauxStock,
+  catalogueArticles,
+}: {
+  afficherConsommes: boolean;
+  afficherRecus: boolean;
+  materiauxStock: MateriauDisponible[];
+  catalogueArticles: MateriauDisponible[];
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({
+    control,
+    name: ["materiaux", "livraisons", "besoins"],
+  });
+  const nbConsommes = (useWatch({ control, name: "materiaux" }) ?? []).length;
+  const nbRecus = (useWatch({ control, name: "livraisons" }) ?? []).length;
+  const nbBesoins = (useWatch({ control, name: "besoins" }) ?? []).length;
+
+  const onglets = useMemo(() => {
+    const liste: {
+      cle: OngletAppro;
+      libelle: string;
+      compte: number;
+      enErreur: boolean;
+    }[] = [];
+    if (afficherConsommes) {
+      liste.push({
+        cle: "consommes",
+        libelle: t("materiaux.ongletConsommes"),
+        compte: nbConsommes,
+        enErreur: Boolean(errors.materiaux),
+      });
+    }
+    if (afficherRecus) {
+      liste.push({
+        cle: "recus",
+        libelle: t("materiaux.ongletRecus"),
+        compte: nbRecus,
+        enErreur: Boolean(errors.livraisons),
+      });
+    }
+    liste.push({
+      cle: "besoins",
+      libelle: t("materiaux.ongletBesoins"),
+      compte: nbBesoins,
+      enErreur: Boolean(errors.besoins),
+    });
+    return liste;
+  }, [
+    afficherConsommes,
+    afficherRecus,
+    nbConsommes,
+    nbRecus,
+    nbBesoins,
+    errors.materiaux,
+    errors.livraisons,
+    errors.besoins,
+    t,
+  ]);
+
+  const [ongletChoisi, setOngletChoisi] = useState<OngletAppro>(() =>
+    afficherConsommes ? "consommes" : afficherRecus ? "recus" : "besoins",
+  );
+  const ongletActif = onglets.some((o) => o.cle === ongletChoisi)
+    ? ongletChoisi
+    : (onglets[0]?.cle ?? "besoins");
+
+  const catalogue = catalogueArticles.length > 0 ? catalogueArticles : materiauxStock;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        role="tablist"
+        aria-label={t("rubriques.materiaux")}
+        className={cn(
+          "grid gap-1 rounded-cadre border border-neutral-200 bg-neutral-50 p-1",
+          onglets.length === 3 ? "grid-cols-3" : onglets.length === 2 ? "grid-cols-2" : "grid-cols-1",
+        )}
+      >
+        {onglets.map((onglet) => {
+          const actif = onglet.cle === ongletActif;
+          return (
+            <button
+              key={onglet.cle}
+              type="button"
+              role="tab"
+              aria-selected={actif}
+              onClick={() => setOngletChoisi(onglet.cle)}
+              className={cn(
+                "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-sm border-0 px-2 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                actif
+                  ? "bg-card text-primary-800 shadow-xs"
+                  : "bg-transparent text-neutral-600 hover:text-neutral-900",
+                onglet.enErreur && !actif && "text-erreur",
+              )}
+            >
+              <span className="truncate">{onglet.libelle}</span>
+              {(onglet.compte > 0 || onglet.enErreur) && (
+                <span
+                  className={cn(
+                    "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+                    onglet.enErreur
+                      ? "bg-erreur-fond text-erreur"
+                      : actif
+                        ? "bg-primary-50 text-primary-700"
+                        : "bg-neutral-200/80 text-neutral-700",
+                  )}
+                >
+                  {onglet.compte}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {ongletActif === "consommes" && afficherConsommes && (
+        <SectionMateriaux materiaux={materiauxStock} />
+      )}
+      {ongletActif === "recus" && afficherRecus && <SectionLivraisons materiaux={catalogue} />}
+      {ongletActif === "besoins" && <SectionBesoins materiaux={catalogue} />}
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ *
- * Les matériaux consommés — saisis librement avec quantité numérique et unité.
+ * Onglet 1 — Matériaux consommés (déduits du stock chantier à l'approbation).
  * ------------------------------------------------------------------ */
 
 export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[] }) {
   const t = useTranslations("journal.saisie");
-  const { control, setValue } = useFormContext<ValeursRapport>();
-  const lignes = useFieldArray({ control, name: "materiaux" });
-  const valeurs = useWatch({ control, name: "materiaux" });
+  const { control, getValues } = useFormContext<ValeursRapport>();
+  const lignes = useFieldArray({ control, name: "materiaux", keyName: "idChamp" });
+  const rawValeurs = useWatch({ control, name: "materiaux" });
+  const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
   const erreur = useErreurSection("materiaux");
+
+  const [ouverts, setOuverts] = useState<Set<string>>(() => {
+    const initiales = getValues("materiaux") ?? [];
+    if (initiales.length <= 2) {
+      return new Set(lignes.fields.map((f) => f.idChamp));
+    }
+    return new Set();
+  });
 
   const stocksParId = useMemo(
     () => new Map(materiaux.map((m) => [m.materiauId, m])),
@@ -78,57 +216,215 @@ export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[
   );
   const optionsStock = useMemo(
     () =>
-      materiaux.map((m) => ({
-        valeur: m.materiauId,
-        libelle: t("materiaux.optionArticle", {
-          designation: m.designation,
-          stock: m.stockDebut,
-          unite: m.unite,
-        }),
-      })),
+      materiaux.map((m) => {
+        const enAttente = m.stockEnAttenteReception ?? 0;
+        const detail =
+          m.stockDebut > 0 && enAttente > 0
+            ? t("materiaux.detailDispoEtAttente", {
+                stock: formaterQuantite(m.stockDebut),
+                unite: m.unite,
+                attente: formaterQuantite(enAttente),
+              })
+            : m.stockDebut <= 0 && enAttente > 0
+              ? t("materiaux.detailAttenteSeule", {
+                  attente: formaterQuantite(enAttente),
+                  unite: m.unite,
+                })
+              : t("materiaux.detailDispo", {
+                  stock: formaterQuantite(m.stockDebut),
+                  unite: m.unite,
+                });
+        return {
+          valeur: m.materiauId,
+          libelle: m.designation,
+          detail,
+          tonDetail: enAttente > 0 ? ("avertissement" as const) : ("neutre" as const),
+        };
+      }),
     [materiaux, t],
   );
 
   const cumulParArticle = new Map<string, number>();
-  for (const v of valeurs ?? []) {
+  const idsChoisis = new Set<string>();
+  for (const v of valeurs) {
+    if (v?.articleId) idsChoisis.add(v.articleId);
     const q = versNombre(v?.quantite ?? "");
     if (v?.articleId && q !== null && q > 0) {
       cumulParArticle.set(v.articleId, (cumulParArticle.get(v.articleId) ?? 0) + q);
     }
   }
 
+  const raccourcisStock = materiaux.filter((m) => !idsChoisis.has(m.materiauId)).slice(0, 6);
+
+  const basculerOuvert = (idChamp: string, etat: boolean) => {
+    setOuverts((actuels) => {
+      const suivants = new Set(actuels);
+      if (etat) suivants.add(idChamp);
+      else suivants.delete(idChamp);
+      return suivants;
+    });
+  };
+
   return (
-    <SousRubrique
-      titre={t("sections.materiaux")}
-      description={t("materiaux.description")}
-      erreur={erreur}
-    >
-      {materiaux.length === 0 && (
+    <SousRubrique erreur={erreur}>
+      {materiaux.length === 0 ? (
         <Signal ton="avertissement" icone={<TriangleAlert />}>
           <span>{t("materiaux.aucunEnStock")}</span>
           <Button variant="link" size="sm" asChild className="ml-1 h-auto p-0">
             <Link href="/stocks">{t("materiaux.allerAuxStocks")}</Link>
           </Button>
         </Signal>
+      ) : (
+        raccourcisStock.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-cadre border border-dashed border-primary-200 bg-primary-50/40 p-3">
+            <span className="text-xs font-semibold text-neutral-700">
+              {t("materiaux.ajoutRapideStock")}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {raccourcisStock.map((m) => (
+                <button
+                  key={m.materiauId}
+                  type="button"
+                  onClick={() => {
+                    lignes.append({
+                      articleId: m.materiauId,
+                      designation: m.designation,
+                      quantite: "",
+                      unite: m.unite,
+                    });
+                  }}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-primary-200 bg-card px-3 py-1 text-xs font-medium text-primary-800 transition-colors hover:bg-primary-50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{m.designation}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
       )}
-      {lignes.fields.map((ligne, rang) => {
-        const courant = valeurs[rang];
-        const infoStock = courant?.articleId ? stocksParId.get(courant.articleId) : undefined;
-        const cumul = courant?.articleId ? (cumulParArticle.get(courant.articleId) ?? 0) : 0;
-        const enAttente = infoStock?.stockEnAttenteReception ?? 0;
-        const resteValide = infoStock
-          ? Math.round((infoStock.stockDebut - cumul) * 1000) / 1000
-          : null;
-        const resteAvecAttente = infoStock
-          ? Math.round((infoStock.stockDebut + enAttente - cumul) * 1000) / 1000
-          : null;
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={courant?.designation || t("materiaux.titre", { rang: rang + 1 })}
-            libelleSupprimer={t("materiaux.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
+
+      {lignes.fields.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => (
+            <CarteConsomme
+              key={ligne.idChamp}
+              rang={rang}
+              materiaux={materiaux}
+              stocksParId={stocksParId}
+              optionsStock={optionsStock}
+              cumulParArticle={cumulParArticle}
+              ouvertParDefaut={ouverts.has(ligne.idChamp) || !valeurs[rang]?.quantite}
+              onBasculer={(etat) => basculerOuvert(ligne.idChamp, etat)}
+              onSupprimer={() => lignes.remove(rang)}
+            />
+          ))}
+        </ul>
+      )}
+
+      <BoutonAjout
+        disabled={materiaux.length === 0}
+        onClick={() => lignes.append(ligneMateriauVide())}
+      >
+        {t("materiaux.ajouter")}
+      </BoutonAjout>
+    </SousRubrique>
+  );
+}
+
+function CarteConsomme({
+  rang,
+  materiaux,
+  stocksParId,
+  optionsStock,
+  cumulParArticle,
+  ouvertParDefaut,
+  onBasculer,
+  onSupprimer,
+}: {
+  rang: number;
+  materiaux: MateriauDisponible[];
+  stocksParId: Map<string, MateriauDisponible>;
+  optionsStock: {
+    valeur: string;
+    libelle: string;
+    detail: string;
+    tonDetail: "neutre" | "avertissement";
+  }[];
+  cumulParArticle: Map<string, number>;
+  ouvertParDefaut: boolean;
+  onBasculer: (etat: boolean) => void;
+  onSupprimer: () => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `materiaux.${rang}` });
+  const aErreur = Boolean(errors.materiaux?.[rang]);
+  const courant = useWatch({ control, name: `materiaux.${rang}` });
+  const [ouvert, setOuvert] = useState(ouvertParDefaut);
+
+  const infoStock = courant?.articleId ? stocksParId.get(courant.articleId) : undefined;
+  const cumul = courant?.articleId ? (cumulParArticle.get(courant.articleId) ?? 0) : 0;
+  const enAttente = infoStock?.stockEnAttenteReception ?? 0;
+  const resteValide = infoStock
+    ? Math.round((infoStock.stockDebut - cumul) * 1000) / 1000
+    : null;
+  const resteAvecAttente = infoStock
+    ? Math.round((infoStock.stockDebut + enAttente - cumul) * 1000) / 1000
+    : null;
+  const qteNum = versNombre(courant?.quantite ?? "");
+  const estOuvert = ouvert || aErreur;
+
+  return (
+    <li>
+      <Collapsible
+        open={estOuvert}
+        onOpenChange={(etat) => {
+          setOuvert(etat);
+          onBasculer(etat);
+        }}
+        className={cn(
+          "group/mat rounded-cadre border bg-card transition-colors",
+          aErreur ? "border-erreur" : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ChevronRight
+                className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/mat:rotate-90"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                {courant?.designation || t("materiaux.titre", { rang: rang + 1 })}
+              </span>
+              {qteNum !== null && qteNum > 0 && (
+                <Badge variante="neutre" className="shrink-0 tabular-nums">
+                  {t("materiaux.resumeCarteQuantite", {
+                    quantite: formaterQuantite(qteNum),
+                    unite: courant?.unite || "",
+                  }).trim()}
+                </Badge>
+              )}
+            </button>
+          </CollapsibleTrigger>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("materiaux.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
           >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
             <FormField
               control={control}
               name={`materiaux.${rang}.articleId`}
@@ -159,11 +455,23 @@ export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[
                 </FormItem>
               )}
             />
+
+            <div className="w-full sm:max-w-xs">
+              <ChampTexte
+                name={`materiaux.${rang}.quantite`}
+                libelle={t("materiaux.consomme")}
+                inputMode="decimal"
+                placeholder="0"
+                suffixe={courant?.unite || undefined}
+                requis
+              />
+            </div>
+
             {infoStock && enAttente > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variante="avertissement">
                   {t("materiaux.enAttenteReceptionBadge", {
-                    quantite: enAttente,
+                    quantite: formaterQuantite(enAttente),
                     unite: infoStock.unite,
                   })}
                 </Badge>
@@ -171,112 +479,241 @@ export function SectionMateriaux({ materiaux }: { materiaux: MateriauDisponible[
             )}
             {infoStock && resteValide !== null && resteAvecAttente !== null && (
               <p
-                className={
+                className={cn(
+                  "m-0 text-xs tabular-nums",
                   resteAvecAttente < 0
-                    ? "m-0 text-xs font-medium text-erreur tabular-nums"
+                    ? "font-medium text-erreur"
                     : resteValide < 0
-                      ? "m-0 text-xs font-medium text-amber-700 tabular-nums"
-                      : "m-0 text-xs text-neutral-600 tabular-nums"
-                }
+                      ? "font-medium text-avertissement"
+                      : "text-neutral-600",
+                )}
               >
                 {resteAvecAttente < 0
                   ? t("materiaux.stockDepasseInline", {
-                      stock: infoStock.stockDebut + enAttente,
+                      stock: formaterQuantite(infoStock.stockDebut + enAttente),
                       unite: infoStock.unite,
                     })
                   : resteValide < 0
                     ? t("materiaux.receptionAValiderAvantApprobation", {
-                        quantite: enAttente,
+                        quantite: formaterQuantite(enAttente),
                         unite: infoStock.unite,
                       })
                     : t("materiaux.resteDisponible", {
-                        reste: resteValide,
+                        reste: formaterQuantite(resteValide),
                         unite: infoStock.unite,
                       })}
               </p>
             )}
-            <div className={PAIRE}>
-              <ChampTexte
-                name={`materiaux.${rang}.quantite`}
-                libelle={t("materiaux.consomme")}
-                inputMode="decimal"
-                placeholder="0"
-                requis
-              />
-              <ChampTexte
-                name={`materiaux.${rang}.unite`}
-                libelle={t("materiaux.unite")}
-                placeholder={t("materiaux.uniteExemple")}
-                readOnly
-                requis
-              />
-            </div>
-          </CarteLigne>
-        );
-      })}
-      <BoutonAjout
-        disabled={materiaux.length === 0}
-        onClick={() => lignes.append(ligneMateriauVide())}
-      >
-        {t("materiaux.ajouter")}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Onglet 2 — Matériaux reçus (suivi terrain, catalogue ou saisie libre).
+ * ------------------------------------------------------------------ */
+
+export function SectionLivraisons({ materiaux }: { materiaux: MateriauDisponible[] }) {
+  const t = useTranslations("journal.saisie");
+  const { control } = useFormContext<ValeursRapport>();
+  const lignes = useFieldArray({ control, name: "livraisons", keyName: "idChamp" });
+  const erreur = useErreurSection("livraisons");
+
+  const parDesignation = useMemo(
+    () => new Map(materiaux.map((m) => [m.designation, m])),
+    [materiaux],
+  );
+  const optionsDesignations = useMemo(
+    () =>
+      materiaux.map((m) => ({
+        valeur: m.designation,
+        libelle: m.designation,
+        detail: m.unite,
+      })),
+    [materiaux],
+  );
+  const optionsUnites = useMemo(
+    () =>
+      unitesProposees(materiaux).map((unite) => ({
+        valeur: unite,
+        libelle: unite,
+      })),
+    [materiaux],
+  );
+
+  return (
+    <SousRubrique erreur={erreur}>
+      <p className="m-0 text-xs text-neutral-500">{t("livraisons.infoAuditSeul")}</p>
+
+      {lignes.fields.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => (
+            <CarteLivraison
+              key={ligne.idChamp}
+              rang={rang}
+              parDesignation={parDesignation}
+              optionsDesignations={optionsDesignations}
+              optionsUnites={optionsUnites}
+              onSupprimer={() => lignes.remove(rang)}
+            />
+          ))}
+        </ul>
+      )}
+
+      <BoutonAjout onClick={() => lignes.append(ligneLivraisonVide(""))}>
+        {t("livraisons.ajouter")}
       </BoutonAjout>
     </SousRubrique>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Les livraisons reçues — audit terrain uniquement (n'ajoute jamais au stock).
- * ------------------------------------------------------------------ */
-
-export function SectionLivraisons({ materiaux }: { materiaux: MateriauDisponible[] }) {
+function CarteLivraison({
+  rang,
+  parDesignation,
+  optionsDesignations,
+  optionsUnites,
+  onSupprimer,
+}: {
+  rang: number;
+  parDesignation: Map<string, MateriauDisponible>;
+  optionsDesignations: { valeur: string; libelle: string; detail: string }[];
+  optionsUnites: { valeur: string; libelle: string }[];
+  onSupprimer: () => void;
+}) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
-  const { control } = useFormContext<ValeursRapport>();
-  const lignes = useFieldArray({ control, name: "livraisons" });
-  const valeurs = useWatch({ control, name: "livraisons" });
-  const erreur = useErreurSection("livraisons");
-  const idDesignations = useId();
-  const idUnites = useId();
+  const { control, setValue, clearErrors } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `livraisons.${rang}` });
+  const aErreur = Boolean(errors.livraisons?.[rang]);
+  const courant = useWatch({ control, name: `livraisons.${rang}` });
+
+  const conformite = courant?.conformite || "CONFORME";
+  const aDetails = Boolean(
+    estRenseigne(courant?.heure ?? "") || estRenseigne(courant?.bonLivraison ?? ""),
+  );
+  const [ouvert, setOuvert] = useState(true);
+  const [detailsOuverts, setDetailsOuverts] = useState(aDetails);
+  const afficherDetails = detailsOuverts || aDetails;
+  const estOuvert = ouvert || aErreur;
+  const qteNum = versNombre(courant?.quantite ?? "");
+
+  const changerConformite = (prochaine: string) => {
+    setValue(`livraisons.${rang}.conformite`, prochaine, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    if (prochaine === "CONFORME") {
+      setValue(`livraisons.${rang}.observation`, "", { shouldDirty: true });
+      clearErrors(`livraisons.${rang}.observation`);
+    }
+  };
 
   return (
-    <SousRubrique
-      titre={t("sections.livraisons")}
-      description={t("livraisons.description")}
-      erreur={erreur}
-    >
-      <Signal ton="information" icone={<Info />}>
-        {t("livraisons.infoAuditSeul")}
-      </Signal>
-      <datalist id={idDesignations}>
-        {materiaux.map((materiau) => (
-          <option key={materiau.materiauId} value={materiau.designation} />
-        ))}
-      </datalist>
-      <datalist id={idUnites}>
-        {unitesProposees(materiaux).map((unite) => (
-          <option key={unite} value={unite} />
-        ))}
-      </datalist>
-      {lignes.fields.map((ligne, rang) => {
-        const conformite = valeurs[rang]?.conformite;
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={valeurs[rang]?.designation || t("livraisons.titre", { rang: rang + 1 })}
-            libelleSupprimer={t("livraisons.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
+    <li>
+      <Collapsible
+        open={estOuvert}
+        onOpenChange={setOuvert}
+        className={cn(
+          "group/liv rounded-cadre border bg-card transition-colors",
+          aErreur ? "border-erreur" : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex w-full items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/liv:rotate-90"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                  {courant?.designation || t("livraisons.titre", { rang: rang + 1 })}
+                </span>
+                <Badge
+                  variante={
+                    conformite === "CONFORME"
+                      ? "succes"
+                      : conformite === "PARTIELLE"
+                        ? "avertissement"
+                        : "erreur"
+                  }
+                  className="shrink-0"
+                >
+                  {tEnum(`conformite.${conformite as (typeof CONFORMITES)[number]}`)}
+                </Badge>
+              </span>
+              {(courant?.fournisseur || (qteNum !== null && qteNum > 0)) && (
+                <span className="flex flex-wrap items-center gap-x-2 pl-6 text-xs text-neutral-500">
+                  {courant?.fournisseur && <span className="truncate">{courant.fournisseur}</span>}
+                  {qteNum !== null && qteNum > 0 && (
+                    <span className="font-medium text-neutral-700 tabular-nums">
+                      {t("materiaux.resumeCarteQuantite", {
+                        quantite: formaterQuantite(qteNum),
+                        unite: courant?.unite || "",
+                      }).trim()}
+                    </span>
+                  )}
+                </span>
+              )}
+            </button>
+          </CollapsibleTrigger>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("livraisons.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
           >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
             <div className={RANGEE}>
-              <ChampTexte
+              <FormField
+                control={control}
                 name={`livraisons.${rang}.designation`}
-                libelle={t("livraisons.designation")}
-                list={idDesignations}
-                autoComplete="off"
+                render={({ field }) => (
+                  <FormItem className="gap-1.5">
+                    <FormLabel>
+                      {t("livraisons.designation")} <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={optionsDesignations}
+                        valeur={String(field.value ?? "")}
+                        onChange={(choisi) => {
+                          const opts = { shouldDirty: true, shouldValidate: true } as const;
+                          field.onChange(choisi);
+                          const article = parDesignation.get(choisi);
+                          if (article) {
+                            setValue(`livraisons.${rang}.unite`, article.unite, opts);
+                          }
+                        }}
+                        placeholder={t("livraisons.choisirOuSaisir")}
+                        libelleSaisieLibre={(saisie) => t("livraisons.utiliserLibre", { saisie })}
+                        largeur="pleine"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <ChampTexte
+                name={`livraisons.${rang}.fournisseur`}
+                libelle={t("livraisons.fournisseur")}
                 requis
               />
-              <ChampTexte name={`livraisons.${rang}.fournisseur`} libelle={t("livraisons.fournisseur")} requis />
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+
+            <div className={RANGEE}>
               <ChampTexte
                 name={`livraisons.${rang}.quantite`}
                 libelle={t("livraisons.quantite")}
@@ -284,29 +721,61 @@ export function SectionLivraisons({ materiaux }: { materiaux: MateriauDisponible
                 placeholder="0"
                 requis
               />
-              <ChampTexte
+              <FormField
+                control={control}
                 name={`livraisons.${rang}.unite`}
-                libelle={t("materiaux.unite")}
-                placeholder={t("materiaux.uniteExemple")}
-                list={idUnites}
-                autoComplete="off"
-                requis
+                render={({ field }) => (
+                  <FormItem className="gap-1.5">
+                    <FormLabel>
+                      {t("materiaux.unite")} <Requis />
+                    </FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={optionsUnites}
+                        valeur={String(field.value ?? "")}
+                        onChange={field.onChange}
+                        placeholder={t("livraisons.choisirUnite")}
+                        libelleSaisieLibre={(saisie) => t("livraisons.utiliserLibre", { saisie })}
+                        largeur="pleine"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
-              <ChampTexte name={`livraisons.${rang}.heure`} libelle={t("livraisons.heure")} type="time" />
-              <ChampTexte name={`livraisons.${rang}.bonLivraison`} libelle={t("livraisons.bon")} />
             </div>
-            <ChampPuces
+
+            <FormField
+              control={control}
               name={`livraisons.${rang}.conformite`}
-              libelle={t("livraisons.conformite")}
-              requis
-              colonnes={3}
-              options={CONFORMITES.map((valeur) => ({
-                valeur,
-                libelle: tEnum(`conformite.${valeur}`),
-                ton: valeur === "CONFORME" ? "succes" : valeur === "PARTIELLE" ? "avertissement" : "erreur",
-              }))}
+              render={({ field, fieldState }) => (
+                <FormItem className="gap-1.5">
+                  <FormLabel>
+                    {t("livraisons.conformite")} <Requis />
+                  </FormLabel>
+                  <ChoixPuces
+                    options={CONFORMITES.map((valeur) => ({
+                      valeur,
+                      libelle: tEnum(`conformite.${valeur}`),
+                      ton:
+                        valeur === "CONFORME"
+                          ? "succes"
+                          : valeur === "PARTIELLE"
+                            ? "avertissement"
+                            : "erreur",
+                    }))}
+                    valeur={(field.value as (typeof CONFORMITES)[number] | "") ?? ""}
+                    onChange={changerConformite}
+                    libelle={t("livraisons.conformite")}
+                    colonnes={3}
+                    invalide={Boolean(fieldState.error)}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            {conformite && conformite !== "CONFORME" && (
+
+            {conformite !== "CONFORME" && (
               <ChampTexte
                 name={`livraisons.${rang}.observation`}
                 libelle={t("livraisons.anomalie")}
@@ -314,13 +783,33 @@ export function SectionLivraisons({ materiaux }: { materiaux: MateriauDisponible
                 requis
               />
             )}
-          </CarteLigne>
-        );
-      })}
-      <BoutonAjout onClick={() => lignes.append(ligneLivraisonVide(heureCourante()))}>
-        {t("livraisons.ajouter")}
-      </BoutonAjout>
-    </SousRubrique>
+
+            {afficherDetails ? (
+              <div className={cn(RANGEE, "border-t border-neutral-100 pt-3")}>
+                <ChampTexte
+                  name={`livraisons.${rang}.heure`}
+                  libelle={t("livraisons.heure")}
+                  type="time"
+                />
+                <ChampTexte
+                  name={`livraisons.${rang}.bonLivraison`}
+                  libelle={t("livraisons.bon")}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setDetailsOuverts(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs font-medium text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {t("livraisons.ajouterDetails")}
+              </button>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
 
@@ -546,26 +1035,28 @@ function CarteEquipement({
       equipementsParc
         .filter((eq) => !idsPrisAilleurs.has(eq.equipementId) || eq.equipementId === courant?.equipementId)
         .map((eq) => {
-          const statutParc =
-            eq.statut === "EN_PANNE"
-              ? t("equipements.statutParcPanne")
-              : eq.statut === "MAINTENANCE"
-                ? t("equipements.statutParcMaintenance")
-                : null;
+          const enPanne = eq.statut === "EN_PANNE";
+          const enMaint = eq.statut === "MAINTENANCE";
+          const detail = enPanne
+            ? t("equipements.detailParcStatut", {
+                code: eq.code,
+                statut: t("equipements.statutParcPanne"),
+              })
+            : enMaint
+              ? t("equipements.detailParcStatut", {
+                  code: eq.code,
+                  statut: t("equipements.statutParcMaintenance"),
+                })
+              : eq.code;
           return {
             valeur: eq.equipementId,
-            libelle: statutParc
-              ? t("equipements.optionParcStatut", {
-                  type: t(`equipements.typesParc.${eq.typeEquipement}`),
-                  code: eq.code,
-                  designation: eq.designation,
-                  statut: statutParc,
-                })
-              : t("equipements.optionParc", {
-                  type: t(`equipements.typesParc.${eq.typeEquipement}`),
-                  code: eq.code,
-                  designation: eq.designation,
-                }),
+            libelle: eq.designation,
+            detail,
+            tonDetail: enPanne
+              ? ("erreur" as const)
+              : enMaint
+                ? ("avertissement" as const)
+                : ("neutre" as const),
             groupe: eq.estAffecteIci
               ? t("equipements.groupeAffectes")
               : t("equipements.groupeAutres"),
@@ -744,10 +1235,21 @@ function CarteEquipement({
                               setValue(`equipements.${rang}.designation`, selection.designation, opts);
                               setValue(`equipements.${rang}.reference`, selection.code, opts);
                               setValue(`equipements.${rang}.propriete`, selection.propriete, opts);
-                              if (selection.statut === "EN_PANNE") {
-                                setValue(`equipements.${rang}.etat`, "PANNE", opts);
-                              } else if (selection.statut === "MAINTENANCE") {
-                                setValue(`equipements.${rang}.etat`, "ENTRETIEN", opts);
+                              const etatParc =
+                                selection.statut === "EN_PANNE"
+                                  ? "PANNE"
+                                  : selection.statut === "MAINTENANCE"
+                                    ? "ENTRETIEN"
+                                    : "BON";
+                              setValue(`equipements.${rang}.etat`, etatParc, opts);
+                              if (etatParc === "BON") {
+                                setValue(`equipements.${rang}.dureeArret`, "", {
+                                  shouldDirty: true,
+                                });
+                                clearErrors([
+                                  `equipements.${rang}.dureeArret`,
+                                  `equipements.${rang}.observation`,
+                                ]);
                               }
                             }
                           }}
@@ -832,6 +1334,19 @@ function CarteEquipement({
                     invalide={Boolean(fieldState.error)}
                   />
                   <FormMessage />
+                  {eqParc &&
+                    etat !==
+                      (eqParc.statut === "EN_PANNE"
+                        ? "PANNE"
+                        : eqParc.statut === "MAINTENANCE"
+                          ? "ENTRETIEN"
+                          : "BON") && (
+                      <p className="m-0 text-xs text-information">
+                        {t("equipements.changementStatutApprobation", {
+                          statut: t(`equipements.etats.${etat}`),
+                        })}
+                      </p>
+                    )}
                 </FormItem>
               )}
             />
@@ -963,54 +1478,226 @@ function CarteEquipement({
 }
 
 /* ------------------------------------------------------------------ *
- * Les ruptures de stock et les besoins urgents — quantité numérique + unité.
+ * Onglet 3 — Ruptures de stock et besoins urgents (génère une DA).
  * ------------------------------------------------------------------ */
 
 export function SectionBesoins({ materiaux }: { materiaux: MateriauDisponible[] }) {
   const t = useTranslations("journal.saisie");
-  const { control, setValue } = useFormContext<ValeursRapport>();
-  const lignes = useFieldArray({ control, name: "besoins" });
-  const valeurs = useWatch({ control, name: "besoins" });
+  const { control } = useFormContext<ValeursRapport>();
+  const lignes = useFieldArray({ control, name: "besoins", keyName: "idChamp" });
+  const rawValeurs = useWatch({ control, name: "besoins" });
+  const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
 
   const articlesParId = useMemo(
     () => new Map(materiaux.map((m) => [m.materiauId, m])),
     [materiaux],
   );
-  const optionsCatalogue = useMemo(
-    () =>
-      materiaux.map((m) => ({
-        valeur: m.materiauId,
-        libelle: t("besoins.optionArticle", {
-          code: m.code || m.designation,
-          designation: m.designation,
-          unite: m.unite,
-        }),
-      })),
-    [materiaux, t],
+
+  const articlesEnBesoins = new Set(
+    valeurs.map((v) => v?.articleId).filter((id): id is string => Boolean(id)),
   );
+  const articlesSousSeuil = materiaux
+    .filter(
+      (m) =>
+        m.seuilAlerte > 0 &&
+        m.stockDebut <= m.seuilAlerte &&
+        !articlesEnBesoins.has(m.materiauId),
+    )
+    .slice(0, 6);
 
   return (
-    <SousRubrique titre={t("sections.besoins")} description={t("besoins.description")}>
-      <Signal ton="information" icone={<Info />}>
-        {t("besoins.infoCatalogue")}
-      </Signal>
-      {materiaux.length === 0 && (
+    <SousRubrique>
+      <p className="m-0 text-xs text-neutral-500">{t("besoins.infoCatalogue")}</p>
+
+      {materiaux.length === 0 ? (
         <Signal ton="avertissement" icone={<TriangleAlert />}>
           <span>{t("besoins.aucunCatalogue")}</span>
           <Button variant="link" size="sm" asChild className="ml-1 h-auto p-0">
             <Link href="/stocks">{t("besoins.allerAuCatalogue")}</Link>
           </Button>
         </Signal>
+      ) : (
+        articlesSousSeuil.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-cadre border border-dashed border-avertissement/40 bg-avertissement-fond/50 p-3">
+            <span className="text-xs font-semibold text-avertissement">
+              {t("besoins.ajoutRapideAlerte")}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {articlesSousSeuil.map((m) => (
+                <button
+                  key={m.materiauId}
+                  type="button"
+                  onClick={() =>
+                    lignes.append({
+                      nature: m.stockDebut <= 0 ? "RUPTURE" : "URGENT",
+                      articleId: m.materiauId,
+                      designation: m.designation,
+                      quantite: "",
+                      unite: m.unite,
+                      observation: "",
+                    })
+                  }
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-avertissement/40 bg-card px-3 py-1 text-xs font-medium text-neutral-800 transition-colors hover:bg-avertissement-fond focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <Plus className="size-3.5 shrink-0 text-avertissement" aria-hidden="true" />
+                  <span className="truncate">{m.designation}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
       )}
-      {lignes.fields.map((ligne, rang) => {
-        const nature = valeurs[rang]?.nature === "URGENT" ? "URGENT" : "RUPTURE";
-        return (
-          <CarteLigne
-            key={ligne.id}
-            titre={t("besoins.titre", { nature: t(`besoins.natures.${nature}`), rang: rang + 1 })}
-            libelleSupprimer={t("besoins.supprimer", { rang: rang + 1 })}
-            onSupprimer={() => lignes.remove(rang)}
+
+      {lignes.fields.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {lignes.fields.map((ligne, rang) => {
+            const nature = valeurs[rang]?.nature === "URGENT" ? "URGENT" : "RUPTURE";
+            const idsPrisMemeNature = new Set(
+              valeurs
+                .filter(
+                  (item, idx) =>
+                    idx !== rang &&
+                    (item?.nature === "URGENT" ? "URGENT" : "RUPTURE") === nature &&
+                    Boolean(item?.articleId),
+                )
+                .map((item) => item.articleId),
+            );
+            return (
+              <CarteBesoin
+                key={ligne.idChamp}
+                rang={rang}
+                materiaux={materiaux}
+                articlesParId={articlesParId}
+                idsPrisMemeNature={idsPrisMemeNature}
+                onSupprimer={() => lignes.remove(rang)}
+              />
+            );
+          })}
+        </ul>
+      )}
+
+      <BoutonAjout
+        disabled={materiaux.length === 0}
+        onClick={() => lignes.append(besoinVide("RUPTURE"))}
+      >
+        {t("besoins.ajouter")}
+      </BoutonAjout>
+    </SousRubrique>
+  );
+}
+
+function CarteBesoin({
+  rang,
+  materiaux,
+  articlesParId,
+  idsPrisMemeNature,
+  onSupprimer,
+}: {
+  rang: number;
+  materiaux: MateriauDisponible[];
+  articlesParId: Map<string, MateriauDisponible>;
+  idsPrisMemeNature: Set<string>;
+  onSupprimer: () => void;
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control, setValue } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({ control, name: `besoins.${rang}` });
+  const aErreur = Boolean(errors.besoins?.[rang]);
+  const courant = useWatch({ control, name: `besoins.${rang}` });
+  const nature = courant?.nature === "URGENT" ? "URGENT" : "RUPTURE";
+  const aObs = estRenseigne(courant?.observation ?? "");
+  const [ouvert, setOuvert] = useState(true);
+  const [obsOuverte, setObsOuverte] = useState(aObs);
+  const afficherObs = obsOuverte || aObs;
+  const estOuvert = ouvert || aErreur;
+  const qteNum = versNombre(courant?.quantite ?? "");
+
+  const optionsCatalogue = useMemo(
+    () =>
+      materiaux
+        .filter((m) => !idsPrisMemeNature.has(m.materiauId) || m.materiauId === courant?.articleId)
+        .map((m) => {
+          const sousSeuil = m.seuilAlerte > 0 && m.stockDebut <= m.seuilAlerte;
+          const detail =
+            m.seuilAlerte > 0
+              ? t("besoins.detailStockSeuil", {
+                  stock: formaterQuantite(m.stockDebut),
+                  unite: m.unite,
+                  seuil: formaterQuantite(m.seuilAlerte),
+                })
+              : t("besoins.detailStock", {
+                  stock: formaterQuantite(m.stockDebut),
+                  unite: m.unite,
+                });
+          return {
+            valeur: m.materiauId,
+            libelle: m.designation,
+            detail,
+            tonDetail:
+              m.stockDebut <= 0
+                ? ("erreur" as const)
+                : sousSeuil
+                  ? ("avertissement" as const)
+                  : ("neutre" as const),
+          };
+        }),
+    [materiaux, idsPrisMemeNature, courant?.articleId, t],
+  );
+
+  return (
+    <li>
+      <Collapsible
+        open={estOuvert}
+        onOpenChange={setOuvert}
+        className={cn(
+          "group/bes rounded-cadre border bg-card transition-colors",
+          aErreur ? "border-erreur" : "border-neutral-200",
+        )}
+      >
+        <div className="flex items-center gap-1.5 px-3 py-2.5">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ChevronRight
+                className="size-4 shrink-0 text-neutral-400 transition-transform group-data-[state=open]/bes:rotate-90"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                {courant?.designation ||
+                  t("besoins.titre", { nature: t(`besoins.natures.${nature}`), rang: rang + 1 })}
+              </span>
+              {qteNum !== null && qteNum > 0 && (
+                <span className="shrink-0 text-xs font-medium text-neutral-600 tabular-nums">
+                  {t("materiaux.resumeCarteQuantite", {
+                    quantite: formaterQuantite(qteNum),
+                    unite: courant?.unite || "",
+                  }).trim()}
+                </span>
+              )}
+              <Badge
+                variante={nature === "RUPTURE" ? "erreur" : "avertissement"}
+                className="shrink-0"
+              >
+                {t(`besoins.natures.${nature}`)}
+              </Badge>
+            </button>
+          </CollapsibleTrigger>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
+            aria-label={t("besoins.supprimer", { rang: rang + 1 })}
+            onClick={onSupprimer}
           >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
+
+        <CollapsibleContent className="border-t border-neutral-100 p-3">
+          <div className="flex flex-col gap-3">
             <ChampPuces
               name={`besoins.${rang}.nature`}
               libelle={t("besoins.nature")}
@@ -1052,41 +1739,36 @@ export function SectionBesoins({ materiaux }: { materiaux: MateriauDisponible[] 
                 </FormItem>
               )}
             />
-            <div className={PAIRE}>
+            <div className="w-full sm:max-w-xs">
               <ChampTexte
                 name={`besoins.${rang}.quantite`}
                 libelle={t("besoins.quantite")}
                 inputMode="decimal"
                 placeholder="0"
-                requis
-              />
-              <ChampTexte
-                name={`besoins.${rang}.unite`}
-                libelle={t("materiaux.unite")}
-                placeholder={t("materiaux.uniteExemple")}
-                readOnly
+                suffixe={courant?.unite || undefined}
                 requis
               />
             </div>
-            <ChampTexte
-              name={`besoins.${rang}.observation`}
-              libelle={t("besoins.observation")}
-              placeholder={t("besoins.observationExemple")}
-            />
-          </CarteLigne>
-        );
-      })}
-      <div className={PAIRE}>
-        {NATURES_BESOIN.map((nature) => (
-          <BoutonAjout
-            key={nature}
-            disabled={materiaux.length === 0}
-            onClick={() => lignes.append(besoinVide(nature))}
-          >
-            {t(`besoins.natures.${nature}`)}
-          </BoutonAjout>
-        ))}
-      </div>
-    </SousRubrique>
+
+            {afficherObs ? (
+              <ChampTexte
+                name={`besoins.${rang}.observation`}
+                libelle={t("besoins.observation")}
+                placeholder={t("besoins.observationExemple")}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setObsOuverte(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs font-medium text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {t("besoins.ajouterObservation")}
+              </button>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   );
 }
