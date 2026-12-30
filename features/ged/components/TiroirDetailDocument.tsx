@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import {
   ApercuDocumentIntegre,
   VisionneuseDocumentModal,
+  VisionneusePdfPleinEcran,
   type CibleApercuDocument,
 } from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatVide } from "@/components/ui";
@@ -282,7 +283,9 @@ function ContenuTiroirDetail({
     <>
       <Sheet
         open={ouverte && !pdfPleinEcran && !apercuVersionCible && !suspendreExterne}
-        onOpenChange={(etat) => !etat && !suspendreExterne && onFermer()}
+        onOpenChange={(etat) =>
+          !etat && !pdfPleinEcran && !apercuVersionCible && !suspendreExterne && onFermer()
+        }
       >
         <SheetContent
           side="right"
@@ -423,7 +426,7 @@ function ContenuTiroirDetail({
                     suspendrePdf={suspendreApercu || !tiroirPretPourPdf}
                     telechargementEnCours={telechargementId === "actif"}
                     onTelecharger={() => void telechargerActif()}
-                    onPleinEcranChange={setPdfPleinEcran}
+                    onOuvrirPleinEcranPdf={() => setPdfPleinEcran(true)}
                     categoriePhoto={docEffectif.categoriePhoto || undefined}
                     elementLibelle={docEffectif.elementLibelle || undefined}
                   />
@@ -861,6 +864,17 @@ function ContenuTiroirDetail({
           </div>
         </SheetContent>
       </Sheet>
+
+      <VisionneusePdfPleinEcran
+        ouverte={ouverte && pdfPleinEcran && formatApercu === "pdf"}
+        titre={docEffectif.nom}
+        url={apercuUrl}
+        enChargement={apercuChargement}
+        erreur={apercuErreur ? tApercu("erreur") : null}
+        telechargementEnCours={telechargementId === "actif"}
+        onTelecharger={() => void telechargerActif()}
+        onFermer={() => setPdfPleinEcran(false)}
+      />
 
       <VisionneuseDocumentModal
         cible={apercuVersionCible}

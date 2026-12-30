@@ -90,8 +90,7 @@ import { SectionEquipes } from "./SectionEquipes";
 import { SectionContexte, SectionNote, SectionPrevisions } from "./SectionsContexte";
 import {
   SectionEvenementsEtBlocages,
-  SectionPhotos,
-  SectionPiecesJointes,
+  SectionPreuves,
   type EtatAlerte,
 } from "./SectionsEvenements";
 import {
@@ -335,6 +334,8 @@ export function FormulaireRapport({
   const besoinsWatch = useWatch({ control, name: "besoins" });
   const incidentsWatch = useWatch({ control, name: "incidents" });
   const blocagesWatch = useWatch({ control, name: "blocages" });
+  const photosWatch = useWatch({ control, name: "photos" });
+  const piecesJointesWatch = useWatch({ control, name: "piecesJointes" });
   const clesReprisesEquipements = useMemo(
     () =>
       !preparation.rapport && !depart.restauree
@@ -676,6 +677,17 @@ export function FormulaireRapport({
       ? morceaux.join(t("incidents.resumeSeparateur"))
       : t("incidents.resumeAucun");
   }, [incidentsWatch, blocagesWatch, t]);
+
+  const resumePhotos = useMemo(() => {
+    const nbPhotos = (photosWatch ?? []).length;
+    const nbDocuments = (piecesJointesWatch ?? []).length;
+    const morceaux: string[] = [];
+    if (nbPhotos > 0) morceaux.push(t("photos.resumePhotos", { n: nbPhotos }));
+    if (nbDocuments > 0) morceaux.push(t("photos.resumeDocuments", { n: nbDocuments }));
+    return morceaux.length > 0
+      ? morceaux.join(t("photos.resumeSeparateur"))
+      : t("photos.resumeAucun");
+  }, [photosWatch, piecesJointesWatch, t]);
 
   const [etapeActive, setEtapeActive] = useState<CleSection>("journee");
   const [sectionsOuvertes, setSectionsOuvertes] = useState<Set<CleSection>>(
@@ -1038,9 +1050,8 @@ export function FormulaireRapport({
           />
         </EtapeGuidee>
 
-        <EtapeGuidee {...rubrique("photos")} {...propsEtape("photos")}>
-          <SectionPhotos activites={preparation.activites} lots={preparation.lots} />
-          <SectionPiecesJointes />
+        <EtapeGuidee {...rubrique("photos")} {...propsEtape("photos")} resume={resumePhotos}>
+          <SectionPreuves activites={preparation.activites} lots={preparation.lots} />
         </EtapeGuidee>
 
         <EtapeGuidee {...rubrique("synthese")} {...propsEtape("synthese")}>

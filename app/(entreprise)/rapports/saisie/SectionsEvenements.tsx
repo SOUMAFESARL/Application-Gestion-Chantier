@@ -5,6 +5,7 @@ import {
   Camera,
   ChevronRight,
   Clock,
+  Eye,
   FileText,
   History,
   ImagePlus,
@@ -14,12 +15,17 @@ import {
   Paperclip,
   Plus,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import {
+  VisionneuseDocumentModal,
+  type CibleApercuDocument,
+} from "@/components/metier/ApercuDocument";
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -45,7 +51,7 @@ import type {
   NatureEvenement,
   NiveauBlocage,
 } from "@/features/chantier";
-import { lirePieceJointe, preparerPhoto } from "@/features/chantier/photos";
+import { lirePieceJointe, preparerLotPhotos } from "@/features/chantier/photos";
 import {
   blocageVide,
   DECIDEURS,
@@ -924,7 +930,100 @@ function CarteBlocage({
 }
 
 /* ------------------------------------------------------------------ *
- * Les photos — jusqu'à 10 par rapport, légende requise et lien optionnel à l'arbre.
+ * Étape Photos et pièces jointes — 2 onglets compacts avec compteurs.
+ * ------------------------------------------------------------------ */
+
+type OngletPreuves = "photos" | "documents";
+
+export function SectionPreuves({
+  activites,
+  lots,
+}: {
+  activites: ActivitePreparee[];
+  lots: LotJournal[];
+}) {
+  const t = useTranslations("journal.saisie");
+  const { control } = useFormContext<ValeursRapport>();
+  const { errors } = useFormState<ValeursRapport>({
+    control,
+    name: ["photos", "piecesJointes"],
+  });
+  const nbPhotos = (useWatch({ control, name: "photos" }) ?? []).length;
+  const nbPieces = (useWatch({ control, name: "piecesJointes" }) ?? []).length;
+
+  const [ongletActif, setOngletActif] = useState<OngletPreuves>(() =>
+    nbPhotos === 0 && nbPieces > 0 ? "documents" : "photos",
+  );
+
+  const onglets = [
+    {
+      cle: "photos" as const,
+      libelle: t("photos.ongletPhotos"),
+      compteur: t("fraction", { a: nbPhotos, b: PHOTOS_MAX }),
+      actifCount: nbPhotos > 0,
+      enErreur: Boolean(errors.photos),
+    },
+    {
+      cle: "documents" as const,
+      libelle: t("photos.ongletDocuments"),
+      compteur: t("fraction", { a: nbPieces, b: PIECES_JOINTES_MAX }),
+      actifCount: nbPieces > 0,
+      enErreur: Boolean(errors.piecesJointes),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        role="tablist"
+        aria-label={t("rubriques.photos")}
+        className="grid grid-cols-2 gap-1 rounded-cadre border border-neutral-200 bg-neutral-50 p-1"
+      >
+        {onglets.map((onglet) => {
+          const actif = ongletActif === onglet.cle;
+          return (
+            <button
+              key={onglet.cle}
+              type="button"
+              role="tab"
+              aria-selected={actif}
+              onClick={() => setOngletActif(onglet.cle)}
+              className={cn(
+                "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-saisie border-0 px-2.5 text-sm font-medium transition-colors",
+                actif
+                  ? "bg-card text-neutral-900 shadow-xs"
+                  : "bg-transparent text-neutral-600 hover:text-neutral-900",
+              )}
+            >
+              <span className="truncate">{onglet.libelle}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-xs tabular-nums",
+                  onglet.enErreur
+                    ? "bg-erreur-fond font-semibold text-erreur"
+                    : actif && onglet.actifCount
+                      ? "bg-primary-100 font-semibold text-primary-800"
+                      : "bg-neutral-200/70 text-neutral-700",
+                )}
+              >
+                {onglet.compteur}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {ongletActif === "photos" ? (
+        <SectionPhotos activites={activites} lots={lots} />
+      ) : (
+        <SectionPiecesJointes />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Les photos — jusqu'à 10 par rapport, légende requise et tâche feuille optionnelle.
  * ------------------------------------------------------------------ */
 
 export function SectionPhotos({
@@ -938,35 +1037,65 @@ export function SectionPhotos({
   const { control, setValue } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "photos", keyName: "idChamp" });
   const photos = useWatch({ control, name: "photos" });
-  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [zoomCle, setZoomCle] = useState<string | null>(null);
   const erreur = useErreurSection("photos");
   const appareil = useRef<HTMLInputElement>(null);
   const galerie = useRef<HTMLInputElement>(null);
   const [traitement, setTraitement] = useState(0);
   const restantes = PHOTOS_MAX - photos.length - traitement;
 
+  const parentsDisamb = useMemo(() => parentsDisambiguateurs(activites), [activites]);
+  const optionsTaches = useMemo(
+    () => [
+      { valeur: AUCUN_ELEMENT, libelle: t("photos.sansElement") },
+      ...activites.map((act) => {
+        const parent = parentsDisamb.get(act.activiteId);
+        const detail = [act.code, parent].filter(Boolean).join(" · ");
+        return {
+          valeur: act.activiteId,
+          libelle: act.libelle,
+          detail: detail || undefined,
+        };
+      }),
+    ],
+    [activites, parentsDisamb, t],
+  );
+  const idsActivites = useMemo(
+    () => new Set(activites.map((act) => act.activiteId)),
+    [activites],
+  );
+
+  const photosAvecUrl = useMemo(
+    () => photos.filter((p): p is typeof p & { url: string } => Boolean(p?.url)),
+    [photos],
+  );
+  const indexZoom = zoomCle ? photosAvecUrl.findIndex((p) => p.cle === zoomCle) : -1;
+
   const ajouter = async (fichiers: FileList | null) => {
     if (!fichiers?.length) return;
     const retenus = Array.from(fichiers).slice(0, Math.max(0, restantes));
     if (retenus.length < fichiers.length) toast.error(t("photos.limite", { max: PHOTOS_MAX }));
+    if (retenus.length === 0) return;
     setTraitement((n) => n + retenus.length);
-    for (const fichier of retenus) {
-      try {
-        lignes.append(await preparerPhoto(fichier));
-      } catch {
-        toast.error(t("photos.illisible", { nom: fichier.name }));
-      } finally {
-        setTraitement((n) => n - 1);
+    try {
+      const resultats = await preparerLotPhotos(retenus);
+      for (const res of resultats) {
+        if (res.ok) {
+          lignes.append(res.photo);
+        } else if (res.raison === "photo_trop_lourde") {
+          toast.error(t("photos.tropLourde", { nom: res.fichier.name }));
+        } else {
+          toast.error(t("photos.illisible", { nom: res.fichier.name }));
+        }
       }
+    } finally {
+      setTraitement((n) => Math.max(0, n - retenus.length));
     }
   };
 
   return (
-    <SousRubrique
-      titre={t("sections.photos")}
-      complement={<Badge variante="neutre">{t("fraction", { a: photos.length, b: PHOTOS_MAX })}</Badge>}
-      erreur={erreur}
-    >
+    <div className="flex flex-col gap-3">
+      {erreur && <Signal ton="erreur">{erreur}</Signal>}
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
@@ -1004,7 +1133,7 @@ export function SectionPhotos({
       <input
         ref={galerie}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         multiple
         className="sr-only"
         tabIndex={-1}
@@ -1020,13 +1149,30 @@ export function SectionPhotos({
           {lignes.fields.map((ligne, rang) => {
             const photo = photos[rang];
             if (!photo) return null;
+            const lotAncien =
+              photo.elementId && !idsActivites.has(photo.elementId)
+                ? lots.find((l) => l.id === photo.elementId)
+                : undefined;
+            const optionsPhoto = lotAncien
+              ? [
+                  ...optionsTaches,
+                  {
+                    valeur: lotAncien.id,
+                    libelle: lotAncien.nom,
+                    detail: lotAncien.code || undefined,
+                  },
+                ]
+              : optionsTaches;
             return (
-              <li key={ligne.idChamp} className="overflow-hidden rounded-cadre border border-neutral-200 bg-card">
+              <li
+                key={ligne.idChamp}
+                className="overflow-hidden rounded-cadre border border-neutral-200 bg-card"
+              >
                 <div className="relative aspect-[4/3] bg-neutral-100">
                   {photo.url ? (
                     <button
                       type="button"
-                      onClick={() => setZoomIndex(rang)}
+                      onClick={() => setZoomCle(photo.cle)}
                       aria-label={t("photos.agrandir", { rang: rang + 1 })}
                       className="group relative size-full cursor-pointer border-0 bg-transparent p-0"
                     >
@@ -1048,16 +1194,16 @@ export function SectionPhotos({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="icon-sm"
-                    className="absolute top-1 right-1 bg-card/90"
+                    size="icon"
+                    className="absolute top-2 right-2 size-9 rounded-full border border-neutral-200/80 bg-card/95 shadow-sm hover:bg-card"
                     aria-label={t("photos.supprimer", { rang: rang + 1 })}
                     onClick={() => lignes.remove(rang)}
                   >
-                    <Trash2 className="text-erreur" aria-hidden="true" />
+                    <Trash2 className="size-4 text-erreur" aria-hidden="true" />
                   </Button>
                 </div>
-                <div className="flex flex-col gap-2 p-2.5">
-                  <span className="flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
+                <div className="flex flex-col gap-2.5 p-2.5">
+                  <span className="flex items-center gap-1.5 text-xs text-neutral-500 tabular-nums">
                     {formaterHeure(photo.priseLe)}
                     {photo.latitude !== null ? (
                       <span className="inline-flex items-center gap-0.5 font-medium text-succes">
@@ -1067,13 +1213,16 @@ export function SectionPhotos({
                     ) : (
                       <span className="text-avertissement">{t("photos.sansGps")}</span>
                     )}
-                    <Requis />
                   </span>
                   <FormField
                     control={control}
                     name={`photos.${rang}.legende`}
                     render={({ field }) => (
                       <FormItem className="gap-1">
+                        <FormLabel className="text-xs text-neutral-700">
+                          {t("photos.legendeLibelle")}
+                          <Requis />
+                        </FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -1086,23 +1235,10 @@ export function SectionPhotos({
                       </FormItem>
                     )}
                   />
-                  {(lots.length > 0 || activites.length > 0) && (
+                  {(activites.length > 0 || lotAncien) && (
                     <Combobox
                       taille="sm"
-                      options={[
-                        { valeur: AUCUN_ELEMENT, libelle: t("photos.sansElement") },
-                        ...lots.map((lot) => ({
-                          valeur: lot.id,
-                          libelle: t("lotValeur", { code: lot.code, nom: lot.nom }),
-                        })),
-                        ...activites.map((act) => ({
-                          valeur: act.activiteId,
-                          libelle: t("avancement.activiteValeur", {
-                            code: act.code,
-                            libelle: act.cheminLibelle || act.libelle,
-                          }),
-                        })),
-                      ]}
+                      options={optionsPhoto}
                       valeur={photo.elementId || AUCUN_ELEMENT}
                       onChange={(choisi) =>
                         setValue(
@@ -1131,32 +1267,31 @@ export function SectionPhotos({
         </ul>
       )}
       <VisionneusePhotos
-        photos={photos
-          .filter((p): p is typeof p & { url: string } => Boolean(p?.url))
-          .map((p) => {
-            const elem =
-              lots.find((l) => l.id === p.elementId)?.nom ??
-              activites.find((a) => a.activiteId === p.elementId)?.libelle ??
-              null;
-            return {
-              url: p.url,
-              legende: p.legende ?? "",
-              elementLibelle: elem,
-              heure: p.priseLe ? formaterHeure(p.priseLe) : "",
-              latitude: p.latitude ?? null,
-              longitude: p.longitude ?? null,
-            };
-          })}
-        indexInitial={zoomIndex ?? 0}
-        ouverte={zoomIndex !== null}
-        onFermer={() => setZoomIndex(null)}
+        photos={photosAvecUrl.map((p) => {
+          const elem =
+            activites.find((a) => a.activiteId === p.elementId)?.libelle ??
+            lots.find((l) => l.id === p.elementId)?.nom ??
+            null;
+          return {
+            id: p.cle,
+            url: p.url,
+            legende: p.legende ?? "",
+            elementLibelle: elem,
+            heure: p.priseLe ? formaterHeure(p.priseLe) : "",
+            latitude: p.latitude ?? null,
+            longitude: p.longitude ?? null,
+          };
+        })}
+        indexInitial={indexZoom >= 0 ? indexZoom : 0}
+        ouverte={indexZoom >= 0}
+        onFermer={() => setZoomCle(null)}
       />
-    </SousRubrique>
+    </div>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Les documents joints — jusqu'à 5 Mo par fichier.
+ * Les documents joints — jusqu'à 5 Mo par fichier, aperçu direct et glisser-déposer.
  * ------------------------------------------------------------------ */
 
 export function SectionPiecesJointes() {
@@ -1167,16 +1302,23 @@ export function SectionPiecesJointes() {
   const erreur = useErreurSection("piecesJointes");
   const selecteur = useRef<HTMLInputElement>(null);
   const [traitement, setTraitement] = useState(0);
+  const [survolDepot, setSurvolDepot] = useState(false);
+  const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
   const restantes = PIECES_JOINTES_MAX - pieces.length - traitement;
   const tailleMo = TAILLE_MAX_PIECE_JOINTE / OCTETS_PAR_MO;
 
-  const ajouter = async (fichiers: FileList | null) => {
-    if (!fichiers?.length) return;
-    const retenus = Array.from(fichiers).slice(0, Math.max(0, restantes));
-    if (retenus.length < fichiers.length) toast.error(t("piecesJointes.limite", { max: PIECES_JOINTES_MAX }));
+  const ajouter = async (fichiers: FileList | File[] | null) => {
+    const liste = fichiers ? Array.from(fichiers) : [];
+    if (liste.length === 0) return;
+    const retenus = liste.slice(0, Math.max(0, restantes));
+    if (retenus.length < liste.length) toast.error(t("piecesJointes.limite", { max: PIECES_JOINTES_MAX }));
     for (const fichier of retenus) {
       if (!estDocumentAccepte(fichier.name)) {
         toast.error(t("piecesJointes.nonDocument", { nom: fichier.name }));
+        continue;
+      }
+      if (fichier.size <= 0) {
+        toast.error(t("piecesJointes.vide", { nom: fichier.name }));
         continue;
       }
       if (fichier.size > TAILLE_MAX_PIECE_JOINTE) {
@@ -1186,44 +1328,72 @@ export function SectionPiecesJointes() {
       setTraitement((n) => n + 1);
       try {
         lignes.append(await lirePieceJointe(fichier));
-      } catch {
-        toast.error(t("piecesJointes.illisible", { nom: fichier.name }));
+      } catch (err) {
+        if (err instanceof Error && err.message === "fichier_vide") {
+          toast.error(t("piecesJointes.vide", { nom: fichier.name }));
+        } else {
+          toast.error(t("piecesJointes.illisible", { nom: fichier.name }));
+        }
       } finally {
-        setTraitement((n) => n - 1);
+        setTraitement((n) => Math.max(0, n - 1));
       }
     }
   };
 
   return (
-    <SousRubrique
-      titre={t("sections.piecesJointes")}
-      complement={<Badge variante="neutre">{t("fraction", { a: pieces.length, b: PIECES_JOINTES_MAX })}</Badge>}
-      description={t("piecesJointes.description")}
-      erreur={erreur}
-    >
+    <div className="flex flex-col gap-3">
+      {erreur && <Signal ton="erreur">{erreur}</Signal>}
       {(pieces.length > 0 || traitement > 0) && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {lignes.fields.map((ligne, rang) => {
             const piece = pieces[rang];
             if (!piece) return null;
             return (
-              <li key={ligne.idChamp} className="flex items-center gap-3 rounded-cadre border border-neutral-200 bg-card p-2">
+              <li
+                key={ligne.idChamp}
+                className="flex items-center gap-2.5 rounded-cadre border border-neutral-200 bg-card p-2.5"
+              >
                 <FileText className="size-5 shrink-0 text-neutral-500" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-neutral-900">{piece.nom}</span>
+                  <span className="block truncate text-sm font-medium text-neutral-900">
+                    {piece.nom}
+                  </span>
                   <span className="block text-xs text-neutral-500 tabular-nums">
-                    {t("piecesJointes.taille", { valeur: formaterQuantite(Math.ceil(piece.taille / 1024)) })}
+                    {t("piecesJointes.taille", {
+                      valeur: formaterQuantite(Math.max(1, Math.ceil(piece.taille / 1024))),
+                    })}
                   </span>
                 </span>
+                {piece.url && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-9 shrink-0"
+                    aria-label={t("piecesJointes.apercu", { nom: piece.nom })}
+                    title={t("piecesJointes.apercu", { nom: piece.nom })}
+                    onClick={() =>
+                      setApercuPiece({
+                        id: piece.cle,
+                        nom: piece.nom,
+                        nomFichier: piece.nom,
+                        mimeType: piece.type || undefined,
+                        urlDirecte: piece.url,
+                      })
+                    }
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
-                  className="text-erreur hover:bg-erreur-fond hover:text-erreur"
+                  size="icon"
+                  className="size-9 shrink-0 text-erreur hover:bg-erreur-fond hover:text-erreur"
                   aria-label={t("piecesJointes.supprimer", { nom: piece.nom })}
                   onClick={() => lignes.remove(rang)}
                 >
-                  <Trash2 aria-hidden="true" />
+                  <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
               </li>
             );
@@ -1235,16 +1405,53 @@ export function SectionPiecesJointes() {
           )}
         </ul>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full border-dashed text-primary-700"
-        onClick={() => selecteur.current?.click()}
-        disabled={restantes <= 0}
+
+      <div
+        onDragOver={(e) => {
+          if (restantes <= 0) return;
+          e.preventDefault();
+          if (!survolDepot) setSurvolDepot(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          setSurvolDepot(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setSurvolDepot(false);
+          if (restantes <= 0) return;
+          void ajouter(e.dataTransfer.files);
+        }}
+        className={cn(
+          "rounded-cadre border border-dashed transition-colors",
+          survolDepot
+            ? "border-primary-500 bg-primary-50/70"
+            : "border-neutral-300 bg-neutral-50/60 hover:border-primary-400 hover:bg-primary-50/30",
+          restantes <= 0 && "opacity-60",
+        )}
       >
-        <Paperclip aria-hidden="true" />
-        {t("piecesJointes.ajouter")}
-      </Button>
+        <button
+          type="button"
+          onClick={() => selecteur.current?.click()}
+          disabled={restantes <= 0}
+          className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 border-0 bg-transparent px-4 py-5 text-center disabled:cursor-not-allowed"
+        >
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+            {survolDepot ? (
+              <Upload className="size-4" aria-hidden="true" />
+            ) : (
+              <Paperclip className="size-4" aria-hidden="true" />
+            )}
+          </span>
+          <span className="text-sm font-medium text-neutral-900">
+            {t("piecesJointes.zoneDeposer")}
+          </span>
+          <span className="text-xs text-neutral-500">
+            {t("piecesJointes.consigneZone", { taille: tailleMo, max: PIECES_JOINTES_MAX })}
+          </span>
+        </button>
+      </div>
+
       <input
         ref={selecteur}
         type="file"
@@ -1258,6 +1465,11 @@ export function SectionPiecesJointes() {
           evenement.target.value = "";
         }}
       />
-    </SousRubrique>
+
+      <VisionneuseDocumentModal
+        cible={apercuPiece}
+        onFermer={() => setApercuPiece(null)}
+      />
+    </div>
   );
 }

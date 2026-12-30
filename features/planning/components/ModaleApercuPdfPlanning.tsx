@@ -12,7 +12,10 @@ import {
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
+import {
+  ApercuDocumentIntegre,
+  VisionneusePdfPleinEcran,
+} from "@/components/metier/ApercuDocument";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -562,7 +565,7 @@ export function ModaleApercuPdfPlanning({
                 iframeRef={cadre}
                 onTelecharger={telecharger}
                 onImprimer={(iframe) => imprimer(iframe)}
-                onPleinEcranChange={setPdfPleinEcran}
+                onOuvrirPleinEcranPdf={() => setPdfPleinEcran(true)}
               />
             </div>
           ) : null}
@@ -591,6 +594,15 @@ export function ModaleApercuPdfPlanning({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <VisionneusePdfPleinEcran
+        ouverte={ouverte && pdfPleinEcran && Boolean(generation.data)}
+        titre={titreDocument}
+        url={generation.data?.url ?? null}
+        onTelecharger={telecharger}
+        onImprimer={(iframe) => imprimer(iframe)}
+        onFermer={() => setPdfPleinEcran(false)}
+      />
     </>
   );
 }

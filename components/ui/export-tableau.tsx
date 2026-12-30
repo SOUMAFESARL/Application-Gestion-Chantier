@@ -7,7 +7,10 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ApercuDocumentIntegre } from "@/components/metier/ApercuDocument";
+import {
+  ApercuDocumentIntegre,
+  VisionneusePdfPleinEcran,
+} from "@/components/metier/ApercuDocument";
 import { lireEntreprise } from "@/features/configuration/api";
 import { lireDocumentsOuNull } from "@/features/documents/adaptateur";
 import { telechargerCsv, versCsv } from "@/lib/export/csv";
@@ -303,7 +306,7 @@ export function MenuExport<T>({
                 iframeRef={cadre}
                 onTelecharger={telecharger}
                 onImprimer={(iframe) => imprimer(iframe)}
-                onPleinEcranChange={setPdfPleinEcran}
+                onOuvrirPleinEcranPdf={() => setPdfPleinEcran(true)}
               />
               <DialogFooter className="gap-3">
                 <Button type="button" variant="outline" onClick={() => generation.reset()}>
@@ -338,6 +341,15 @@ export function MenuExport<T>({
           )}
         </DialogContent>
       </Dialog>
+
+      <VisionneusePdfPleinEcran
+        ouverte={apercuOuvert && pdfPleinEcran && generation.isSuccess}
+        titre={exporter.titre}
+        url={generation.data?.url ?? null}
+        onTelecharger={telecharger}
+        onImprimer={(iframe) => imprimer(iframe)}
+        onFermer={() => setPdfPleinEcran(false)}
+      />
     </>
   );
 }

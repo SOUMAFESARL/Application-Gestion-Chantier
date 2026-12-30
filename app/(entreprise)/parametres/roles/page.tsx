@@ -193,7 +193,7 @@ export default function ParametresRolesPage() {
           description={t("sousTitre")}
           actions={
             peutGerer && (
-              <div className="flex flex-wrap items-center gap-2">
+              <>
                 <Button
                   type="button"
                   variant="outline"
@@ -210,7 +210,7 @@ export default function ParametresRolesPage() {
                   <Plus className="size-4" aria-hidden="true" />
                   {t("nouveauRole")}
                 </Button>
-              </div>
+              </>
             )
           }
         />

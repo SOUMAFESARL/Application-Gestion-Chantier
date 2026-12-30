@@ -7101,20 +7101,28 @@
         "pretPourEnvoi": "Situation critique prête à être signalée aux responsables."
       },
       "photos": {
+        "ongletPhotos": "Photos",
+        "ongletDocuments": "Documents",
         "prendre": "Prendre une photo",
         "choisir": "Depuis la galerie",
         "limite": "{max} photos au plus par rapport : les suivantes n'ont pas été ajoutées.",
         "illisible": "La photo « {nom} » n'a pas pu être lue.",
+        "tropLourde": "La photo « {nom} » reste trop lourde après compression (2 Mo max).",
         "alt": "Photo {rang} du rapport",
         "supprimer": "Retirer la photo {rang}",
         "gps": "GPS",
         "sansGps": "sans GPS",
+        "legendeLibelle": "Légende",
         "legende": "Légende de la photo {rang}",
-        "legendeExemple": "Légende obligatoire (ouvrage, zone…)",
+        "legendeExemple": "Ouvrage, zone, détail visible…",
         "elementRattache": "Tâche du jour rattachée",
         "sansElement": "Vue générale du chantier",
         "traitement": "Photo en cours de préparation",
-        "agrandir": "Agrandir la photo {rang}"
+        "agrandir": "Agrandir la photo {rang}",
+        "resumeAucun": "Aucune preuve jointe",
+        "resumePhotos": "{n, plural, one {# photo} other {# photos}}",
+        "resumeDocuments": "{n, plural, one {# document} other {# documents}}",
+        "resumeSeparateur": " · "
       },
       "previsions": {
         "description": "Les actions à engager au prochain jour ouvré — rappelées automatiquement à l'ouverture du rapport suivant.",
@@ -7274,6 +7282,10 @@
       "piecesJointes": {
         "description": "Joignez les documents utiles au rapport (PDF, Word ou Excel, 5 Mo max).",
         "ajouter": "Joindre un document",
+        "zoneDeposer": "Glissez vos documents ici ou appuyez pour parcourir",
+        "consigneZone": "PDF, Word ou Excel · {taille} Mo max · {max} fichiers max",
+        "apercu": "Aperçu de {nom}",
+        "vide": "« {nom} » est vide : il n'a pas été joint.",
         "tropLourd": "« {nom} » dépasse {taille} Mo : il n'a pas été joint.",
         "limite": "{max} pièces jointes au plus par rapport.",
         "illisible": "« {nom} » n'a pas pu être lu.",

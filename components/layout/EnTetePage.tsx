@@ -26,12 +26,21 @@ interface EnTetePageProps {
  */
 export function EnTetePage({ titre, description, actions, className }: EnTetePageProps) {
   return (
-    <header className={cn("flex items-start justify-between gap-4", className)}>
-      <div className="min-w-0">
+    <header
+      className={cn(
+        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
+        className,
+      )}
+    >
+      <div className="min-w-0 flex-1">
         <h1 className="text-h3 font-bold text-balance text-neutral-900">{titre}</h1>
         {description && <p className="mt-1 text-sm text-pretty text-neutral-600">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center justify-end gap-3">{actions}</div>}
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+          {actions}
+        </div>
+      )}
     </header>
   );
 }

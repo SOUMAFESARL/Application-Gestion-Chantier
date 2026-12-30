@@ -152,7 +152,8 @@ function VisionneusePhotosContenu({
     <Dialog open onOpenChange={(o) => !o && onFermer()}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden border-neutral-800 bg-neutral-950/95 p-0 text-white sm:max-w-6xl"
+        onEscapeKeyDown={(e) => e.stopPropagation()}
+        className="z-[70] flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden border-neutral-800 bg-neutral-950/95 p-0 text-white sm:max-w-6xl"
       >
         <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-white/10 px-4 py-3 text-left">
           <div className="min-w-0">

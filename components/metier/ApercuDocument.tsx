@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Maximize2,
   Printer,
+  X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,60 @@ import {
   type TypeApercuDocument,
 } from "@/lib/format/apercuDocument";
 import { cn } from "@/lib/utils";
+
+/* ------------------------------------------------------------------ *
+ * 0. Pont `data:` → `blob:` pour compatibilité Chrome/Edge Windows 11.
+ * ------------------------------------------------------------------ */
+
+function dataUrlVersBlob(dataUrl: string): Blob | null {
+  const virgule = dataUrl.indexOf(",");
+  if (virgule < 0) return null;
+  const entete = dataUrl.slice(5, virgule);
+  const donnees = dataUrl.slice(virgule + 1);
+  const estBase64 = entete.includes(";base64");
+  const typeMime = entete.split(";")[0] || "application/octet-stream";
+  try {
+    if (estBase64) {
+      const binaire = window.atob(donnees);
+      const octets = new Uint8Array(binaire.length);
+      for (let i = 0; i < binaire.length; i += 1) {
+        octets[i] = binaire.charCodeAt(i);
+      }
+      return new Blob([octets], { type: typeMime });
+    }
+    return new Blob([decodeURIComponent(donnees)], { type: typeMime });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chrome et Edge sur Windows 11 bloquent `data:application/pdf;base64,…` dans
+ * les `<iframe>` et les liens `target="_blank"`. Ce hook convertit toute URL
+ * `data:` en URL `blob:` éphémère (libérée automatiquement au démontage).
+ */
+function useUrlApercuSure(url: string | null): string | null {
+  const [objet, setObjet] = useState<{ source: string; url: string } | null>(null);
+  const estData = Boolean(url && url.startsWith("data:"));
+
+  useEffect(() => {
+    if (!url || !estData) return;
+    const blob = dataUrlVersBlob(url);
+    if (!blob) return;
+    const urlObjet = URL.createObjectURL(blob);
+    const idFrame = window.requestAnimationFrame(() => {
+      setObjet({ source: url, url: urlObjet });
+    });
+    return () => {
+      window.cancelAnimationFrame(idFrame);
+      URL.revokeObjectURL(urlObjet);
+    };
+  }, [estData, url]);
+
+  if (!url) return null;
+  if (!estData) return url;
+  return objet?.source === url ? objet.url : null;
+}
 
 /* ------------------------------------------------------------------ *
  * 1. Overlay plein écran canonique (modèle `TiroirDetailDocument`).
@@ -62,9 +117,14 @@ export function VisionneusePdfPleinEcran({
 }: PropsVisionneusePdfPleinEcran) {
   const t = useTranslations("uiGenerique.apercuDocument");
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const conteneurRef = useRef<HTMLDivElement | null>(null);
+  const urlEffective = useUrlApercuSure(url);
 
   useEffect(() => {
     if (!ouverte) return;
+    const overflowPrecedent = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    conteneurRef.current?.focus({ preventScroll: true });
     const surTouche = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -72,34 +132,41 @@ export function VisionneusePdfPleinEcran({
       }
     };
     window.addEventListener("keydown", surTouche, true);
-    return () => window.removeEventListener("keydown", surTouche, true);
+    return () => {
+      document.body.style.overflow = overflowPrecedent;
+      window.removeEventListener("keydown", surTouche, true);
+    };
   }, [ouverte, onFermer]);
 
   if (!ouverte || typeof document === "undefined") return null;
 
   const estNonSupporte = Boolean(nonSupporteExtension !== null);
+  const chargementEffectif =
+    enChargement || (!estNonSupporte && !erreur && Boolean(url) && !urlEffective);
 
   return createPortal(
     <div
+      ref={conteneurRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={titre}
-      className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-900/95 p-3 sm:p-5"
+      className="pointer-events-auto fixed inset-0 z-[70] flex h-dvh w-dvw flex-col bg-neutral-900/95 p-3 outline-none sm:p-5"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md bg-card px-4 py-2.5 shadow-sm">
         <p className="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
           {titre}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {!estNonSupporte && url && (
+          {!estNonSupporte && urlEffective && (
             <Button type="button" variant="outline" size="sm" asChild>
-              <a href={url} target="_blank" rel="noopener noreferrer">
+              <a href={urlEffective} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="size-4" aria-hidden="true" />
                 <span>{t("ouvrirOnglet")}</span>
               </a>
             </Button>
           )}
-          {!estNonSupporte && url && onImprimer && (
+          {!estNonSupporte && urlEffective && onImprimer && (
             <Button
               type="button"
               variant="outline"
@@ -127,14 +194,15 @@ export function VisionneusePdfPleinEcran({
             </Button>
           )}
           <Button type="button" size="sm" onClick={onFermer}>
-            {t("fermerPleinEcran")}
+            <X className="size-4" aria-hidden="true" />
+            <span>{t("fermerPleinEcran")}</span>
           </Button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-md bg-white shadow-lg">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-md bg-white shadow-lg">
         {estNonSupporte ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="flex h-full flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center">
             <span className="flex size-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-600">
               <FileWarning className="size-6" aria-hidden="true" />
             </span>
@@ -163,12 +231,12 @@ export function VisionneusePdfPleinEcran({
               </Button>
             )}
           </div>
-        ) : enChargement ? (
+        ) : chargementEffectif ? (
           <div className="flex h-full items-center justify-center gap-2 text-sm text-neutral-600">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             <span>{t("chargement")}</span>
           </div>
-        ) : erreur || !url ? (
+        ) : erreur || !urlEffective ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="m-0 text-sm text-erreur">{erreur || t("erreur")}</p>
             {onTelecharger && (
@@ -187,7 +255,7 @@ export function VisionneusePdfPleinEcran({
         ) : (
           <iframe
             ref={iframeRef}
-            src={`${url}#toolbar=1&navpanes=1`}
+            src={`${urlEffective}#toolbar=1&navpanes=1`}
             title={titre}
             className="pointer-events-auto block h-full w-full border-0 bg-white"
           />
@@ -223,7 +291,13 @@ export interface PropsApercuDocumentIntegre {
   telechargementEnCours?: boolean;
   onTelecharger?: () => void;
   onImprimer?: (iframe: HTMLIFrameElement | null) => void;
-  onPleinEcranChange?: (actif: boolean) => void;
+  /**
+   * Obligatoire quand `ApercuDocumentIntegre` est monté dans un `<Sheet>` ou un
+   * `<Dialog>` Radix : le parent masque alors le tiroir/modale et affiche
+   * `<VisionneusePdfPleinEcran>` en frère à l'extérieur, afin d'éviter le
+   * démontage de la visionneuse et le blocage du scroll PDF sous Windows 11.
+   */
+  onOuvrirPleinEcranPdf?: () => void;
   categoriePhoto?: string;
   elementLibelle?: string;
   iframeRef?: RefObject<HTMLIFrameElement | null>;
@@ -252,7 +326,7 @@ export function ApercuDocumentIntegre({
   telechargementEnCours = false,
   onTelecharger,
   onImprimer,
-  onPleinEcranChange,
+  onOuvrirPleinEcranPdf,
   categoriePhoto,
   elementLibelle,
   iframeRef,
@@ -260,16 +334,21 @@ export function ApercuDocumentIntegre({
   const t = useTranslations("uiGenerique.apercuDocument");
   const [pleinEcranPdf, setPleinEcranPdf] = useState(false);
   const [visionneuseImageOuverte, setVisionneuseImageOuverte] = useState(false);
+  const urlEffective = useUrlApercuSure(url);
 
   const format =
     formatForce !== undefined
       ? formatForce
       : typeApercuDocumentGenerique(mimeType, nomFichier ?? nom);
   const extension = extraireExtensionDocument(nomFichier ?? nom);
+  const chargementEffectif = enChargement || (!erreur && Boolean(url) && !urlEffective);
 
-  function basculerPleinEcranPdf(actif: boolean) {
-    setPleinEcranPdf(actif);
-    onPleinEcranChange?.(actif);
+  function ouvrirPleinEcranPdf() {
+    if (onOuvrirPleinEcranPdf) {
+      onOuvrirPleinEcranPdf();
+      return;
+    }
+    setPleinEcranPdf(true);
   }
 
   return (
@@ -285,7 +364,7 @@ export function ApercuDocumentIntegre({
             <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
               {libelleEnTete || t("titre")}
             </span>
-            {format === "image" && url && !enChargement && !erreur && (
+            {format === "image" && urlEffective && !chargementEffectif && !erreur && (
               <Button
                 type="button"
                 variant="outline"
@@ -296,12 +375,12 @@ export function ApercuDocumentIntegre({
                 <span>{t("ouvrirPleinEcran")}</span>
               </Button>
             )}
-            {format === "pdf" && url && !enChargement && !erreur && !suspendrePdf && (
+            {format === "pdf" && urlEffective && !chargementEffectif && !erreur && !suspendrePdf && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => basculerPleinEcranPdf(true)}
+                onClick={ouvrirPleinEcranPdf}
                 aria-label={t("ouvrirPleinEcran")}
               >
                 <Maximize2 className="size-3.5" aria-hidden="true" />
@@ -338,7 +417,7 @@ export function ApercuDocumentIntegre({
               </Button>
             )}
           </div>
-        ) : enChargement ? (
+        ) : chargementEffectif ? (
           <div
             className={cn(
               "flex items-center justify-center gap-2 rounded-md bg-white text-xs text-neutral-500",
@@ -348,7 +427,7 @@ export function ApercuDocumentIntegre({
             <LoaderCircle className="size-4 animate-spin text-primary-600" aria-hidden="true" />
             <span>{t("chargement")}</span>
           </div>
-        ) : erreur || !url ? (
+        ) : erreur || !urlEffective ? (
           <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-md bg-white p-4 text-center text-xs text-erreur">
             <span>{messageErreur || t("erreur")}</span>
             {onTelecharger && (
@@ -374,7 +453,7 @@ export function ApercuDocumentIntegre({
             {/* Aperçu direct d'URL blob/objet locale */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={url}
+              src={urlEffective}
               alt={nom}
               className="max-h-72 w-auto rounded object-contain"
             />
@@ -396,7 +475,7 @@ export function ApercuDocumentIntegre({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => basculerPleinEcranPdf(true)}
+                  onClick={ouvrirPleinEcranPdf}
                   aria-label={t("ouvrirPleinEcran")}
                 >
                   <Maximize2 className="size-3.5" aria-hidden="true" />
@@ -406,7 +485,7 @@ export function ApercuDocumentIntegre({
             )}
             <iframe
               ref={iframeRef}
-              src={`${url}#toolbar=1&navpanes=0`}
+              src={`${urlEffective}#toolbar=1&navpanes=0`}
               title={nom}
               className={cn("w-full border-0 bg-white", classeCorps)}
             />
@@ -414,24 +493,24 @@ export function ApercuDocumentIntegre({
         )}
       </div>
 
-      {format === "pdf" && (
+      {format === "pdf" && !onOuvrirPleinEcranPdf && (
         <VisionneusePdfPleinEcran
           ouverte={pleinEcranPdf}
           titre={nom}
-          url={url}
+          url={urlEffective}
           telechargementEnCours={telechargementEnCours}
           onTelecharger={onTelecharger}
           onImprimer={onImprimer}
-          onFermer={() => basculerPleinEcranPdf(false)}
+          onFermer={() => setPleinEcranPdf(false)}
         />
       )}
 
-      {format === "image" && url && (
+      {format === "image" && urlEffective && (
         <VisionneusePhotos
           photos={[
             {
               id: nom,
-              url,
+              url: urlEffective,
               legende: nom,
               categoriePhoto: categoriePhoto || undefined,
               elementLibelle: elementLibelle || undefined,
@@ -576,6 +655,14 @@ export function VisionneuseDocumentModal({
         return;
       }
       if (cible.urlDirecte) {
+        if (cible.urlDirecte.startsWith("data:")) {
+          const blob = dataUrlVersBlob(cible.urlDirecte);
+          if (blob) {
+            declencherTelechargementDocument(blob, cible.nomFichier || cible.nom);
+            toast.success(t("telechargementLance", { nom: cible.nomFichier || cible.nom }));
+            return;
+          }
+        }
         const lien = document.createElement("a");
         lien.href = cible.urlDirecte;
         lien.download = cible.nomFichier || cible.nom;
