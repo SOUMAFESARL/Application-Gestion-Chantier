@@ -226,19 +226,17 @@ export async function lireBrouillonHorsLigne(
   const cle = cleStockageJournal(utilisateurId, projetId, date, poste);
   const idb = await lireEnregistrement<BrouillonIndexedDb>(STORE_BROUILLONS, cle);
   if (idb) return idb;
-  if (poste === "JOURNEE") {
-    const heritage = lireCopieLocale(projetId, date, utilisateurId);
-    if (heritage) {
-      return {
-        cle,
-        utilisateurId,
-        projetId,
-        date,
-        poste: (heritage.valeurs.poste as PosteJournal | undefined) ?? "JOURNEE",
-        modifieLe: heritage.modifieLe,
-        valeurs: heritage.valeurs,
-      };
-    }
+  const heritage = lireCopieLocale(projetId, date, utilisateurId, poste);
+  if (heritage) {
+    return {
+      cle,
+      utilisateurId,
+      projetId,
+      date,
+      poste: (heritage.valeurs.poste as PosteJournal | undefined) ?? poste,
+      modifieLe: heritage.modifieLe,
+      valeurs: heritage.valeurs,
+    };
   }
   return null;
 }
@@ -271,7 +269,7 @@ export async function supprimerBrouillonHorsLigne(
 ): Promise<void> {
   const cle = cleStockageJournal(utilisateurId, projetId, date, poste);
   await supprimerEnregistrement(STORE_BROUILLONS, cle);
-  if (poste === "JOURNEE") effacerCopieLocale(projetId, date, utilisateurId);
+  effacerCopieLocale(projetId, date, utilisateurId, poste);
   notifierChangement();
 }
 

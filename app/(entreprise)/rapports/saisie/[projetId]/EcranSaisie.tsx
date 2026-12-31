@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, CloudOff, FileCheck2, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,7 @@ import {
   postesJournalConfigures,
   rapportModifiable,
 } from "@/features/chantier";
-import type { PosteJournal, PreparationSaisie } from "@/features/chantier";
+import type { PosteJournal, PreparationSaisie, RapportExistant } from "@/features/chantier";
 import { preparerHorsLigne, preparerSaisie } from "@/features/chantier/adaptateur";
 import { clePreparation } from "@/features/chantier/cles";
 import {
@@ -58,6 +58,7 @@ export function EcranSaisie({
   const t = useTranslations("journal.saisie");
   const tPostes = useTranslations("journal.saisie.postes");
   const router = useRouter();
+  const cache = useQueryClient();
   const { droits } = useDroits();
   const utilisateurId = lireProfilLocal()?.id ?? null;
 
@@ -65,6 +66,9 @@ export function EcranSaisie({
   const posteRequete = posteInitial;
   const posteCleCache = posteInitial ?? "AUTO";
   const [prepHorsLigne, setPrepHorsLigne] = useState<PreparationSaisie | null>(null);
+  const [rapportSauve, setRapportSauve] = useState<{ cle: string; rapport: RapportExistant } | null>(
+    null,
+  );
 
   const projet = useQuery({ queryKey: cleProjet(projetId), queryFn: () => lireProjet(projetId) });
 
@@ -150,9 +154,16 @@ export function EcranSaisie({
   if (!donnees) return null;
   const retourListe = `/rapports/saisie?date=${date}&projet=${projetId}`;
   const modeHorsLigne = Boolean(prepHorsLigne && preparation.isError);
+  const cleFormulaire = `${projetId}-${date}-${posteEffectif}`;
+  const rapportActif =
+    rapportSauve?.cle === cleFormulaire ? rapportSauve.rapport : donnees.rapport;
+  const donneesAvecRapport: PreparationSaisie =
+    rapportActif && rapportActif !== donnees.rapport
+      ? { ...donnees, rapport: rapportActif }
+      : donnees;
   const haut = (
     <HautSaisie
-      preparation={donnees}
+      preparation={donneesAvecRapport}
       retour={retourListe}
       poste={posteEffectif}
       modeHorsLigne={modeHorsLigne}
@@ -307,11 +318,20 @@ export function EcranSaisie({
   return (
     <div className="w-full">
       <FormulaireRapport
-        key={`${projetId}-${date}-${posteEffectif}`}
+        key={cleFormulaire}
         preparation={donnees}
         date={date}
         poste={posteEffectif}
         onChangerPoste={changerPoste}
+        onBrouillonEnregistre={(rapportMaj) => {
+          setRapportSauve({ cle: cleFormulaire, rapport: rapportMaj });
+          const majPrep: PreparationSaisie = { ...donnees, rapport: rapportMaj };
+          void sauvegarderPreparationHorsLigne(utilisateurId, projetId, date, posteEffectif, majPrep);
+          cache.setQueryData<PreparationSaisie>(
+            clePreparation(projetId, date, posteCleCache),
+            (precedent) => (precedent ? { ...precedent, rapport: rapportMaj } : majPrep),
+          );
+        }}
         entete={haut}
         titre={titre}
       />

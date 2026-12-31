@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Clock, Crown, Search, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, ChevronDown, Clock, Crown, Search, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,18 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import {
   conflitsIntraJournal,
+  dureePosteHeures,
+  estPosteNuit,
+  formaterHeuresSaisie,
   libellePosteJournal,
   LONGUEUR_MIN_MOTIF_CONFLIT,
 } from "@/features/chantier";
-import type { ConflitEquipeDetecte, EquipeDuJour, PosteTravailJournal } from "@/features/chantier";
+import type {
+  ActivitePreparee,
+  ConflitEquipeDetecte,
+  EquipeDuJour,
+  PosteTravailJournal,
+} from "@/features/chantier";
 import {
   HEURES_PAR_DEFAUT,
   QUALITES_EXECUTION,
@@ -57,19 +66,31 @@ function normaliserRecherche(valeur: string): string {
  */
 export function SectionEquipes({
   equipes,
+  activites = [],
   conflits = [],
   enLigne = true,
   postesTravail,
+  onDeclarerNonConformite,
 }: {
   equipes: EquipeDuJour[];
+  activites?: ActivitePreparee[];
   conflits?: ConflitEquipeDetecte[];
   enLigne?: boolean;
   postesTravail?: PosteTravailJournal[];
+  onDeclarerNonConformite?: (equipeNom: string, observation: string) => void;
 }) {
   const t = useTranslations("journal.saisie.equipes");
   const { control } = useFormContext<ValeursRapport>();
   const rawLignes = useWatch({ control, name: "equipes" });
   const lignes = useMemo(() => rawLignes ?? [], [rawLignes]);
+  const heureDebut = useWatch({ control, name: "heureDebut" }) ?? "";
+  const heureFin = useWatch({ control, name: "heureFin" }) ?? "";
+  const poste = useWatch({ control, name: "poste" });
+  const dureePoste = dureePosteHeures(
+    heureDebut,
+    heureFin,
+    estPosteNuit(poste, postesTravail),
+  );
   const erreur = useErreurSection("equipes");
 
   // Indexe, pour chaque équipe, les personnes déjà cochées dans UNE AUTRE équipe de ce rapport.
@@ -151,9 +172,12 @@ export function SectionEquipes({
           <CarteEquipe
             key={equipe.equipeId}
             equipe={equipe}
+            activites={activites}
             rang={rang}
+            dureePoste={dureePoste}
             pointeesAilleurs={pointeesAilleursPour(rang)}
             ouvertParDefaut={lignesDuPoste.length <= 2 || dejaActive}
+            onDeclarerNonConformite={onDeclarerNonConformite}
           />
         );
       })}
@@ -185,9 +209,12 @@ export function SectionEquipes({
                   <CarteEquipe
                     key={equipe.equipeId}
                     equipe={equipe}
+                    activites={activites}
                     rang={rang}
+                    dureePoste={dureePoste}
                     pointeesAilleurs={pointeesAilleursPour(rang)}
                     ouvertParDefaut={dejaActive}
+                    onDeclarerNonConformite={onDeclarerNonConformite}
                   />
                 );
               })}
@@ -196,21 +223,27 @@ export function SectionEquipes({
         </div>
       )}
 
-      <BlocJournaliersCard enLigne={enLigne} />
+      <BlocJournaliersCard enLigne={enLigne} dureePoste={dureePoste} />
     </SousRubrique>
   );
 }
 
 function CarteEquipe({
   equipe,
+  activites,
   rang,
+  dureePoste,
   pointeesAilleurs,
   ouvertParDefaut,
+  onDeclarerNonConformite,
 }: {
   equipe: EquipeDuJour;
+  activites: ActivitePreparee[];
   rang: number;
+  dureePoste: number | null;
   pointeesAilleurs: Map<string, string>;
   ouvertParDefaut: boolean;
+  onDeclarerNonConformite?: (equipeNom: string, observation: string) => void;
 }) {
   const t = useTranslations("journal.saisie.equipes");
   const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
@@ -240,18 +273,51 @@ function CarteEquipe({
     return equipe.membres.filter((m) => normaliserRecherche(m.nom).includes(requete));
   }, [equipe.membres, filtreMembre]);
 
+  const heuresDefaut = dureePoste ? formaterHeuresSaisie(dureePoste) : HEURES_PAR_DEFAUT;
+
   const assurerHeuresParDefaut = () => {
     if (!(getValues(`equipes.${rang}.heures`) ?? "").trim()) {
-      setValue(`equipes.${rang}.heures`, HEURES_PAR_DEFAUT, { shouldDirty: true });
+      setValue(`equipes.${rang}.heures`, heuresDefaut, { shouldDirty: true });
+    }
+  };
+
+  /** Propage immédiatement l'activation ou la désactivation d'une équipe sur les tâches de l'étape 3. */
+  const synchroniserTachesEquipe = (devientActive: boolean) => {
+    const lignesAct = getValues("activites") ?? [];
+    if (devientActive) {
+      for (const [idx, act] of activites.entries()) {
+        if (act.equipesAffectees.length !== 1 || act.equipesAffectees[0] !== equipe.equipeId) {
+          continue;
+        }
+        const ligne = lignesAct[idx];
+        if (!ligne || ligne.equipeIds.length > 0 || ligne.journaliersAffectes) continue;
+        setValue(`activites.${idx}.equipeIds`, [equipe.equipeId], { shouldDirty: true });
+      }
+      return;
+    }
+    let retirees = 0;
+    for (const [idx, ligne] of lignesAct.entries()) {
+      if (!ligne?.equipeIds?.includes(equipe.equipeId)) continue;
+      setValue(
+        `activites.${idx}.equipeIds`,
+        ligne.equipeIds.filter((id) => id !== equipe.equipeId),
+        { shouldDirty: true },
+      );
+      retirees += 1;
+    }
+    if (retirees > 0) {
+      toast.info(t("equipeRetireeDesTaches", { equipe: equipe.nom, n: retirees }));
     }
   };
 
   function basculer(liste: "presents" | "retards", personneId: string, coche: boolean) {
+    const etaitActive = presents.length > 0 || manawasPresents;
     const actuelle = liste === "presents" ? presents : retards;
     const suivante = coche ? [...actuelle, personneId] : actuelle.filter((id) => id !== personneId);
     setValue(`equipes.${rang}.${liste}`, suivante, { shouldDirty: true });
     if (liste === "presents" && coche) {
       assurerHeuresParDefaut();
+      if (!etaitActive) synchroniserTachesEquipe(true);
     }
     if (liste === "presents" && !coche) {
       setValue(
@@ -259,31 +325,42 @@ function CarteEquipe({
         retards.filter((id) => id !== personneId),
         { shouldDirty: true },
       );
+      const resteActive = suivante.length > 0 || manawasPresents;
+      if (etaitActive && !resteActive) synchroniserTachesEquipe(false);
     }
   }
 
   function pointerTous() {
+    const etaitActive = presents.length > 0 || manawasPresents;
     const disponibles = equipe.membres
       .filter((membre) => presents.includes(membre.personneId) || !pointeesAilleurs.has(membre.personneId))
       .map((membre) => membre.personneId);
     setValue(`equipes.${rang}.presents`, disponibles, { shouldDirty: true });
-    if (disponibles.length > 0) assurerHeuresParDefaut();
+    if (disponibles.length > 0) {
+      assurerHeuresParDefaut();
+      if (!etaitActive) synchroniserTachesEquipe(true);
+    }
   }
 
   function viderPresents() {
+    const etaitActive = presents.length > 0 || manawasPresents;
     setValue(`equipes.${rang}.presents`, [], { shouldDirty: true });
     setValue(`equipes.${rang}.retards`, [], { shouldDirty: true });
     clearErrors([`equipes.${rang}.qualite`, `equipes.${rang}.observation`]);
+    if (etaitActive && !manawasPresents) synchroniserTachesEquipe(false);
   }
 
   function basculerManawas(actif: boolean) {
+    const etaitActive = presents.length > 0 || manawasPresents;
     setValue(`equipes.${rang}.manawasPresents`, actif, { shouldDirty: true });
     if (actif) {
       assurerHeuresParDefaut();
+      if (!etaitActive) synchroniserTachesEquipe(true);
       return;
     }
     setValue(`equipes.${rang}.nombreManawas`, "", { shouldDirty: true });
     clearErrors(`equipes.${rang}.nombreManawas`);
+    if (etaitActive && presents.length === 0) synchroniserTachesEquipe(false);
   }
 
   const badgeCompteur = (() => {
@@ -543,11 +620,19 @@ function CarteEquipe({
               name={`equipes.${rang}.heures`}
               libelle={t("heures")}
               suffixe={t("uniteHeures")}
+              dureePoste={dureePoste}
               requis
             />
           )}
 
-          {equipe.qualite && presents.length > 0 && <ChampsQualiteEquipe rang={rang} />}
+          {equipe.qualite && presents.length > 0 && (
+            <ChampsQualiteEquipe
+              rang={rang}
+              equipeNom={equipe.nom}
+              observation={observation}
+              onDeclarerNonConformite={onDeclarerNonConformite}
+            />
+          )}
 
           {(equipeActive || aObservation) && (
             <ChampTexte
@@ -565,21 +650,27 @@ function CarteEquipe({
   );
 }
 
-/** Saisie d'heures accompagnée de raccourcis tactiles courants (4 h · 6 h · 8 h · 10 h). */
+/** Saisie d'heures accompagnée de raccourcis tactiles courants (+ durée du poste). */
 function ChampHeuresRapide({
   name,
   libelle,
   suffixe,
+  dureePoste,
   requis,
 }: {
   name: CheminRapport;
   libelle: string;
   suffixe: string;
+  dureePoste: number | null;
   requis?: boolean;
 }) {
   const t = useTranslations("journal.saisie.equipes");
   const { control, setValue } = useFormContext<ValeursRapport>();
   const valeurActuelle = String(useWatch({ control, name }) ?? "").trim();
+  const posteChaine = dureePoste ? formaterHeuresSaisie(dureePoste) : null;
+  const afficherPoste = Boolean(
+    posteChaine && !RACCOURCIS_HEURES.includes(posteChaine as (typeof RACCOURCIS_HEURES)[number]),
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -593,6 +684,23 @@ function ChampHeuresRapide({
         />
       </div>
       <div className="flex flex-wrap gap-1.5">
+        {afficherPoste && posteChaine && (
+          <button
+            type="button"
+            onClick={() =>
+              setValue(name, posteChaine, { shouldDirty: true, shouldValidate: true })
+            }
+            className={cn(
+              "min-h-9 cursor-pointer rounded-md border px-3 text-xs font-medium tabular-nums transition-colors",
+              "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+              valeurActuelle === posteChaine
+                ? "border-primary-500 bg-primary-50 text-primary-800"
+                : "border-primary-200 bg-primary-50/40 text-primary-800 hover:bg-primary-50",
+            )}
+          >
+            {t("raccourciPosteHeures", { n: posteChaine.replace(".", ",") })}
+          </button>
+        )}
         {RACCOURCIS_HEURES.map((heures) => {
           const actif = valeurActuelle === heures;
           return (
@@ -617,25 +725,55 @@ function ChampHeuresRapide({
   );
 }
 
-function ChampsQualiteEquipe({ rang }: { rang: number }) {
+function ChampsQualiteEquipe({
+  rang,
+  equipeNom,
+  observation,
+  onDeclarerNonConformite,
+}: {
+  rang: number;
+  equipeNom: string;
+  observation: string;
+  onDeclarerNonConformite?: (equipeNom: string, observation: string) => void;
+}) {
   const t = useTranslations("journal.saisie.equipes");
   const tQualite = useTranslations("journal.saisie.presence.qualites");
+  const { control } = useFormContext<ValeursRapport>();
+  const qualite = useWatch({ control, name: `equipes.${rang}.qualite` });
   return (
-    <ChampPuces
-      name={`equipes.${rang}.qualite`}
-      libelle={t("qualite")}
-      requis
-      colonnes={2}
-      options={QUALITES_EXECUTION.map((valeur) => ({
-        valeur,
-        libelle: tQualite(valeur),
-        ton: valeur === "CONFORME" ? "succes" : "erreur",
-      }))}
-    />
+    <div className="flex flex-col gap-2">
+      <ChampPuces
+        name={`equipes.${rang}.qualite`}
+        libelle={t("qualite")}
+        requis
+        colonnes={2}
+        options={QUALITES_EXECUTION.map((valeur) => ({
+          valeur,
+          libelle: tQualite(valeur),
+          ton: valeur === "CONFORME" ? "succes" : "erreur",
+        }))}
+      />
+      {qualite === "NON_CONFORME" && onDeclarerNonConformite && (
+        <button
+          type="button"
+          onClick={() => onDeclarerNonConformite(equipeNom, observation)}
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 text-xs font-medium text-erreur hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+          {t("declarerNonConformiteLien")}
+        </button>
+      )}
+    </div>
   );
 }
 
-function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
+function BlocJournaliersCard({
+  enLigne,
+  dureePoste,
+}: {
+  enLigne: boolean;
+  dureePoste: number | null;
+}) {
   const t = useTranslations("journal.saisie.equipes.journaliers");
   const { control, setValue, getValues, clearErrors } = useFormContext<ValeursRapport>();
   const actifs = Boolean(useWatch({ control, name: "journaliers.actifs" }));
@@ -644,7 +782,11 @@ function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
     setValue("journaliers.actifs", actif, { shouldDirty: true });
     if (actif) {
       if (!(getValues("journaliers.heures") ?? "").trim()) {
-        setValue("journaliers.heures", HEURES_PAR_DEFAUT, { shouldDirty: true });
+        setValue(
+          "journaliers.heures",
+          dureePoste ? formaterHeuresSaisie(dureePoste) : HEURES_PAR_DEFAUT,
+          { shouldDirty: true },
+        );
       }
       return;
     }
@@ -685,6 +827,7 @@ function BlocJournaliersCard({ enLigne }: { enLigne: boolean }) {
             name="journaliers.heures"
             libelle={t("heures")}
             suffixe={t("uniteHeures")}
+            dureePoste={dureePoste}
             requis
           />
           <FormField

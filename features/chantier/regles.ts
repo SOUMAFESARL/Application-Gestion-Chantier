@@ -1589,3 +1589,56 @@ export function resumeSaisie(
     previsions: saisie.previsions.length,
   };
 }
+
+/* ------------------------------------------------------------------ *
+ * Utilitaires inter-sections (durée de poste, nom de fichier).
+ * ------------------------------------------------------------------ */
+
+function minutesHoraire(valeur: string): number | null {
+  const correspondance = /^(\d{2}):(\d{2})$/.exec(valeur.trim());
+  if (!correspondance) return null;
+  const heures = Number(correspondance[1]);
+  const minutes = Number(correspondance[2]);
+  if (heures < 0 || heures > 23 || minutes < 0 || minutes > 59) return null;
+  return heures * 60 + minutes;
+}
+
+/**
+ * Calcule la durée d'un poste en heures (arrondie au dixième), en gérant les
+ * postes de nuit chevauchant minuit. Retourne `null` si les horaires sont absents
+ * ou incohérents.
+ */
+export function dureePosteHeures(
+  heureDebut: string,
+  heureFin: string,
+  nuit = false,
+): number | null {
+  const debut = minutesHoraire(heureDebut);
+  const fin = minutesHoraire(heureFin);
+  if (debut === null || fin === null) return null;
+  let delta = fin - debut;
+  if (delta <= 0) {
+    if (!nuit) return null;
+    delta += 24 * 60;
+  }
+  const heures = Math.round((delta / 60) * 10) / 10;
+  if (heures <= 0 || heures > HEURES_MAX_JOUR) return null;
+  return heures;
+}
+
+/** Formate un nombre d'heures pour les champs texte du formulaire (`8`, `9.5`). */
+export function formaterHeuresSaisie(heures: number): string {
+  return Number.isInteger(heures) ? String(heures) : String(Math.round(heures * 10) / 10);
+}
+
+/** Tronque un nom de fichier à `max` caractères en préservant son extension. */
+export function tronquerNomFichier(nom: string, max = 200): string {
+  const propre = nom.trim();
+  if (propre.length <= max) return propre;
+  const point = propre.lastIndexOf(".");
+  if (point > 0 && propre.length - point <= 15) {
+    const ext = propre.slice(point);
+    return `${propre.slice(0, Math.max(1, max - ext.length))}${ext}`;
+  }
+  return propre.slice(0, max);
+}

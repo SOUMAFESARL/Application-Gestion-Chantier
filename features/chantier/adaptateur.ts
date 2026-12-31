@@ -9,7 +9,7 @@
  */
 
 import type { ModeExecutionLot } from "@/features/projets/types";
-import { api } from "@/lib/api";
+import { api, ErreurApi } from "@/lib/api";
 
 import { HEURE_ALERTE_NON_SOUMIS, HEURE_ESCALADE, cleAlerte, normaliserCodePoste } from "./regles";
 import type {
@@ -1953,13 +1953,35 @@ export async function enregistrerBrouillon(
   id: string | null,
   saisie: SaisieRapport,
 ): Promise<RapportExistant> {
-  const charge = id
-    ? await api.modifier<ChargeRapportExistant>(
-        `/chantier/rapports/${id}/draft/`,
-        versChargeSaisie(saisie),
-      )
-    : await api.creer<ChargeRapportExistant>("/chantier/rapports/", versChargeSaisie(saisie));
-  return versRapportExistant(charge);
+  const chargeSaisie = versChargeSaisie(saisie);
+  if (id) {
+    const charge = await api.modifier<ChargeRapportExistant>(
+      `/chantier/rapports/${id}/draft/`,
+      chargeSaisie,
+    );
+    return versRapportExistant(charge);
+  }
+  try {
+    const charge = await api.creer<ChargeRapportExistant>("/chantier/rapports/", chargeSaisie);
+    return versRapportExistant(charge);
+  } catch (err) {
+    // Si un brouillon a déjà été créé sur ce chantier/date/poste (autre onglet ou course
+    // réseau), on récupère son identifiant et on bascule proprement en mise à jour PATCH.
+    if (err instanceof ErreurApi && err.statut === 409) {
+      const prep = await preparerSaisie(saisie.projetId, saisie.date, saisie.poste).catch(
+        () => null,
+      );
+      const existant = prep?.rapport;
+      if (existant && (existant.statut === "BROUILLON" || existant.statut === "REJETE")) {
+        const charge = await api.modifier<ChargeRapportExistant>(
+          `/chantier/rapports/${existant.id}/draft/`,
+          chargeSaisie,
+        );
+        return versRapportExistant(charge);
+      }
+    }
+    throw err;
+  }
 }
 
 export async function soumettreRapport(

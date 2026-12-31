@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -17,11 +17,17 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { unitesProposees } from "@/features/chantier";
+import {
+  dureePosteHeures,
+  estPosteNuit,
+  formaterHeuresSaisie,
+  unitesProposees,
+} from "@/features/chantier";
 import type {
   AlerteImmediate,
   EquipementParcJournal,
   MateriauDisponible,
+  PosteTravailJournal,
 } from "@/features/chantier";
 import {
   besoinVide,
@@ -54,6 +60,12 @@ import {
 } from "./elementsSaisie";
 import { BadgeAlerte, type EtatAlerte } from "./SectionsEvenements";
 
+export interface CibleBlocageLien {
+  nature: "TECHNIQUE" | "APPROVISIONNEMENT";
+  titre: string;
+  description: string;
+}
+
 type OngletAppro = "consommes" | "recus" | "besoins";
 
 /* ------------------------------------------------------------------ *
@@ -64,13 +76,17 @@ type OngletAppro = "consommes" | "recus" | "besoins";
 export function SectionApprovisionnement({
   afficherConsommes,
   afficherRecus,
+  arret = false,
   materiauxStock,
   catalogueArticles,
+  onSignalerBlocage,
 }: {
   afficherConsommes: boolean;
   afficherRecus: boolean;
+  arret?: boolean;
   materiauxStock: MateriauDisponible[];
   catalogueArticles: MateriauDisponible[];
+  onSignalerBlocage?: (cible: CibleBlocageLien) => void;
 }) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
@@ -81,6 +97,7 @@ export function SectionApprovisionnement({
   const nbConsommes = (useWatch({ control, name: "materiaux" }) ?? []).length;
   const nbRecus = (useWatch({ control, name: "livraisons" }) ?? []).length;
   const nbBesoins = (useWatch({ control, name: "besoins" }) ?? []).length;
+  const montrerConsommes = afficherConsommes && (!arret || nbConsommes > 0);
 
   const onglets = useMemo(() => {
     const liste: {
@@ -89,7 +106,7 @@ export function SectionApprovisionnement({
       compte: number;
       enErreur: boolean;
     }[] = [];
-    if (afficherConsommes) {
+    if (montrerConsommes) {
       liste.push({
         cle: "consommes",
         libelle: t("materiaux.ongletConsommes"),
@@ -113,7 +130,7 @@ export function SectionApprovisionnement({
     });
     return liste;
   }, [
-    afficherConsommes,
+    montrerConsommes,
     afficherRecus,
     nbConsommes,
     nbRecus,
@@ -125,7 +142,7 @@ export function SectionApprovisionnement({
   ]);
 
   const [ongletChoisi, setOngletChoisi] = useState<OngletAppro>(() =>
-    afficherConsommes ? "consommes" : afficherRecus ? "recus" : "besoins",
+    montrerConsommes ? "consommes" : afficherRecus ? "recus" : "besoins",
   );
   const ongletActif = onglets.some((o) => o.cle === ongletChoisi)
     ? ongletChoisi
@@ -181,11 +198,13 @@ export function SectionApprovisionnement({
         })}
       </div>
 
-      {ongletActif === "consommes" && afficherConsommes && (
+      {ongletActif === "consommes" && montrerConsommes && (
         <SectionMateriaux materiaux={materiauxStock} />
       )}
       {ongletActif === "recus" && afficherRecus && <SectionLivraisons materiaux={catalogue} />}
-      {ongletActif === "besoins" && <SectionBesoins materiaux={catalogue} />}
+      {ongletActif === "besoins" && (
+        <SectionBesoins materiaux={catalogue} onSignalerBlocage={onSignalerBlocage} />
+      )}
     </div>
   );
 }
@@ -825,20 +844,31 @@ export function SectionEquipements({
   alertes,
   enLigne = true,
   clesReprises = [],
+  postesTravail,
   onEnvoyerAlerte,
+  onSignalerBlocage,
 }: {
   equipementsParc?: EquipementParcJournal[];
   alertes: Record<string, EtatAlerte>;
   enLigne?: boolean;
   /** Clés des lignes pré-remplies par reprise de la veille (pour badge discret). */
   clesReprises?: readonly string[];
+  postesTravail?: PosteTravailJournal[];
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+  onSignalerBlocage?: (cible: CibleBlocageLien) => void;
 }) {
   const t = useTranslations("journal.saisie");
   const { control, getValues } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "equipements", keyName: "idChamp" });
   const rawValeurs = useWatch({ control, name: "equipements" });
   const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
+  const arret = Boolean(useWatch({ control, name: "arret" }));
+  const heureDebut = useWatch({ control, name: "heureDebut" }) ?? "";
+  const heureFin = useWatch({ control, name: "heureFin" }) ?? "";
+  const poste = useWatch({ control, name: "poste" });
+  const dureePoste = !arret
+    ? dureePosteHeures(heureDebut, heureFin, estPosteNuit(poste, postesTravail))
+    : null;
   const erreur = useErreurSection("equipements");
 
   const ensembleReprises = useMemo(() => new Set(clesReprises), [clesReprises]);
@@ -960,6 +990,7 @@ export function SectionEquipements({
                 idsPrisAilleurs={idsPrisAilleurs}
                 estReprise={ensembleReprises.has(cle)}
                 ouverte={ouvertes.has(cle)}
+                dureePoste={dureePoste}
                 alertes={alertes}
                 enLigne={enLigne}
                 onBasculerOuverte={(etat) => basculerOuverte(cle, etat)}
@@ -968,6 +999,7 @@ export function SectionEquipements({
                   basculerOuverte(cle, false);
                 }}
                 onEnvoyerAlerte={onEnvoyerAlerte}
+                onSignalerBlocage={onSignalerBlocage}
               />
             );
           })}
@@ -987,11 +1019,13 @@ function CarteEquipement({
   idsPrisAilleurs,
   estReprise,
   ouverte,
+  dureePoste,
   alertes,
   enLigne,
   onBasculerOuverte,
   onSupprimer,
   onEnvoyerAlerte,
+  onSignalerBlocage,
 }: {
   rang: number;
   cle: string;
@@ -1000,11 +1034,13 @@ function CarteEquipement({
   idsPrisAilleurs: Set<string>;
   estReprise: boolean;
   ouverte: boolean;
+  dureePoste: number | null;
   alertes: Record<string, EtatAlerte>;
   enLigne: boolean;
   onBasculerOuverte: (etat: boolean) => void;
   onSupprimer: () => void;
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
+  onSignalerBlocage?: (cible: CibleBlocageLien) => void;
 }) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
@@ -1013,10 +1049,27 @@ function CarteEquipement({
   const aErreur = Boolean(errors.equipements?.[rang]);
 
   const courant = useWatch({ control, name: `equipements.${rang}` });
+  const blocagesCourants = useWatch({ control, name: "blocages" }) ?? [];
   const horsParc = Boolean(courant?.horsParc);
   const etat = courant?.etat || "BON";
   const eqParc = !horsParc && courant?.equipementId ? parcParId.get(courant.equipementId) : undefined;
   const cleAlerte = cle ? `equipement:${cle}` : "";
+  const titreBlocagePanne = courant?.designation?.trim()
+    ? t("equipements.titreBlocagePanne", { nom: courant.designation.trim() })
+    : "";
+  const blocageDejaCree = Boolean(
+    titreBlocagePanne &&
+      blocagesCourants.some(
+        (b) => b?.titre?.trim().toLowerCase() === titreBlocagePanne.toLowerCase(),
+      ),
+  );
+  const posteChaine = dureePoste ? formaterHeuresSaisie(dureePoste) : null;
+  const afficherPoste = Boolean(
+    posteChaine &&
+      !RACCOURCIS_HEURES_ENGIN.includes(
+        posteChaine as (typeof RACCOURCIS_HEURES_ENGIN)[number],
+      ),
+  );
 
   const aDetails =
     etat === "BON"
@@ -1364,6 +1417,28 @@ function CarteEquipement({
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {afficherPoste && posteChaine && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setValue(`equipements.${rang}.heuresUtilisation`, posteChaine, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      className={cn(
+                        "min-h-9 cursor-pointer rounded-md border px-3 text-xs font-medium tabular-nums transition-colors",
+                        "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                        (courant?.heuresUtilisation ?? "").trim() === posteChaine
+                          ? "border-primary-500 bg-primary-50 text-primary-800"
+                          : "border-primary-200 bg-primary-50/40 text-primary-800 hover:bg-primary-50",
+                      )}
+                    >
+                      {t("equipements.raccourciPosteHeures", {
+                        n: posteChaine.replace(".", ","),
+                      })}
+                    </button>
+                  )}
                   {RACCOURCIS_HEURES_ENGIN.map((heures) => {
                     const actif = (courant?.heuresUtilisation ?? "").trim() === heures;
                     return (
@@ -1433,6 +1508,37 @@ function CarteEquipement({
                         onEnvoyerAlerte={onEnvoyerAlerte}
                       />
                     )}
+                    {onSignalerBlocage && titreBlocagePanne && (
+                      <Button
+                        type="button"
+                        variant={blocageDejaCree ? "ghost" : "outline"}
+                        size="sm"
+                        disabled={blocageDejaCree}
+                        onClick={() =>
+                          onSignalerBlocage({
+                            nature: "TECHNIQUE",
+                            titre: titreBlocagePanne,
+                            description: observationTrim,
+                          })
+                        }
+                        className={cn(
+                          "h-9 self-start gap-1.5 text-xs",
+                          blocageDejaCree && "text-succes opacity-100",
+                        )}
+                      >
+                        {blocageDejaCree ? (
+                          <>
+                            <Check className="size-3.5" aria-hidden="true" />
+                            {t("equipements.blocageLieCree")}
+                          </>
+                        ) : (
+                          <>
+                            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                            {t("equipements.signalerCommeBlocage")}
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </>
                 )}
               </>
@@ -1481,28 +1587,56 @@ function CarteEquipement({
  * Onglet 3 — Ruptures de stock et besoins urgents (génère une DA).
  * ------------------------------------------------------------------ */
 
-export function SectionBesoins({ materiaux }: { materiaux: MateriauDisponible[] }) {
+export function SectionBesoins({
+  materiaux,
+  onSignalerBlocage,
+}: {
+  materiaux: MateriauDisponible[];
+  onSignalerBlocage?: (cible: CibleBlocageLien) => void;
+}) {
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "besoins", keyName: "idChamp" });
   const rawValeurs = useWatch({ control, name: "besoins" });
   const valeurs = useMemo(() => rawValeurs ?? [], [rawValeurs]);
+  const rawConsommes = useWatch({ control, name: "materiaux" });
+
+  // Stock restant calculé en direct après les consommations déjà saisies dans l'onglet Consommés.
+  const materiauxEnDirect = useMemo(() => {
+    const consommeParArticle = new Map<string, number>();
+    for (const c of rawConsommes ?? []) {
+      const q = versNombre(c?.quantite ?? "");
+      if (c?.articleId && q !== null && q > 0) {
+        consommeParArticle.set(c.articleId, (consommeParArticle.get(c.articleId) ?? 0) + q);
+      }
+    }
+    if (consommeParArticle.size === 0) return materiaux;
+    return materiaux.map((m) => {
+      const qCons = consommeParArticle.get(m.materiauId) ?? 0;
+      if (qCons <= 0) return m;
+      return {
+        ...m,
+        stockDebut: Math.max(0, Math.round((m.stockDebut - qCons) * 1000) / 1000),
+      };
+    });
+  }, [materiaux, rawConsommes]);
 
   const articlesParId = useMemo(
-    () => new Map(materiaux.map((m) => [m.materiauId, m])),
-    [materiaux],
+    () => new Map(materiauxEnDirect.map((m) => [m.materiauId, m])),
+    [materiauxEnDirect],
   );
 
   const articlesEnBesoins = new Set(
     valeurs.map((v) => v?.articleId).filter((id): id is string => Boolean(id)),
   );
-  const articlesSousSeuil = materiaux
+  const articlesSousSeuil = materiauxEnDirect
     .filter(
       (m) =>
-        m.seuilAlerte > 0 &&
-        m.stockDebut <= m.seuilAlerte &&
-        !articlesEnBesoins.has(m.materiauId),
+        (m.seuilAlerte > 0 && m.stockDebut <= m.seuilAlerte) ||
+        (m.stockDebut <= 0 &&
+          (rawConsommes ?? []).some((c) => c?.articleId === m.materiauId)),
     )
+    .filter((m) => !articlesEnBesoins.has(m.materiauId))
     .slice(0, 6);
 
   return (
@@ -1566,10 +1700,11 @@ export function SectionBesoins({ materiaux }: { materiaux: MateriauDisponible[] 
               <CarteBesoin
                 key={ligne.idChamp}
                 rang={rang}
-                materiaux={materiaux}
+                materiaux={materiauxEnDirect}
                 articlesParId={articlesParId}
                 idsPrisMemeNature={idsPrisMemeNature}
                 onSupprimer={() => lignes.remove(rang)}
+                onSignalerBlocage={onSignalerBlocage}
               />
             );
           })}
@@ -1592,18 +1727,21 @@ function CarteBesoin({
   articlesParId,
   idsPrisMemeNature,
   onSupprimer,
+  onSignalerBlocage,
 }: {
   rang: number;
   materiaux: MateriauDisponible[];
   articlesParId: Map<string, MateriauDisponible>;
   idsPrisMemeNature: Set<string>;
   onSupprimer: () => void;
+  onSignalerBlocage?: (cible: CibleBlocageLien) => void;
 }) {
   const t = useTranslations("journal.saisie");
   const { control, setValue } = useFormContext<ValeursRapport>();
   const { errors } = useFormState<ValeursRapport>({ control, name: `besoins.${rang}` });
   const aErreur = Boolean(errors.besoins?.[rang]);
   const courant = useWatch({ control, name: `besoins.${rang}` });
+  const blocagesCourants = useWatch({ control, name: "blocages" }) ?? [];
   const nature = courant?.nature === "URGENT" ? "URGENT" : "RUPTURE";
   const aObs = estRenseigne(courant?.observation ?? "");
   const [ouvert, setOuvert] = useState(true);
@@ -1611,6 +1749,16 @@ function CarteBesoin({
   const afficherObs = obsOuverte || aObs;
   const estOuvert = ouvert || aErreur;
   const qteNum = versNombre(courant?.quantite ?? "");
+  const titreBlocageRupture =
+    nature === "RUPTURE" && courant?.designation?.trim()
+      ? t("besoins.titreBlocageRupture", { nom: courant.designation.trim() })
+      : "";
+  const blocageDejaCree = Boolean(
+    titreBlocageRupture &&
+      blocagesCourants.some(
+        (b) => b?.titre?.trim().toLowerCase() === titreBlocageRupture.toLowerCase(),
+      ),
+  );
 
   const optionsCatalogue = useMemo(
     () =>
@@ -1765,6 +1913,38 @@ function CarteBesoin({
                 <Plus className="size-3.5" aria-hidden="true" />
                 {t("besoins.ajouterObservation")}
               </button>
+            )}
+
+            {nature === "RUPTURE" && onSignalerBlocage && titreBlocageRupture && (
+              <Button
+                type="button"
+                variant={blocageDejaCree ? "ghost" : "outline"}
+                size="sm"
+                disabled={blocageDejaCree}
+                onClick={() =>
+                  onSignalerBlocage({
+                    nature: "APPROVISIONNEMENT",
+                    titre: titreBlocageRupture,
+                    description: (courant?.observation ?? "").trim(),
+                  })
+                }
+                className={cn(
+                  "h-9 self-start gap-1.5 text-xs",
+                  blocageDejaCree && "text-succes opacity-100",
+                )}
+              >
+                {blocageDejaCree ? (
+                  <>
+                    <Check className="size-3.5" aria-hidden="true" />
+                    {t("besoins.blocageLieCree")}
+                  </>
+                ) : (
+                  <>
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    {t("besoins.signalerCommeBlocage")}
+                  </>
+                )}
+              </Button>
             )}
           </div>
         </CollapsibleContent>

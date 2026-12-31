@@ -9,6 +9,7 @@
  * Code de navigateur, sans React : il ne s'appelle que depuis un geste.
  */
 
+import { tronquerNomFichier } from "./regles";
 import { nouvelleCle } from "./validations";
 import type { PhotoSaisie, PieceJointe } from "./types";
 
@@ -197,7 +198,7 @@ export function lirePieceJointe(fichier: File): Promise<PieceJointe> {
     lecteur.onload = () =>
       resoudre({
         cle: nouvelleCle(),
-        nom: fichier.name,
+        nom: tronquerNomFichier(fichier.name, 200),
         type: typeMime,
         taille: fichier.size,
         url: normaliserEnteteDataUrl(String(lecteur.result), typeMime),

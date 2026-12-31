@@ -8,6 +8,7 @@ import {
   History,
   OctagonMinus,
   Trash2,
+  WandSparkles,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -23,6 +24,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle }
 import {
   estPosteNuit,
   famillePosteJournal,
+  feuilleAvanceeSaisie,
   LONGUEUR_MIN_NOTE,
   parentsDisambiguateurs,
   postesJournalConfigures,
@@ -37,6 +39,7 @@ import type {
 } from "@/features/chantier";
 import {
   CONDITIONS_TRAVAIL,
+  estRenseigne,
   HEURE_DEBUT_DEFAUT,
   HEURE_DEBUT_NUIT,
   HEURE_FIN_DEFAUT,
@@ -45,6 +48,7 @@ import {
   METEOS_NUIT,
   MOTIFS_ARRET,
   previsionVide,
+  versNombre,
   type ValeursRapport,
 } from "@/features/chantier/validations";
 import { cn } from "@/lib/utils";
@@ -53,6 +57,7 @@ import {
   BoutonAjout,
   ChampPuces,
   ChampTexte,
+  ChoixPuces,
   PAIRE,
   RANGEE,
   Requis,
@@ -60,16 +65,20 @@ import {
 } from "./elementsSaisie";
 
 const SANS_EQUIPE = "__sans_equipe__";
+const CONDITION_ARRET = "ARRET" as const;
+const MOTIF_INTEMPERIES = "INTEMPERIES" as const;
 
 /** La journée d'arrêt éventuelle, les horaires effectifs et la météo du poste. */
 export function SectionContexte({
   meteoSuggeree,
   postesTravail,
   horairesDefaut,
+  clesReprisesEquipements = [],
 }: {
   meteoSuggeree: MeteoSuggeree | null;
   postesTravail?: PosteTravailJournal[];
   horairesDefaut?: { heureDebut: string; heureFin: string } | null;
+  clesReprisesEquipements?: readonly string[];
 }) {
   const t = useTranslations("journal.saisie");
   const tEnum = useTranslations("journal.enumerations");
@@ -85,13 +94,40 @@ export function SectionContexte({
   const nuit = estPosteNuit(poste, postesTravail);
   const finLendemain = Boolean(nuit || (heureDebut && heureFin && heureFin < heureDebut));
 
-  const basculerArret = (actif: boolean) => {
+  const nettoyerEquipementsReprisNonSaisis = () => {
+    if (clesReprisesEquipements.length === 0) return;
+    const reprises = new Set(clesReprisesEquipements);
+    const actuels = getValues("equipements") ?? [];
+    const filtres = actuels.filter((eq) => {
+      if (!reprises.has(eq.cle)) return true;
+      const aSaisie =
+        eq.etat !== "BON" ||
+        estRenseigne(eq.heuresUtilisation) ||
+        estRenseigne(eq.dureeArret) ||
+        estRenseigne(eq.observation);
+      return aSaisie;
+    });
+    if (filtres.length !== actuels.length) {
+      setValue("equipements", filtres, { shouldDirty: true });
+      clearErrors("equipements");
+    }
+  };
+
+  const basculerArret = (actif: boolean, motifInitial?: string) => {
     const options = { shouldDirty: true } as const;
     setValue("arret", actif, options);
     if (actif) {
       setValue("heureDebut", "", options);
       setValue("heureFin", "", options);
       clearErrors(["heureDebut", "heureFin"]);
+      nettoyerEquipementsReprisNonSaisis();
+      const motifActuel = getValues("motifArret");
+      if (!motifActuel && motifInitial) {
+        setValue("motifArret", motifInitial, options);
+      }
+      if ((motifActuel || motifInitial) === MOTIF_INTEMPERIES) {
+        setValue("meteo.conditions", CONDITION_ARRET, options);
+      }
       return;
     }
     const defautDebut =
@@ -99,7 +135,33 @@ export function SectionContexte({
     const defautFin = horairesDefaut?.heureFin || (nuit ? HEURE_FIN_NUIT : HEURE_FIN_DEFAUT);
     if (!getValues("heureDebut")) setValue("heureDebut", defautDebut, options);
     if (!getValues("heureFin")) setValue("heureFin", defautFin, options);
+    if (getValues("meteo.conditions") === CONDITION_ARRET) {
+      setValue(
+        "meteo.conditions",
+        meteoSuggeree?.conditions && meteoSuggeree.conditions !== CONDITION_ARRET
+          ? meteoSuggeree.conditions
+          : "",
+        options,
+      );
+    }
     clearErrors(["motifArret", "precisionArret"]);
+  };
+
+  const changerMotifArret = (choisi: string, surChangement: (v: string) => void) => {
+    surChangement(choisi);
+    if (choisi === MOTIF_INTEMPERIES) {
+      setValue("meteo.conditions", CONDITION_ARRET, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  };
+
+  const changerConditionsMeteo = (choisi: string, surChangement: (v: string) => void) => {
+    surChangement(choisi);
+    if (choisi === CONDITION_ARRET && !getValues("arret")) {
+      basculerArret(true, MOTIF_INTEMPERIES);
+    }
   };
 
   const reappliquerMeteo = () => {
@@ -161,12 +223,29 @@ export function SectionContexte({
 
       {arret ? (
         <div className="flex flex-col gap-3">
-          <ChampPuces
+          <FormField
+            control={control}
             name="motifArret"
-            libelle={t("contexte.motifArret")}
-            requis
-            colonnes={3}
-            options={MOTIFS_ARRET.map((valeur) => ({ valeur, libelle: t(`motifsArret.${valeur}`) }))}
+            render={({ field, fieldState }) => (
+              <FormItem className="gap-1.5">
+                <FormLabel>
+                  {t("contexte.motifArret")}
+                  <Requis />
+                </FormLabel>
+                <ChoixPuces
+                  options={MOTIFS_ARRET.map((valeur) => ({
+                    valeur,
+                    libelle: t(`motifsArret.${valeur}`),
+                  }))}
+                  valeur={(field.value as (typeof MOTIFS_ARRET)[number] | "") ?? ""}
+                  onChange={(choisi) => changerMotifArret(choisi, field.onChange)}
+                  libelle={t("contexte.motifArret")}
+                  colonnes={3}
+                  invalide={Boolean(fieldState.error)}
+                />
+                <FormMessage />
+              </FormItem>
+            )}
           />
           <ChampTexte
             name="precisionArret"
@@ -212,21 +291,35 @@ export function SectionContexte({
           <p className="m-0 text-xs text-neutral-500">{t("contexte.meteoManuelle")}</p>
         )}
         <ChampsMeteoPoste optionsCiel={optionsCiel} postesTravail={postesTravail} />
-        <ChampPuces
+        <FormField
+          control={control}
           name="meteo.conditions"
-          libelle={t("contexte.conditions")}
-          requis
-          colonnes={3}
-          options={CONDITIONS_TRAVAIL.map((valeur) => ({
-            valeur,
-            libelle: tEnum(`conditions.${valeur}`),
-            ton:
-              valeur === "FAVORABLES"
-                ? "succes"
-                : valeur === "DIFFICILES"
-                  ? "avertissement"
-                  : "erreur",
-          }))}
+          render={({ field, fieldState }) => (
+            <FormItem className="gap-1.5">
+              <FormLabel>
+                {t("contexte.conditions")}
+                <Requis />
+              </FormLabel>
+              <ChoixPuces
+                options={CONDITIONS_TRAVAIL.map((valeur) => ({
+                  valeur,
+                  libelle: tEnum(`conditions.${valeur}`),
+                  ton:
+                    valeur === "FAVORABLES"
+                      ? "succes"
+                      : valeur === "DIFFICILES"
+                        ? "avertissement"
+                        : "erreur",
+                }))}
+                valeur={(field.value as (typeof CONDITIONS_TRAVAIL)[number] | "") ?? ""}
+                onChange={(choisi) => changerConditionsMeteo(choisi, field.onChange)}
+                libelle={t("contexte.conditions")}
+                colonnes={3}
+                invalide={Boolean(fieldState.error)}
+              />
+              <FormMessage />
+            </FormItem>
+          )}
         />
       </div>
     </div>
@@ -296,32 +389,83 @@ export function SectionPrevisions({
   const { control, setValue, clearErrors } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "previsions" });
   const valeurs = useWatch({ control, name: "previsions" }) ?? [];
+  const rawActivites = useWatch({ control, name: "activites" });
+  const rawEquipes = useWatch({ control, name: "equipes" });
+
+  const idsTachesJour = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [rang, act] of activites.entries()) {
+      const l = rawActivites?.[rang];
+      if (!l) continue;
+      if (
+        estRenseigne(l.quantiteJour) ||
+        estRenseigne(l.pourcentageJour) ||
+        l.jalonAtteint ||
+        estRenseigne(l.localisation) ||
+        estRenseigne(l.observation)
+      ) {
+        ids.add(act.activiteId);
+      }
+    }
+    return ids;
+  }, [activites, rawActivites]);
+
+  const idsEquipesActives = useMemo(() => {
+    const ids = new Set<string>();
+    for (const eq of rawEquipes ?? []) {
+      if ((eq?.presents?.length ?? 0) > 0 || eq?.manawasPresents) {
+        ids.add(eq.equipeId);
+      }
+    }
+    return ids;
+  }, [rawEquipes]);
 
   const parentsDisamb = useMemo(() => parentsDisambiguateurs(activites), [activites]);
-  const optionsTaches = useMemo<OptionCombobox[]>(
-    () =>
-      activites.map((act) => {
-        const parent = parentsDisamb.get(act.activiteId);
-        const detail = [act.code, parent].filter(Boolean).join(" · ");
-        return {
-          valeur: act.activiteId,
-          libelle: act.libelle,
-          detail: detail || undefined,
-        };
-      }),
-    [activites, parentsDisamb],
-  );
-  const optionsEquipes = useMemo<OptionCombobox[]>(
-    () => [
-      { valeur: SANS_EQUIPE, libelle: t("previsions.aucuneEquipe") },
-      ...equipes.map((eq) => ({
+  const optionsTaches = useMemo<OptionCombobox[]>(() => {
+    const aTachesJour = idsTachesJour.size > 0;
+    const groupeJour = t("previsions.groupeTachesJour");
+    const groupeAutres = t("previsions.groupeAutresTaches");
+    const duJour: OptionCombobox[] = [];
+    const autres: OptionCombobox[] = [];
+    for (const act of activites) {
+      const parent = parentsDisamb.get(act.activiteId);
+      const detail = [act.code, parent].filter(Boolean).join(" · ");
+      const estDuJour = idsTachesJour.has(act.activiteId);
+      const opt: OptionCombobox = {
+        valeur: act.activiteId,
+        libelle: act.libelle,
+        detail: detail || undefined,
+        groupe: aTachesJour ? (estDuJour ? groupeJour : groupeAutres) : undefined,
+      };
+      if (estDuJour) duJour.push(opt);
+      else autres.push(opt);
+    }
+    return [...duJour, ...autres];
+  }, [activites, idsTachesJour, parentsDisamb, t]);
+
+  const optionsEquipes = useMemo<OptionCombobox[]>(() => {
+    const aActives = idsEquipesActives.size > 0;
+    const groupeActives = t("previsions.groupeEquipesJour");
+    const groupeAutres = t("previsions.groupeAutresEquipes");
+    const actives: OptionCombobox[] = [];
+    const autres: OptionCombobox[] = [];
+    for (const eq of equipes) {
+      const estActive = idsEquipesActives.has(eq.equipeId);
+      const opt: OptionCombobox = {
         valeur: eq.equipeId,
         libelle: eq.nom,
         detail: eq.entreprise || undefined,
-      })),
-    ],
-    [equipes, t],
-  );
+        groupe: aActives ? (estActive ? groupeActives : groupeAutres) : undefined,
+      };
+      if (estActive) actives.push(opt);
+      else autres.push(opt);
+    }
+    return [
+      { valeur: SANS_EQUIPE, libelle: t("previsions.aucuneEquipe") },
+      ...actives,
+      ...autres,
+    ];
+  }, [equipes, idsEquipesActives, t]);
 
   const idsActivites = useMemo(
     () => new Set(activites.map((act) => act.activiteId)),
@@ -671,12 +815,14 @@ function CartePrevision({
 export function SectionNote({
   arret,
   postesTravail,
+  activites = [],
 }: {
   arret: boolean;
   postesTravail?: PosteTravailJournal[];
+  activites?: ActivitePreparee[];
 }) {
   const t = useTranslations("journal.saisie");
-  const { control } = useFormContext<ValeursRapport>();
+  const { control, getValues, setValue } = useFormContext<ValeursRapport>();
   const note = useWatch({ control, name: "noteRedacteur" }) ?? "";
   const poste = useWatch({ control, name: "poste" });
   const passationSortante = useWatch({ control, name: "passationSortante" }) ?? "";
@@ -686,8 +832,99 @@ export function SectionNote({
   const multiPostes = postesJournalConfigures(postesTravail, poste).length > 1;
   const afficherPassation = multiPostes || passationSortante.trim().length > 0;
 
+  const preRemplirDepuisSaisie = () => {
+    const v = getValues();
+    const phrases: string[] = [];
+
+    if (v.arret) {
+      const motifValide = MOTIFS_ARRET.find((m) => m === v.motifArret);
+      const motifLib = motifValide ? t(`motifsArret.${motifValide}`) : t("soumission.arretDeclare");
+      const prec = v.precisionArret.trim();
+      phrases.push(
+        prec
+          ? t("note.ebaucheArretPrecision", { motif: motifLib, precision: prec })
+          : t("note.ebaucheArret", { motif: motifLib }),
+      );
+    } else {
+      const nomsAvancees: string[] = [];
+      for (const [rang, act] of activites.entries()) {
+        const ligne = v.activites[rang];
+        if (!ligne) continue;
+        const aAvance = feuilleAvanceeSaisie(act, {
+          quantiteJour: versNombre(ligne.quantiteJour ?? ""),
+          pourcentageJour: versNombre(ligne.pourcentageJour ?? ""),
+          jalonAtteint: Boolean(ligne.jalonAtteint),
+        });
+        if (aAvance) nomsAvancees.push(act.libelle);
+      }
+      if (nomsAvancees.length > 0) {
+        const extrait = nomsAvancees.slice(0, 3).join(", ");
+        phrases.push(
+          t("note.ebaucheTravaux", {
+            n: nomsAvancees.length,
+            liste: nomsAvancees.length > 3 ? `${extrait}…` : extrait,
+          }),
+        );
+      }
+    }
+
+    const pannes = (v.equipements ?? [])
+      .filter((eq) => eq.etat === "PANNE" && eq.designation.trim())
+      .map((eq) => eq.designation.trim());
+    if (pannes.length > 0) {
+      phrases.push(t("note.ebauchePannes", { n: pannes.length, liste: pannes.slice(0, 2).join(", ") }));
+    }
+
+    const ruptures = (v.besoins ?? [])
+      .filter((b) => b.nature === "RUPTURE" && b.designation.trim())
+      .map((b) => b.designation.trim());
+    if (ruptures.length > 0) {
+      phrases.push(
+        t("note.ebaucheRuptures", { n: ruptures.length, liste: ruptures.slice(0, 2).join(", ") }),
+      );
+    }
+
+    const incidentsGraves = (v.incidents ?? []).filter(
+      (inc) => inc.nature !== "VISITE_INSTRUCTION" && inc.gravite === "GRAVE",
+    );
+    if (incidentsGraves.length > 0) {
+      phrases.push(t("note.ebaucheIncidentsGraves", { n: incidentsGraves.length }));
+    }
+
+    const blocages = (v.blocages ?? []).filter((b) => b.titre.trim() || b.description.trim());
+    if (blocages.length > 0) {
+      const titres = blocages
+        .map((b) => b.titre.trim() || b.description.trim().slice(0, 50))
+        .slice(0, 2)
+        .join(", ");
+      phrases.push(t("note.ebaucheBlocages", { n: blocages.length, liste: titres }));
+    }
+
+    if (phrases.length === 0) return;
+    const ebauche = phrases.join(" ");
+    const actuelle = (getValues("noteRedacteur") ?? "").trim();
+    setValue("noteRedacteur", actuelle ? `${actuelle}\n${ebauche}` : ebauche, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
   return (
-    <SousRubrique titre={t("sections.note")}>
+    <SousRubrique
+      titre={t("sections.note")}
+      complement={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={preRemplirDepuisSaisie}
+          className="h-8 gap-1.5 px-2.5 text-xs"
+        >
+          <WandSparkles className="size-3.5" aria-hidden="true" />
+          {t("note.preRemplir")}
+        </Button>
+      }
+    >
       <div className="flex flex-col gap-1.5">
         <ChampTexte
           name="noteRedacteur"

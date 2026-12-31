@@ -49,6 +49,7 @@ import type {
   ConflitEquipeDetecte,
   PosteJournal,
   PreparationSaisie,
+  RapportExistant,
   ResumeSaisie,
 } from "@/features/chantier";
 import {
@@ -68,7 +69,10 @@ import {
   supprimerBrouillonHorsLigne,
 } from "@/features/chantier/stockageHorsLigne";
 import {
+  blocageVide,
   CONDITIONS_TRAVAIL,
+  fusionnerCopieLocale,
+  incidentVide,
   METEOS,
   METEOS_NUIT,
   MOTIFS_ARRET,
@@ -93,10 +97,12 @@ import {
   SectionEvenementsEtBlocages,
   SectionPreuves,
   type EtatAlerte,
+  type OngletEvenements,
 } from "./SectionsEvenements";
 import {
   SectionApprovisionnement,
   SectionEquipements,
+  type CibleBlocageLien,
 } from "./SectionsRessources";
 import { SectionAvancement } from "./SectionsTerrain";
 
@@ -177,6 +183,7 @@ type EtatSauvegarde =
   | { type: "AJOUR"; le: string | null }
   | { type: "MODIFIE" }
   | { type: "EN_COURS" }
+  | { type: "HORS_LIGNE_LOCAL" }
   | { type: "ECHEC" };
 
 export function FormulaireRapport({
@@ -184,6 +191,7 @@ export function FormulaireRapport({
   date,
   poste,
   onChangerPoste,
+  onBrouillonEnregistre,
   entete,
   titre,
 }: {
@@ -191,6 +199,7 @@ export function FormulaireRapport({
   date: string;
   poste: PosteJournal;
   onChangerPoste: (prochain: PosteJournal) => void;
+  onBrouillonEnregistre?: (rapport: RapportExistant) => void;
   entete: React.ReactNode;
   titre: React.ReactNode;
 }) {
@@ -205,11 +214,11 @@ export function FormulaireRapport({
 
   const [depart] = useState(() => {
     const serveur = { ...valeursDepuis(preparation, date), poste };
-    const copie = poste === "JOURNEE" ? lireCopieLocale(projet.id, date, utilisateurId) : null;
+    const copie = lireCopieLocale(projet.id, date, utilisateurId, poste);
     const plusRecente =
       copie && (!preparation.rapport || copie.modifieLe > preparation.rapport.enregistreLe);
     return {
-      valeurs: plusRecente ? { ...serveur, ...copie.valeurs, poste } : serveur,
+      valeurs: plusRecente ? fusionnerCopieLocale(serveur, copie.valeurs, poste) : serveur,
       restauree: !!plusRecente,
       modifieLe: plusRecente ? copie.modifieLe : null,
     };
@@ -229,10 +238,14 @@ export function FormulaireRapport({
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
-  const { control, getValues, reset, formState, subscribe } = formulaire;
+  const { control, getValues, setValue, reset, formState, subscribe } = formulaire;
 
   const rapportId = useRef<string | null>(preparation.rapport?.id ?? null);
   const modifie = useRef(depart.restauree);
+  const versionSaisieRef = useRef(0);
+  const minuterieLocaleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const sauvegardeEnVolRef = useRef<Promise<RapportExistant> | null>(null);
+  const etaitEnLigneRef = useRef(enLigne);
   const [sauvegarde, setSauvegarde] = useState<EtatSauvegarde>(
     depart.restauree
       ? { type: "MODIFIE" }
@@ -247,7 +260,7 @@ export function FormulaireRapport({
       const repere = depart.modifieLe ?? preparation.rapport?.enregistreLe ?? "";
       const plusRecente = !repere || copie.modifieLe > repere;
       if (plusRecente && !modifie.current) {
-        reset({ ...valeursDepuis(preparation, date), ...copie.valeurs, poste });
+        reset(fusionnerCopieLocale(valeursDepuis(preparation, date), copie.valeurs, poste));
         modifie.current = true;
         setSauvegarde({ type: "MODIFIE" });
       }
@@ -258,50 +271,112 @@ export function FormulaireRapport({
   }, [utilisateurId, projet.id, date, poste, preparation, depart.modifieLe, reset]);
 
   useEffect(() => {
-    let minuterie: ReturnType<typeof setTimeout> | undefined;
     const desabonner = subscribe({
       formState: { values: true },
       callback: () => {
+        versionSaisieRef.current += 1;
+        const versionCourante = versionSaisieRef.current;
         modifie.current = true;
         setSauvegarde((etat) => (etat.type === "EN_COURS" ? etat : { type: "MODIFIE" }));
-        clearTimeout(minuterie);
-        minuterie = setTimeout(() => {
+        clearTimeout(minuterieLocaleRef.current);
+        minuterieLocaleRef.current = setTimeout(() => {
+          // Ne réécrit jamais une copie locale si une sauvegarde serveur vient d'aboutir.
+          if (versionCourante !== versionSaisieRef.current || !modifie.current) return;
           const vals = getValues();
           void ecrireBrouillonHorsLigne(utilisateurId, projet.id, date, poste, vals);
-          if (poste === "JOURNEE") ecrireCopieLocale(projet.id, date, vals, utilisateurId);
+          ecrireCopieLocale(projet.id, date, vals, utilisateurId, poste);
         }, 500);
       },
     });
     return () => {
-      clearTimeout(minuterie);
+      clearTimeout(minuterieLocaleRef.current);
       desabonner();
     };
   }, [subscribe, getValues, projet.id, date, poste, utilisateurId]);
 
+  // Avertit avant fermeture d'onglet si des modifications locales ne sont pas encore envoyées.
+  useEffect(() => {
+    const surFermeture = (evenement: BeforeUnloadEvent) => {
+      if (!modifie.current) return;
+      evenement.preventDefault();
+      evenement.returnValue = "";
+    };
+    window.addEventListener("beforeunload", surFermeture);
+    return () => window.removeEventListener("beforeunload", surFermeture);
+  }, []);
+
   const enregistrement = useMutation({
-    mutationFn: () => enregistrerBrouillon(rapportId.current, versSaisie(getValues(), preparation)),
+    mutationFn: () =>
+      enregistrerBrouillon(
+        rapportId.current,
+        versSaisie(getValues(), preparation, { pourBrouillon: true }),
+      ),
     onMutate: () => {
+      const versionAuDepart = versionSaisieRef.current;
       modifie.current = false;
       setSauvegarde({ type: "EN_COURS" });
+      return { versionAuDepart };
     },
-    onSuccess: (rapport) => {
+    onSuccess: (rapport, _vars, contexte) => {
       rapportId.current = rapport.id;
-      setSauvegarde(modifie.current ? { type: "MODIFIE" } : { type: "AJOUR", le: rapport.enregistreLe });
-      void supprimerBrouillonHorsLigne(utilisateurId, projet.id, date, poste);
+      const aucuneFrappePendant = contexte?.versionAuDepart === versionSaisieRef.current;
+      if (aucuneFrappePendant) {
+        clearTimeout(minuterieLocaleRef.current);
+        modifie.current = false;
+        void supprimerBrouillonHorsLigne(utilisateurId, projet.id, date, poste);
+        void retirerDeFileSyncJournal(cleStockageJournal(utilisateurId, projet.id, date, poste));
+      }
+      setSauvegarde(
+        aucuneFrappePendant ? { type: "AJOUR", le: rapport.enregistreLe } : { type: "MODIFIE" },
+      );
+      onBrouillonEnregistre?.(rapport);
       void cache.invalidateQueries({ queryKey: cleRapportsProjet(projet.id) });
     },
-    onError: () => {
+    onError: (err) => {
       modifie.current = true;
+      if (err instanceof ErreurApi && err.estTemporaire) {
+        setSauvegarde({ type: "HORS_LIGNE_LOCAL" });
+        return;
+      }
       setSauvegarde({ type: "ECHEC" });
     },
   });
-  const { mutateAsync: enregistrerAsync, isPending: enregistrementEnCours } = enregistrement;
+  const { mutateAsync: executerMutation, isPending: enregistrementEnCours } = enregistrement;
+
+  /** Empêche deux créations concurrentes (`POST /rapports/`) entre autosave, clic manuel et alerte. */
+  const enregistrerAsync = useCallback(async (): Promise<RapportExistant> => {
+    if (sauvegardeEnVolRef.current) return sauvegardeEnVolRef.current;
+    const promesse = executerMutation().finally(() => {
+      sauvegardeEnVolRef.current = null;
+    });
+    sauvegardeEnVolRef.current = promesse;
+    return promesse;
+  }, [executerMutation]);
+
+  const conserverBrouillonHorsLigne = async (vals: ValeursRapport) => {
+    clearTimeout(minuterieLocaleRef.current);
+    const saisie = versSaisie(vals, preparation, { pourBrouillon: true });
+    ecrireCopieLocale(projet.id, date, vals, utilisateurId, poste);
+    await enfilerSyncJournal({
+      utilisateurId,
+      projetId: projet.id,
+      projetNom: projet.nom,
+      date,
+      poste,
+      saisie,
+      valeurs: vals,
+      soumettre: false,
+    });
+    setSauvegarde({ type: "HORS_LIGNE_LOCAL" });
+  };
 
   const enregistrerManuellement = async () => {
     const vals = getValues();
+    clearTimeout(minuterieLocaleRef.current);
     await ecrireBrouillonHorsLigne(utilisateurId, projet.id, date, poste, vals);
+    ecrireCopieLocale(projet.id, date, vals, utilisateurId, poste);
     if (!enLigne) {
-      if (poste === "JOURNEE") ecrireCopieLocale(projet.id, date, vals, utilisateurId);
+      await conserverBrouillonHorsLigne(vals);
       toast.info(t("horsLigneConserve"));
       return;
     }
@@ -310,12 +385,22 @@ export function FormulaireRapport({
       toast.success(t("brouillonEnregistre"));
     } catch (err) {
       if (err instanceof ErreurApi && err.estTemporaire) {
+        await conserverBrouillonHorsLigne(vals);
         toast.info(t("horsLigneConserve"));
         return;
       }
       toast.error(err instanceof ErreurApi && err.message ? err.message : t("erreurGenerique"));
     }
   };
+
+  // Reprend automatiquement la sauvegarde serveur dès le retour d'Internet si la page est ouverte.
+  useEffect(() => {
+    const vientDeRevenir = !etaitEnLigneRef.current && enLigne;
+    etaitEnLigneRef.current = enLigne;
+    if (vientDeRevenir && modifie.current && !sauvegardeEnVolRef.current) {
+      enregistrerAsync().catch(() => undefined);
+    }
+  }, [enLigne, enregistrerAsync]);
 
   useEffect(() => {
     const minuterie = setInterval(() => {
@@ -488,7 +573,7 @@ export function FormulaireRapport({
         router.push(`/rapports/saisie?date=${date}&projet=${projet.id}`);
         return;
       }
-      effacerCopieLocale(projet.id, date, utilisateurId);
+      effacerCopieLocale(projet.id, date, utilisateurId, poste);
       void supprimerBrouillonHorsLigne(utilisateurId, projet.id, date, poste);
       void retirerDeFileSyncJournal(cleStockageJournal(utilisateurId, projet.id, date, poste));
       void cache.invalidateQueries({ queryKey: CLE_JOURNAL });
@@ -721,6 +806,10 @@ export function FormulaireRapport({
     () => new Set<CleSection>(["journee"]),
   );
   const [modeLibre, setModeLibre] = useState(false);
+  const [ongletEvenementsForce, setOngletEvenementsForce] = useState<{
+    onglet: OngletEvenements;
+    cle: number;
+  } | null>(null);
 
   const etapeEffective = ordre.includes(etapeActive) ? etapeActive : (ordre[0] ?? "journee");
   const toutesOuvertes = ordre.length > 0 && ordre.every((cle) => sectionsOuvertes.has(cle));
@@ -782,6 +871,53 @@ export function FormulaireRapport({
     const idx = ordre.indexOf(courante);
     const cible = ordre[idx + delta];
     if (cible) allerA(cible);
+  };
+
+  const signalerBlocageDepuisLien = (cible: CibleBlocageLien) => {
+    const actuels = getValues("blocages") ?? [];
+    const existeDeja = actuels.some(
+      (b) => b.titre.trim().toLowerCase() === cible.titre.trim().toLowerCase(),
+    );
+    if (!existeDeja) {
+      setValue(
+        "blocages",
+        [
+          ...actuels,
+          {
+            ...blocageVide(),
+            nature: cible.nature,
+            titre: cible.titre,
+            description: cible.description,
+          },
+        ],
+        { shouldDirty: true },
+      );
+    }
+    setOngletEvenementsForce({ onglet: "blocages", cle: Date.now() });
+    allerA("evenements");
+    toast.info(t("blocages.preRempliDepuisLien"));
+  };
+
+  const declarerNonConformiteDepuisEquipe = (equipeNom: string, observation: string) => {
+    const actuels = getValues("incidents") ?? [];
+    const descBase = observation.trim()
+      ? t("equipes.nonConformiteDescriptionAvecObs", { equipe: equipeNom, obs: observation.trim() })
+      : t("equipes.nonConformiteDescription", { equipe: equipeNom });
+    setValue(
+      "incidents",
+      [
+        ...actuels,
+        {
+          ...incidentVide("NON_CONFORMITE"),
+          gravite: "SIGNIFICATIF",
+          description: descBase,
+        },
+      ],
+      { shouldDirty: true },
+    );
+    setOngletEvenementsForce({ onglet: "evenements", cle: Date.now() });
+    allerA("evenements");
+    toast.info(t("equipes.nonConformiteCreee"));
   };
 
   const basculerToutesSections = () => {
@@ -1012,6 +1148,7 @@ export function FormulaireRapport({
             meteoSuggeree={preparation.meteoSuggeree}
             postesTravail={preparation.postesTravail}
             horairesDefaut={preparation.horairesDefaut}
+            clesReprisesEquipements={clesReprisesEquipements}
           />
         </EtapeGuidee>
 
@@ -1021,9 +1158,11 @@ export function FormulaireRapport({
               {sections.includes("EQUIPES") ? (
                 <SectionEquipes
                   equipes={preparation.equipes}
+                  activites={preparation.activites}
                   conflits={conflitsEquipes}
                   enLigne={enLigne}
                   postesTravail={preparation.postesTravail}
+                  onDeclarerNonConformite={declarerNonConformiteDepuisEquipe}
                 />
               ) : (
                 <Signal ton="information">{t("sansObjet.rh")}</Signal>
@@ -1050,7 +1189,9 @@ export function FormulaireRapport({
               alertes={alertes}
               enLigne={enLigne}
               clesReprises={clesReprisesEquipements}
+              postesTravail={preparation.postesTravail}
               onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
+              onSignalerBlocage={signalerBlocageDepuisLien}
             />
           ) : (
             <Signal ton="information">{t("sansObjet.materiels")}</Signal>
@@ -1061,8 +1202,10 @@ export function FormulaireRapport({
           <SectionApprovisionnement
             afficherConsommes={sections.includes("MATERIAUX")}
             afficherRecus={sections.includes("LIVRAISONS")}
+            arret={arret}
             materiauxStock={preparation.materiaux}
             catalogueArticles={preparation.catalogueArticles ?? []}
+            onSignalerBlocage={signalerBlocageDepuisLien}
           />
         </EtapeGuidee>
 
@@ -1073,6 +1216,7 @@ export function FormulaireRapport({
             lots={preparation.lots}
             alertes={alertes}
             enLigne={enLigne}
+            ongletForce={ongletEvenementsForce}
             onEnvoyerAlerte={(alerte) => void envoyerUneAlerte(alerte)}
           />
         </EtapeGuidee>
@@ -1082,7 +1226,11 @@ export function FormulaireRapport({
         </EtapeGuidee>
 
         <EtapeGuidee {...rubrique("synthese")} {...propsEtape("synthese")} resume={resumeSynthese}>
-          <SectionNote arret={arret} postesTravail={preparation.postesTravail} />
+          <SectionNote
+            arret={arret}
+            postesTravail={preparation.postesTravail}
+            activites={preparation.activites}
+          />
           <SectionPrevisions
             previsionsVeille={preparation.previsionsVeille}
             activites={preparation.activites}
@@ -1310,6 +1458,10 @@ function EtatEnregistrement({
     EN_COURS: {
       icone: <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />,
       texte: t("enCours"),
+    },
+    HORS_LIGNE_LOCAL: {
+      icone: <CloudOff className="size-4 shrink-0 text-avertissement" aria-hidden="true" />,
+      texte: t("conserveLocal"),
     },
     ECHEC: {
       icone: <CircleAlert className="size-4 shrink-0 text-erreur" aria-hidden="true" />,

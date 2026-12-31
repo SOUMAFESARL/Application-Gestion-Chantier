@@ -33,6 +33,7 @@ import {
   PIECES_JOINTES_MAX,
   POSTES_JOURNAL,
   sectionsActives,
+  tronquerNomFichier,
 } from "./regles";
 import type {
   ConditionsTravail,
@@ -910,15 +911,78 @@ export function valeursDepuis(preparation: PreparationSaisie, date: string): Val
 }
 
 /**
+ * Fusionne une copie locale restaurée avec la préparation fraîche du serveur
+ * en raccordant `equipes` et `activites` par identifiant (jamais par position)
+ * afin qu'un changement de l'arbre ou des équipes ne décale aucune saisie.
+ */
+export function fusionnerCopieLocale(
+  serveur: ValeursRapport,
+  copie: ValeursRapport,
+  poste: PosteJournal,
+): ValeursRapport {
+  const equipesCopie = new Map(
+    (copie.equipes ?? []).map((ligne) => [ligne.equipeId, ligne]),
+  );
+  const activitesCopie = new Map(
+    (copie.activites ?? []).map((ligne) => [ligne.activiteId, ligne]),
+  );
+
+  return {
+    ...serveur,
+    ...copie,
+    date: serveur.date,
+    poste,
+    meteo: {
+      ...serveur.meteo,
+      ...(copie.meteo ?? {}),
+    },
+    journaliers: {
+      ...serveur.journaliers,
+      ...(copie.journaliers ?? {}),
+    },
+    equipes: serveur.equipes.map((ligneServeur) => {
+      const sauvegardee = equipesCopie.get(ligneServeur.equipeId);
+      return sauvegardee ? { ...ligneServeur, ...sauvegardee, equipeId: ligneServeur.equipeId } : ligneServeur;
+    }),
+    activites: serveur.activites.map((ligneServeur) => {
+      const sauvegardee = activitesCopie.get(ligneServeur.activiteId);
+      return sauvegardee
+        ? { ...ligneServeur, ...sauvegardee, activiteId: ligneServeur.activiteId }
+        : ligneServeur;
+    }),
+  };
+}
+
+function nombrePourTransport(
+  chaine: string,
+  pourBrouillon: boolean,
+  min = 0,
+  max = 1e11,
+): number | null {
+  const valeur = versNombre(chaine);
+  if (valeur === null) return null;
+  if (!pourBrouillon) return valeur;
+  if (valeur < min || valeur > max) return null;
+  return valeur;
+}
+
+/**
  * Traduit l'état du formulaire en `SaisieRapport` du domaine.
  * En journée d'arrêt, seuls les travaux (`activites`, `lotsTravailles`), les équipes
  * et les journaliers ne partent pas.
+ *
+ * En mode `pourBrouillon: true`, les fautes de frappe numériques hors bornes ou un
+ * doublon de personne en cours de correction sont assainis uniquement dans la charge
+ * envoyée (sans modifier ce que le rédacteur voit à l'écran) pour garantir qu'un
+ * brouillon s'enregistre toujours sans blocage.
  */
 export function versSaisie(
   valeurs: ValeursRapport,
   preparation: Pick<PreparationSaisie, "projet" | "activites">,
+  options?: { pourBrouillon?: boolean },
 ): SaisieRapport {
-  const saisie = versSaisieComplete(valeurs, preparation);
+  const pourBrouillon = Boolean(options?.pourBrouillon);
+  const saisie = versSaisieComplete(valeurs, preparation, pourBrouillon);
   if (!valeurs.arret) return saisie;
   return {
     ...saisie,
@@ -935,6 +999,7 @@ export function versSaisie(
 function versSaisieComplete(
   valeurs: ValeursRapport,
   preparation: Pick<PreparationSaisie, "projet" | "activites">,
+  pourBrouillon: boolean,
 ): SaisieRapport {
   const feuilles = preparation.activites;
   const feuillesParId = new Map(feuilles.map((f) => [f.activiteId, f]));
@@ -946,21 +1011,23 @@ function versSaisieComplete(
 
     const loc = ligne.localisation.trim();
     const obs = ligne.observation.trim();
-    const qSaisie = versNombre(ligne.quantiteJour);
-    const pctSaisi = versNombre(ligne.pourcentageJour);
+    const qSaisie = nombrePourTransport(ligne.quantiteJour, pourBrouillon, 0);
+    const pctSaisi = nombrePourTransport(ligne.pourcentageJour, pourBrouillon, 0, 100);
     const aMesure =
       feuille.modeMesure === "POURCENTAGE"
         ? estRenseigne(ligne.pourcentageJour)
         : feuille.modeMesure === "JALON"
           ? ligne.jalonAtteint
           : estRenseigne(ligne.quantiteJour);
+    const equipesValides = ligne.equipeIds.filter((id) => feuille.equipesAffectees.includes(id));
+    const aEquipes = equipesValides.length > 0 || ligne.journaliersAffectes;
 
-    if (!aMesure && !loc && !obs) return [];
+    if (!aMesure && !loc && !obs && !(pourBrouillon && aEquipes)) return [];
 
     return [
       {
         activiteId: ligne.activiteId,
-        equipeIds: ligne.equipeIds.filter((id) => feuille.equipesAffectees.includes(id)),
+        equipeIds: equipesValides,
         journaliersAffectes: ligne.journaliersAffectes,
         quantiteJour:
           feuille.modeMesure === "QUANTITE" ? (qSaisie ?? (loc || obs ? 0 : null)) : null,
@@ -983,6 +1050,8 @@ function versSaisieComplete(
     ),
   ].map((lotId) => ({ lotId, observation: "" }));
 
+  const personnesDejaPointees = new Set<string>();
+
   return {
     projetId: preparation.projet.id,
     date: valeurs.date,
@@ -991,7 +1060,7 @@ function versSaisieComplete(
     heureFin: valeurs.heureFin,
     arret: valeurs.arret
       ? {
-          motif: (valeurs.motifArret || "AUTRE") as MotifArret,
+          motif: (valeurs.motifArret || (pourBrouillon ? "" : "AUTRE")) as MotifArret,
           precision: valeurs.precisionArret.trim(),
         }
       : null,
@@ -1005,14 +1074,23 @@ function versSaisieComplete(
           : (valeurs.meteo.conditions as ConditionsTravail | ""),
     },
     equipes: valeurs.equipes.map((ligne) => {
-      const nbManawas = ligne.manawasPresents ? versNombre(ligne.nombreManawas) : null;
-      const active = ligne.presents.length > 0 || ligne.manawasPresents;
+      const nbManawas = ligne.manawasPresents
+        ? nombrePourTransport(ligne.nombreManawas, pourBrouillon, 1, 10_000)
+        : null;
+      const presentsFiltres = pourBrouillon
+        ? ligne.presents.filter((pid) => {
+            if (personnesDejaPointees.has(pid)) return false;
+            personnesDejaPointees.add(pid);
+            return true;
+          })
+        : ligne.presents;
+      const active = presentsFiltres.length > 0 || ligne.manawasPresents;
       return {
         equipeId: ligne.equipeId,
-        presents: ligne.presents,
-        retards: ligne.retards.filter((id) => ligne.presents.includes(id)),
-        heures: active ? versNombre(ligne.heures) : null,
-        qualite: ligne.presents.length > 0 ? (ligne.qualite as QualiteExecution | "") : "",
+        presents: presentsFiltres,
+        retards: ligne.retards.filter((id) => presentsFiltres.includes(id)),
+        heures: active ? nombrePourTransport(ligne.heures, pourBrouillon, 0, HEURES_MAX_JOUR) : null,
+        qualite: presentsFiltres.length > 0 ? (ligne.qualite as QualiteExecution | "") : "",
         observation: ligne.observation.trim(),
         manawasPresents: ligne.manawasPresents,
         nombreManawas:
@@ -1025,10 +1103,10 @@ function versSaisieComplete(
       ? {
           actifs: true,
           nombre: (() => {
-            const nb = versNombre(valeurs.journaliers.nombre);
+            const nb = nombrePourTransport(valeurs.journaliers.nombre, pourBrouillon, 1, 10_000);
             return nb !== null && nb >= 1 ? Math.round(nb) : null;
           })(),
-          heures: versNombre(valeurs.journaliers.heures),
+          heures: nombrePourTransport(valeurs.journaliers.heures, pourBrouillon, 0, HEURES_MAX_JOUR),
           corpsEtat: valeurs.journaliers.corpsEtat.trim(),
           observation: valeurs.journaliers.observation.trim(),
         }
@@ -1039,13 +1117,13 @@ function versSaisieComplete(
     materiaux: valeurs.materiaux.map((ligne) => ({
       articleId: ligne.articleId.trim() || null,
       designation: ligne.designation.trim(),
-      quantite: versNombre(ligne.quantite),
+      quantite: nombrePourTransport(ligne.quantite, pourBrouillon, 0),
       unite: ligne.unite.trim(),
     })),
     livraisons: valeurs.livraisons.map((ligne) => ({
       fournisseur: ligne.fournisseur.trim(),
       designation: ligne.designation.trim(),
-      quantite: versNombre(ligne.quantite),
+      quantite: nombrePourTransport(ligne.quantite, pourBrouillon, 0),
       unite: ligne.unite.trim(),
       bonLivraison: ligne.bonLivraison.trim(),
       heure: ligne.heure,
@@ -1056,7 +1134,7 @@ function versSaisieComplete(
       nature: besoin.nature === "URGENT" ? "URGENT" : "RUPTURE",
       articleId: besoin.articleId.trim() || null,
       designation: besoin.designation.trim(),
-      quantite: versNombre(besoin.quantite),
+      quantite: nombrePourTransport(besoin.quantite, pourBrouillon, 0),
       unite: besoin.unite.trim(),
       observation: besoin.observation.trim(),
     })),
@@ -1067,11 +1145,19 @@ function versSaisieComplete(
       designation: ligne.designation.trim(),
       reference: ligne.reference.trim(),
       propriete: ligne.propriete as ProprieteEquipement | "",
-      heuresUtilisation: versNombre(ligne.heuresUtilisation),
+      heuresUtilisation: nombrePourTransport(
+        ligne.heuresUtilisation,
+        pourBrouillon,
+        0,
+        HEURES_MAX_JOUR,
+      ),
       usage: ligne.usage.trim(),
       operateur: ligne.operateur.trim(),
       etat: ligne.etat as EtatEquipement | "",
-      dureeArret: ligne.etat === "BON" ? null : versNombre(ligne.dureeArret),
+      dureeArret:
+        ligne.etat === "BON"
+          ? null
+          : nombrePourTransport(ligne.dureeArret, pourBrouillon, 0, HEURES_MAX_JOUR),
       observation: ligne.observation.trim(),
     })),
     incidents: valeurs.incidents.map((incident) => ({
@@ -1105,7 +1191,10 @@ function versSaisieComplete(
       ...item,
       elementId: item.elementId || null,
     })),
-    piecesJointes: valeurs.piecesJointes,
+    piecesJointes: valeurs.piecesJointes.map((piece) => ({
+      ...piece,
+      nom: tronquerNomFichier(piece.nom, 200),
+    })),
     previsions: valeurs.previsions.map((prevision) => ({
       activiteId: prevision.activiteId || null,
       equipeId: prevision.equipeId || null,

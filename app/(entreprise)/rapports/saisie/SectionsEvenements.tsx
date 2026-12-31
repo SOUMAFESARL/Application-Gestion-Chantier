@@ -83,7 +83,7 @@ import {
 
 const OCTETS_PAR_MO = 1024 * 1024;
 const AUCUN_ELEMENT = "__aucun__";
-type OngletEvenements = "evenements" | "blocages";
+export type OngletEvenements = "evenements" | "blocages";
 
 /** L'état d'une alerte immédiate, tel que l'écran le montre. */
 export type EtatAlerte = "ENVOYEE" | "EN_COURS" | "ECHEC";
@@ -119,6 +119,7 @@ export function SectionEvenementsEtBlocages({
   lots,
   alertes,
   enLigne = true,
+  ongletForce = null,
   onEnvoyerAlerte,
 }: {
   blocagesOuverts: BlocageOuvert[];
@@ -126,6 +127,7 @@ export function SectionEvenementsEtBlocages({
   lots: LotJournal[];
   alertes: Record<string, EtatAlerte>;
   enLigne?: boolean;
+  ongletForce?: { onglet: OngletEvenements; cle: number } | null;
   onEnvoyerAlerte?: (alerte: AlerteImmediate) => void;
 }) {
   const t = useTranslations("journal.saisie");
@@ -137,11 +139,20 @@ export function SectionEvenementsEtBlocages({
   const nbEvenements = (useWatch({ control, name: "incidents" }) ?? []).length;
   const nbBlocages = (useWatch({ control, name: "blocages" }) ?? []).length;
 
-  const [ongletActif, setOngletActif] = useState<OngletEvenements>(() =>
-    nbEvenements === 0 && (nbBlocages > 0 || blocagesOuverts.length > 0)
-      ? "blocages"
-      : "evenements",
-  );
+  const [selectionLocale, setSelectionLocale] = useState<{
+    onglet: OngletEvenements;
+    cleForce: number;
+  }>(() => ({
+    onglet:
+      nbEvenements === 0 && (nbBlocages > 0 || blocagesOuverts.length > 0)
+        ? "blocages"
+        : "evenements",
+    cleForce: 0,
+  }));
+  const ongletActif: OngletEvenements =
+    ongletForce && ongletForce.cle > selectionLocale.cleForce
+      ? ongletForce.onglet
+      : selectionLocale.onglet;
 
   const onglets = [
     {
@@ -173,7 +184,12 @@ export function SectionEvenementsEtBlocages({
               type="button"
               role="tab"
               aria-selected={actif}
-              onClick={() => setOngletActif(onglet.cle)}
+              onClick={() =>
+                setSelectionLocale({
+                  onglet: onglet.cle,
+                  cleForce: ongletForce?.cle ?? 0,
+                })
+              }
               className={cn(
                 "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-sm border-0 px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -239,10 +255,17 @@ export function SectionEvenements({
   const t = useTranslations("journal.saisie");
   const { control } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "incidents", keyName: "idChamp" });
+  const equipements = useWatch({ control, name: "equipements" }) ?? [];
+  const nbPannesMateriels = equipements.filter((eq) => eq?.etat === "PANNE").length;
   const erreur = useErreurSection("incidents");
 
   return (
     <SousRubrique erreur={erreur}>
+      {nbPannesMateriels > 0 && (
+        <Signal ton="information">
+          {t("incidents.rappelPannesMateriels", { n: nbPannesMateriels })}
+        </Signal>
+      )}
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-neutral-500">{t("incidents.declarer")}</span>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -707,6 +730,7 @@ function CarteBlocage({
   const aErreur = Boolean(errors.blocages?.[rang]);
 
   const courant = useWatch({ control, name: `blocages.${rang}` });
+  const rawActivites = useWatch({ control, name: "activites" });
   const niveau = (courant?.niveau || "SIGNIFICATIF") as NiveauBlocage;
   const escalade = escaladeBlocage(niveau);
   const longueur = courant?.description?.trim().length ?? 0;
@@ -716,20 +740,48 @@ function CarteBlocage({
   const estOuverte = ouverte || aErreur;
 
   const elementIdActuel = courant?.elementId ?? "";
+  const idsTachesJour = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [idx, act] of activites.entries()) {
+      const l = rawActivites?.[idx];
+      if (!l) continue;
+      if (
+        estRenseigne(l.quantiteJour) ||
+        estRenseigne(l.pourcentageJour) ||
+        l.jalonAtteint ||
+        estRenseigne(l.localisation) ||
+        estRenseigne(l.observation)
+      ) {
+        ids.add(act.activiteId);
+      }
+    }
+    return ids;
+  }, [activites, rawActivites]);
 
   const optionsTaches = useMemo(() => {
     const separateur = t("incidents.resumeSeparateur");
-    const base: { valeur: string; libelle: string; detail?: string }[] = [
+    const aTachesJour = idsTachesJour.size > 0;
+    const groupeJour = t("previsions.groupeTachesJour");
+    const groupeAutres = t("previsions.groupeAutresTaches");
+    const duJour: { valeur: string; libelle: string; detail?: string; groupe?: string }[] = [];
+    const autres: { valeur: string; libelle: string; detail?: string; groupe?: string }[] = [];
+    for (const act of activites) {
+      const parent = disambiguateurs.get(act.activiteId);
+      const morceaux = [act.code, parent].filter((x): x is string => Boolean(x));
+      const estDuJour = idsTachesJour.has(act.activiteId);
+      const opt = {
+        valeur: act.activiteId,
+        libelle: act.libelle,
+        detail: morceaux.length > 0 ? morceaux.join(separateur) : undefined,
+        groupe: aTachesJour ? (estDuJour ? groupeJour : groupeAutres) : undefined,
+      };
+      if (estDuJour) duJour.push(opt);
+      else autres.push(opt);
+    }
+    const base: { valeur: string; libelle: string; detail?: string; groupe?: string }[] = [
       { valeur: AUCUN_ELEMENT, libelle: t("blocages.chantierEntier") },
-      ...activites.map((act) => {
-        const parent = disambiguateurs.get(act.activiteId);
-        const morceaux = [act.code, parent].filter((x): x is string => Boolean(x));
-        return {
-          valeur: act.activiteId,
-          libelle: act.libelle,
-          detail: morceaux.length > 0 ? morceaux.join(separateur) : undefined,
-        };
-      }),
+      ...duJour,
+      ...autres,
     ];
     // Conserve proprement un ancien rattachement sur un parent si un blocage ouvert y était déjà lié.
     if (elementIdActuel && !base.some((o) => o.valeur === elementIdActuel)) {
@@ -744,7 +796,7 @@ function CarteBlocage({
       });
     }
     return base;
-  }, [activites, lots, blocagesOuverts, disambiguateurs, elementIdActuel, t]);
+  }, [activites, lots, blocagesOuverts, disambiguateurs, elementIdActuel, idsTachesJour, t]);
 
   const elementAffiche = optionsTaches.find(
     (o) => o.valeur === (courant?.elementId || AUCUN_ELEMENT),
@@ -1037,6 +1089,7 @@ export function SectionPhotos({
   const { control, setValue } = useFormContext<ValeursRapport>();
   const lignes = useFieldArray({ control, name: "photos", keyName: "idChamp" });
   const photos = useWatch({ control, name: "photos" });
+  const rawActivites = useWatch({ control, name: "activites" });
   const [zoomCle, setZoomCle] = useState<string | null>(null);
   const erreur = useErreurSection("photos");
   const appareil = useRef<HTMLInputElement>(null);
@@ -1044,22 +1097,46 @@ export function SectionPhotos({
   const [traitement, setTraitement] = useState(0);
   const restantes = PHOTOS_MAX - photos.length - traitement;
 
+  const idsTachesJour = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [idx, act] of activites.entries()) {
+      const l = rawActivites?.[idx];
+      if (!l) continue;
+      if (
+        estRenseigne(l.quantiteJour) ||
+        estRenseigne(l.pourcentageJour) ||
+        l.jalonAtteint ||
+        estRenseigne(l.localisation) ||
+        estRenseigne(l.observation)
+      ) {
+        ids.add(act.activiteId);
+      }
+    }
+    return ids;
+  }, [activites, rawActivites]);
+
   const parentsDisamb = useMemo(() => parentsDisambiguateurs(activites), [activites]);
-  const optionsTaches = useMemo(
-    () => [
-      { valeur: AUCUN_ELEMENT, libelle: t("photos.sansElement") },
-      ...activites.map((act) => {
-        const parent = parentsDisamb.get(act.activiteId);
-        const detail = [act.code, parent].filter(Boolean).join(" · ");
-        return {
-          valeur: act.activiteId,
-          libelle: act.libelle,
-          detail: detail || undefined,
-        };
-      }),
-    ],
-    [activites, parentsDisamb, t],
-  );
+  const optionsTaches = useMemo(() => {
+    const aTachesJour = idsTachesJour.size > 0;
+    const groupeJour = t("previsions.groupeTachesJour");
+    const groupeAutres = t("previsions.groupeAutresTaches");
+    const duJour: { valeur: string; libelle: string; detail?: string; groupe?: string }[] = [];
+    const autres: { valeur: string; libelle: string; detail?: string; groupe?: string }[] = [];
+    for (const act of activites) {
+      const parent = parentsDisamb.get(act.activiteId);
+      const detail = [act.code, parent].filter(Boolean).join(" · ");
+      const estDuJour = idsTachesJour.has(act.activiteId);
+      const opt = {
+        valeur: act.activiteId,
+        libelle: act.libelle,
+        detail: detail || undefined,
+        groupe: aTachesJour ? (estDuJour ? groupeJour : groupeAutres) : undefined,
+      };
+      if (estDuJour) duJour.push(opt);
+      else autres.push(opt);
+    }
+    return [{ valeur: AUCUN_ELEMENT, libelle: t("photos.sansElement") }, ...duJour, ...autres];
+  }, [activites, idsTachesJour, parentsDisamb, t]);
   const idsActivites = useMemo(
     () => new Set(activites.map((act) => act.activiteId)),
     [activites],
