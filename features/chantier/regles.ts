@@ -199,6 +199,30 @@ export function estValide(situation: SituationRapport): boolean {
   return situation === "VALIDE" || situation === "APPROUVE";
 }
 
+/**
+ * Retourne le dernier rapport effectivement déposé (hors « NON_SOUMIS ») parmi une
+ * liste d'entrées de journal, trié par date de journée puis date de soumission.
+ */
+export function dernierRapportSoumis(entrees: readonly EntreeJournal[]): EntreeJournal | null {
+  let dernier: EntreeJournal | null = null;
+  for (const entree of entrees) {
+    if (!estDepose(entree.situation)) continue;
+    if (!dernier) {
+      dernier = entree;
+      continue;
+    }
+    if (entree.date > dernier.date) {
+      dernier = entree;
+    } else if (
+      entree.date === dernier.date &&
+      (entree.soumisLe ?? "") > (dernier.soumisLe ?? "")
+    ) {
+      dernier = entree;
+    }
+  }
+  return dernier;
+}
+
 /** Un rapport qui manque au soir : jamais commencé, ou resté en brouillon. */
 export function estManquant(situation: SituationRapport): boolean {
   return situation === "NON_SOUMIS";

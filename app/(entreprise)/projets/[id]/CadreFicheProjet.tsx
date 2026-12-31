@@ -40,6 +40,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -178,6 +179,9 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
   const changementsOuverts = changementsPossibles(projet).filter((changement) =>
     peutSurProjet(PERMISSION_DU_CHANGEMENT[changement], projet),
   );
+  const aActionsCycleVie =
+    (peutChangerStatutProjet && (peutSuspendre(projet) || peutReprendre(projet))) ||
+    changementsOuverts.length > 0;
   const compteursOnglets = {
     ...(projet.statistiques?.cases ? { "etudes-dqe": projet.statistiques.cases } : {}),
     ...(projet.syntheseAvenantsDelai?.nombreAvenants
@@ -229,7 +233,7 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
                   variante="neutre"
                   taille="md"
                   className="text-neutral-800"
-                  icone={<Tag className="size-4 text-neutral-500" aria-hidden="true" />}
+                  icone={<Tag className="size-4 text-neutral-600" aria-hidden="true" />}
                 >
                   {libelleType(projet.typeProjet)}
                 </Badge>
@@ -257,79 +261,95 @@ export function CadreFicheProjet({ projetId, children }: { projetId: string; chi
             </span>
           }
           actions={
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" aria-busy={fichePdf.enCours}>
-                  {fichePdf.enCours && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-                  {t("actions")}
-                  <ChevronDown aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2">
+              {peutModifierProjet && projetModifiable(projet) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => modifier(projet)}
+                >
+                  <Pencil aria-hidden="true" />
+                  {t("modifier")}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="bottom" align="end" className="min-w-48">
-                {peutModifierProjet && projetModifiable(projet) && (
-                  <DropdownMenuItem onSelect={() => modifier(projet)}>
-                    <Pencil aria-hidden="true" />
-                    {t("modifier")}
+              )}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" aria-busy={fichePdf.enCours}>
+                    {fichePdf.enCours && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                    {t("actions")}
+                    <ChevronDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="bottom" align="end" className="min-w-56">
+                  <DropdownMenuLabel className="text-xs font-semibold text-neutral-600">
+                    {t("menuActions.groupeFicheClient")}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={fichePdf.generer}>
+                    <FileText aria-hidden="true" />
+                    {t("menuActions.apercuPdf")}
                   </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={fichePdf.generer}>
-                  <FileText aria-hidden="true" />
-                  {t("apercuPleinePage")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={fichePdf.imprimer} disabled={fichePdf.enCours}>
-                  <Printer aria-hidden="true" />
-                  {t("exporterPdf")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTiroirMoaOuvert(true)}>
-                  <FileSpreadsheet aria-hidden="true" />
-                  {t("moaDrawer.ouvrirBouton")}
-                </DropdownMenuItem>
-                {peutChangerStatutProjet && (peutSuspendre(projet) || peutReprendre(projet)) && (
-                  <DropdownMenuSeparator />
-                )}
-                {peutChangerStatutProjet && peutSuspendre(projet) && (
-                  <DropdownMenuItem
-                    onSelect={() => basculerSuspension(projet)}
-                    className="text-avertissement focus:text-avertissement"
-                  >
-                    <Pause className="text-avertissement" aria-hidden="true" />
-                    {t("suspendre")}
+                  <DropdownMenuItem onSelect={fichePdf.imprimer} disabled={fichePdf.enCours}>
+                    <Printer aria-hidden="true" />
+                    {t("menuActions.imprimerDirect")}
                   </DropdownMenuItem>
-                )}
-                {peutChangerStatutProjet && peutReprendre(projet) && (
-                  <DropdownMenuItem
-                    onSelect={() => basculerSuspension(projet)}
-                    className="text-succes focus:text-succes"
-                  >
-                    <Play className="text-succes" aria-hidden="true" />
-                    {t("reprendre")}
+                  <DropdownMenuItem onSelect={() => setTiroirMoaOuvert(true)}>
+                    <FileSpreadsheet aria-hidden="true" />
+                    {t("menuActions.completerMoa")}
                   </DropdownMenuItem>
-                )}
-                {changementsOuverts.length > 0 && <DropdownMenuSeparator />}
-                {changementsOuverts.map((changement) => (
-                  <DropdownMenuItem
-                    key={changement}
-                    onSelect={() => changerStatut(projet, changement)}
-                    className={changement === "resilier" ? "text-erreur focus:text-erreur" : undefined}
-                  >
-                    {ICONE_CHANGEMENT[changement]}
-                    {t(`changementStatut.${changement}`)}
-                  </DropdownMenuItem>
-                ))}
-                {peutResilierProjet && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onSelect={() => supprimer(projet)}
-                      className="text-erreur focus:text-erreur"
-                    >
-                      <Trash2 className="text-erreur" aria-hidden="true" />
-                      {t("supprimer")}
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  {aActionsCycleVie && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-xs font-semibold text-neutral-600">
+                        {t("menuActions.groupeCycleVie")}
+                      </DropdownMenuLabel>
+                      {peutChangerStatutProjet && peutSuspendre(projet) && (
+                        <DropdownMenuItem
+                          onSelect={() => basculerSuspension(projet)}
+                          className="text-avertissement focus:text-avertissement"
+                        >
+                          <Pause className="text-avertissement" aria-hidden="true" />
+                          {t("suspendre")}
+                        </DropdownMenuItem>
+                      )}
+                      {peutChangerStatutProjet && peutReprendre(projet) && (
+                        <DropdownMenuItem
+                          onSelect={() => basculerSuspension(projet)}
+                          className="text-succes focus:text-succes"
+                        >
+                          <Play className="text-succes" aria-hidden="true" />
+                          {t("reprendre")}
+                        </DropdownMenuItem>
+                      )}
+                      {changementsOuverts.map((changement) => (
+                        <DropdownMenuItem
+                          key={changement}
+                          onSelect={() => changerStatut(projet, changement)}
+                          className={
+                            changement === "resilier" ? "text-erreur focus:text-erreur" : undefined
+                          }
+                        >
+                          {ICONE_CHANGEMENT[changement]}
+                          {t(`changementStatut.${changement}`)}
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  )}
+                  {peutResilierProjet && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onSelect={() => supprimer(projet)}
+                        className="text-erreur focus:text-erreur"
+                      >
+                        <Trash2 className="text-erreur" aria-hidden="true" />
+                        {t("supprimer")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           }
         />
       </div>

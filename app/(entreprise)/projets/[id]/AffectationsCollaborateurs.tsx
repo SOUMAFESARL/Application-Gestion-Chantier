@@ -99,7 +99,7 @@ export function AffectationsCollaborateurs({
               <TexteTronque
                 texte={row.original.utilisateur.email}
                 variante="colonne"
-                className="text-xs text-neutral-500"
+                className="text-xs text-neutral-600"
               />
             )}
           </span>
@@ -125,7 +125,7 @@ export function AffectationsCollaborateurs({
                 <TexteTronque
                   texte={t("rolePlateforme", { role: libelleEntreprise })}
                   variante="colonne"
-                  className="text-xs text-neutral-500"
+                  className="text-xs text-neutral-600"
                 />
               )}
             </span>
@@ -454,7 +454,7 @@ export function TiroirAffectationCollaborateur({
               onChange={setRole}
               placeholder={t("choisirRole")}
             />
-            <span className="text-xs font-normal text-neutral-500">
+            <span className="text-xs font-normal text-neutral-600">
               {candidatChoisi
                 ? t("aideRoleAvecPlateforme", { role: candidatChoisi.role })
                 : t("aideRole")}
@@ -482,7 +482,7 @@ export function TiroirAffectationCollaborateur({
                 occupationsParElementId={occupationsCc}
               />
             ) : (
-              <span className="text-sm text-neutral-500">{t("sansArbre")}</span>
+              <span className="text-sm text-neutral-600">{t("sansArbre")}</span>
             )}
           </div>
           {erreur && (
@@ -574,7 +574,7 @@ export function FenetreRemplacement({
             placeholder={tCreation("champDateChoisir")}
             disabled={ecriture.isPending}
           />
-          <span className="text-xs font-normal text-neutral-500">{t("aideDateChangement")}</span>
+          <span className="text-xs font-normal text-neutral-600">{t("aideDateChangement")}</span>
         </div>
         {erreur && (
           <Alert variant="erreur">

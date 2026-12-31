@@ -5,13 +5,18 @@ import {
   Activity,
   ArrowRight,
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Eye,
   FileDown,
   History,
+  ListChecks,
+  Lock,
   Mail,
   Pencil,
   Phone,
+  ShieldAlert,
   TrendingUp,
   Users,
   Wallet,
@@ -28,12 +33,18 @@ import {
 } from "@/components/metier/ApercuDocument";
 import { Badge, EtatChargement, EtatErreur } from "@/components/ui";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { lireProfilLocal, obtenirProfilMoi } from "@/features/auth/api";
+import { lireJournal } from "@/features/chantier/adaptateur";
+import { cleJournalProjet } from "@/features/chantier/cles";
+import { dernierRapportSoumis } from "@/features/chantier/regles";
+import type { EntreeJournal } from "@/features/chantier/types";
+import { lireVerrouEtudes } from "@/features/etudes/adaptateur";
+import { cleVerrouEtudes } from "@/features/etudes/cles";
+import type { VerrouEtudesProjet } from "@/features/etudes/types";
 import {
+  PERMISSIONS,
   peutCadrerProjet,
   peutDesignerChefProjet,
-  peutGererEncadrement,
   useDroits,
 } from "@/features/habilitations";
 import {
@@ -67,8 +78,8 @@ import {
   effectifProjet,
   estEnRetard,
   largeurJauge,
-  libelleDelta,
   niveauBudget,
+  nombreBlocagesOuverts,
   nomFichierSansExtension,
   principalePenalite,
   ratioConsommationBudget,
@@ -76,13 +87,19 @@ import {
   sourcePlafondBudget,
   tonSante,
 } from "@/features/projets/regles";
-import { REFERENTIEL_TYPES_PROJET, useReferentiel } from "@/features/projets/referentiels";
 import type { NiveauBudget } from "@/features/projets/regles";
-import type { AffectationCollaborateur, BadgeSante, Projet } from "@/features/projets/types";
+import type {
+  AffectationCollaborateur,
+  BadgeSante,
+  ContratProjet,
+  Equipe,
+  Projet,
+  SanteProjet,
+  StatistiquesProjet,
+} from "@/features/projets/types";
 import { afficherTelephone } from "@/features/referentiels/telephone";
 import {
   ABSENT,
-  couleurIndiceSante,
   ecartDepuisRetard,
   formaterDate,
   formaterDuree,
@@ -98,7 +115,6 @@ import { cn } from "@/lib/utils";
 import {
   BLOC,
   FOND_INDICATEUR,
-  TON_SANTE,
   type FondIndicateur,
 } from "../classes";
 import {
@@ -109,28 +125,16 @@ import {
 import { EquipeEncadrement } from "./EquipeEncadrement";
 
 /**
- * La fiche d'un projet.
+ * La synthèse d'un chantier : quatre indicateurs de pilotage épurés
+ * (échéancier, budget, avancement, santé), les informations essentielles et
+ * pièces contractuelles, le suivi terrain en temps réel (tâches, équipes,
+ * blocages, dernier rapport et verrou d'études sur marché public), puis la
+ * section unifiée de l'équipe du chantier.
  *
- * Trois chiffres d'abord, parce que ce sont eux qu'on vient chercher :
- * **les dates** (et le délai déjà consommé), **le budget** (et ce qu'il en
- * reste), **l'avancement** (et son écart au théorique). Viennent ensuite ce
- * que la création a saisi — maîtrise d'ouvrage et d'œuvre, type, lieu — la
- * structure en lots, et l'équipe d'encadrement et de gestion.
- *
- * Le planning et le budget ne se saisissent plus à la création : tant qu'ils
- * manquent, leurs cartes le disent, et seul le chef de projet du chantier a
- * le bouton qui les fixe.
- *
- * **Aucun calcul ici.** L'échéancier, le reste à engager, l'écart et son
- * seuil de retard, le niveau budgétaire viennent de `features/projets/regles`
- * — les mêmes que la liste et le tableau de bord, pour qu'aucun écran ne
- * qualifie un chantier autrement que les autres.
- *
- * Il n'y a plus de projet de repli affiché pendant le chargement : un
- * chantier inventé, montré le temps d'une requête, se lisait comme le vrai.
+ * Aucun calcul métier ici : tous vivent dans `features/projets/regles` et
+ * `features/chantier/regles`.
  */
 
-/** La couleur de la jauge de consommation, selon le niveau budgétaire. */
 const JAUGE_BUDGET: Record<NiveauBudget, string> = {
   conforme: "bg-succes",
   alerte: "bg-avertissement",
@@ -143,12 +147,6 @@ const TEXTE_BUDGET: Record<NiveauBudget, string> = {
   depassement: "text-erreur",
 };
 
-/**
- * La teinte d'une carte de chiffre clé : son fond (celui des tuiles
- * d'indicateurs, `FOND_INDICATEUR`) et la couleur de son icône, posée sur un
- * carré blanc pour rester lisible sur le fond teinté. La teinte suit l'état —
- * une échéance dépassée ou un budget épuisé passe au rouge.
- */
 const ICONE: Record<Exclude<FondIndicateur, "neutre">, string> = {
   primaire: "text-primary-600",
   secondaire: "text-secondary-700",
@@ -163,9 +161,7 @@ const FILET = "mt-auto border-0 border-t border-solid border-neutral-900/10 pt-3
 
 export function FicheProjet({ projetId }: { projetId: string }) {
   const t = useTranslations("ficheProjet");
-  const tProjets = useTranslations("projets");
   const tApercu = useTranslations("uiGenerique.apercuDocument");
-  const { libelle: libelleType } = useReferentiel(REFERENTIEL_TYPES_PROJET);
 
   const requete = useQuery({
     queryKey: cleProjet(projetId),
@@ -179,22 +175,43 @@ export function FicheProjet({ projetId }: { projetId: string }) {
     queryKey: cleStatistiques(projetId),
     queryFn: ({ signal }) => lireStatistiques(projetId, signal),
   });
+  const requeteSante = useQuery({
+    queryKey: cleSanteProjet(projetId),
+    queryFn: () => lireSanteProjet(projetId),
+  });
 
-  // Les fenêtres de retrait de l'encadrement et de cadrage ; celles du projet (modifier, suspendre,
-  // supprimer) vivent dans l'en-tête commun aux onglets (`CadreFicheProjet`).
   const { retirerEncadrement, cadrer, modaux } = useGestionProjet(() => undefined);
-  const { droits, voitMontants } = useDroits();
+  const { droits, peutSurProjet, voitMontants } = useDroits();
 
-  // Pourvoir une place de l'encadrement ouvre **le tiroir d'affectations**, le même que celui du
-  // tableau en dessous : il n'y a qu'une façon d'affecter un collaborateur. Changer le chef de
-  // projet passe par « Remplacer », la seule voie d'un rôle unique par projet.
   const [ajout, setAjout] = useState<{ role: string; rang: number } | null>(null);
   const [remplacement, setRemplacement] = useState<AffectationCollaborateur | null>(null);
-  const [historiqueContratsOuvert, setHistoriqueContratsOuvert] = useState(false);
   const [apercuPiece, setApercuPiece] = useState<CibleApercuDocument | null>(null);
+
   const requeteAffectations = useQuery({
     queryKey: cleAffectationsCollaborateurs(projetId),
     queryFn: ({ signal }) => listerAffectationsCollaborateurs(projetId, signal),
+  });
+
+  const projet = requete.data;
+  const peutLireJournal = Boolean(
+    projet && peutSurProjet(PERMISSIONS.CHANTIER_LIRE, projet),
+  );
+  const peutLireVerrouEtudes = Boolean(
+    projet &&
+      projet.natureProjet === "PUBLIC" &&
+      peutSurProjet(PERMISSIONS.ETUDES_LIRE, projet),
+  );
+
+  const requeteJournal = useQuery({
+    queryKey: cleJournalProjet(projetId),
+    queryFn: ({ signal }) => lireJournal(signal, { projetId }),
+    enabled: peutLireJournal,
+  });
+
+  const requeteVerrouEtudes = useQuery({
+    queryKey: cleVerrouEtudes(projetId),
+    queryFn: ({ signal }) => lireVerrouEtudes(projetId, signal),
+    enabled: peutLireVerrouEtudes,
   });
 
   const requeteProfil = useQuery({
@@ -211,19 +228,48 @@ export function FicheProjet({ projetId }: { projetId: string }) {
     };
   }, [requeteProfil.data]);
 
-  // Les chiffres de structure, recomptés par le serveur sur l'arbre de cases.
-  const synthese = requeteStatistiques.data ?? requete.data?.statistiques ?? null;
+  const synthese = requeteStatistiques.data ?? projet?.statistiques ?? null;
+  const dernierRapport = useMemo(
+    () => (requeteJournal.data ? dernierRapportSoumis(requeteJournal.data.entrees) : null),
+    [requeteJournal.data],
+  );
 
   // Le cadre (`CadreFicheProjet`) n'affiche l'onglet qu'une fois le projet lu et visible.
-  const projet = requete.data;
   if (!projet) return null;
+
   const lieu = [projet.quartier, projet.ville].filter(Boolean).join(", ");
-  // Le planning et le budget : c'est le chef de projet du chantier qui les fixe.
   const cadrable = peutCadrerProjet(projet, droits);
+  const contratActif = projet.contratActif ?? projet.contrats[0] ?? null;
+  const anciennesVersions = projet.historiqueContrats.filter(
+    (c) => !c.estActif && c.id !== contratActif?.id,
+  );
+
+  async function telechargerContrat(contrat: ContratProjet) {
+    try {
+      const blob = await telechargerContratProjet(projetId, contrat.id);
+      const lien = document.createElement("a");
+      lien.href = URL.createObjectURL(blob);
+      lien.download = contrat.nom;
+      lien.click();
+      URL.revokeObjectURL(lien.href);
+    } catch {
+      toast.error(t("informations.erreurTelechargement"));
+    }
+  }
+
+  function apercevoirContrat(contrat: ContratProjet) {
+    setApercuPiece({
+      id: `fiche-contrat:${contrat.id}`,
+      nom: contrat.nomSansExtension || nomFichierSansExtension(contrat.nom),
+      nomFichier: contrat.nom,
+      chargerApercu: () => telechargerContratProjet(projetId, contrat.id),
+      onTelecharger: () => void telechargerContrat(contrat),
+    });
+  }
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {/* Les chiffres clés : planning, budget, avancement, santé. */}
+      {/* Indicateurs de pilotage : échéancier, budget, avancement, santé. */}
       <section
         className={cn(
           "grid gap-4 max-lg:grid-cols-1",
@@ -245,329 +291,212 @@ export function FicheProjet({ projetId }: { projetId: string }) {
         <CarteAvancement
           projet={projet}
           avancementReel={
-            requeteStatistiques.data?.avancement ?? requete.data?.statistiques?.avancement ?? undefined
+            requeteStatistiques.data?.avancement ??
+            projet.statistiques?.avancement ??
+            undefined
           }
         />
-        <CarteSante projet={projet} />
+        <CarteSante projet={projet} sante={requeteSante.data} />
       </section>
 
       <div className="grid grid-cols-2 items-start gap-6 max-[1100px]:grid-cols-1">
         <Bloc titre={t("informations.titre")}>
-            <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 max-sm:grid-cols-1">
-              <Information libelle={t("informations.reference")}>
-                <span className="font-mono">{projet.reference}</span>
-              </Information>
-              <Information libelle={t("informations.natureProjet")}>
-                {projet.natureProjet
-                  ? tProjets(`natureProjet.${projet.natureProjet}`)
-                  : t("informations.nonRenseigne")}
-              </Information>
-              <Information libelle={t("informations.type")}>
-                {projet.typeProjet
-                  ? libelleType(projet.typeProjet)
-                  : t("informations.nonRenseigne")}
-              </Information>
-              <Information libelle={t("informations.maitreOuvrage")}>
-                <span className="font-semibold">
-                  {projet.client.raisonSociale}
+          <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 max-sm:grid-cols-1">
+            <Information libelle={t("informations.reference")}>
+              <span className="font-mono">{projet.reference}</span>
+            </Information>
+            <Information libelle={t("informations.localisation")}>
+              {lieu || ABSENT}
+            </Information>
+            <Information libelle={t("informations.maitreOuvrage")}>
+              <span className="font-semibold">{projet.client.raisonSociale}</span>
+              {(projet.client.telephone || projet.client.email) && (
+                <span className="mt-1 flex flex-col gap-0.5 text-xs text-neutral-600">
+                  {projet.client.telephone && (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Phone size={12} aria-hidden="true" />
+                      {afficherTelephone(projet.client.telephone)}
+                    </span>
+                  )}
+                  {projet.client.email && (
+                    <a
+                      href={`mailto:${projet.client.email}`}
+                      className="inline-flex items-center gap-1.5 text-primary-600 no-underline hover:underline"
+                    >
+                      <Mail size={12} aria-hidden="true" />
+                      {projet.client.email}
+                    </a>
+                  )}
                 </span>
-                {(projet.client.telephone || projet.client.email) && (
-                  <span className="mt-1 flex flex-col gap-0.5 text-xs text-neutral-600">
-                    {projet.client.telephone && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Phone size={12} aria-hidden="true" />
-                        {afficherTelephone(projet.client.telephone)}
-                      </span>
-                    )}
-                    {projet.client.email && (
-                      <a
-                        href={`mailto:${projet.client.email}`}
-                        className="inline-flex items-center gap-1.5 text-primary-600 no-underline hover:underline"
-                      >
-                        <Mail size={12} aria-hidden="true" />
-                        {projet.client.email}
-                      </a>
-                    )}
-                  </span>
-                )}
-              </Information>
-              <Information libelle={t("informations.maitreOeuvre")}>
-                {projet.maitreOeuvre ?? (
-                  <span className="text-neutral-500">
-                    {t("informations.nonRenseigne")}
-                  </span>
-                )}
-              </Information>
-              <Information libelle={t("informations.localisation")}>
-                {lieu || ABSENT}
-              </Information>
-              <Information libelle={t("informations.ordreService")}>
-                {projet.ordreService ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        projet.ordreService &&
-                        setApercuPiece({
-                          id: `fiche-os:${projet.id}`,
-                          nom: projet.ordreService.nom,
-                          nomFichier:
-                            projet.ordreService.nom || `ordre-service-${projet.reference}`,
-                          chargerApercu: () => telechargerOrdreServiceProjet(projet.id),
-                        })
+              )}
+            </Information>
+            <Information libelle={t("informations.maitreOeuvre")}>
+              {projet.maitreOeuvre ?? (
+                <span className="text-neutral-600">
+                  {t("informations.nonRenseigne")}
+                </span>
+              )}
+            </Information>
+            <Information libelle={t("informations.ordreService")}>
+              {projet.ordreService ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      projet.ordreService &&
+                      setApercuPiece({
+                        id: `fiche-os:${projet.id}`,
+                        nom: projet.ordreService.nom,
+                        nomFichier:
+                          projet.ordreService.nom ||
+                          `ordre-service-${projet.reference}`,
+                        chargerApercu: () =>
+                          telechargerOrdreServiceProjet(projet.id),
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
+                  >
+                    <Eye size={14} aria-hidden="true" />
+                    <span className="truncate">{projet.ordreService.nom}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const blob = await telechargerOrdreServiceProjet(projet.id);
+                        const lien = document.createElement("a");
+                        lien.href = URL.createObjectURL(blob);
+                        lien.download =
+                          projet.ordreService?.nom ||
+                          `ordre-service-${projet.reference}`;
+                        lien.click();
+                        URL.revokeObjectURL(lien.href);
+                      } catch {
+                        toast.error(t("informations.erreurTelechargement"));
                       }
-                      className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
+                    }}
+                    aria-label={tApercu("telecharger")}
+                    title={tApercu("telecharger")}
+                    className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
+                  >
+                    <FileDown size={13} aria-hidden="true" />
+                    <span>{tApercu("telecharger")}</span>
+                  </button>
+                </div>
+              ) : (
+                <span className="text-neutral-600">
+                  {t("informations.nonRenseigne")}
+                </span>
+              )}
+            </Information>
+            {(contratActif || anciennesVersions.length > 0) && (
+              <Information libelle={t("informations.contrats")} large>
+                <div className="flex flex-wrap items-center gap-2">
+                  {contratActif && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => apercevoirContrat(contratActif)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
+                      >
+                        <Eye size={14} aria-hidden="true" />
+                        <span>
+                          {contratActif.nomSansExtension ||
+                            nomFichierSansExtension(contratActif.nom)}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void telechargerContrat(contratActif)}
+                        className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
+                      >
+                        <FileDown size={13} aria-hidden="true" />
+                        <span>{tApercu("telecharger")}</span>
+                      </button>
+                      {(contratActif.version > 1 ||
+                        anciennesVersions.length > 0) && (
+                        <Badge variante="primaire">
+                          {t("informations.versionContrat", {
+                            version: contratActif.version,
+                          })}
+                        </Badge>
+                      )}
+                    </>
+                  )}
+                  {anciennesVersions.length > 0 && (
+                    <Link
+                      href={`/projets/${projet.id}/avenants`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 no-underline transition-colors hover:text-primary-600 hover:underline"
                     >
-                      <Eye size={14} aria-hidden="true" />
-                      <span className="truncate">{projet.ordreService.nom}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const blob = await telechargerOrdreServiceProjet(projet.id);
-                          const lien = document.createElement("a");
-                          lien.href = URL.createObjectURL(blob);
-                          lien.download =
-                            projet.ordreService?.nom || `ordre-service-${projet.reference}`;
-                          lien.click();
-                          URL.revokeObjectURL(lien.href);
-                        } catch {
-                          toast.error(t("informations.erreurTelechargement"));
-                        }
-                      }}
-                      aria-label={tApercu("telecharger")}
-                      title={tApercu("telecharger")}
-                      className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
-                    >
-                      <FileDown size={13} aria-hidden="true" />
-                      <span>{tApercu("telecharger")}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-neutral-500">
-                    {t("informations.nonRenseigne")}
-                  </span>
-                )}
+                      <History size={13} aria-hidden="true" />
+                      <span>
+                        {t("informations.voirHistoriqueContrats", {
+                          nombre: anciennesVersions.length,
+                        })}
+                      </span>
+                    </Link>
+                  )}
+                </div>
               </Information>
-              {(() => {
-                const contratActif = projet.contratActif ?? projet.contrats[0] ?? null;
-                const anciennesVersions = projet.historiqueContrats.filter(
-                  (c) => !c.estActif && c.id !== contratActif?.id,
-                );
-                if (!contratActif && anciennesVersions.length === 0) return null;
-                const telecharger = async (contrat: (typeof projet.contrats)[number]) => {
-                  try {
-                    const blob = await telechargerContratProjet(projet.id, contrat.id);
-                    const lien = document.createElement("a");
-                    lien.href = URL.createObjectURL(blob);
-                    lien.download = contrat.nom;
-                    lien.click();
-                    URL.revokeObjectURL(lien.href);
-                  } catch {
-                    toast.error(t("informations.erreurTelechargement"));
-                  }
-                };
-                const apercevoir = (contrat: (typeof projet.contrats)[number]) => {
-                  setApercuPiece({
-                    id: `fiche-contrat:${contrat.id}`,
-                    nom: contrat.nomSansExtension || nomFichierSansExtension(contrat.nom),
-                    nomFichier: contrat.nom,
-                    chargerApercu: () => telechargerContratProjet(projet.id, contrat.id),
-                    onTelecharger: () => void telecharger(contrat),
-                  });
-                };
-                return (
-                  <Information libelle={t("informations.contrats")} large>
-                    <div className="flex flex-col gap-2">
-                      {contratActif && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => apercevoir(contratActif)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm font-medium text-primary-600 hover:underline"
-                          >
-                            <Eye size={14} aria-hidden="true" />
-                            <span>
-                              {contratActif.nomSansExtension ||
-                                nomFichierSansExtension(contratActif.nom)}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void telecharger(contratActif)}
-                            className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
-                          >
-                            <FileDown size={13} aria-hidden="true" />
-                            <span>{tApercu("telecharger")}</span>
-                          </button>
-                          {(contratActif.version > 1 || anciennesVersions.length > 0) && (
-                            <Badge variante="primaire">
-                              {t("informations.versionContrat", {
-                                version: contratActif.version,
-                              })}
-                            </Badge>
-                          )}
-                          {anciennesVersions.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setHistoriqueContratsOuvert((o) => !o)}
-                              className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
-                            >
-                              <History size={13} aria-hidden="true" />
-                              <span>
-                                {t("informations.historiqueContrats", {
-                                  nombre: anciennesVersions.length,
-                                })}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {historiqueContratsOuvert && anciennesVersions.length > 0 && (
-                        <ul className="m-0 flex list-none flex-col gap-1.5 rounded-md border border-solid border-neutral-200 bg-neutral-50 p-2.5">
-                          {anciennesVersions.map((version) => (
-                            <li
-                              key={version.id}
-                              className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                            >
-                              <span className="flex items-center gap-2 text-neutral-700">
-                                <Badge variante="neutre">
-                                  {t("informations.versionContrat", {
-                                    version: version.version,
-                                  })}
-                                </Badge>
-                                <span className="font-medium">
-                                  {version.nomSansExtension ||
-                                    nomFichierSansExtension(version.nom)}
-                                </span>
-                                {version.creeLe && (
-                                  <span className="text-neutral-500">
-                                    {formaterDate(version.creeLe)}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="flex items-center gap-2.5">
-                                <button
-                                  type="button"
-                                  onClick={() => apercevoir(version)}
-                                  className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-primary-600 hover:underline"
-                                >
-                                  <Eye size={13} aria-hidden="true" />
-                                  <span>{tApercu("apercu")}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void telecharger(version)}
-                                  className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-medium text-neutral-600 hover:text-primary-600 hover:underline"
-                                >
-                                  <FileDown size={13} aria-hidden="true" />
-                                  <span>{t("informations.telechargerVersion")}</span>
-                                </button>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </Information>
-                );
-              })()}
-              {projet.description && (
-                <Information libelle={t("informations.description")} large>
-                  <span className="text-neutral-700">{projet.description}</span>
-                </Information>
-              )}
-            </dl>
-          </Bloc>
+            )}
+            {projet.description && (
+              <Information libelle={t("informations.description")} large>
+                <span className="text-pretty text-neutral-700">
+                  {projet.description}
+                </span>
+              </Information>
+            )}
+          </dl>
+        </Bloc>
 
-          <Bloc titre={t("structure.titre")}>
-            {!synthese && requeteStatistiques.isPending && <EtatChargement />}
-            {!synthese && requeteStatistiques.isError && (
-              <EtatErreur onReessayer={() => void requeteStatistiques.refetch()} />
-            )}
-            {synthese && (
-              <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
-                <ChiffreStructure
-                  libelle={t("structure.cases")}
-                  valeur={String(synthese.cases)}
-                  teinte="primaire"
-                />
-                <ChiffreStructure
-                  libelle={t("structure.taches")}
-                  valeur={String(synthese.taches)}
-                  teinte="secondaire"
-                />
-                <ChiffreStructure
-                  libelle={t("structure.avancementPondere")}
-                  valeur={formaterPourcentage(synthese.avancement)}
-                  teinte="succes"
-                />
-                <ChiffreStructure
-                  libelle={t("structure.enRetard")}
-                  valeur={String(synthese.enRetard)}
-                  teinte={synthese.enRetard > 0 ? "erreur" : "neutre"}
-                />
-              </div>
-            )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <LienSection
-                href={`/projets/${projet.id}/etudes-dqe`}
-              >
-                {t("structure.voirLots")}
-              </LienSection>
-              <LienSection href={`/projets/${projet.id}/equipes`}>
-                {t("structure.voirEquipes")}
-              </LienSection>
-              {/* Pas de chiffre tant qu'on ne le connaît pas : « 0 » se lirait comme un fait.
-                  Deux chiffres, deux réalités : les collaborateurs (des comptes affectés au
-                  projet) et les membres d'équipes (la main-d'œuvre du registre, sans compte). */}
-              {requeteAffectations.isSuccess && (
-                <PastilleEffectif>
-                  {t.rich("structure.collaborateurs", {
-                    nombre: requeteAffectations.data.filter((a) => !a.dateFin).length,
-                    fort: (chunks) => <strong className="text-base font-bold">{chunks}</strong>,
-                  })}
-                </PastilleEffectif>
-              )}
-              {requeteEquipes.isSuccess && (
-                <PastilleEffectif>
-                  {t.rich("structure.membresEquipes", {
-                    nombre: effectifProjet(requeteEquipes.data),
-                    fort: (chunks) => <strong className="text-base font-bold">{chunks}</strong>,
-                  })}
-                </PastilleEffectif>
-              )}
-            </div>
-          </Bloc>
+        <BlocSuiviTerrain
+          projet={projet}
+          synthese={synthese}
+          statistiquesEnCours={requeteStatistiques.isPending}
+          statistiquesEnErreur={requeteStatistiques.isError}
+          onReessayerStatistiques={() => void requeteStatistiques.refetch()}
+          equipes={requeteEquipes.data}
+          equipesChargees={requeteEquipes.isSuccess}
+          sante={requeteSante.data}
+          peutLireJournal={peutLireJournal}
+          journalCharge={requeteJournal.isSuccess}
+          dernierRapport={dernierRapport}
+          peutLireVerrouEtudes={peutLireVerrouEtudes}
+          verrouEtudes={requeteVerrouEtudes.data}
+        />
       </div>
 
+      {/* Section unifiée : contact chef de projet + tableau unique des collaborateurs. */}
       <section className={cn(BLOC, "flex flex-col gap-5 p-4 shadow-md sm:p-5")}>
         <EquipeEncadrement
           embarque
           projet={projet}
           profil={profilRetrait}
           peutDesigner={peutDesignerChefProjet(projet, droits)}
-          peutGerer={peutGererEncadrement(projet, droits)}
-          onAjouter={(fonction) => {
+          onDesignerChefProjet={() => {
             const chef = projet.chefProjet;
             const affectationChef = chef
               ? requeteAffectations.data?.find((a) => a.utilisateur.id === chef.id)
               : undefined;
-            if (fonction === "CHEF_PROJET" && affectationChef) {
+            if (affectationChef) {
               setRemplacement(affectationChef);
               return;
             }
             setAjout((courant) => ({
-              role: fonction === "AUTRE_MEMBRE" ? "" : ROLE_PROJET_PAR_FONCTION[fonction],
+              role: ROLE_PROJET_PAR_FONCTION.CHEF_PROJET,
               rang: (courant?.rang ?? 0) + 1,
             }));
           }}
-          onRetirer={(fonction, intervenant, affectationId, roleLibelle) =>
-            retirerEncadrement({ projet, fonction, intervenant, affectationId, roleLibelle })
+          onRetirerChefProjet={(intervenant, affectationId, roleLibelle) =>
+            retirerEncadrement({
+              projet,
+              fonction: "CHEF_PROJET",
+              intervenant,
+              affectationId,
+              roleLibelle,
+            })
           }
         />
-        <Separator />
         <AffectationsCollaborateurs projet={projet} embarque />
       </section>
 
@@ -581,7 +510,11 @@ export function FicheProjet({ projetId }: { projetId: string }) {
         />
       )}
       {remplacement && (
-        <FenetreRemplacement projet={projet} affectation={remplacement} onFermer={() => setRemplacement(null)} />
+        <FenetreRemplacement
+          projet={projet}
+          affectation={remplacement}
+          onFermer={() => setRemplacement(null)}
+        />
       )}
 
       {modaux}
@@ -594,17 +527,8 @@ export function FicheProjet({ projetId }: { projetId: string }) {
   );
 }
 
-function PastilleEffectif({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-md border border-solid border-primary-200 bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700">
-      <Users size={16} aria-hidden="true" />
-      <span>{children}</span>
-    </span>
-  );
-}
-
 /* ------------------------------------------------------------------ *
- * Les trois cartes de chiffres clés.
+ * Les cartes de chiffres clés.
  * ------------------------------------------------------------------ */
 
 function CarteCle({
@@ -624,9 +548,6 @@ function CarteCle({
   return (
     <section
       className={cn(
-        // `@container` : la carte se mesure elle-même. Entre 1024 et ~1280 px,
-        // trois cartes côte à côte à côté de la barre latérale n'ont que
-        // ~220 px utiles — le badge d'état et les grands chiffres débordaient.
         "@container flex min-w-0 flex-col gap-4 rounded-cadre border border-solid p-4 shadow-md sm:p-5",
         FOND_INDICATEUR[pastille],
       )}
@@ -635,7 +556,7 @@ function CarteCle({
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             className={cn(
-              "flex size-9 items-center justify-center rounded-cadre",
+              "flex size-9 shrink-0 items-center justify-center rounded-cadre",
               "bg-neutral-0 shadow-xs",
               ICONE[pastille],
             )}
@@ -643,7 +564,7 @@ function CarteCle({
           >
             {icone}
           </span>
-          <h2 className="m-0 text-base font-semibold text-neutral-900">
+          <h2 className="m-0 text-base font-semibold text-balance text-neutral-900">
             {titre}
           </h2>
         </div>
@@ -662,7 +583,6 @@ function Jauge({
   libelleRepere,
 }: {
   valeur: number;
-  /** La couleur du remplissage. */
   className: string;
   repere?: number;
   libelleRepere?: string;
@@ -695,12 +615,11 @@ function Detail({
 }: {
   libelle: string;
   valeur: string;
-  /** La teinte du chiffre. */
   className?: string;
 }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-neutral-500">{libelle}</span>
+      <span className="text-xs text-neutral-600">{libelle}</span>
       <span
         className={cn(
           "text-sm font-semibold tabular-nums text-neutral-900",
@@ -713,10 +632,6 @@ function Detail({
   );
 }
 
-/**
- * Le geste de cadrage d'une carte, pour le chef de projet : « Définir » tant
- * que la valeur manque, « Modifier » ensuite.
- */
 function BoutonCadrage({
   defini,
   onClick,
@@ -741,21 +656,27 @@ function BoutonCadrage({
   );
 }
 
-/**
- * Ce qu'une carte montre tant que le chef de projet n'a pas fixé sa valeur :
- * « Non défini », et qui doit le faire — ou, pour lui, le bouton qui le fait.
- */
 function NonDefini({ onDefinir }: { onDefinir?: () => void }) {
   const t = useTranslations("projets.cadrage");
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xl font-bold text-neutral-400 @[17rem]:text-2xl">{t("nonDefini")}</span>
-      {!onDefinir && <span className="text-xs text-neutral-600">{t("attenteChefProjet")}</span>}
+      <span className="text-xl font-bold text-neutral-600 @[17rem]:text-2xl">
+        {t("nonDefini")}
+      </span>
+      {!onDefinir && (
+        <span className="text-xs text-neutral-600">{t("attenteChefProjet")}</span>
+      )}
     </div>
   );
 }
 
-function CarteCalendrier({ projet, onDefinir }: { projet: Projet; onDefinir?: () => void }) {
+function CarteCalendrier({
+  projet,
+  onDefinir,
+}: {
+  projet: Projet;
+  onDefinir?: () => void;
+}) {
   const t = useTranslations("ficheProjet.calendrier");
   const tReprog = useTranslations("projets.reprogrammation");
   const echeancier = echeancierProjet(projet);
@@ -775,7 +696,9 @@ function CarteCalendrier({ projet, onDefinir }: { projet: Projet; onDefinir?: ()
       </Badge>
     );
   } else if (!aPrevisionnel) {
-    mention = onDefinir ? <BoutonCadrage defini={false} onClick={onDefinir} /> : undefined;
+    mention = onDefinir ? (
+      <BoutonCadrage defini={false} onClick={onDefinir} />
+    ) : undefined;
   } else if (echeancier.joursRestants === null) {
     mention = <Badge variante="neutre">{t("clos")}</Badge>;
   } else if (depasse) {
@@ -799,49 +722,78 @@ function CarteCalendrier({ projet, onDefinir }: { projet: Projet; onDefinir?: ()
       pastille={depasse ? "erreur" : "primaire"}
       mention={mention}
     >
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
-          {t("blocContractuel")}
-        </span>
-        {aDebutContractuel && projet.dateFinContractuelle ? (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-neutral-500">{t("debutContractuel")}</span>
-                <span className="whitespace-nowrap text-lg font-bold tabular-nums text-neutral-900 @[20rem]:text-xl">
-                  {formaterDate(projet.dateDebutContractuelle)}
-                </span>
-              </div>
-              <ArrowRight
-                size={16}
-                className="mt-4 shrink-0 text-neutral-400"
-                aria-hidden="true"
-              />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-neutral-500">{t("finContractuelle")}</span>
-                <span className="whitespace-nowrap text-lg font-bold tabular-nums text-neutral-900 @[20rem]:text-xl">
-                  {formaterDate(projet.dateFinContractuelle)}
-                </span>
-              </div>
+      {aPrevisionnel ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-neutral-600">{t("debutPrevu")}</span>
+              <span className="whitespace-nowrap text-lg font-bold tabular-nums text-neutral-900 @[20rem]:text-xl">
+                {formaterDate(projet.dateDebutPrevue)}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
-              {dureeTotale && (
-                <span>
-                  {t(aProlongation ? "dureeContractuelleTotale" : "dureeContractuelle", {
-                    duree: formaterDureeCalendaire(dureeTotale),
-                  })}
-                </span>
-              )}
-              {aProlongation && projet.dateFinContractuelleInitiale && (
-                <span className="text-neutral-500">
-                  {t("finContractuelleInitiale", {
-                    date: formaterDate(projet.dateFinContractuelleInitiale),
-                  })}
-                </span>
-              )}
+            <ArrowRight
+              size={16}
+              className="mt-4 shrink-0 text-neutral-600"
+              aria-hidden="true"
+            />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-neutral-600">{t("finPrevue")}</span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-lg font-bold tabular-nums @[20rem]:text-xl",
+                  depasse ? "text-erreur" : "text-neutral-900",
+                )}
+              >
+                {formaterDate(projet.dateFinPrevue)}
+              </span>
+            </div>
+          </div>
+
+          {echeancier.tempsEcoule !== null && (
+            <div className="flex flex-col gap-1">
+              <Jauge
+                valeur={echeancier.tempsEcoule}
+                className={depasse ? "bg-erreur" : "bg-primary-500"}
+              />
+              <span className="text-xs tabular-nums text-neutral-600">
+                {t("tempsEcoule", { valeur: echeancier.tempsEcoule })}
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+            <span>
+              {t("duree", {
+                duree: formaterDuree(projet.duree ?? echeancier.duree),
+              })}
+            </span>
+            <span>
+              {projet.dateDebutReelle
+                ? t("debutReel", { date: formaterDate(projet.dateDebutReelle) })
+                : t("nonDemarre")}
+            </span>
+          </div>
+        </>
+      ) : (
+        <NonDefini onDefinir={onDefinir} />
+      )}
+
+      {/* Ligne de synthèse contractuelle compacte renvoyant vers Contrat & Avenants. */}
+      <div className={cn(FILET, "flex flex-wrap items-center justify-between gap-2 text-xs")}>
+        <Link
+          href={`/projets/${projet.id}/avenants`}
+          className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-neutral-700 no-underline transition-colors hover:text-primary-700 hover:underline"
+        >
+          {aDebutContractuel && projet.dateFinContractuelle ? (
+            <>
+              <span className="font-medium tabular-nums">
+                {t("resumeFinContractuelle", {
+                  date: formaterDate(projet.dateFinContractuelle),
+                })}
+              </span>
               {aProlongation && (
-                <span className="font-medium text-primary-700">
-                  {t("avenantsDelai", {
+                <span className="font-semibold text-primary-700">
+                  {t("avenantsDelaiCourt", {
                     duree: formaterDureeCalendaire({
                       annees: projet.prolongationAnnees,
                       mois: projet.prolongationMois,
@@ -850,133 +802,63 @@ function CarteCalendrier({ projet, onDefinir }: { projet: Projet; onDefinir?: ()
                   })}
                 </span>
               )}
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
-            {aDebutContractuel && (
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-neutral-500">{t("debutContractuel")}</span>
-                <span className="text-sm font-semibold tabular-nums text-neutral-900">
-                  {formaterDate(projet.dateDebutContractuelle)}
-                </span>
-              </div>
-            )}
-            {dureeTotale && (
-              <span>
-                {t(aProlongation ? "dureeContractuelleTotale" : "dureeContractuelle", {
-                  duree: formaterDureeCalendaire(dureeTotale),
-                })}
-              </span>
-            )}
-            {aProlongation && (
-              <span className="font-medium text-primary-700">
-                {t("avenantsDelai", {
-                  duree: formaterDureeCalendaire({
-                    annees: projet.prolongationAnnees,
-                    mois: projet.prolongationMois,
-                    jours: projet.prolongationJours,
-                  }),
-                })}
-              </span>
-            )}
-            <span className="text-neutral-500">
+            </>
+          ) : (
+            <span className="text-neutral-600">
               {!aDebutContractuel && !aDuree
                 ? t("attenteCadreContractuel")
                 : !aDebutContractuel
                   ? t("attenteOs")
-                  : t("attenteDuree")}
+                  : dureeTotale
+                    ? t("dureeContractuelle", {
+                        duree: formaterDureeCalendaire(dureeTotale),
+                      })
+                    : t("attenteDuree")}
             </span>
-          </div>
-        )}
-      </div>
-
-      <div className={cn(FILET, "flex min-w-0 flex-col gap-2")}>
-        <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
-          {t("blocPrevisionnel")}
-        </span>
-        {aPrevisionnel ? (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-neutral-500">{t("debutPrevu")}</span>
-                <span className="whitespace-nowrap text-lg font-bold tabular-nums text-neutral-900 @[20rem]:text-xl">
-                  {formaterDate(projet.dateDebutPrevue)}
-                </span>
-              </div>
-              <ArrowRight
-                size={16}
-                className="mt-4 shrink-0 text-neutral-400"
-                aria-hidden="true"
-              />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-neutral-500">{t("finPrevue")}</span>
-                <span
-                  className={cn(
-                    "whitespace-nowrap text-lg font-bold tabular-nums @[20rem]:text-xl",
-                    depasse ? "text-erreur" : "text-neutral-900",
-                  )}
-                >
-                  {formaterDate(projet.dateFinPrevue)}
-                </span>
-              </div>
-            </div>
-
-            {echeancier.tempsEcoule !== null && (
-              <div className="flex flex-col gap-1">
-                <Jauge
-                  valeur={echeancier.tempsEcoule}
-                  className={depasse ? "bg-erreur" : "bg-primary-500"}
-                />
-                <span className="text-xs text-neutral-600">
-                  {t("tempsEcoule", { valeur: echeancier.tempsEcoule })}
-                </span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-neutral-600">
-              <span>
-                {t("duree", { duree: formaterDuree(projet.duree ?? echeancier.duree) })}
-              </span>
-              <span>
-                {projet.dateDebutReelle
-                  ? t("debutReel", { date: formaterDate(projet.dateDebutReelle) })
-                  : t("nonDemarre")}
-              </span>
-              {onDefinir && (
-                <BoutonCadrage
-                  defini
-                  onClick={onDefinir}
-                  libelle={tReprog("modifierDates")}
-                />
-              )}
-            </div>
-          </>
-        ) : (
-          <NonDefini onDefinir={onDefinir} />
+          )}
+          <ChevronRight size={13} className="shrink-0" aria-hidden="true" />
+        </Link>
+        {aPrevisionnel && onDefinir && (
+          <BoutonCadrage
+            defini
+            onClick={onDefinir}
+            libelle={tReprog("modifierDates")}
+          />
         )}
       </div>
     </CarteCle>
   );
 }
 
-function CarteBudget({ projet, onDefinir }: { projet: Projet; onDefinir?: () => void }) {
+function CarteBudget({
+  projet,
+  onDefinir,
+}: {
+  projet: Projet;
+  onDefinir?: () => void;
+}) {
   const t = useTranslations("ficheProjet.budget");
-  // Tout se mesure sur le budget en vigueur : contractuel dès qu'un contrat le fixe, prévisionnel
-  // sinon. Le « consommé » est la valeur de ce qui est réalisé (Σ montant × avancement).
-  const ratio = ratioConsommationBudget(budgetEnVigueur(projet), projet.budgetConsomme);
+  const ratio = ratioConsommationBudget(
+    budgetEnVigueur(projet),
+    projet.budgetConsomme,
+  );
   const niveau = niveauBudget(ratio);
   const restant = budgetRestant(projet);
   const depasseDecoupage = depassementDecoupage(projet);
   const sourcePlafond = sourcePlafondBudget(projet);
   const aBudgetContractuel = projet.budgetCourant !== null;
-  const boutonEnTete = !ratio && onDefinir && !aBudgetContractuel && projet.budgetInitial === null;
+  const boutonEnTete =
+    !ratio && onDefinir && !aBudgetContractuel && projet.budgetInitial === null;
 
   return (
     <CarteCle
       icone={<Wallet size={18} />}
       titre={t("titre")}
-      pastille={niveau === "depassement" || (depasseDecoupage ?? 0) > 0 ? "erreur" : "secondaire"}
+      pastille={
+        niveau === "depassement" || (depasseDecoupage ?? 0) > 0
+          ? "erreur"
+          : "secondaire"
+      }
       mention={
         ratio !== null && niveau ? (
           <span
@@ -995,24 +877,41 @@ function CarteBudget({ projet, onDefinir }: { projet: Projet; onDefinir?: () => 
       <div className="flex flex-col gap-1">
         {aBudgetContractuel ? (
           <>
-            <span className="text-xs text-neutral-500">{t("contractuel")}</span>
-            <span className="whitespace-nowrap text-xl font-bold @[17rem]:text-2xl tabular-nums text-neutral-900">
+            <span className="text-xs text-neutral-600">{t("contractuel")}</span>
+            <span className="whitespace-nowrap text-xl font-bold tabular-nums text-neutral-900 @[17rem]:text-2xl">
               {formaterMontant(projet.budgetCourant)}
             </span>
+            {projet.montantAvenants > 0 && (
+              <Link
+                href={`/projets/${projet.id}/avenants`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 no-underline hover:underline"
+              >
+                <span className="tabular-nums">
+                  {t("dontAvenants", {
+                    montant: formaterMontantCourt(projet.montantAvenants),
+                  })}
+                </span>
+                <ChevronRight size={12} aria-hidden="true" />
+              </Link>
+            )}
           </>
         ) : (
           <>
-            <span className="text-xs text-neutral-500">{t("initial")}</span>
+            <span className="text-xs text-neutral-600">{t("initial")}</span>
             {projet.budgetInitial !== null ? (
-              <span className="whitespace-nowrap text-xl font-bold @[17rem]:text-2xl tabular-nums text-neutral-900">
+              <span className="whitespace-nowrap text-xl font-bold tabular-nums text-neutral-900 @[17rem]:text-2xl">
                 {formaterMontant(projet.budgetInitial)}
               </span>
             ) : (
               <NonDefini onDefinir={onDefinir} />
             )}
-            <span className="text-xs text-neutral-500">
-              {t("contractuel")} : {t("sansContrat")}
-            </span>
+            <Link
+              href={`/projets/${projet.id}/avenants`}
+              className="inline-flex items-center gap-1 text-xs text-neutral-600 no-underline hover:text-primary-700 hover:underline"
+            >
+              <span>{t("sansContratCourt")}</span>
+              <ChevronRight size={12} aria-hidden="true" />
+            </Link>
           </>
         )}
       </div>
@@ -1021,69 +920,61 @@ function CarteBudget({ projet, onDefinir }: { projet: Projet; onDefinir?: () => 
         <Jauge valeur={ratio} className={JAUGE_BUDGET[niveau]} />
       )}
 
-      <div className={cn(FILET, "grid grid-cols-2 gap-3")}>
-        {aBudgetContractuel && (
+      <div className={cn(FILET, "flex flex-col gap-2.5")}>
+        <div className="grid grid-cols-2 gap-3">
           <Detail
-            libelle={t("initial")}
+            libelle={t("consomme")}
             valeur={
-              projet.budgetInitial !== null
-                ? formaterMontantCourt(projet.budgetInitial)
-                : ABSENT
+              projet.budgetConsomme === null
+                ? ABSENT
+                : formaterMontantCourt(projet.budgetConsomme)
             }
           />
-        )}
-        {aBudgetContractuel && projet.montantAvenants > 0 && projet.budgetContractuelInitial !== null && (
           <Detail
-            libelle={t("contractuelInitial")}
-            valeur={formaterMontantCourt(projet.budgetContractuelInitial)}
+            libelle={restant !== null && restant < 0 ? t("depasse") : t("restant")}
+            valeur={
+              restant === null ? ABSENT : formaterMontantCourt(Math.abs(restant))
+            }
+            className={cn(restant !== null && restant < 0 && "text-erreur")}
           />
-        )}
-        {projet.montantAvenants > 0 && (
-          <Detail
-            libelle={t("avenants")}
-            valeur={t("avenantsValeur", {
-              sens: "plus",
-              montant: formaterMontantCourt(projet.montantAvenants),
-            })}
-          />
-        )}
-        <Detail
-          libelle={t("consomme")}
-          valeur={
-            projet.budgetConsomme === null
-              ? ABSENT
-              : formaterMontantCourt(projet.budgetConsomme)
-          }
-        />
-        <Detail
-          libelle={
-            restant !== null && restant < 0 ? t("depasse") : t("restant")
-          }
-          valeur={
-            restant === null ? ABSENT : formaterMontantCourt(Math.abs(restant))
-          }
-          className={cn(restant !== null && restant < 0 && "text-erreur")}
-        />
+        </div>
+
         {projet.budgetDecoupage !== null && projet.budgetDecoupage > 0 && (
-          <Detail
-            libelle={t("decoupage")}
-            valeur={formaterMontantCourt(projet.budgetDecoupage)}
-            className={cn((depasseDecoupage ?? 0) > 0 && "text-erreur")}
-          />
-        )}
-        {(depasseDecoupage ?? 0) > 0 && (
-          <p className="col-span-2 m-0 text-xs text-erreur">
-            {t(
-              sourcePlafond === "CONTRACTUEL"
-                ? "decoupageDepasseContractuel"
-                : "decoupageDepassePrevisionnel",
-              { montant: formaterMontantCourt(depasseDecoupage ?? 0) },
+          <div className="flex flex-col gap-1">
+            <Link
+              href={`/projets/${projet.id}/etudes-dqe`}
+              className={cn(
+                "inline-flex items-center justify-between gap-2 text-xs no-underline transition-colors hover:underline",
+                (depasseDecoupage ?? 0) > 0
+                  ? "font-medium text-erreur"
+                  : "text-neutral-600 hover:text-primary-700",
+              )}
+            >
+              <span>{t("decoupage")}</span>
+              <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums">
+                {formaterMontantCourt(projet.budgetDecoupage)}
+                <ChevronRight size={12} aria-hidden="true" />
+              </span>
+            </Link>
+            {(depasseDecoupage ?? 0) > 0 && (
+              <p className="m-0 text-xs text-erreur">
+                {t(
+                  sourcePlafond === "CONTRACTUEL"
+                    ? "decoupageDepasseContractuel"
+                    : "decoupageDepassePrevisionnel",
+                  { montant: formaterMontantCourt(depasseDecoupage ?? 0) },
+                )}
+              </p>
             )}
-          </p>
+          </div>
         )}
+
         {onDefinir && !boutonEnTete && (
-          <div className="col-span-2 flex justify-end">
-            <BoutonCadrage defini={projet.budgetInitial !== null} onClick={onDefinir} />
+          <div className="flex justify-end">
+            <BoutonCadrage
+              defini={projet.budgetInitial !== null}
+              onClick={onDefinir}
+            />
           </div>
         )}
       </div>
@@ -1100,16 +991,13 @@ function CarteAvancement({
 }) {
   const t = useTranslations("ficheProjet");
   const reel = avancementReel ?? projet.avancementReel;
-  const ecartBrut = ecartAvancement(
-    reel,
-    projet.avancementTheorique,
-  );
+  const ecartBrut = ecartAvancement(reel, projet.avancementTheorique);
   const ecart =
-    projet.deltaRetard != null ? (ecartDepuisRetard(projet.deltaRetard) ?? ecartBrut) : ecartBrut;
+    projet.deltaRetard != null
+      ? (ecartDepuisRetard(projet.deltaRetard) ?? ecartBrut)
+      : ecartBrut;
   const tonEcart = tonEcartAvancement(ecart);
   const retard = estEnRetard(ecart);
-  const sante = couleurIndiceSante(projet.indiceSante);
-  const infoDelta = libelleDelta(projet.deltaRetard);
 
   return (
     <CarteCle
@@ -1123,7 +1011,7 @@ function CarteAvancement({
       }
     >
       <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-neutral-500">{t("avancement.reel")}</span>
+        <span className="text-xs text-neutral-600">{t("avancement.reel")}</span>
         <span
           className={cn(
             "text-xl font-bold tabular-nums @[17rem]:text-2xl",
@@ -1141,12 +1029,7 @@ function CarteAvancement({
         libelleRepere={t("avancement.repereTheorique")}
       />
 
-      <div
-        className={cn(
-          FILET,
-          infoDelta ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid grid-cols-3 gap-3",
-        )}
-      >
+      <div className={cn(FILET, "grid grid-cols-2 gap-3")}>
         <Detail
           libelle={t("avancement.theorique")}
           valeur={formaterPourcentage(projet.avancementTheorique)}
@@ -1159,26 +1042,6 @@ function CarteAvancement({
             tonEcart === "succes" && "text-succes",
             tonEcart === "neutre" && "text-neutral-900",
           )}
-        />
-        {infoDelta && (
-          <Detail
-            libelle={t("avancement.delta")}
-            valeur={t(infoDelta.cle, infoDelta.params)}
-            className={cn(
-              tonEcart === "erreur" && "text-erreur",
-              tonEcart === "succes" && "text-succes",
-              tonEcart === "neutre" && "text-neutral-900",
-            )}
-          />
-        )}
-        <Detail
-          libelle={t("avancement.sante")}
-          valeur={
-            projet.indiceSante === null
-              ? t("avancement.santeInconnue")
-              : String(projet.indiceSante)
-          }
-          className={TON_SANTE[sante]}
         />
       </div>
     </CarteCle>
@@ -1219,7 +1082,7 @@ function CourbeSante({
     <svg
       width={width}
       height={height}
-      className="overflow-visible shrink-0"
+      className="shrink-0 overflow-visible"
       aria-hidden="true"
     >
       <polyline
@@ -1234,18 +1097,18 @@ function CourbeSante({
   );
 }
 
-function CarteSante({ projet }: { projet: Projet }) {
+function CarteSante({
+  projet,
+  sante,
+}: {
+  projet: Projet;
+  sante: SanteProjet | undefined;
+}) {
   const t = useTranslations("ficheProjet");
-  const requeteSante = useQuery({
-    queryKey: cleSanteProjet(projet.id),
-    queryFn: () => lireSanteProjet(projet.id),
-  });
   const requeteHistorique = useQuery({
     queryKey: cleHistoriqueSante(projet.id),
     queryFn: () => lireHistoriqueSante(projet.id),
   });
-
-  const sante = requeteSante.data;
 
   const points = useMemo(() => {
     const historique = requeteHistorique.data ?? [];
@@ -1292,7 +1155,9 @@ function CarteSante({ projet }: { projet: Projet }) {
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-neutral-500">{t("sante.titre")}</span>
+          <span className="text-xs text-neutral-600">
+            {t("sante.scoreGlobal")}
+          </span>
           <span
             className={cn(
               "text-xl font-bold tabular-nums @[17rem]:text-2xl",
@@ -1302,7 +1167,7 @@ function CarteSante({ projet }: { projet: Projet }) {
                   : sante.score < 80
                     ? "text-avertissement"
                     : "text-neutral-900"
-                : "text-neutral-400",
+                : "text-neutral-600",
             )}
           >
             {sante?.score !== null && sante?.score !== undefined
@@ -1310,7 +1175,9 @@ function CarteSante({ projet }: { projet: Projet }) {
               : t("sante.nonCalcule")}
           </span>
         </div>
-        {points.length >= 2 && <CourbeSante points={points} badge={sante?.badge} />}
+        {points.length >= 2 && (
+          <CourbeSante points={points} badge={sante?.badge} />
+        )}
       </div>
 
       {estNonDemarre ? (
@@ -1322,38 +1189,48 @@ function CarteSante({ projet }: { projet: Projet }) {
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="text-neutral-500">{t("sante.delais")}</span>
+                <span className="text-neutral-600">{t("sante.delais")}</span>
                 <span className="font-semibold tabular-nums text-neutral-800">
                   {t("sante.points", { points: Math.round(sante.penaliteDelais) })}
                 </span>
               </div>
               <Jauge
                 valeur={(sante.penaliteDelais / 40) * 100}
-                className={sante.penaliteDelais > 0 ? "bg-erreur" : "bg-neutral-300"}
+                className={
+                  sante.penaliteDelais > 0 ? "bg-erreur" : "bg-neutral-300"
+                }
               />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="text-neutral-500">{t("sante.blocages")}</span>
+                <span className="text-neutral-600">{t("sante.blocages")}</span>
                 <span className="font-semibold tabular-nums text-neutral-800">
-                  {t("sante.points", { points: Math.round(sante.penaliteBlocages) })}
+                  {t("sante.points", {
+                    points: Math.round(sante.penaliteBlocages),
+                  })}
                 </span>
               </div>
               <Jauge
                 valeur={(sante.penaliteBlocages / 35) * 100}
-                className={sante.penaliteBlocages > 0 ? "bg-erreur" : "bg-neutral-300"}
+                className={
+                  sante.penaliteBlocages > 0 ? "bg-erreur" : "bg-neutral-300"
+                }
               />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="text-neutral-500">{t("sante.reporting")}</span>
+                <span className="text-neutral-600">{t("sante.reporting")}</span>
                 <span className="font-semibold tabular-nums text-neutral-800">
-                  {t("sante.points", { points: Math.round(sante.penaliteReporting) })}
+                  {t("sante.points", {
+                    points: Math.round(sante.penaliteReporting),
+                  })}
                 </span>
               </div>
               <Jauge
                 valeur={(sante.penaliteReporting / 25) * 100}
-                className={sante.penaliteReporting > 0 ? "bg-erreur" : "bg-neutral-300"}
+                className={
+                  sante.penaliteReporting > 0 ? "bg-erreur" : "bg-neutral-300"
+                }
               />
             </div>
           </div>
@@ -1372,13 +1249,291 @@ function CarteSante({ projet }: { projet: Projet }) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Bloc Suivi terrain & points d'attention.
+ * ------------------------------------------------------------------ */
+
+function BlocSuiviTerrain({
+  projet,
+  synthese,
+  statistiquesEnCours,
+  statistiquesEnErreur,
+  onReessayerStatistiques,
+  equipes,
+  equipesChargees,
+  sante,
+  peutLireJournal,
+  journalCharge,
+  dernierRapport,
+  peutLireVerrouEtudes,
+  verrouEtudes,
+}: {
+  projet: Projet;
+  synthese: StatistiquesProjet | null;
+  statistiquesEnCours: boolean;
+  statistiquesEnErreur: boolean;
+  onReessayerStatistiques: () => void;
+  equipes: Equipe[] | undefined;
+  equipesChargees: boolean;
+  sante: SanteProjet | undefined;
+  peutLireJournal: boolean;
+  journalCharge: boolean;
+  dernierRapport: EntreeJournal | null;
+  peutLireVerrouEtudes: boolean;
+  verrouEtudes: VerrouEtudesProjet | undefined;
+}) {
+  const t = useTranslations("ficheProjet.suiviTerrain");
+
+  const nbBlocages = nombreBlocagesOuverts(sante);
+  const teinteBlocages: FondIndicateur =
+    sante && sante.blocagesCritiques > 0
+      ? "erreur"
+      : nbBlocages > 0
+        ? "avertissement"
+        : "neutre";
+  const detailBlocages = !sante
+    ? t("enAttenteDonnees")
+    : sante.blocagesCritiques > 0
+      ? t("dontCritiques", { nombre: sante.blocagesCritiques })
+      : nbBlocages > 0
+        ? t("blocagesATraiter")
+        : t("aucunBlocage");
+
+  const verrouActif = Boolean(
+    verrouEtudes &&
+      (verrouEtudes.bloqueGlobal || verrouEtudes.dossiersBloquants.length > 0),
+  );
+
+  return (
+    <Bloc titre={t("titre")}>
+      {!synthese && statistiquesEnCours && <EtatChargement />}
+      {!synthese && statistiquesEnErreur && (
+        <EtatErreur onReessayer={onReessayerStatistiques} />
+      )}
+
+      {(synthese || !statistiquesEnCours) && (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+            <TuileOperationnelle
+              href={`/projets/${projet.id}/planning`}
+              icone={<ListChecks size={16} aria-hidden="true" />}
+              libelle={t("tachesActives")}
+              valeur={synthese ? String(synthese.taches) : ABSENT}
+              detail={
+                synthese
+                  ? synthese.enRetard > 0
+                    ? t("tachesEnRetard", { nombre: synthese.enRetard })
+                    : t("aucuneTacheEnRetard")
+                  : t("nonDecoupe")
+              }
+              teinte={synthese && synthese.enRetard > 0 ? "erreur" : "neutre"}
+            />
+
+            <TuileOperationnelle
+              href={`/projets/${projet.id}/equipes`}
+              icone={<Users size={16} aria-hidden="true" />}
+              libelle={t("equipesTerrain")}
+              valeur={
+                equipesChargees && equipes ? String(equipes.length) : ABSENT
+              }
+              detail={
+                equipesChargees && equipes
+                  ? t("membresEquipes", { nombre: effectifProjet(equipes) })
+                  : t("enAttenteDonnees")
+              }
+              teinte="neutre"
+            />
+
+            <TuileOperationnelle
+              href="/rapports"
+              icone={<ShieldAlert size={16} aria-hidden="true" />}
+              libelle={t("blocagesOuverts")}
+              valeur={sante ? String(nbBlocages) : ABSENT}
+              detail={detailBlocages}
+              teinte={teinteBlocages}
+            />
+
+            {peutLireJournal ? (
+              <TuileOperationnelle
+                href="/rapports"
+                icone={<ClipboardCheck size={16} aria-hidden="true" />}
+                libelle={t("dernierRapport")}
+                valeur={
+                  journalCharge
+                    ? dernierRapport
+                      ? formaterDate(dernierRapport.date)
+                      : t("aucunRapport")
+                    : ABSENT
+                }
+                detail={
+                  journalCharge
+                    ? dernierRapport
+                      ? t(`situationRapport.${dernierRapport.situation}`)
+                      : t("aucunRapportDetail")
+                    : t("enAttenteDonnees")
+                }
+                teinte={
+                  dernierRapport?.situation === "REJETE"
+                    ? "avertissement"
+                    : "neutre"
+                }
+              />
+            ) : (
+              <TuileOperationnelle
+                href="/rapports"
+                icone={<ClipboardCheck size={16} aria-hidden="true" />}
+                libelle={t("suiviRapports")}
+                valeur={
+                  sante && sante.etatCalcul === "ACTIF"
+                    ? formaterPourcentage(sante.tauxReporting)
+                    : ABSENT
+                }
+                detail={t("tauxReporting")}
+                teinte="neutre"
+              />
+            )}
+          </div>
+
+          {peutLireVerrouEtudes && verrouEtudes && (
+            <Link
+              href={`/projets/${projet.id}/etudes-dqe?vue=etudes`}
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-cadre border border-solid px-3.5 py-3 text-sm no-underline transition-colors hover:border-primary-300",
+                verrouActif
+                  ? FOND_INDICATEUR.avertissement
+                  : verrouEtudes.demarreSousDerogation
+                    ? FOND_INDICATEUR.information
+                    : "border-neutral-200 bg-neutral-50",
+              )}
+            >
+              <span className="flex min-w-0 items-start gap-2.5">
+                {verrouActif ? (
+                  <Lock
+                    size={16}
+                    className="mt-0.5 shrink-0 text-avertissement"
+                    aria-hidden="true"
+                  />
+                ) : verrouEtudes.demarreSousDerogation ? (
+                  <ShieldAlert
+                    size={16}
+                    className="mt-0.5 shrink-0 text-information"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CheckCircle2
+                    size={16}
+                    className="mt-0.5 shrink-0 text-succes"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-semibold text-neutral-900">
+                    {verrouActif
+                      ? t("verrouEtudes.actifTitre")
+                      : verrouEtudes.demarreSousDerogation
+                        ? t("verrouEtudes.derogationTitre")
+                        : t("verrouEtudes.aucunTitre")}
+                  </span>
+                  <span className="text-xs text-pretty text-neutral-600">
+                    {verrouActif
+                      ? verrouEtudes.bloqueGlobal
+                        ? t("verrouEtudes.globalDetail", {
+                            nombre: verrouEtudes.dossiersBloquants.length,
+                          })
+                        : t("verrouEtudes.cibleDetail", {
+                            nombre: verrouEtudes.dossiersBloquants.length,
+                          })
+                      : verrouEtudes.demarreSousDerogation
+                        ? t("verrouEtudes.derogationDetail")
+                        : t("verrouEtudes.aucunDetail")}
+                  </span>
+                </span>
+              </span>
+              <ChevronRight
+                size={16}
+                className="shrink-0 text-neutral-600"
+                aria-hidden="true"
+              />
+            </Link>
+          )}
+        </div>
+      )}
+    </Bloc>
+  );
+}
+
+function TuileOperationnelle({
+  href,
+  icone,
+  libelle,
+  valeur,
+  detail,
+  teinte,
+}: {
+  href: string;
+  icone: ReactNode;
+  libelle: string;
+  valeur: string;
+  detail: string;
+  teinte: FondIndicateur;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group flex min-w-0 flex-col gap-1.5 rounded-cadre border border-solid p-3.5 no-underline transition-colors hover:border-primary-300",
+        FOND_INDICATEUR[teinte],
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-neutral-600">
+          <span
+            className={cn(
+              "shrink-0",
+              teinte === "neutre" ? "text-neutral-600" : ICONE[teinte],
+            )}
+          >
+            {icone}
+          </span>
+          <span className="truncate">{libelle}</span>
+        </span>
+        <ChevronRight
+          size={14}
+          className="shrink-0 text-neutral-600 transition-transform duration-150 group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </div>
+      <span
+        className={cn(
+          "text-xl font-bold tabular-nums",
+          teinte === "neutre" ? "text-neutral-900" : ICONE[teinte],
+        )}
+      >
+        {valeur}
+      </span>
+      <span
+        className={cn(
+          "truncate text-xs",
+          teinte === "erreur"
+            ? "font-medium text-erreur"
+            : teinte === "avertissement"
+              ? "font-medium text-avertissement"
+              : "text-neutral-600",
+        )}
+      >
+        {detail}
+      </span>
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ *
  * Les blocs du détail.
  * ------------------------------------------------------------------ */
 
 function Bloc({ titre, children }: { titre: string; children: ReactNode }) {
   return (
     <section className={cn(BLOC, "p-4 shadow-md sm:p-5")}>
-      <h2 className="m-0 mb-4 text-base font-semibold text-neutral-900">
+      <h2 className="m-0 mb-4 text-base font-semibold text-balance text-neutral-900">
         {titre}
       </h2>
       {children}
@@ -1392,66 +1547,13 @@ function Information({
   children,
 }: {
   libelle: string;
-  /** Sur toute la largeur de la grille — une description. */
   large?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={cn("flex flex-col gap-1", large && "col-span-full")}>
-      <dt className="text-xs font-medium text-neutral-500">{libelle}</dt>
+      <dt className="text-xs font-medium text-neutral-600">{libelle}</dt>
       <dd className="m-0 flex flex-col text-sm text-neutral-900">{children}</dd>
     </div>
-  );
-}
-
-/**
- * Une tuile de la structure : une teinte par chiffre, comme les tuiles
- * d'indicateurs des écrans de chantier. Les retards ne rougissent que s'il y
- * en a — un zéro rouge alarmerait pour rien.
- */
-function ChiffreStructure({
-  libelle,
-  valeur,
-  teinte,
-}: {
-  libelle: string;
-  valeur: string;
-  teinte: FondIndicateur;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-1 rounded-cadre border border-solid p-3",
-        FOND_INDICATEUR[teinte],
-      )}
-    >
-      <span className="text-xs text-neutral-600">{libelle}</span>
-      <span
-        className={cn(
-          "text-xl font-bold tabular-nums",
-          teinte === "neutre" ? "text-neutral-900" : ICONE[teinte],
-        )}
-      >
-        {valeur}
-      </span>
-    </div>
-  );
-}
-
-function LienSection({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-1 rounded-md border border-solid border-neutral-200 bg-neutral-0 px-3 py-2 text-sm font-medium text-neutral-800 no-underline transition-colors hover:border-primary-300 hover:text-primary-700"
-    >
-      {children}
-      <ChevronRight size={14} aria-hidden="true" />
-    </Link>
   );
 }

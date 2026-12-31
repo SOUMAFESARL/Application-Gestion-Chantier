@@ -2449,6 +2449,14 @@ export function principalePenalite(
   return "reporting";
 }
 
+/** Nombre total de blocages ouverts pris en compte dans la santé du chantier. */
+export function nombreBlocagesOuverts(
+  sante: Pick<SanteProjet, "blocagesCritiques" | "blocagesMajeurs" | "blocagesModeres"> | null | undefined,
+): number {
+  if (!sante) return 0;
+  return sante.blocagesCritiques + sante.blocagesMajeurs + sante.blocagesModeres;
+}
+
 /* ------------------------------------------------------------------ *
  * Les onglets de la fiche projet (décision P5 du plan du découpage).
  * ------------------------------------------------------------------ */

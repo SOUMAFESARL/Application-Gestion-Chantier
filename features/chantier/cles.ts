@@ -16,6 +16,11 @@ export const CLE_JOURNAL_JOUR = ["chantier", "journal", "jour"] as const;
 /** Historique complet (62 jours), chargé à la demande à l'ouverture des autres onglets. */
 export const CLE_JOURNAL_COMPLET = ["chantier", "journal", "complet"] as const;
 
+/** Les entrées récentes du journal filtrées sur un chantier précis. */
+export function cleJournalProjet(projetId: string) {
+  return ["chantier", "journal", "projet", projetId] as const;
+}
+
 /** Un rapport journalier dans son détail. */
 export function cleRapport(id: string) {
   return ["chantier", "rapports", id] as const;
