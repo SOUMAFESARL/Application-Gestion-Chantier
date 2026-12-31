@@ -74,6 +74,13 @@ interface ChargeCalendrierProjet {
     fin: string;
     chevauche_minuit?: boolean;
   }[];
+  postes_disponibles?: {
+    code: string;
+    libelle: string;
+    debut: string;
+    fin: string;
+    chevauche_minuit?: boolean;
+  }[];
   exceptions_locales?: { date: string; ouvre: boolean; motif: string }[];
 }
 
@@ -139,6 +146,20 @@ function versCalendrier(charge: ChargeCalendrier): Calendrier {
 }
 
 function versCalendrierProjet(c: ChargeCalendrierProjet): CalendrierProjetConfig {
+  const postesTravail = (c.postes_travail ?? []).map((p) => ({
+    code: p.code,
+    libelle: p.libelle,
+    debut: p.debut,
+    fin: p.fin,
+    chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+  }));
+  const postesDisponibles = (c.postes_disponibles ?? c.postes_travail ?? []).map((p) => ({
+    code: p.code,
+    libelle: p.libelle,
+    debut: p.debut,
+    fin: p.fin,
+    chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+  }));
   return {
     heriteEntreprise: c.herite_entreprise,
     lundi: c.lundi,
@@ -149,13 +170,8 @@ function versCalendrierProjet(c: ChargeCalendrierProjet): CalendrierProjetConfig
     samedi: c.samedi,
     dimanche: c.dimanche,
     regimeRotation: c.regime_rotation ?? "STANDARD",
-    postesTravail: (c.postes_travail ?? []).map((p) => ({
-      code: p.code,
-      libelle: p.libelle,
-      debut: p.debut,
-      fin: p.fin,
-      chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
-    })),
+    postesTravail,
+    postesDisponibles,
     exceptionsLocales: c.exceptions_locales ?? [],
   };
 }

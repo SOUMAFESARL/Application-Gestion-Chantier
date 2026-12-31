@@ -652,6 +652,23 @@ interface ChargeCase {
   poids_nul?: boolean;
   suivre_au_journal?: boolean;
   suivie_au_journal_effective?: boolean;
+  regime_rotation?: string;
+  regime_rotation_effectif?: string;
+  regime_rotation_herite_de?: string | null;
+  postes_travail?: {
+    code: string;
+    libelle: string;
+    debut: string;
+    fin: string;
+    chevauche_minuit?: boolean;
+  }[];
+  postes_travail_effectifs?: {
+    code: string;
+    libelle: string;
+    debut: string;
+    fin: string;
+    chevauche_minuit?: boolean;
+  }[];
   postes_autorises?: string[];
   postes_autorises_effectifs?: string[];
   postes_autorises_herites_de?: string | null;
@@ -779,6 +796,23 @@ function versCase(charge: ChargeCase, temporels: Temporels): CaseArbre {
     suivieAuJournalEffective:
       charge.suivie_au_journal_effective ??
       ((charge.suivre_au_journal ?? true) && charge.nature !== "ETUDE"),
+    regimeRotation: charge.regime_rotation ?? "",
+    regimeRotationEffectif: charge.regime_rotation_effectif ?? "",
+    regimeRotationHeriteDe: charge.regime_rotation_herite_de ?? null,
+    postesTravail: (charge.postes_travail ?? []).map((p) => ({
+      code: p.code,
+      libelle: p.libelle,
+      debut: p.debut,
+      fin: p.fin,
+      chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+    })),
+    postesTravailEffectifs: (charge.postes_travail_effectifs ?? []).map((p) => ({
+      code: p.code,
+      libelle: p.libelle,
+      debut: p.debut,
+      fin: p.fin,
+      chevaucheMinuit: Boolean(p.chevauche_minuit) || p.fin < p.debut,
+    })),
     postesAutorises: Array.isArray(charge.postes_autorises) ? charge.postes_autorises : [],
     postesAutorisesEffectifs: Array.isArray(charge.postes_autorises_effectifs)
       ? charge.postes_autorises_effectifs
@@ -902,6 +936,14 @@ export async function creerCase(projetId: string, creation: CreationCase): Promi
       nature: creation.nature,
       poids_nul: creation.poidsNul,
       suivre_au_journal: creation.suivreAuJournal,
+      regime_rotation: creation.regimeRotation,
+      postes_travail: creation.postesTravail?.map((p) => ({
+        code: p.code,
+        libelle: p.libelle,
+        debut: p.debut,
+        fin: p.fin,
+        chevauche_minuit: Boolean(p.chevaucheMinuit) || p.fin < p.debut,
+      })),
       postes_autorises: creation.postesAutorises,
       mode_mesure: creation.modeMesure,
       unite: creation.unite,
@@ -924,6 +966,14 @@ export async function modifierCase(caseId: string, modification: ModificationCas
       nature: modification.nature,
       poids_nul: modification.poidsNul,
       suivre_au_journal: modification.suivreAuJournal,
+      regime_rotation: modification.regimeRotation,
+      postes_travail: modification.postesTravail?.map((p) => ({
+        code: p.code,
+        libelle: p.libelle,
+        debut: p.debut,
+        fin: p.fin,
+        chevauche_minuit: Boolean(p.chevaucheMinuit) || p.fin < p.debut,
+      })),
       postes_autorises: modification.postesAutorises,
       mode_mesure: modification.modeMesure,
       unite: modification.unite,

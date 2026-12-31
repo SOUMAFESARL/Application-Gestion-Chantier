@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   VOIR_MONTANTS: "projets.voir_montants",
   DECOUPER: "projets.decouper",
   POIDS_NUL_GERER: "projets.poids_nul_gerer",
+  GERER_ROTATION_TACHES: "projets.gerer_rotation_taches",
   CHIFFRER: "projets.chiffrer",
   PLANIFIER: "projets.planifier",
   PROLONGER: "projets.prolonger",

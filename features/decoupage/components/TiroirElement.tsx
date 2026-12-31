@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -54,6 +54,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -67,6 +68,13 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  postesIdentiques,
+  postesPourRegime,
+  premierPosteInvalide,
+  REGIMES_ROTATION_PROJET,
+  type PosteTravailProjet,
+} from "@/features/calendrier";
 import { lireCalendrierProjet } from "@/features/calendrier/adaptateur";
 import { cleCalendrierProjet } from "@/features/calendrier/cles";
 import { EquipesDeLaCase } from "@/features/equipes/components/EquipesDeLaCase";
@@ -202,6 +210,15 @@ function nombreOuNull(texte: string): number | null {
   return Number.isFinite(nombre) ? nombre : null;
 }
 
+const REGIME_HERITER_VALEUR = "__HERITER__";
+
+function ajouterHeuresPoste(hhmm: string, deltaHeures: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return "06:00";
+  const total = (((h * 60 + m + deltaHeures * 60) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function normaliserCodePosteCase(code: string): string {
   const brut = code.trim().toUpperCase();
   return !brut || brut === "JOUR" ? "JOURNEE" : brut;
@@ -214,29 +231,51 @@ function listesPostesIdentiques(a: readonly string[], b: readonly string[]): boo
 
 function SelecteurPostesCase({
   projetId,
-  valeur,
+  regimeRotation,
+  postesTravail,
+  postesAutorises,
+  regimeHerite,
+  postesTravailHerites,
   effectifsHerites,
   heriteDe,
   disabled,
-  onChange,
+  raisonLectureSeule,
+  onChangeRotation,
 }: {
   projetId: string;
-  valeur: string[];
+  regimeRotation: string;
+  postesTravail: PosteTravailProjet[];
+  postesAutorises: string[];
+  regimeHerite?: string;
+  postesTravailHerites?: PosteTravailProjet[];
   effectifsHerites?: string[];
   heriteDe?: string | null;
   disabled?: boolean;
-  onChange: (suivants: string[]) => void;
+  raisonLectureSeule?: string;
+  onChangeRotation: (suivant: {
+    regimeRotation: string;
+    postesTravail: PosteTravailProjet[];
+    postesAutorises: string[];
+  }) => void;
 }) {
   const t = useTranslations("decoupage.postes");
+  const tCalProjet = useTranslations("calendrier.projet");
+  const idBase = useId();
   const requeteCal = useQuery({
     queryKey: cleCalendrierProjet(projetId),
     queryFn: ({ signal }) => lireCalendrierProjet(projetId, signal),
   });
 
-  const options = useMemo(() => {
+  const regimeBase = regimeHerite || requeteCal.data?.regimeRotation || "STANDARD";
+  const postesBase = useMemo<PosteTravailProjet[]>(() => {
+    if (postesTravailHerites && postesTravailHerites.length > 0) return postesTravailHerites;
+    return requeteCal.data?.postesTravail ?? [];
+  }, [postesTravailHerites, requeteCal.data]);
+
+  const optionsRestriction = useMemo(() => {
     const base: { code: string; libelle: string }[] = [];
     const vus = new Set<string>();
-    for (const p of requeteCal.data?.postesTravail ?? []) {
+    for (const p of postesBase) {
       const code = normaliserCodePosteCase(p.code);
       if (vus.has(code)) continue;
       vus.add(code);
@@ -253,80 +292,317 @@ function SelecteurPostesCase({
       vus.add("NUIT");
       base.push({ code: "NUIT", libelle: t("posteNuit") });
     }
-    for (const code of valeur) {
+    for (const code of postesAutorises) {
       if (!vus.has(code)) {
         vus.add(code);
         base.push({ code, libelle: code });
       }
     }
     return base;
-  }, [requeteCal.data, t, valeur]);
+  }, [postesAutorises, postesBase, t]);
 
-  const basculer = (code: string) => {
-    if (disabled) return;
-    if (valeur.includes(code)) {
-      onChange(valeur.filter((c) => c !== code));
-    } else {
-      onChange([...valeur, code]);
-    }
-  };
+  const libelleRegime = (code: string) =>
+    (REGIMES_ROTATION_PROJET as readonly string[]).includes(code)
+      ? tCalProjet(`regimes.${code}`)
+      : code;
+
+  const resumePostesBase = useMemo(
+    () =>
+      postesBase
+        .map((p) => t("optionHoraire", { libelle: p.libelle, debut: p.debut, fin: p.fin }))
+        .join(", "),
+    [postesBase, t],
+  );
 
   const libellesHerites = useMemo(() => {
     if (!heriteDe || !effectifsHerites?.length) return "";
     return effectifsHerites
-      .map((code) => options.find((o) => o.code === code)?.libelle ?? code)
+      .map((code) => optionsRestriction.find((o) => o.code === code)?.libelle ?? code)
       .join(", ");
-  }, [effectifsHerites, heriteDe, options]);
+  }, [effectifsHerites, heriteDe, optionsRestriction]);
+
+  const changerRegime = (valeurSelect: string) => {
+    if (disabled) return;
+    if (valeurSelect === REGIME_HERITER_VALEUR) {
+      onChangeRotation({ regimeRotation: "", postesTravail: [], postesAutorises: [] });
+      return;
+    }
+    const generes = postesPourRegime(valeurSelect, {
+      jour: tCalProjet("postesModeles.jour"),
+      matin: tCalProjet("postesModeles.matin"),
+      apresMidi: tCalProjet("postesModeles.apresMidi"),
+      nuit: tCalProjet("postesModeles.nuit"),
+      continuJour: tCalProjet("postesModeles.continuJour"),
+      continuNuit: tCalProjet("postesModeles.continuNuit"),
+    });
+    if (generes) {
+      onChangeRotation({
+        regimeRotation: valeurSelect,
+        postesTravail: generes,
+        postesAutorises: [],
+      });
+      return;
+    }
+    const basePerso =
+      postesTravail.length > 0
+        ? postesTravail
+        : postesBase.length > 0
+          ? postesBase.map((p) => ({ ...p }))
+          : [
+              {
+                code: "POSTE_1",
+                libelle: tCalProjet("nouveauPoste", { numero: 1 }),
+                debut: "06:00",
+                fin: "14:00",
+                chevaucheMinuit: false,
+              },
+            ];
+    onChangeRotation({
+      regimeRotation: valeurSelect,
+      postesTravail: basePerso,
+      postesAutorises: [],
+    });
+  };
+
+  const majPoste = (index: number, partiel: Partial<PosteTravailProjet>) => {
+    if (disabled) return;
+    const suivants = postesTravail.map((p, i) => {
+      if (i !== index) return p;
+      const copie = { ...p, ...partiel };
+      copie.chevaucheMinuit = copie.fin < copie.debut;
+      return copie;
+    });
+    onChangeRotation({ regimeRotation, postesTravail: suivants, postesAutorises: [] });
+  };
+
+  const ajouterPoste = () => {
+    if (disabled) return;
+    const codesExistants = new Set(postesTravail.map((p) => p.code.toUpperCase()));
+    let numero = postesTravail.length + 1;
+    while (codesExistants.has(`POSTE_${numero}`)) {
+      numero += 1;
+    }
+    const dernier = postesTravail[postesTravail.length - 1];
+    const debut = dernier?.fin ?? "14:00";
+    const fin = ajouterHeuresPoste(debut, 8);
+    const nouveau: PosteTravailProjet = {
+      code: `POSTE_${numero}`,
+      libelle: tCalProjet("nouveauPoste", { numero }),
+      debut,
+      fin,
+      chevaucheMinuit: fin < debut,
+    };
+    onChangeRotation({
+      regimeRotation: "PERSONNALISE",
+      postesTravail: [...postesTravail, nouveau],
+      postesAutorises: [],
+    });
+  };
+
+  const supprimerPoste = (index: number) => {
+    if (disabled || postesTravail.length <= 1) return;
+    onChangeRotation({
+      regimeRotation: "PERSONNALISE",
+      postesTravail: postesTravail.filter((_, i) => i !== index),
+      postesAutorises: [],
+    });
+  };
+
+  const basculerRestriction = (code: string) => {
+    if (disabled) return;
+    const suivants = postesAutorises.includes(code)
+      ? postesAutorises.filter((c) => c !== code)
+      : [...postesAutorises, code];
+    onChangeRotation({ regimeRotation: "", postesTravail: [], postesAutorises: suivants });
+  };
+
+  const aSurcharge = Boolean(regimeRotation) || postesAutorises.length > 0;
 
   return (
-    <div className="flex flex-col gap-2 rounded-cadre border border-neutral-200 px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-3 rounded-cadre border border-neutral-200 px-3 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="text-sm font-medium text-neutral-900">{t("libelle")}</span>
           <span className="text-xs text-neutral-500">
-            {valeur.length === 0
-              ? libellesHerites
-                ? t("heriteParent", { postes: libellesHerites })
-                : t("heriteChantier")
-              : t("aidePersonnalise")}
+            {regimeRotation
+              ? t("aideRegimePropre")
+              : postesAutorises.length > 0
+                ? t("aidePersonnalise")
+                : regimeHerite
+                  ? t("heriteParentDetail", {
+                      regime: libelleRegime(regimeHerite),
+                      postes: resumePostesBase,
+                    })
+                  : libellesHerites
+                    ? t("heriteParent", { postes: libellesHerites })
+                    : resumePostesBase
+                      ? t("heriteChantierDetail", {
+                          regime: libelleRegime(regimeBase),
+                          postes: resumePostesBase,
+                        })
+                      : t("heriteChantier")}
           </span>
         </div>
-        {valeur.length > 0 && !disabled && (
+        {aSurcharge && !disabled && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="h-7 text-xs"
-            onClick={() => onChange([])}
+            onClick={() =>
+              onChangeRotation({ regimeRotation: "", postesTravail: [], postesAutorises: [] })
+            }
           >
             {t("revenirHeritage")}
           </Button>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {options.map((opt) => {
-          const coche = valeur.includes(opt.code);
-          return (
-            <label
-              key={opt.code}
-              className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
-                coche
-                  ? "border-primary-400 bg-primary-50/70 font-medium text-primary-900"
-                  : "border-neutral-200 bg-neutral-50/50 text-neutral-700 hover:bg-neutral-100",
-                disabled && "cursor-not-allowed opacity-60",
-              )}
-            >
-              <Checkbox
-                checked={coche}
-                disabled={disabled}
-                onCheckedChange={() => basculer(opt.code)}
-              />
-              <span>{opt.libelle}</span>
-            </label>
-          );
-        })}
+
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-56 flex-1 flex-col gap-1">
+          <Label htmlFor={`${idBase}-regime`} className="text-xs text-neutral-600">
+            {t("regimeLabel")}
+          </Label>
+          <Select
+            value={regimeRotation || REGIME_HERITER_VALEUR}
+            onValueChange={changerRegime}
+            disabled={disabled}
+          >
+            <SelectTrigger id={`${idBase}-regime`} className="h-9 w-full text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={REGIME_HERITER_VALEUR}>{t("heriterOption")}</SelectItem>
+              {REGIMES_ROTATION_PROJET.map((regime) => (
+                <SelectItem key={regime} value={regime}>
+                  {tCalProjet(`regimes.${regime}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {regimeRotation && !disabled && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={ajouterPoste}
+            className="h-9"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            {tCalProjet("ajouterPoste")}
+          </Button>
+        )}
       </div>
+
+      {regimeRotation && postesTravail.length > 0 && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {postesTravail.map((poste, index) => {
+            const estNuit = poste.fin < poste.debut;
+            return (
+              <div
+                key={`${poste.code}-${index}`}
+                className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-neutral-50/60 p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Input
+                    aria-label={tCalProjet("libellePoste")}
+                    value={poste.libelle}
+                    disabled={disabled}
+                    onChange={(e) => majPoste(index, { libelle: e.target.value })}
+                    className="h-8 flex-1 bg-card text-xs font-medium"
+                  />
+                  <Badge variante={estNuit ? "information" : "succes"}>
+                    {estNuit
+                      ? tCalProjet("badgePosteNuitCourt")
+                      : tCalProjet("badgePosteJourCourt")}
+                  </Badge>
+                  {!disabled && postesTravail.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={tCalProjet("supprimerPoste")}
+                      onClick={() => supprimerPoste(index)}
+                      className="shrink-0 text-erreur hover:bg-erreur/10 hover:text-erreur"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1">
+                    <Label
+                      htmlFor={`${idBase}-poste-${index}-debut`}
+                      className="text-xs text-neutral-600"
+                    >
+                      {tCalProjet("heureDebut")}
+                    </Label>
+                    <Input
+                      id={`${idBase}-poste-${index}-debut`}
+                      type="time"
+                      value={poste.debut}
+                      disabled={disabled}
+                      onChange={(e) => majPoste(index, { debut: e.target.value })}
+                      className="h-8 bg-card text-xs tabular-nums"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label
+                      htmlFor={`${idBase}-poste-${index}-fin`}
+                      className="text-xs text-neutral-600"
+                    >
+                      {tCalProjet("heureFin")}
+                    </Label>
+                    <Input
+                      id={`${idBase}-poste-${index}-fin`}
+                      type="time"
+                      value={poste.fin}
+                      disabled={disabled}
+                      onChange={(e) => majPoste(index, { fin: e.target.value })}
+                      className="h-8 bg-card text-xs tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!regimeRotation && (postesBase.length > 1 || postesAutorises.length > 0) && (
+        <div className="flex flex-col gap-1.5 border-t border-neutral-100 pt-2">
+          <span className="text-xs font-medium text-neutral-600">{t("restrictionTitre")}</span>
+          <div className="flex flex-wrap gap-2">
+            {optionsRestriction.map((opt) => {
+              const coche = postesAutorises.includes(opt.code);
+              return (
+                <label
+                  key={opt.code}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
+                    coche
+                      ? "border-primary-400 bg-primary-50/70 font-medium text-primary-900"
+                      : "border-neutral-200 bg-neutral-50/50 text-neutral-700 hover:bg-neutral-100",
+                    disabled && "cursor-not-allowed opacity-60",
+                  )}
+                >
+                  <Checkbox
+                    checked={coche}
+                    disabled={disabled}
+                    onCheckedChange={() => basculerRestriction(opt.code)}
+                  />
+                  <span>{opt.libelle}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {disabled && raisonLectureSeule && (
+        <p className="m-0 text-xs text-neutral-500">{raisonLectureSeule}</p>
+      )}
     </div>
   );
 }
@@ -428,9 +704,11 @@ function FormulaireCreationElement({
   onFermer: () => void;
 }) {
   const t = useTranslations("decoupage");
+  const tCalProjet = useTranslations("calendrier.projet");
   const client = useQueryClient();
   const { peutSurProjet } = useDroits();
   const peutPoidsNul = peutSurProjet(PERMISSIONS.POIDS_NUL_GERER, projet);
+  const peutGererRotation = peutSurProjet(PERMISSIONS.GERER_ROTATION_TACHES, projet);
 
   const [libelle, setLibelle] = useState("");
   const [code, setCode] = useState("");
@@ -439,6 +717,8 @@ function FormulaireCreationElement({
   const [suivreAuJournal, setSuivreAuJournal] = useState(
     (parent.natureDefaut ?? "TRAVAUX") !== "ETUDE",
   );
+  const [regimeRotation, setRegimeRotation] = useState("");
+  const [postesTravail, setPostesTravail] = useState<PosteTravailProjet[]>([]);
   const [postesAutorises, setPostesAutorises] = useState<string[]>([]);
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -453,6 +733,7 @@ function FormulaireCreationElement({
     code.trim() !== "" ||
     motif.trim() !== "" ||
     poidsNul ||
+    Boolean(regimeRotation) ||
     postesAutorises.length > 0 ||
     (natureEffective !== "ETUDE" && !suivreAuJournal);
 
@@ -465,8 +746,24 @@ function FormulaireCreationElement({
         nature: natureEffective,
         poidsNul: peutPoidsNul ? poidsNul : undefined,
         suivreAuJournal: natureEffective === "ETUDE" ? false : suivreAuJournal,
+        regimeRotation:
+          peutGererRotation && natureEffective !== "ETUDE" && suivreAuJournal && regimeRotation
+            ? regimeRotation
+            : undefined,
+        postesTravail:
+          peutGererRotation &&
+          natureEffective !== "ETUDE" &&
+          suivreAuJournal &&
+          regimeRotation &&
+          postesTravail.length > 0
+            ? postesTravail
+            : undefined,
         postesAutorises:
-          natureEffective !== "ETUDE" && suivreAuJournal && postesAutorises.length > 0
+          peutGererRotation &&
+          natureEffective !== "ETUDE" &&
+          suivreAuJournal &&
+          !regimeRotation &&
+          postesAutorises.length > 0
             ? postesAutorises
             : undefined,
         motif: motifRequis ? motif.trim() : undefined,
@@ -478,6 +775,7 @@ function FormulaireCreationElement({
         client.invalidateQueries({ queryKey: cleDecoupage(projet.id) }),
         client.invalidateQueries({ queryKey: clePlanningGantt(projet.id) }),
         client.invalidateQueries({ queryKey: cleProjet(projet.id) }),
+        client.invalidateQueries({ queryKey: cleCalendrierProjet(projet.id) }),
         client.invalidateQueries({ queryKey: cleDossiersEtudes(projet.id) }),
         client.invalidateQueries({ queryKey: cleVerrouEtudes(projet.id) }),
       ]);
@@ -494,6 +792,19 @@ function FormulaireCreationElement({
     if (refus) {
       setErreur(refus);
       return;
+    }
+    if (peutGererRotation && natureEffective !== "ETUDE" && suivreAuJournal && regimeRotation) {
+      const invalide = premierPosteInvalide(postesTravail);
+      if (invalide) {
+        setErreur(
+          invalide.raison === "libelle"
+            ? tCalProjet("erreurPosteLibelle", { numero: invalide.index + 1 })
+            : tCalProjet("erreurPosteHoraire", {
+                poste: postesTravail[invalide.index].libelle.trim(),
+              }),
+        );
+        return;
+      }
     }
     setErreur(null);
     mutation.mutate();
@@ -593,13 +904,21 @@ function FormulaireCreationElement({
               />
             </div>
           )}
-          {natureEffective !== "ETUDE" && suivreAuJournal && (
+          {peutGererRotation && natureEffective !== "ETUDE" && suivreAuJournal && (
             <SelecteurPostesCase
               projetId={projet.id}
-              valeur={postesAutorises}
+              regimeRotation={regimeRotation}
+              postesTravail={postesTravail}
+              postesAutorises={postesAutorises}
+              regimeHerite={parentCase?.regimeRotationEffectif || undefined}
+              postesTravailHerites={parentCase?.postesTravailEffectifs}
               effectifsHerites={parentCase?.postesAutorisesEffectifs}
               heriteDe={parentCase?.postesAutorisesEffectifs.length ? parentCase.id : null}
-              onChange={setPostesAutorises}
+              onChangeRotation={(suivant) => {
+                setRegimeRotation(suivant.regimeRotation);
+                setPostesTravail(suivant.postesTravail);
+                setPostesAutorises(suivant.postesAutorises);
+              }}
             />
           )}
         </div>
@@ -645,6 +964,7 @@ function ContenuEditionElement({
   onFermer: () => void;
 }) {
   const t = useTranslations("decoupage");
+  const tCalProjet = useTranslations("calendrier.projet");
   const [onglet, setOnglet] = useState<OngletTiroirElement>(ongletInitial);
   const [modifieLocal, setModifieLocal] = useState(false);
 
@@ -697,6 +1017,17 @@ function ContenuEditionElement({
               {cible.poidsNul && <Badge variante="neutre">{t("poidsNul.badge")}</Badge>}
               {!cible.suivieAuJournalEffective && cible.nature !== "ETUDE" && (
                 <Badge variante="information">{t("journal.badgeHors")}</Badge>
+              )}
+              {cible.regimeRotationEffectif && cible.nature !== "ETUDE" && (
+                <Badge variante="information">
+                  {t("postes.badgeRegime", {
+                    regime: (REGIMES_ROTATION_PROJET as readonly string[]).includes(
+                      cible.regimeRotationEffectif,
+                    )
+                      ? tCalProjet(`regimes.${cible.regimeRotationEffectif}`)
+                      : cible.regimeRotationEffectif,
+                  })}
+                </Badge>
               )}
               {cible.code && <Badge variante="neutre">{cible.code}</Badge>}
               <span className="ml-auto flex flex-wrap items-center gap-3 tabular-nums">
@@ -817,12 +1148,14 @@ function OngletGeneralEtMesure({
   onFermer: () => void;
 }) {
   const t = useTranslations("decoupage");
+  const tCalProjet = useTranslations("calendrier.projet");
   const client = useQueryClient();
   const { peutSurProjet, voitMontants } = useDroits();
   const { libelle: libelleMode } = useReferentiel(REFERENTIEL_MODES_EXECUTION);
 
   const peutDecouper = peutSurProjet(PERMISSIONS.DECOUPER, projet);
   const peutPoidsNul = peutSurProjet(PERMISSIONS.POIDS_NUL_GERER, projet);
+  const peutGererRotation = peutSurProjet(PERMISSIONS.GERER_ROTATION_TACHES, projet);
   const peutMesurer = peutSurProjet(PERMISSIONS.MESURER, projet);
   const niveauCible = arbre.niveaux.find((niveau) => niveau.id === cible.niveau.id) ?? null;
   const gestes = gestesPossibles(cible);
@@ -866,6 +1199,7 @@ function OngletGeneralEtMesure({
       client.invalidateQueries({ queryKey: cleCourbe(projet.id, null) }),
       client.invalidateQueries({ queryKey: clePlanningGantt(projet.id) }),
       client.invalidateQueries({ queryKey: cleProjet(projet.id) }),
+      client.invalidateQueries({ queryKey: cleCalendrierProjet(projet.id) }),
       client.invalidateQueries({ queryKey: CLE_LISTE_PROJETS }),
       client.invalidateQueries({ queryKey: cleDossiersEtudes(projet.id) }),
       client.invalidateQueries({ queryKey: cleVerrouEtudes(projet.id) }),
@@ -925,6 +1259,8 @@ function OngletGeneralEtMesure({
   const [nature, setNature] = useState<NatureElement>(cible.nature);
   const [poidsNul, setPoidsNul] = useState<boolean>(cible.poidsNul);
   const [suivreAuJournal, setSuivreAuJournal] = useState<boolean>(cible.suivreAuJournal);
+  const [regimeRotation, setRegimeRotation] = useState<string>(cible.regimeRotation);
+  const [postesTravail, setPostesTravail] = useState<PosteTravailProjet[]>(cible.postesTravail);
   const [postesAutorises, setPostesAutorises] = useState<string[]>(cible.postesAutorises);
   const [modeMesure, setModeMesure] = useState<ModeMesure>(cible.modeMesure ?? "QUANTITE");
   const [unite, setUnite] = useState<UniteMesure | null>(cible.unite);
@@ -953,8 +1289,19 @@ function OngletGeneralEtMesure({
     if (peutDecouper && suivreAuJournal !== cible.suivreAuJournal) {
       resultat.suivreAuJournal = suivreAuJournal;
     }
-    if (peutDecouper && !listesPostesIdentiques(postesAutorises, cible.postesAutorises)) {
-      resultat.postesAutorises = postesAutorises;
+    if (peutGererRotation) {
+      if (regimeRotation !== cible.regimeRotation) {
+        resultat.regimeRotation = regimeRotation;
+        if (regimeRotation) {
+          resultat.postesTravail = postesTravail;
+        }
+      } else if (regimeRotation && !postesIdentiques(postesTravail, cible.postesTravail)) {
+        resultat.regimeRotation = regimeRotation;
+        resultat.postesTravail = postesTravail;
+      }
+      if (!listesPostesIdentiques(postesAutorises, cible.postesAutorises)) {
+        resultat.postesAutorises = postesAutorises;
+      }
     }
     if (modeExecution !== cible.modeExecution) resultat.modeExecution = modeExecution || null;
     if (cible.estFeuille) {
@@ -981,10 +1328,13 @@ function OngletGeneralEtMesure({
     montantInitial,
     nature,
     peutDecouper,
+    peutGererRotation,
     peutPoidsNul,
     poidsNul,
     postesAutorises,
+    postesTravail,
     quantite,
+    regimeRotation,
     suivreAuJournal,
     unite,
     voitMontants,
@@ -1024,6 +1374,19 @@ function OngletGeneralEtMesure({
     if (refus) {
       setErreurModif(refus);
       return;
+    }
+    if ("postesTravail" in changements && regimeRotation) {
+      const invalide = premierPosteInvalide(postesTravail);
+      if (invalide) {
+        setErreurModif(
+          invalide.raison === "libelle"
+            ? tCalProjet("erreurPosteLibelle", { numero: invalide.index + 1 })
+            : tCalProjet("erreurPosteHoraire", {
+                poste: postesTravail[invalide.index].libelle.trim(),
+              }),
+        );
+        return;
+      }
     }
     setErreurModif(null);
     const payload: ModificationCase = {
@@ -1353,7 +1716,7 @@ function OngletGeneralEtMesure({
               </h3>
             </div>
 
-            {!peutDecouper && !peutPoidsNul && (
+            {!peutDecouper && !peutPoidsNul && !peutGererRotation && (
               <Alert variant="information">
                 <CircleAlert className="size-4" aria-hidden="true" />
                 <AlertDescription>{t("tiroir.lectureSeule")}</AlertDescription>
@@ -1613,12 +1976,25 @@ function OngletGeneralEtMesure({
                 {nature !== "ETUDE" && suivreAuJournal && (
                   <SelecteurPostesCase
                     projetId={projet.id}
-                    valeur={postesAutorises}
+                    regimeRotation={regimeRotation}
+                    postesTravail={postesTravail}
+                    postesAutorises={postesAutorises}
+                    regimeHerite={
+                      cible.regimeRotationHeriteDe ? cible.regimeRotationEffectif : undefined
+                    }
+                    postesTravailHerites={
+                      cible.regimeRotationHeriteDe ? cible.postesTravailEffectifs : undefined
+                    }
                     effectifsHerites={cible.postesAutorisesEffectifs}
                     heriteDe={cible.postesAutorisesHeritesDe}
-                    disabled={!peutDecouper}
-                    onChange={(suivants) => {
-                      setPostesAutorises(suivants);
+                    disabled={!peutGererRotation}
+                    raisonLectureSeule={
+                      !peutGererRotation ? t("postes.lectureSeulePermission") : undefined
+                    }
+                    onChangeRotation={(suivant) => {
+                      setRegimeRotation(suivant.regimeRotation);
+                      setPostesTravail(suivant.postesTravail);
+                      setPostesAutorises(suivant.postesAutorises);
                       onSaleChange(true);
                     }}
                   />
@@ -1646,7 +2022,7 @@ function OngletGeneralEtMesure({
               </Alert>
             )}
 
-            {(peutDecouper || peutPoidsNul) && (
+            {(peutDecouper || peutPoidsNul || peutGererRotation) && (
               <div className="flex justify-end">
                 <Button
                   type="submit"
