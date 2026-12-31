@@ -83,6 +83,8 @@ export interface CalendrierProjetConfig {
   dimanche: boolean;
   regimeRotation: string;
   postesTravail: PosteTravailProjet[];
+  /** Union des postes du chantier et des postes spécifiques définis sur des tâches actives. */
+  postesDisponibles?: PosteTravailProjet[];
   exceptionsLocales: ExceptionLocaleProjet[];
 }
 

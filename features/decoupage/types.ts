@@ -13,6 +13,8 @@
  * Tous les montants sont en **centimes**, comme partout dans le frontend.
  */
 
+import type { PosteTravailProjet } from "@/features/calendrier/types";
+
 /** Une liste ou un modèle se désigne par son origine et son identifiant, jamais par son nom. */
 export type OrigineReference = "PLATEFORME" | "ENTREPRISE";
 
@@ -226,6 +228,16 @@ export interface CaseArbre {
   poidsNul: boolean;
   suivreAuJournal: boolean;
   suivieAuJournalEffective: boolean;
+  /** Régime de rotation propre à cette case (vide = hérite du parent ou du chantier). */
+  regimeRotation: string;
+  /** Régime de rotation effectif après héritage (vide = hérite du chantier). */
+  regimeRotationEffectif: string;
+  /** Identifiant de l'ancêtre dont provient le régime de rotation, ou `null`. */
+  regimeRotationHeriteDe: string | null;
+  /** Postes de travail définis directement sur cette case (vide si héritée). */
+  postesTravail: PosteTravailProjet[];
+  /** Postes de travail effectifs du régime propre ou hérité d'un ancêtre. */
+  postesTravailEffectifs: PosteTravailProjet[];
   /** Codes de postes définis directement sur cette case (vide = hérite du parent/chantier). */
   postesAutorises: string[];
   /** Codes de postes effectifs après héritage (vide = tous les postes du chantier). */
@@ -313,6 +325,8 @@ export interface CreationCase {
   nature?: NatureElement;
   poidsNul?: boolean;
   suivreAuJournal?: boolean;
+  regimeRotation?: string;
+  postesTravail?: PosteTravailProjet[];
   postesAutorises?: string[];
   modeMesure?: ModeMesure;
   unite?: UniteMesure;
@@ -330,6 +344,8 @@ export interface ModificationCase {
   nature?: NatureElement;
   poidsNul?: boolean;
   suivreAuJournal?: boolean;
+  regimeRotation?: string;
+  postesTravail?: PosteTravailProjet[];
   postesAutorises?: string[];
   modeMesure?: ModeMesure;
   unite?: UniteMesure | null;

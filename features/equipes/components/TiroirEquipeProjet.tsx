@@ -184,7 +184,10 @@ export function TiroirEquipeProjet({
     queryFn: ({ signal }) => lireCalendrierProjet(projet.id, signal),
   });
   const postesProjet = useMemo(
-    () => requeteCalendrier.data?.postesTravail ?? [],
+    () =>
+      requeteCalendrier.data?.postesDisponibles ??
+      requeteCalendrier.data?.postesTravail ??
+      [],
     [requeteCalendrier.data],
   );
   const normaliserCodeOption = (code: string) => {
@@ -1879,7 +1882,10 @@ function SectionRotationEquipe({
   const [erreurRotation, setErreurRotation] = useState<string | null>(null);
 
   const postesProjet = useMemo(
-    () => requeteCalendrier.data?.postesTravail ?? [],
+    () =>
+      requeteCalendrier.data?.postesDisponibles ??
+      requeteCalendrier.data?.postesTravail ??
+      [],
     [requeteCalendrier.data],
   );
 
